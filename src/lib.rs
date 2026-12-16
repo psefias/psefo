@@ -1,6 +1,7 @@
 //! Psefo: a claim is what a sentence states, as data, checked against frozen rows. Text → tree → rules → verdict.
 //! The language is defined by spec and conformance (grammar, spec, cases.json); this crate reads no file and no network.
 pub mod book;
+pub mod codes;
 pub mod eval;
 pub mod format;
 pub mod lexer;
@@ -10,6 +11,8 @@ pub mod prints;
 pub mod rounding;
 pub mod rows;
 pub mod rules;
+#[cfg(feature = "schema")]
+pub mod schema;
 pub mod value;
 
 pub use eval::{Evaluation, Evaluator, Verdict};
@@ -18,3 +21,6 @@ pub use lexer::Problem;
 pub use model::{Claim, Document, Entry, Vocabulary};
 pub use parse::{Parsed, parse, parse_without_rows};
 pub use rows::{MemoryRows, Row, Rows};
+
+/// The JSON Schema of the tree (`psefo tree`), made from the types of this crate.
+pub const SCHEMA: &str = include_str!("../spec/psefo-1.schema.json");

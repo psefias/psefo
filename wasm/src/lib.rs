@@ -52,3 +52,15 @@ pub fn check(texts: &str, tables: &str) -> Result<String, String> {
     let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&rows), false)?;
     serde_json::to_string(&book::check(&b, &rows)?.0).map_err(|e| e.to_string())
 }
+
+/// The JSON Schema of what `tree` returns.
+#[wasm_bindgen]
+pub fn schema() -> String {
+    psefo::SCHEMA.into()
+}
+
+/// Every code a problem may have: {"E101": "what it means"}.
+#[wasm_bindgen]
+pub fn codes() -> String {
+    serde_json::json!(psefo::codes::CODES.iter().copied().collect::<IndexMap<_, _>>()).to_string()
+}

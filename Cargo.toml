@@ -10,12 +10,20 @@ keywords = ["fact-checking", "language", "data", "parser", "verification"]
 categories = ["parser-implementations", "command-line-utilities", "text-processing"]
 include = ["src", "tests", "conformance", "spec", "examples", "LICENSE", "NOTICE", "README.md"]
 
+[features]
+# makes spec/psefo-1.schema.json again: cargo test --features schema
+schema = ["dep:schemars"]
+
 [dependencies]
 indexmap = { version = "2", features = ["serde"] }
+schemars = { version = "1", features = ["indexmap2"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 unicode-normalization = "0.1"
+
+[dev-dependencies]
+jsonschema = { version = "0.33", default-features = false }
 
 [workspace]
 members = ["wasm"]

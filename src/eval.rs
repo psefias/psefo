@@ -14,6 +14,7 @@ use std::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Verdict {
     True,
@@ -324,7 +325,13 @@ impl<'a> Evaluator<'a> {
         if m.absent.is_none() {
             let gone: Vec<&str> = x.list.iter().filter(|m| !present.contains(&m.key)).map(|m| m.name.as_str()).collect();
             if !gone.is_empty() {
-                return Found::Nothing(format!("{} of {} without a row in {}: {}", gone.len(), x.list.len(), m.data, list(&gone)));
+                return Found::Nothing(format!(
+                    "{} of {} without a row in {}: {}",
+                    gone.len(),
+                    x.list.len(),
+                    m.data,
+                    list(&gone)
+                ));
             }
         }
         value_of(m, &own)

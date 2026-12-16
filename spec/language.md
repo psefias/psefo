@@ -9,7 +9,7 @@ A claim is what a sentence states, as data. It is evaluated over a fixed version
 ## 1. Text and tree
 
 People write text (`.psefo`); programs read its tree, as JSON (`psefo/1`, from `psefo tree`). They are two notations of one
-thing: reading the printed tree gives the same tree, and printing a text that was read gives its canonical form.
+thing, and `psefo-1.schema.json` is its JSON Schema: reading the printed tree gives the same tree, and printing a text that was read gives its canonical form.
 
 A claim says, in this order: what is stated, of whom, under which condition.
 
@@ -55,6 +55,10 @@ Checked before any datum is read.
 | E209 | arithmetic combines columns of the same data and entity; a divisor is never a constant zero |
 | E213 | a measure over a column its query rounds says `rounded`, when a claim compares it; where only the values look rounded, the engine warns |
 | E210 | a formula is one column or one ratio of sums of columns; the grammar is wider than this rule |
+
+The rules are told in two ways. A problem found while reading the text has one of these codes: E001, E002, E003, E101 to E105,
+E201, E203, E204, E211, E212, E213, E401 (`psefo::codes::CODES`; a code never changes its meaning). The other rules are
+checked when the claim is evaluated: the answer is `false` with the result `refused` and the reason in words, with no code yet.
 
 Message format: `file:line code, what is wrong, what to write`. Example:
 

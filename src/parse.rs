@@ -636,7 +636,8 @@ impl<'a> Parser<'a> {
         } else if self.word("tied_with") {
             self.list(|p| p.entity(&set.over, set.scope.as_ref()))?
         } else {
-            return self.fail("E102", format!("a position says \"without_ties\" or \"tied_with\" and who; found {}", self.seen()));
+            return self
+                .fail("E102", format!("a position says \"without_ties\" or \"tied_with\" and who; found {}", self.seen()));
         };
         if position == 0 {
             return Self::fail_at("E003", "a position starts at 1st", &self.list[back]);

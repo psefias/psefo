@@ -9,6 +9,7 @@ pub type Names = IndexMap<String, String>;
 
 /// A number written as JSON writes it: 5, not 5.0.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(transparent)]
 pub struct Num(pub f64);
 impl Num {
@@ -28,6 +29,7 @@ impl std::fmt::Display for Num {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Period {
     pub covers: String,
@@ -36,6 +38,7 @@ pub struct Period {
     pub name: Names,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Lack {
     pub key: Value,
     pub name: String,
@@ -44,6 +47,7 @@ pub struct Lack {
     pub because: String,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Universe {
     pub data: String,
@@ -77,6 +81,7 @@ impl Universe {
     }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Columns {
     One(String),
@@ -91,16 +96,19 @@ impl Columns {
     }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Leader {
     pub by: String,
     pub of: String,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Absent {
     pub value: u8,
     pub because: String,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Partial {
     pub because: String,
@@ -108,6 +116,7 @@ pub struct Partial {
     pub top_by: Option<String>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Measure {
     pub data: String,
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
@@ -135,6 +144,7 @@ pub struct Measure {
     pub name: Names,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Term {
     #[serde(rename = "where")]
@@ -147,6 +157,7 @@ pub struct Term {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Scalar {
     pub measure: String,
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
@@ -154,6 +165,7 @@ pub struct Scalar {
 }
 /// One number for many entities, each with its own value. Without it, the value of them all together.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum Summary {
     Mean,
@@ -163,11 +175,13 @@ pub enum Summary {
 }
 /// The first n entities of a universe by a measure.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Top {
     pub n: u64,
     pub by: Scalar,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Quantity {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<Summary>,
@@ -183,6 +197,7 @@ pub struct Quantity {
     pub top: Option<Top>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Operand {
     Number(Num),
@@ -191,6 +206,7 @@ pub enum Operand {
     Quantity(Box<Quantity>),
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Bounds {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gt: Option<Operand>,
@@ -246,6 +262,7 @@ impl Bounds {
 }
 /// One name or several.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum OneOrMore {
     One(String),
@@ -260,6 +277,7 @@ impl OneOrMore {
     }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Measured {
     #[serde(flatten)]
     pub scalar: Scalar,
@@ -280,6 +298,7 @@ impl Measured {
     }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Condition {
     Not {
@@ -302,30 +321,35 @@ pub enum Condition {
     Measured(Measured),
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Set {
     pub over: String,
     #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
     pub scope: Option<Filter>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum By {
     Change { from: Scalar, to: Scalar },
     Value(Scalar),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum CountAs {
     Number,
     Percent,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Order {
     Highest,
     Lowest,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Relation {
     Greater,
@@ -333,6 +357,7 @@ pub enum Relation {
     Equal,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum ChangeAs {
     Points,
@@ -341,6 +366,7 @@ pub enum ChangeAs {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Claim {
     Value {
@@ -493,6 +519,7 @@ impl Claim {
 
 /// The database the data were frozen from: its version, the snapshot of each table, and what is prepared before the queries.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Database {
     pub frozen_on: String,
@@ -503,6 +530,7 @@ pub struct Database {
 }
 /// A frozen table: where it comes from, the query that made it, and the sha256 of its rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Dataset {
     #[serde(flatten)]
     pub origin: Origin,
@@ -517,6 +545,7 @@ pub struct Dataset {
 }
 /// A source outside the data: who says it, where and when it was read.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Origin {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
@@ -526,6 +555,7 @@ pub struct Origin {
     pub accessed: Option<String>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Signature {
     pub by: String,
     pub at: String,
@@ -533,6 +563,7 @@ pub struct Signature {
 }
 /// What the engine recorded of a claim. Only the engine writes it; it is outside every print.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Record {
     pub verdict: crate::eval::Verdict,
     pub at: String,
@@ -553,6 +584,7 @@ pub struct Record {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     #[default]
@@ -569,6 +601,7 @@ impl Kind {
     }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Entry {
     #[serde(default, skip_serializing_if = "Kind::is_number")]
     pub kind: Kind,
@@ -612,6 +645,7 @@ impl Entry {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Vocabulary {
     #[serde(default)]
     pub periods: IndexMap<String, Period>,

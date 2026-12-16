@@ -1,0 +1,71 @@
+//! The shape of the tree, for its JSON Schema. What the engine adds to an entry is here; the rest are the types of the model.
+use crate::{eval::Verdict, model::*};
+use indexmap::IndexMap;
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::Value;
+
+/// The tree of a Psefo book.
+#[derive(Serialize, JsonSchema)]
+pub struct Tree {
+    #[schemars(extend("const" = "psefo/1"))]
+    version: String,
+    /// The language the book was written in.
+    original: Option<String>,
+    databases: IndexMap<String, Database>,
+    datasets: IndexMap<String, Dataset>,
+    periods: IndexMap<String, Period>,
+    universes: IndexMap<String, Universe>,
+    measures: IndexMap<String, Measure>,
+    terms: IndexMap<String, Term>,
+    numbers: IndexMap<String, Statement>,
+}
+/// An entry, with what the engine recorded of it. A stale record has no check, evaluation nor signatures.
+#[derive(Serialize, JsonSchema)]
+struct Statement {
+    #[serde(flatten)]
+    entry: Entry,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    record: Option<State>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    evaluation: Option<Answer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    check: Option<Check>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    signatures: Option<IndexMap<String, Signed>>,
+}
+#[derive(Serialize, JsonSchema)]
+#[allow(dead_code)]
+#[serde(rename_all = "lowercase")]
+enum State {
+    New,
+    Recorded,
+    Stale,
+}
+#[derive(Serialize, JsonSchema)]
+struct Answer {
+    verdict: Verdict,
+    result: Option<String>,
+}
+/// `by` and `note` are not in a published tree.
+#[derive(Serialize, JsonSchema)]
+struct Check {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    by: Option<String>,
+    at: String,
+    value: Value,
+    ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
+}
+#[derive(Serialize, JsonSchema)]
+struct Signed {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    by: Option<String>,
+    at: String,
+    pair: String,
+}
+
+pub fn generate() -> String {
+    format!("{:#}\n", schemars::schema_for!(Tree).to_value())
+}

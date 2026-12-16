@@ -69,12 +69,13 @@ use psefo::{Evaluator, MemoryRows, parse};
 ```
 
 The library reads no file and no network; the caller brings the rows (`Rows`). `wasm/` builds the same engine for
-JavaScript, with two functions, `tree` and `check`.
+JavaScript, with `tree`, `check`, `schema` and `codes`.
 
 ## The language
 
 - `spec/language.md`: what each statement means and when it is true.
 - `spec/grammar.ebnf`: the syntax.
+- `spec/psefo-1.schema.json`: the JSON Schema of the tree, made from the types of the engine.
 - `conformance/cases.json`: the cases any engine has to pass; `cargo test` runs them here.
 
 Written down but not running yet: the sentences themselves inside `.psefo`, in several languages side by side; time series
