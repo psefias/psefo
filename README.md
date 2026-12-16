@@ -71,6 +71,28 @@ use psefo::{Evaluator, MemoryRows, parse};
 The library reads no file and no network; the caller brings the rows (`Rows`). `wasm/` builds the same engine for
 JavaScript, with `tree`, `check`, `schema` and `codes`.
 
+## Pin a version
+
+Until 1.0 the syntax and the tree can change, so depend on one exact commit, never on a branch.
+
+Rust:
+
+```toml
+psefo = { git = "https://github.com/psefias/psefo", rev = "<full commit hash>" }
+```
+
+JavaScript: there is no package in a registry yet. Build it from that same commit, with the same `wasm-bindgen` as `wasm/Cargo.toml`:
+
+```
+git checkout <full commit hash>
+cargo install wasm-bindgen-cli --version 0.2.100 --locked
+cargo build --locked --release -p psefo-wasm --target wasm32-unknown-unknown
+wasm-bindgen target/wasm32-unknown-unknown/release/psefo_wasm.wasm --target nodejs --out-dir wasm/pkg
+```
+
+Keep the hash beside the build. Check `version` in the tree (`psefo/1`): another number is another shape. The conformance
+cases live only here: read them from the pinned commit, do not copy them.
+
 ## The language
 
 - `spec/language.md`: what each statement means and when it is true.
