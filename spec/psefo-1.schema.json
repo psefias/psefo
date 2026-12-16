@@ -975,6 +975,13 @@
             "null"
           ]
         },
+        "base": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What a share or a rate is counted in: \"valid votes\". A claim has it in its measure."
+        },
         "period": {
           "type": [
             "string",
@@ -989,7 +996,15 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "description": "Why a sentence is unchecked, or what is missing in a gap."
+        },
+        "issue": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where a gap is being solved, for the people who make the book."
         },
         "record": {
           "anyOf": [

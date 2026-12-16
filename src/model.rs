@@ -646,13 +646,20 @@ pub struct Entry {
     pub prelude: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
+    /// What a share or a rate is counted in: "valid votes". A claim has it in its measure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub period: Option<String>,
     /// A number of the text that no data gives: the year of the election before.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub editorial: bool,
+    /// Why a sentence is unchecked, or what is missing in a gap.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Where a gap is being solved, for the people who make the book.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub issue: Option<String>,
 }
 impl Entry {
     pub fn number(&self) -> Option<f64> {

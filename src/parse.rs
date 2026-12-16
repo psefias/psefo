@@ -1104,6 +1104,18 @@ impl<'a> Parser<'a> {
                     }),
                 )
             }
+            "gap" => {
+                let id = self.name("an id")?;
+                let e = Entry {
+                    kind: Kind::Gap,
+                    reason: Some(self.string("what is missing")?),
+                    issue: self.string_after("issue", "where it is being solved")?,
+                    by: self.string_after("written_by", "who wrote it")?,
+                    notes: self.notes()?,
+                    ..Entry::default()
+                };
+                block(id, Body::Entry(e))
+            }
             "period" => {
                 let id = self.name("a name")?;
                 block(id, Body::Period(self.period()?))
@@ -1136,6 +1148,7 @@ impl<'a> Parser<'a> {
                     printed: self.string_after("as", "what the text shows")?,
                     label: self.string_after("label", "what the number is")?,
                     unit: self.string_after("unit", "the unit")?,
+                    base: self.string_after("base", "the base")?,
                     period: self.string_after("during", "the period")?,
                     origin: self.origin()?,
                     by: self.string_after("written_by", "who wrote it")?,
@@ -1193,6 +1206,7 @@ impl<'a> Parser<'a> {
                         "claim",
                         "cited",
                         "unchecked",
+                        "gap",
                         "defaults",
                         "period",
                         "universe",
@@ -1209,7 +1223,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, cited, unchecked, defaults, period, universe, measure, term, database, dataset, record, queried, editorial or book, not {}{}",
+                        "a block starts with claim, cited, unchecked, gap, defaults, period, universe, measure, term, database, dataset, record, queried, editorial or book, not {}{}",
                         Self::describe(&head),
                         hint(near)
                     ),

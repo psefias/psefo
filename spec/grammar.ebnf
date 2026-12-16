@@ -4,13 +4,13 @@
    A rule marked [R] is for the Rust engine: the TypeScript reference does not read it. The others are run by cases.json. *)
 file        = { block } ;
 block       = period | universe | measure | derived | term | defaults | claim | cited | unchecked | section | psefo
-            | database | dataset | record | book | queried | editorial ;
+            | database | dataset | record | book | queried | editorial | gap ;
 
 (* [R] A book: sections list psefos in order; a psefo is a passage, one file each. Its statements are indented by two
    spaces and its texts follow them. *)
 section     = "section" NAME { LANGUAGE STRING } "contains" NAME { "," NAME } ;
 psefo       = "psefo" NAME { claim | cited | unchecked | gap | figure } { TEXT } ;
-gap         = "gap" ID STRING [ "issue" STRING ] ;            (* what is missing, printed between square brackets *)
+gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
 figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] ;
 
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
@@ -44,7 +44,7 @@ origin      = "source" STRING [ "link" STRING [ "accessed" DAY ] ] ;     (* [R] 
 credit      = [ origin ] [ "written_by" STRING ] { "note" STRING } ;     (* [R] note: a caveat the reader needs *)
 book        = "book" NAME "written_in" LANGUAGE ;            (* the language the signatures answer for first *)
 (* STRING: the query answers a name. A queried value keeps its own query; its answer stays in its record. *)
-queried     = "queried" ID ( NUMBER | STRING ) [ "as" STRING ] [ "label" STRING ] [ "unit" STRING ] [ "during" STRING ] origin
+queried     = "queried" ID ( NUMBER | STRING ) [ "as" STRING ] [ "label" STRING ] [ "unit" STRING ] [ "base" STRING ] [ "during" STRING ] origin
               [ "written_by" STRING ] { "note" STRING } [ "after" STRING ] "sql" RAW ;
 editorial   = "editorial" ID NUMBER [ "as" STRING ] [ "label" STRING ] [ "during" STRING ] origin { "note" STRING } ;
 cited       = "cited" ID origin { "note" STRING } ;

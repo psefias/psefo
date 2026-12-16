@@ -5,7 +5,7 @@ use crate::model::*;
 use crate::rows::{Rows, keys_of, name_of};
 use serde_json::Value;
 
-const KEYWORDS: &str = " defaults period universe measure each term claim cited unchecked covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
+const KEYWORDS: &str = " defaults period universe measure each term claim cited unchecked gap issue covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
@@ -466,6 +466,7 @@ impl Writer<'_> {
                 let mut out: Vec<String> = given("label", &e.label)
                     .into_iter()
                     .chain(given("unit", &e.unit))
+                    .chain(given("base", &e.base))
                     .chain(given("during", &e.period))
                     .chain(origin(&e.origin))
                     .chain(given("written_by", &e.by))
@@ -474,6 +475,9 @@ impl Writer<'_> {
                     .collect();
                 out.extend(raw(&e.query));
                 out
+            }
+            Body::Entry(e) if e.kind == Kind::Gap => {
+                given("issue", &e.issue).into_iter().chain(given("written_by", &e.by)).chain(notes(&e.notes)).collect()
             }
             Body::Entry(e) => {
                 let Some(claim) = &e.claim else {
@@ -501,6 +505,7 @@ impl Writer<'_> {
             Body::Entry(e) => match e.kind {
                 Kind::Cited => "cited",
                 Kind::Unchecked => "unchecked",
+                Kind::Gap => "gap",
                 _ if e.query.is_some() => "queried",
                 _ if e.editorial => "editorial",
                 _ => "claim",
@@ -522,6 +527,9 @@ impl Writer<'_> {
                     Self::printed(e, "").unwrap_or_default(),
                     e.printed.as_ref().map_or(String::new(), |p| format!(" as {}", quote(p)))
                 ),
+                Body::Entry(e) if e.kind == Kind::Gap => {
+                    format!("{kind} {} {}", word(&b.id), quote(e.reason.as_deref().unwrap_or_default()))
+                }
                 _ => format!("{kind} {}", word(&b.id)),
             }
         };

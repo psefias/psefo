@@ -135,7 +135,10 @@ evaluation ends and the same data always give the same answer.
   dataset is not the one recorded, the record is `stale` and its verdict is not repeated.
 - `signed` in a record is a person who answers for the meaning of the sentence, in one language.
 - `queried` is a value, a number or a name, that still has a query of its own instead of a claim.
-- `psefo tree --published` leaves out who wrote and who checked.
+  `base` says what a share or a rate is counted in: `unit "%"` and `base "valid votes"`.
+- `gap` is a number the book still lacks: `gap t "births of 1994 by city" issue "data#12"`. It says what is missing, has no
+  value and no record, and is never read as zero.
+- `psefo tree --published` leaves out who wrote, who checked and the issue of a gap.
 
 ## 6. Prints
 

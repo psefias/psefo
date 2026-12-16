@@ -44,6 +44,9 @@ pub fn invalid(body: &Body) -> Option<String> {
             names(&m.name)
         }
         Body::Term(t) => names(&t.name),
+        Body::Entry(e) if e.kind == Kind::Gap && e.reason.as_deref().is_none_or(|r| r.trim().is_empty()) => {
+            Some("a gap says what is missing".into())
+        }
         Body::Record(r) if r.prints.keys().any(|k| !["written", "claim", "measures", "data"].contains(&k.as_str())) => {
             Some("a print is of the claim as written, the claim, the measures or the data".into())
         }

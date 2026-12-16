@@ -902,6 +902,46 @@
       "needs": "the Rust engine"
     },
     {
+      "id": "source.queried_base",
+      "kind": "format",
+      "claim": "queried t 8.3\n  unit \"%\"\n  base \"valid votes\"\n  during \"2026\"\n  source \"TSE\"\n  sql\n    select 8.3\n",
+      "canonical": "queried t 8.3\n  unit \"%\"\n  base \"valid votes\"\n  during \"2026\"\n  source \"TSE\"\n  sql\n    select 8.3\n",
+      "why": "a share without what it is counted in says little",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "gap.full",
+      "kind": "format",
+      "claim": "gap t \"births of 1994 by city\"\n  issue \"data#12\"\n  written_by \"ana\"\n  note \"the source has them on paper\"\n",
+      "canonical": "gap t \"births of 1994 by city\"\n  issue \"data#12\"\n  written_by \"ana\"\n  note \"the source has them on paper\"\n",
+      "why": "what is missing is said, and where it is being solved",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "gap.empty",
+      "kind": "refused",
+      "claim": "gap t \" \"\n",
+      "error": "E003",
+      "at": "1:1",
+      "says": [
+        "missing"
+      ],
+      "why": "a gap that does not say what is missing",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "gap.value",
+      "kind": "refused",
+      "claim": "gap t 0\n",
+      "error": "E002",
+      "at": "1:7",
+      "says": [
+        "what is missing"
+      ],
+      "why": "a gap is never a zero",
+      "needs": "the Rust engine"
+    },
+    {
       "id": "source.link",
       "kind": "format",
       "claim": "cited t\n  source \"IBGE\" link \"https://example.org/p\" accessed 2026-12-16\n  note \"the seat moved in 1989\"\n",

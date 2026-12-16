@@ -150,6 +150,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
 pub fn published(mut tree: Value) -> Value {
     for e in tree["numbers"].as_object_mut().into_iter().flat_map(|n| n.values_mut()).filter_map(Value::as_object_mut) {
         e.shift_remove("by");
+        e.shift_remove("issue");
         if let Some(Value::Object(c)) = e.get_mut("check") {
             c.shift_remove("by");
             c.shift_remove("note");
