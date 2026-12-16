@@ -1,0 +1,34 @@
+book library
+  written_in en
+
+database "loans@2026-11-18"
+  frozen_on 2026-11-18
+
+dataset "loans"
+  source "City libraries, yearly report"
+  database "loans@2026-11-18"
+  rows 4
+  sha256 "36922c4a01e6c5b3299dcb9e9141bcf2cc1548209c6d055d6fee53d083921da4"
+  sql
+    select id, city, people, readers, loans
+    from library_report
+    where year = 2026
+
+period y2026
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "loans"
+  key id
+  label city
+  size 4
+  name en "cities"
+
+measure reading
+  from "loans"
+  ratio readers / people
+  unit "%"
+  base "people of the city"
+  during y2026
+  name en "people who borrowed a book"

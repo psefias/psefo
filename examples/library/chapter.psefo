@@ -1,0 +1,15 @@
+# In Beta, 62.0% of the people borrowed a book in 2026, the highest share of the four cities.
+claim beta.share
+  reading of "Beta" in cities
+  is 62.0%
+
+claim beta.first
+  "Beta" is 1st highest
+  of 4 cities
+  by reading
+  without_ties
+
+# In half of the cities, fewer than 40% did.
+claim low.half
+  2 of 4 cities
+  have reading < 40%

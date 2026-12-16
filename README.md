@@ -1,0 +1,85 @@
+# Psefo
+
+A language for verifiable claims. You write what a sentence states; Psefo checks it against a frozen copy of the data and
+answers `true`, `false` or `unproven`.
+
+> In Beta, 62.0% of the people borrowed a book in 2026, the highest share of the four cities.
+
+```
+claim beta.share
+  reading of "Beta" in cities
+  is 62.0%
+
+claim beta.first
+  "Beta" is 1st highest
+  of 4 cities
+  by reading
+  without_ties
+```
+
+If the sentence had said Alfa, the answer would not be a plain "no":
+
+```
+false    beta.first: position 2 of 4, Alfa with 50
+           before it: Beta (62)
+```
+
+A claim that leaves out what it needs (the highest of which set? a percentage of what? in which year?) is refused before any
+data is read.
+
+**Status: 0.1, the syntax can still change.**
+
+## Try it
+
+```
+cargo install --path .
+cd examples/library
+psefo check  book.psefo chapter.psefo --data data     # the verdicts
+psefo record book.psefo chapter.psefo --data data     # writes them into the files, with the moment and the sha256 of the rows
+psefo tree   book.psefo chapter.psefo                 # everything as JSON, for another program; no data needed
+psefo fmt    chapter.psefo                            # the canonical text
+```
+
+`check` ends with 0 when every claim is true, 1 when one is not, and 2 when the text or the data cannot be read, so it
+fits a CI.
+
+## What is in a file
+
+| block | says |
+|---|---|
+| `database`, `dataset` | where the rows come from: the version, the whole query, how many rows and their sha256 |
+| `period`, `universe`, `measure`, `term` | the words of the book: of when, of which closed set, by which formula, with which unit |
+| `claim` | what one sentence states |
+| `cited`, `unchecked` | what no data can prove, and the source or the reason |
+| `queried`, `editorial` | a value with a query of its own; a number that is a choice of the text |
+| `record` | the answer, when it was given and over which rows. Only the engine writes it |
+
+Psefo runs no query and opens no connection: you freeze the rows as JSON lines, with any database, and keep the query in the
+text. When the rows, the claim or a definition change, the old answer is `stale` and is not shown.
+
+## What `true` means
+
+True in this version of these data. Psefo does not prove that the source is right, that the right measure was chosen, or
+that the sentence says the same as its claim: a person reads and signs that.
+
+## As a library
+
+```rust
+use psefo::{Evaluator, MemoryRows, parse};
+```
+
+The library reads no file and no network; the caller brings the rows (`Rows`). `wasm/` builds the same engine for
+JavaScript, with two functions, `tree` and `check`.
+
+## The language
+
+- `spec/language.md`: what each statement means and when it is true.
+- `spec/grammar.ebnf`: the syntax.
+- `conformance/cases.json`: the cases any engine has to pass; `cargo test` runs them here.
+
+Written down but not running yet: the sentences themselves inside `.psefo`, in several languages side by side; time series
+(`during each`); rises and falls between years; measures made of other measures.
+
+## License
+
+Apache 2.0.

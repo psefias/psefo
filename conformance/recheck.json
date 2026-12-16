@@ -1,0 +1,719 @@
+{
+ "comment": "Conformance cases of the prints and of the recheck, for any engine. Vocabulary and data are those of cases.json; `change` is applied after the first evaluation: rows are merged by id, `vocabulary` is [old, new] at its first place, `claim` is the new text (null: taken out). `oracle` is SQL whose answer is `was` before and `now` after. A value that is a ratio is a fraction, as read. `signature`: whether the signature keeps. `group` false_alarm: the data changed and nobody has anything to revise. `recorded` overwrites the record. Engine is \"1\" unless changed.",
+ "recheck": [
+  {
+   "id": "same.nothing",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "oracle": "select elected||'/'||valid from city where name='Beta'",
+   "was": "276/1000",
+   "now": "276/1000",
+   "status": "same",
+   "causes": [],
+   "why": "same inputs, same answer: nothing is computed again",
+   "signature": "keeps"
+  },
+  {
+   "id": "same.other_row",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 4,
+       "elected": 610
+      }
+     ]
+    }
+   },
+   "oracle": "select elected||'/'||valid from city where name='Beta'",
+   "was": "276/1000",
+   "now": "276/1000",
+   "status": "same",
+   "causes": [
+    "data"
+   ],
+   "why": "the table changed, not the part the claim reads",
+   "signature": "keeps",
+   "group": "false_alarm"
+  },
+  {
+   "id": "same.other_counts",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 2,
+       "elected": 552,
+       "valid": 2000
+      }
+     ]
+    }
+   },
+   "oracle": "select elected||'/'||valid from city where name='Beta'",
+   "was": "276/1000",
+   "now": "552/2000",
+   "status": "same",
+   "causes": [
+    "data"
+   ],
+   "why": "552 of 2000 is the same value as 276 of 1000: fractions are compared as numbers",
+   "signature": "keeps",
+   "group": "false_alarm"
+  },
+  {
+   "id": "moved.who",
+   "claim": "claim t\n  1 of 3 cities in state \"X\"\n  have population > 1000",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 1,
+       "population": 900
+      },
+      {
+       "id": 2,
+       "population": 2000
+      }
+     ]
+    }
+   },
+   "oracle": "select string_agg(name,', ' order by name) from city where state='X' and population>1000",
+   "was": "Alfa",
+   "now": "Beta",
+   "status": "moved",
+   "causes": [
+    "data"
+   ],
+   "why": "still one city, and another one: the names are part of the answer",
+   "signature": "keeps",
+   "group": "false_alarm"
+  },
+  {
+   "id": "moved.bound",
+   "claim": "claim t\n  share of \"Alfa\" in cities is < 50%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 1,
+       "elected": 4980
+      }
+     ]
+    }
+   },
+   "oracle": "select elected||'/'||valid from city where name='Alfa'",
+   "was": "4996/10000",
+   "now": "4980/10000",
+   "status": "moved",
+   "causes": [
+    "data"
+   ],
+   "why": "another value, and the sentence stands",
+   "signature": "keeps",
+   "group": "false_alarm"
+  },
+  {
+   "id": "moved.hidden_by_rounding",
+   "claim": "claim t\n  share of \"Alfa\" in cities is 50.0%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 1,
+       "elected": 4997
+      }
+     ]
+    }
+   },
+   "oracle": "select elected||'/'||valid from city where name='Alfa'",
+   "was": "4996/10000",
+   "now": "4997/10000",
+   "status": "moved",
+   "causes": [
+    "data"
+   ],
+   "why": "both round to 50.0: the record keeps the exact value, or this is never seen",
+   "signature": "keeps",
+   "group": "false_alarm"
+  },
+  {
+   "id": "broken.value",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 2,
+       "elected": 277
+      }
+     ]
+    }
+   },
+   "oracle": "select elected||'/'||valid from city where name='Beta'",
+   "was": "276/1000",
+   "now": "277/1000",
+   "status": "broken",
+   "causes": [
+    "data"
+   ],
+   "why": "the printed number is no longer the datum",
+   "signature": "falls"
+  },
+  {
+   "id": "broken.tie",
+   "claim": "claim t\n  \"Delta\" is 1st highest\n  of 2 cities_with_votes in state \"Y\"\n  by share\n  without_ties",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 5,
+       "elected": 600
+      }
+     ]
+    }
+   },
+   "oracle": "select count(*) from city where state='Y' and 100.0*elected/valid=60",
+   "was": 1,
+   "now": 2,
+   "status": "broken",
+   "causes": [
+    "data"
+   ],
+   "why": "a tie that did not exist",
+   "signature": "falls"
+  },
+  {
+   "id": "unsettled.missing",
+   "claim": "claim t\n  3 of 3 cities in state \"X\"\n  have share < 50%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 2,
+       "valid": null,
+       "elected": null
+      }
+     ]
+    }
+   },
+   "oracle": "select count(*) from city where state='X' and valid is null",
+   "was": 0,
+   "now": 1,
+   "status": "unsettled",
+   "causes": [
+    "data"
+   ],
+   "why": "a datum was withdrawn: not false, no longer proven",
+   "signature": "falls"
+  },
+  {
+   "id": "unsettled.universe",
+   "claim": "claim t\n  3 of 6 cities\n  have population < 450",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 7,
+       "name": "Eta",
+       "state": "X",
+       "population": 100,
+       "valid": 10,
+       "elected": 1
+      }
+     ]
+    }
+   },
+   "oracle": "select count(*) from city",
+   "was": 6,
+   "now": 7,
+   "status": "unsettled",
+   "causes": [
+    "data"
+   ],
+   "why": "a seventh city came in and the universe still says six",
+   "signature": "falls"
+  },
+  {
+   "id": "refused",
+   "claim": "claim t\n  3 of 6 cities\n  have population < 450",
+   "change": {
+    "vocabulary": [
+     "size 6",
+     "size 7"
+    ],
+    "data": {
+     "city": [
+      {
+       "id": 7,
+       "name": "Eta",
+       "state": "X",
+       "population": 100,
+       "valid": 10,
+       "elected": 1
+      }
+     ]
+    }
+   },
+   "status": "refused",
+   "causes": [],
+   "error": "E212",
+   "why": "the universe has seven now and the claim says six: it is not read, so it has no print, and the error is the reason",
+   "signature": "falls"
+  },
+  {
+   "id": "repaired.arrived",
+   "claim": "claim t\n  2 of 3 cities in state \"Y\"\n  have share >= 50%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 6,
+       "valid": 500,
+       "elected": 100
+      }
+     ]
+    }
+   },
+   "oracle": "select count(*) from city where state='Y' and 100.0*elected/valid>=50",
+   "was": 2,
+   "now": 2,
+   "status": "repaired",
+   "causes": [
+    "data"
+   ],
+   "why": "the missing city came in and settles the count",
+   "signature": "falls"
+  },
+  {
+   "id": "still_failing",
+   "claim": "claim t\n  share of \"Beta\" in cities is 30.0%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 2,
+       "elected": 277
+      }
+     ]
+    }
+   },
+   "oracle": "select elected||'/'||valid from city where name='Beta'",
+   "was": "276/1000",
+   "now": "277/1000",
+   "status": "still_failing",
+   "causes": [
+    "data"
+   ],
+   "why": "false before and false now is never \"same\"",
+   "signature": "falls"
+  },
+  {
+   "id": "still_failing.nothing",
+   "claim": "claim t\n  share of \"Beta\" in cities is 30.0%",
+   "oracle": "select elected||'/'||valid from city where name='Beta'",
+   "was": "276/1000",
+   "now": "276/1000",
+   "status": "still_failing",
+   "causes": [],
+   "why": "nor when nothing changed",
+   "signature": "falls"
+  },
+  {
+   "id": "broken.measure",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "change": {
+    "vocabulary": [
+     "ratio elected / valid",
+     "ratio elected / population"
+    ]
+   },
+   "status": "broken",
+   "causes": [
+    "measures"
+   ],
+   "why": "the data are the same and the formula is another",
+   "signature": "falls"
+  },
+  {
+   "id": "same.display_name",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "change": {
+    "vocabulary": [
+     "name en \"share\"",
+     "name en \"elected share\""
+    ]
+   },
+   "status": "same",
+   "causes": [],
+   "why": "the name a measure is shown by is not part of the proof",
+   "signature": "keeps"
+  },
+  {
+   "id": "same.layout",
+   "claim": "claim t\n\n  share   of \"Beta\" in cities is 27.6%\n",
+   "change": {
+    "claim": "claim t\n  share of \"Beta\" in cities is 27.6%"
+   },
+   "status": "same",
+   "causes": [],
+   "why": "the print is of the tree: blanks do not count",
+   "signature": "keeps"
+  },
+  {
+   "id": "claim.rewritten",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "change": {
+    "claim": "claim t\n  share of \"Beta\" in cities is 27.7%",
+    "data": {
+     "city": [
+      {
+       "id": 2,
+       "elected": 277
+      }
+     ]
+    }
+   },
+   "oracle": "select elected||'/'||valid from city where name='Beta'",
+   "was": "276/1000",
+   "now": "277/1000",
+   "status": "moved",
+   "causes": [
+    "claim",
+    "data"
+   ],
+   "why": "the datum was revised and the author followed it",
+   "signature": "falls"
+  },
+  {
+   "id": "claim.stronger",
+   "claim": "claim t\n  share of \"Alfa\" in cities is < 50%",
+   "change": {
+    "claim": "claim t\n  share of \"Alfa\" in cities is < 49%"
+   },
+   "status": "broken",
+   "causes": [
+    "claim"
+   ],
+   "why": "the author asked for more than the data give",
+   "signature": "falls"
+  },
+  {
+   "id": "new",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "status": "new",
+   "causes": [],
+   "recorded": null,
+   "why": "no record yet: it is evaluated and recorded",
+   "signature": null
+  },
+  {
+   "id": "gone",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "change": {
+    "claim": null
+   },
+   "status": "gone",
+   "causes": [],
+   "why": "recorded and no longer stated",
+   "signature": null
+  },
+  {
+   "id": "drift",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "status": "drift",
+   "causes": [],
+   "recorded": {
+    "verdict": "false"
+   },
+   "error": "E501",
+   "why": "same inputs and another answer: the engine is at fault, never the book",
+   "signature": "keeps"
+  },
+  {
+   "id": "engine",
+   "claim": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "change": {
+    "engine": "2"
+   },
+   "status": "repaired",
+   "causes": [
+    "engine"
+   ],
+   "recorded": {
+    "verdict": "false"
+   },
+   "why": "another version of the engine gave false: an explained change",
+   "signature": "falls"
+  },
+  {
+   "id": "unknown",
+   "claim": "claim t\n  share of \"Alfa\" in cities is < 50%",
+   "change": {
+    "data": {
+     "city": [
+      {
+       "id": 1,
+       "elected": 4980
+      }
+     ]
+    }
+   },
+   "oracle": "select elected||'/'||valid from city where name='Alfa'",
+   "was": "4996/10000",
+   "now": "4980/10000",
+   "status": "moved",
+   "causes": [
+    "unknown"
+   ],
+   "recorded": {
+    "prints": null
+   },
+   "why": "a record without prints compares, and cannot say why",
+   "signature": "falls"
+  }
+ ],
+ "prints": [
+  {
+   "id": "layout",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim t\n\n  share   of \"Beta\" in cities is 27.6%\n",
+   "differ": [],
+   "why": "blanks and lines"
+  },
+  {
+   "id": "name_of_statement",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim other\n  share of \"Beta\" in cities is 27.6%",
+   "differ": [],
+   "why": "the id is an address, not what is stated"
+  },
+  {
+   "id": "key_or_label",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim t\n  share of id 2 is 27.6%",
+   "differ": [],
+   "why": "an entity by its name or by its key is one entity"
+  },
+  {
+   "id": "value",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim t\n  share of \"Beta\" in cities is 27.7%",
+   "differ": [
+    "claim"
+   ],
+   "why": "one digit"
+  },
+  {
+   "id": "decimals",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim t\n  share of \"Beta\" in cities is 27.60%",
+   "differ": [
+    "claim"
+   ],
+   "why": "27.6 and 27.60 promise different precision"
+  },
+  {
+   "id": "measure",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim t\n  share_before of \"Beta\" in cities is 27.6%",
+   "differ": [
+    "claim",
+    "measures",
+    "data"
+   ],
+   "why": "another measure, over another table"
+  },
+  {
+   "id": "unused_measure",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "differ": [],
+   "why": "a measure the claim does not use",
+   "vocabulary": [
+    "sum population",
+    "sum valid"
+   ]
+  },
+  {
+   "id": "used_measure",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "differ": [
+    "measures"
+   ],
+   "why": "the formula of a measure it uses",
+   "vocabulary": [
+    "ratio elected / valid",
+    "ratio elected / population"
+   ]
+  },
+  {
+   "id": "universe",
+   "a": "claim t\n  2 of 5 cities_with_votes\n  have population < 350",
+   "b": "claim t\n  2 of 5 cities_with_votes\n  have population < 350",
+   "differ": [
+    "measures"
+   ],
+   "why": "who is in the universe is part of the definition; its size, checked when the claim is read, is too",
+   "vocabulary": [
+    "one_of 1, 2, 3, 4, 5",
+    "one_of 1, 2, 3, 4, 6"
+   ]
+  },
+  {
+   "id": "universe_not_held",
+   "a": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "b": "claim t\n  share of \"Beta\" in cities is 27.6%",
+   "differ": [],
+   "why": "a value of one entity does not hold the universe: \"in cities\" only finds the name",
+   "vocabulary": [
+    "size 6",
+    "size 7"
+   ]
+  },
+  {
+   "id": "term",
+   "a": "claim t\n  4 of 6 cities\n  have meets small",
+   "b": "claim t\n  4 of 6 cities\n  have meets small",
+   "differ": [
+    "measures"
+   ],
+   "why": "a term and the measures inside it",
+   "vocabulary": [
+    "population < 1000",
+    "population < 500"
+   ]
+  },
+  {
+   "id": "inside_a_term",
+   "a": "claim t\n  4 of 6 cities\n  have meets small",
+   "b": "claim t\n  4 of 6 cities\n  have meets small",
+   "differ": [
+    "measures"
+   ],
+   "why": "the formula of a measure that only the term names",
+   "vocabulary": [
+    "sum population",
+    "sum valid"
+   ]
+  }
+ ],
+ "revise": {
+  "book": {
+   "states": {
+    "up": [
+     "up.t"
+    ],
+    "near": [
+     "near.n"
+    ],
+    "far": [
+     "far.f"
+    ],
+    "alone": [
+     "alone.a"
+    ]
+   },
+   "quotes": {
+    "near": [
+     "up.t"
+    ],
+    "far": [
+     "near.n"
+    ]
+   },
+   "languages": {
+    "up": [
+     "pt",
+     "en"
+    ],
+    "near": [
+     "pt",
+     "en",
+     "de"
+    ],
+    "far": [
+     "pt"
+    ],
+    "alone": [
+     "pt"
+    ]
+   }
+  },
+  "cases": [
+   {
+    "id": "quoted",
+    "statuses": {
+     "up.t": "broken"
+    },
+    "revise": {
+     "near": [
+      "pt",
+      "en",
+      "de"
+     ],
+     "up": [
+      "pt",
+      "en"
+     ]
+    },
+    "why": "who states it and who quotes it, in every language; not who quotes the quoter"
+   },
+   {
+    "id": "moved",
+    "statuses": {
+     "up.t": "moved"
+    },
+    "revise": {},
+    "why": "the sentence stands"
+   },
+   {
+    "id": "gone",
+    "statuses": {
+     "up.t": "gone"
+    },
+    "revise": {
+     "near": [
+      "pt",
+      "en",
+      "de"
+     ]
+    },
+    "why": "who still quotes it"
+   },
+   {
+    "id": "unsettled",
+    "statuses": {
+     "alone.a": "unsettled"
+    },
+    "revise": {
+     "alone": [
+      "pt"
+     ]
+    },
+    "why": "not proven is not printed as true"
+   },
+   {
+    "id": "refused",
+    "statuses": {
+     "far.f": "refused"
+    },
+    "revise": {
+     "far": [
+      "pt"
+     ]
+    },
+    "why": "the statement has to be written again"
+   },
+   {
+    "id": "drift",
+    "statuses": {
+     "up.t": "drift"
+    },
+    "revise": {},
+    "why": "nobody rewrites a book for a fault of the engine"
+   }
+  ]
+ }
+}

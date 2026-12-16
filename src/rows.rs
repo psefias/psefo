@@ -1,0 +1,75 @@
+//! The frozen rows a claim is checked against. The caller brings them.
+use crate::model::{Filter, Universe};
+use serde_json::Value;
+use std::collections::HashMap;
+
+pub type Row = serde_json::Map<String, Value>;
+pub trait Rows {
+    /// The rows of a frozen query or extract; none when it does not exist.
+    fn rows(&self, data: &str) -> &[Row];
+}
+
+#[derive(Default)]
+pub struct MemoryRows(pub HashMap<String, Vec<Row>>);
+impl Rows for MemoryRows {
+    fn rows(&self, data: &str) -> &[Row] {
+        self.0.get(data).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// A cell as text: 5 and 5.0 are "5".
+pub fn text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => match n.as_f64() {
+            Some(x) if x.fract() == 0.0 && x.abs() < 9e15 => format!("{x:.0}"),
+            Some(x) => x.to_string(),
+            None => n.to_string(),
+        },
+        other => other.to_string(),
+    }
+}
+pub fn number(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().parse::<f64>().ok().filter(|x| x.is_finite()),
+        _ => None,
+    }
+}
+pub fn cell_is(v: Option<&Value>, want: &Value) -> bool {
+    let Some(v) = v.filter(|v| !v.is_null()) else { return false };
+    match want {
+        Value::Array(ws) => ws.iter().any(|w| cell_is(Some(v), w)),
+        w => v == w || text(v) == text(w),
+    }
+}
+pub fn matches(row: &Row, f: Option<&Filter>) -> bool {
+    f.is_none_or(|f| f.iter().all(|(c, want)| cell_is(row.get(c), want)))
+}
+
+/// The name of an entity, from the rows of its universe.
+pub fn name_of(rows: &dyn Rows, u: &Universe, key: &Value) -> Option<String> {
+    let label = u.label.as_ref()?;
+    rows.rows(&u.data)
+        .iter()
+        .find(|r| matches(r, u.only.as_ref()) && cell_is(r.get(&u.key), key))
+        .and_then(|r| r.get(label))
+        .filter(|v| !v.is_null())
+        .map(text)
+}
+/// Every key with that name, inside the filter when there is one.
+pub fn keys_of(rows: &dyn Rows, u: &Universe, name: &str, within: Option<&Filter>) -> Vec<Value> {
+    let Some(label) = &u.label else { return vec![] };
+    let mut out: Vec<Value> = vec![];
+    for r in rows.rows(&u.data) {
+        if matches(r, u.only.as_ref())
+            && matches(r, within)
+            && r.get(label).is_some_and(|v| text(v) == name)
+            && let Some(k) = r.get(&u.key)
+            && !out.contains(k)
+        {
+            out.push(k.clone())
+        }
+    }
+    out
+}

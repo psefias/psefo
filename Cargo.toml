@@ -1,0 +1,25 @@
+[package]
+name = "psefo"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Psefo, a language for verifiable claims: what a sentence states, checked against frozen data"
+license = "Apache-2.0"
+readme = "README.md"
+keywords = ["fact-checking", "language", "data", "parser", "verification"]
+categories = ["parser-implementations", "command-line-utilities", "text-processing"]
+include = ["src", "tests", "conformance", "spec", "examples", "LICENSE", "NOTICE", "README.md"]
+
+[dependencies]
+indexmap = { version = "2", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+unicode-normalization = "0.1"
+
+[workspace]
+members = ["wasm"]
+
+[profile.release]
+lto = true
+codegen-units = 1

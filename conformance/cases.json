@@ -1,0 +1,1063 @@
+{
+  "comment": "Conformance cases of Psefo, for any engine. kind: verdict (text to answer; `oracle` is SQL over `data`, independent of any engine, and its answer must be `result`), format (text to `canonical`, to the same tree and back), refused (the first problem has this `error` code, at `at` line:column, and its message holds every piece of `says`). `by` rules: the reference engine only refuses it; its code and position are for the Rust engine to give. `needs`: waits for a later change of the language. `vocabulary` is Psefo text, read before every case; names of entities come from the rows.",
+  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n",
+  "data": {
+    "city": [
+      {
+        "id": 1,
+        "name": "Alfa",
+        "state": "X",
+        "population": 9000,
+        "valid": 10000,
+        "elected": 4996
+      },
+      {
+        "id": 2,
+        "name": "Beta",
+        "state": "X",
+        "population": 200,
+        "valid": 1000,
+        "elected": 276
+      },
+      {
+        "id": 3,
+        "name": "Gama",
+        "state": "X",
+        "population": 300,
+        "valid": 1000,
+        "elected": 276
+      },
+      {
+        "id": 4,
+        "name": "Delta",
+        "state": "Y",
+        "population": 8000,
+        "valid": 1000,
+        "elected": 600
+      },
+      {
+        "id": 5,
+        "name": "Epsilon",
+        "state": "Y",
+        "population": 400,
+        "valid": 1000,
+        "elected": 500
+      },
+      {
+        "id": 6,
+        "name": "Zeta",
+        "state": "Y",
+        "population": 500,
+        "valid": null,
+        "elected": null
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "count.exact",
+      "kind": "verdict",
+      "claim": "claim t\n  3 of 3 cities in state \"X\"\n  have share < 50%",
+      "verdict": "true",
+      "oracle": "select count(*) from city where state='X' and 100.0*elected/valid<50",
+      "result": 3,
+      "why": "49.96% is below 50% on the exact value"
+    },
+    {
+      "id": "count.rounded_trap",
+      "kind": "verdict",
+      "claim": "claim t\n  2 of 3 cities in state \"X\"\n  have share < 50%",
+      "verdict": "false",
+      "oracle": "select count(*) from city where state='X' and 100.0*elected/valid<50",
+      "result": 3,
+      "why": "rounding to 50.0 before comparing gives 2: the Paraná error"
+    },
+    {
+      "id": "count.wrong_total",
+      "kind": "refused",
+      "claim": "claim t\n  3 of 4 cities in state \"X\"\n  have share < 50%",
+      "why": "the printed total is part of the claim",
+      "error": "E212",
+      "at": "2:8",
+      "says": [
+        "3 cities",
+        "not 4"
+      ]
+    },
+    {
+      "id": "count.missing",
+      "kind": "verdict",
+      "claim": "claim t\n  2 of 3 cities in state \"Y\"\n  have share >= 50%",
+      "verdict": "unproven",
+      "oracle": "select count(*) from city where state='Y' and valid is null",
+      "result": 1,
+      "why": "Zeta has no data and could change the count"
+    },
+    {
+      "id": "count.missing_refutes",
+      "kind": "verdict",
+      "claim": "claim t\n  0 of 3 cities in state \"Y\"\n  have share >= 50%",
+      "verdict": "false",
+      "oracle": "select count(*) from city where state='Y' and 100.0*elected/valid>=50",
+      "result": 2,
+      "why": "two already satisfy it: the missing one cannot save the claim"
+    },
+    {
+      "id": "boundary.half",
+      "kind": "verdict",
+      "claim": "claim t\n  \"Epsilon\" is 1st lowest\n  of 2 cities_with_votes in state \"Y\"\n  by share\n  without_ties",
+      "verdict": "true",
+      "oracle": "select name from city where state='Y' and valid is not null order by 100.0*elected/valid limit 1",
+      "result": "Epsilon",
+      "why": "the exception is declared, so the universe is complete"
+    },
+    {
+      "id": "rank.tie",
+      "kind": "verdict",
+      "claim": "claim t\n  \"Beta\" is 1st lowest\n  of 3 cities in state \"X\"\n  by share\n  without_ties",
+      "verdict": "false",
+      "oracle": "select count(*) from city where state='X' and 100.0*elected/valid=27.6",
+      "result": 2,
+      "why": "Gama has the same value"
+    },
+    {
+      "id": "rank.tie_declared",
+      "kind": "verdict",
+      "claim": "claim t\n  \"Beta\" is 1st lowest\n  of 3 cities in state \"X\"\n  by share\n  tied_with \"Gama\"",
+      "verdict": "true",
+      "oracle": "select count(*) from city where state='X' and 100.0*elected/valid<27.6",
+      "result": 0,
+      "why": "same position, declared"
+    },
+    {
+      "id": "rank.after_tie",
+      "kind": "verdict",
+      "claim": "claim t\n  \"Alfa\" is 3rd lowest\n  of 3 cities in state \"X\"\n  by share\n  without_ties",
+      "verdict": "true",
+      "oracle": "select 1+count(*) from city where state='X' and 100.0*elected/valid<49.96",
+      "result": 3,
+      "why": "1 + how many are strictly lower"
+    },
+    {
+      "id": "most.half_is_not_most",
+      "kind": "verdict",
+      "claim": "claim t\n  most cities_with_votes in state \"Y\"\n  have share > 50%",
+      "verdict": "false",
+      "oracle": "select count(*) from city where state='Y' and 100.0*elected/valid>50",
+      "result": 1,
+      "why": "1 of 2 is half, not most"
+    },
+    {
+      "id": "some.true",
+      "kind": "verdict",
+      "claim": "claim t\n  some cities in state \"X\"\n  have share < 30%",
+      "verdict": "true",
+      "oracle": "select count(*) from city where state='X' and 100.0*elected/valid<30",
+      "result": 2,
+      "why": ""
+    },
+    {
+      "id": "no.true",
+      "kind": "verdict",
+      "claim": "claim t\n  no cities in state \"X\"\n  have share > 50%",
+      "verdict": "true",
+      "oracle": "select count(*) from city where state='X' and 100.0*elected/valid>50",
+      "result": 0,
+      "why": ""
+    },
+    {
+      "id": "all.true",
+      "kind": "verdict",
+      "claim": "claim t\n  all 3 cities in state \"X\"\n  have share < 50%",
+      "verdict": "true",
+      "oracle": "select count(*) from city where state='X' and 100.0*elected/valid<50",
+      "result": 3,
+      "why": ""
+    },
+    {
+      "id": "only.incomplete",
+      "kind": "verdict",
+      "claim": "claim t\n  only \"Beta\"\n  of 3 cities in state \"X\"\n  have share < 30%",
+      "verdict": "false",
+      "oracle": "select string_agg(name,',' order by name) from city where state='X' and 100.0*elected/valid<30",
+      "result": "Beta,Gama",
+      "why": "Gama satisfies it too"
+    },
+    {
+      "id": "only.set",
+      "kind": "verdict",
+      "claim": "claim t\n  only \"Beta\", \"Gama\"\n  of 3 cities in state \"X\"\n  have share < 30%",
+      "verdict": "true",
+      "oracle": "select string_agg(name,',' order by name) from city where state='X' and 100.0*elected/valid<30",
+      "result": "Beta,Gama",
+      "why": "the set is equal"
+    },
+    {
+      "id": "where.subset",
+      "kind": "verdict",
+      "claim": "claim t\n  2 cities in state \"X\"\n  have population < 1000\n    and share < 30%",
+      "verdict": "true",
+      "oracle": "select count(*) from city where state='X' and population<1000",
+      "result": 2,
+      "why": "where narrows the universe; have is what is stated"
+    },
+    {
+      "id": "ratio.of_sums",
+      "kind": "verdict",
+      "claim": "claim t\n  share of all cities in state \"X\"\n  is 46.2% to 46.3%",
+      "verdict": "true",
+      "oracle": "select round(100.0*sum(elected)/sum(valid),4) from city where state='X'",
+      "result": 46.2333,
+      "why": "the share of a state is the ratio of the sums"
+    },
+    {
+      "id": "ratio.not_mean",
+      "kind": "verdict",
+      "claim": "claim t\n  simple mean share of all cities in state \"X\"\n  is 46.2% to 46.3%",
+      "verdict": "false",
+      "oracle": "select round(avg(100.0*elected/valid),4) from city where state='X'",
+      "result": 35.0533,
+      "why": "the mean of the shares is another number",
+      "needs": "summaries"
+    },
+    {
+      "id": "median",
+      "kind": "verdict",
+      "claim": "claim t\n  median share of all cities in state \"X\"\n  is 27.6%",
+      "verdict": "true",
+      "oracle": "select round(median(100.0*elected/valid),4) from city where state='X'",
+      "result": 27.6,
+      "why": "",
+      "needs": "summaries"
+    },
+    {
+      "id": "top.share",
+      "kind": "verdict",
+      "claim": "claim t\n  total population of top 2 cities by population\n  is 92.3% to 92.5% share_of\n  total population of all cities",
+      "verdict": "true",
+      "oracle": "select round(100.0*(select sum(population) from (select population from city order by population desc limit 2))/(select sum(population) from city),3) from city limit 1",
+      "result": 92.391,
+      "why": "",
+      "needs": "a quantity over the top n"
+    },
+    {
+      "id": "times",
+      "kind": "verdict",
+      "claim": "claim t\n  share of \"Delta\" in cities\n  is 2.1 to 2.2 times\n  share of \"Beta\" in cities",
+      "verdict": "true",
+      "oracle": "select round(600.0/276,3)",
+      "result": 2.174,
+      "why": ""
+    },
+    {
+      "id": "mean.weighted",
+      "kind": "verdict",
+      "claim": "claim t\n  mean weighted_by population of share of all cities in state \"X\"\n  is 48.7% to 48.8%",
+      "verdict": "true",
+      "oracle": "select round(sum(population*100.0*elected/valid)/sum(population),3) from city where state='X'",
+      "result": 48.783,
+      "why": "",
+      "needs": "summaries"
+    },
+    {
+      "id": "median.missing",
+      "kind": "verdict",
+      "claim": "claim t\n  median share of all cities in state \"Y\"\n  is 50%",
+      "verdict": "unproven",
+      "oracle": "select count(*) from city where state='Y' and valid is null",
+      "result": 1,
+      "why": "Zeta could move the median between 50% and 60%",
+      "needs": "summaries"
+    },
+    {
+      "id": "median.missing_refutes",
+      "kind": "verdict",
+      "claim": "claim t\n  median share of all cities in state \"Y\"\n  is < 40%",
+      "verdict": "false",
+      "oracle": "select min(100.0*elected/valid) from city where state='Y'",
+      "result": 50.0,
+      "why": "wherever Zeta falls, the median is 50% or more",
+      "needs": "summaries"
+    },
+    {
+      "id": "syntax.no_universe",
+      "kind": "refused",
+      "claim": "claim t\n  104\n  have share < 50%",
+      "error": "E101",
+      "at": "3:3",
+      "says": [
+        "needs its set"
+      ],
+      "why": "a count needs its universe"
+    },
+    {
+      "id": "syntax.superlative_no_universe",
+      "kind": "refused",
+      "claim": "claim t\n  \"Beta\" is 1st lowest\n  by share\n  without_ties",
+      "error": "E101",
+      "at": "3:3",
+      "says": [
+        "needs its set"
+      ],
+      "why": "lowest of what?"
+    },
+    {
+      "id": "syntax.ties_silent",
+      "kind": "refused",
+      "claim": "claim t\n  \"Beta\" is 1st lowest\n  of 3 cities in state \"X\"\n  by share",
+      "error": "E102",
+      "at": "4:11",
+      "says": [
+        "without_ties",
+        "tied_with"
+      ],
+      "why": "a rank declares its ties"
+    },
+    {
+      "id": "syntax.no_bound",
+      "kind": "refused",
+      "claim": "claim t\n  share of \"Beta\" in cities",
+      "error": "E103",
+      "at": "2:28",
+      "says": [
+        "nothing is said of \"share\""
+      ],
+      "why": "nothing is stated"
+    },
+    {
+      "id": "syntax.empty_condition",
+      "kind": "refused",
+      "claim": "claim t\n  no cities\n  have share",
+      "error": "E103",
+      "at": "3:13",
+      "says": [
+        "what is said of \"share\""
+      ],
+      "why": "a condition has a limit"
+    },
+    {
+      "id": "syntax.count_of_what",
+      "kind": "refused",
+      "claim": "claim t\n  number of 3 cities in state \"X\"\n  have share < 50%",
+      "error": "E103",
+      "at": "3:19",
+      "says": [
+        "how many"
+      ],
+      "why": "a count has a number or a limit"
+    },
+    {
+      "id": "syntax.change_no_basis",
+      "kind": "refused",
+      "claim": "claim t\n  change from share_before of all cities\n  to share of all cities\n  is 1.8",
+      "error": "E104",
+      "at": "2:10",
+      "says": [
+        "in points",
+        "in percent",
+        "in times"
+      ],
+      "why": "points, percent or times?"
+    },
+    {
+      "id": "syntax.no_place",
+      "kind": "refused",
+      "claim": "claim t\n  share is 30%",
+      "error": "E101",
+      "at": "2:9",
+      "says": [
+        "of all"
+      ],
+      "why": "a value has a place"
+    },
+    {
+      "id": "syntax.open_text",
+      "kind": "refused",
+      "claim": "claim t\n  leader of all cities is \"A",
+      "error": "E001",
+      "at": "2:27",
+      "says": [
+        "does not close"
+      ],
+      "why": "a text closes on its line"
+    },
+    {
+      "id": "syntax.unknown_block",
+      "kind": "refused",
+      "claim": "claim t\n  3 cities in state \"X\"\n\nclam u\n  3 cities in state \"X\"",
+      "error": "E002",
+      "at": "4:1",
+      "says": [
+        "did you mean \"claim\""
+      ],
+      "why": "the first word of a block"
+    },
+    {
+      "id": "syntax.bare_mean",
+      "kind": "refused",
+      "claim": "claim t\n  mean share of all cities\n  is 35%",
+      "error": "E105",
+      "at": "2:3",
+      "says": [],
+      "why": "simple or weighted by what?",
+      "needs": "summaries"
+    },
+    {
+      "id": "type.unknown_measure",
+      "kind": "refused",
+      "claim": "claim t\n  2 of 3 cities in state \"X\"\n  have shere < 30%",
+      "error": "E203",
+      "at": "3:8",
+      "says": [
+        "did you mean \"share\""
+      ],
+      "why": "the nearest name is suggested"
+    },
+    {
+      "id": "type.unknown_universe",
+      "kind": "refused",
+      "claim": "claim t\n  2 of 3 citis in state \"X\"\n  have share < 30%",
+      "error": "E203",
+      "at": "2:10",
+      "says": [
+        "did you mean \"cities\""
+      ],
+      "why": "the nearest name is suggested"
+    },
+    {
+      "id": "type.percent",
+      "kind": "refused",
+      "claim": "claim t\n  population of all cities\n  is 5%",
+      "error": "E201",
+      "at": "3:6",
+      "says": [
+        "\"people\""
+      ],
+      "why": "% only fits a percentage"
+    },
+    {
+      "id": "type.unknown_name",
+      "kind": "refused",
+      "claim": "claim t\n  \"Betta\" is 1st lowest\n  of 3 cities in state \"X\"\n  by share\n  without_ties",
+      "error": "E211",
+      "at": "2:3",
+      "says": [
+        "no \"Betta\" in cities"
+      ],
+      "why": "a name must be in the rows"
+    },
+    {
+      "id": "type.defined_twice",
+      "kind": "refused",
+      "claim": "claim t\n  3 cities in state \"X\"\n\nclaim t\n  3 cities in state \"X\"",
+      "error": "E204",
+      "at": "4:1",
+      "says": [
+        "claim t is defined twice"
+      ],
+      "why": "one meaning a name"
+    },
+    {
+      "id": "type.limit_twice",
+      "kind": "refused",
+      "claim": "claim t\n  no cities\n  have share < 50% and < 40%",
+      "error": "E204",
+      "at": "3:24",
+      "says": [
+        "given twice"
+      ],
+      "why": "one limit a sign"
+    },
+    {
+      "id": "type.unit",
+      "kind": "refused",
+      "claim": "claim t\n  share of all cities in state \"X\"\n  is higher_than\n  population of all cities",
+      "error": "E201",
+      "by": "rules",
+      "why": "a percentage and a number of people do not compare"
+    },
+    {
+      "id": "type.vacuous",
+      "kind": "refused",
+      "claim": "claim t\n  share of \"Beta\" in cities\n  is >= 0%",
+      "error": "E205",
+      "by": "rules",
+      "why": "no possible value would make it false"
+    },
+    {
+      "id": "format.value",
+      "kind": "format",
+      "claim": "claim t\n  share of all cities in state \"X\"\n  is 46.3%",
+      "canonical": "claim t\n  share of all cities in state \"X\"\n  is 46.3%\n",
+      "why": "a printed value"
+    },
+    {
+      "id": "format.value_and_limit",
+      "kind": "format",
+      "claim": "claim t\n  population of all cities\n  is 381_076 and > 380_000",
+      "canonical": "claim t\n  population of all cities\n  is 381_076 and > 380_000\n",
+      "why": "printed value and limit; digits in threes"
+    },
+    {
+      "id": "format.range",
+      "kind": "format",
+      "claim": "claim t\n  share of \"Beta\" in cities\n  is 4% to 6%",
+      "canonical": "claim t\n  share of \"Beta\" in cities\n  is 4% to 6%\n",
+      "why": "two limits"
+    },
+    {
+      "id": "format.place_with_more",
+      "kind": "format",
+      "claim": "claim t\n  share of \"Beta\" in cities, round 2\n  is 30%",
+      "canonical": "claim t\n  share of \"Beta\" in cities, round 2\n  is 30%\n",
+      "why": "a place pinned by more than its key"
+    },
+    {
+      "id": "format.exact",
+      "kind": "format",
+      "claim": "claim t\n  population of all cities\n  is 12.5 exact",
+      "canonical": "claim t\n  population of all cities\n  is 12.5 exact\n",
+      "why": "a value printed without rounding"
+    },
+    {
+      "id": "format.text",
+      "kind": "format",
+      "claim": "claim t\n  leader of \"Alfa\" in cities\n  is \"A\"\n  prints \"A\"",
+      "canonical": "claim t\n  leader of \"Alfa\" in cities\n  is \"A\"\n  prints \"A\"\n",
+      "why": "a name, printed"
+    },
+    {
+      "id": "format.text_tie",
+      "kind": "format",
+      "claim": "claim t\n  leader of \"Beta\" in cities\n  is tied \"A\", \"B\"",
+      "canonical": "claim t\n  leader of \"Beta\" in cities\n  is tied \"A\", \"B\"\n",
+      "why": "two names"
+    },
+    {
+      "id": "format.count_plain",
+      "kind": "format",
+      "claim": "claim t\n  3 cities in state \"X\"",
+      "canonical": "claim t\n  3 cities in state \"X\"\n",
+      "why": "the size of a set"
+    },
+    {
+      "id": "format.count_limit",
+      "kind": "format",
+      "claim": "claim t\n  number of 3 cities in state \"X\"\n  have share >= 4%\n  is = 2",
+      "canonical": "claim t\n  number of 3 cities in state \"X\"\n  have share >= 4%\n  is = 2\n",
+      "why": "the last limit is of the count, not of the condition"
+    },
+    {
+      "id": "format.count_percent",
+      "kind": "format",
+      "claim": "claim t\n  33.3% of 6 cities\n  have share > 30%",
+      "canonical": "claim t\n  33.3% of 6 cities\n  have share > 30%\n",
+      "why": "a percentage of the set"
+    },
+    {
+      "id": "format.count_percent_limit",
+      "kind": "format",
+      "claim": "claim t\n  percent of 6 cities\n  have share < 50%\n  is > 25%",
+      "canonical": "claim t\n  percent of 6 cities\n  have share < 50%\n  is > 25%\n",
+      "why": "a limit on the percentage"
+    },
+    {
+      "id": "format.fraction",
+      "kind": "format",
+      "claim": "claim t\n  2 of 3 cities in state \"X\"\n  have share > 1/3\n    and not meets small",
+      "canonical": "claim t\n  2 of 3 cities in state \"X\"\n  have share > 1/3\n    and not meets small\n",
+      "why": "an exact fraction, a negation and a term"
+    },
+    {
+      "id": "format.filter_list",
+      "kind": "format",
+      "claim": "claim t\n  all 2 states\n  have population for state one_of \"X\", \"Y\" > 10",
+      "canonical": "claim t\n  all 2 states\n  have population for state one_of \"X\", \"Y\" > 10\n",
+      "why": "a filter on the measure"
+    },
+    {
+      "id": "format.is_one_of",
+      "kind": "format",
+      "claim": "claim t\n  all 6 cities\n  have leader is one_of \"A\", \"B\"",
+      "canonical": "claim t\n  all 6 cities\n  have leader is one_of \"A\", \"B\"\n",
+      "why": "one of some names"
+    },
+    {
+      "id": "format.among",
+      "kind": "format",
+      "claim": "claim t\n  some cities\n  have leader among \"A\" tied",
+      "canonical": "claim t\n  some cities\n  have leader among \"A\" tied\n",
+      "why": "a shared lead"
+    },
+    {
+      "id": "format.row",
+      "kind": "format",
+      "claim": "claim t\n  some cities\n  have some row (share > 2% and population > 1)",
+      "canonical": "claim t\n  some cities\n  have some row (share > 2% and population > 1)\n",
+      "why": "the same row meets both"
+    },
+    {
+      "id": "format.limit_quantity",
+      "kind": "format",
+      "claim": "claim t\n  no cities\n  have share > (share of all cities)",
+      "canonical": "claim t\n  no cities\n  have share > (share of all cities)\n",
+      "why": "a limit that is a value of the data"
+    },
+    {
+      "id": "format.change_condition",
+      "kind": "format",
+      "claim": "claim t\n  only \"X\"\n  of 2 states\n  have change from share_before to share = 0 decimals 1",
+      "canonical": "claim t\n  only \"X\"\n  of 2 states\n  have change from share_before to share = 0 decimals 1\n",
+      "why": "a change as a condition"
+    },
+    {
+      "id": "format.rank_change",
+      "kind": "format",
+      "claim": "claim t\n  \"X\" is 1st highest\n  of 2 states\n  by change from share_before to share\n  without_ties",
+      "canonical": "claim t\n  \"X\" is 1st highest\n  of 2 states\n  by change from share_before to share\n  without_ties\n",
+      "why": "a rank by a change"
+    },
+    {
+      "id": "format.rank_tied",
+      "kind": "format",
+      "claim": "claim t\n  \"Alfa\" is 2nd lowest\n  of 6 cities\n  by share decimals 1\n  tied_with \"Beta\", \"Gama\"",
+      "canonical": "claim t\n  \"Alfa\" is 2nd lowest\n  of 6 cities\n  by share decimals 1\n  tied_with \"Beta\", \"Gama\"\n",
+      "why": "a declared tie"
+    },
+    {
+      "id": "format.compare",
+      "kind": "format",
+      "claim": "claim t\n  share of \"Alfa\" in cities\n  is higher_than\n  share of all cities\n  decimals 1",
+      "canonical": "claim t\n  share of \"Alfa\" in cities\n  is higher_than\n  share of all cities\n  decimals 1\n",
+      "why": "a comparison"
+    },
+    {
+      "id": "format.change",
+      "kind": "format",
+      "claim": "claim t\n  change in points\n  from share_before of state \"X\"\n  to share of state \"X\"\n  is > value_of other.claim",
+      "canonical": "claim t\n  change in points\n  from share_before of state \"X\"\n  to share of state \"X\"\n  is > value_of other.claim\n",
+      "why": "a change limited by another claim"
+    },
+    {
+      "id": "format.times",
+      "kind": "format",
+      "claim": "claim t\n  population of \"Alfa\" in cities\n  is 1.95 to 2.05 times\n  population of \"Delta\" in cities",
+      "canonical": "claim t\n  population of \"Alfa\" in cities\n  is 1.95 to 2.05 times\n  population of \"Delta\" in cities\n",
+      "why": "a declared range for double"
+    },
+    {
+      "id": "format.share",
+      "kind": "format",
+      "claim": "claim t\n  population of \"Alfa\" in cities\n  is 20.4% share_of\n  population of all cities",
+      "canonical": "claim t\n  population of \"Alfa\" in cities\n  is 20.4% share_of\n  population of all cities\n",
+      "why": "a part of a whole"
+    },
+    {
+      "id": "format.spacing",
+      "kind": "format",
+      "claim": "claim t\n  2 of 3 cities   in state \"X\" have share>30%",
+      "canonical": "claim t\n  2 of 3 cities in state \"X\"\n  have share > 30%\n",
+      "why": "line breaks and spaces are free, the format is one"
+    },
+    {
+      "id": "format.key_to_name",
+      "kind": "format",
+      "claim": "claim t\n  population of id 2 is 5",
+      "canonical": "claim t\n  population of \"Beta\" in cities\n  is 5\n",
+      "why": "a unique name is preferred to a key"
+    },
+    {
+      "id": "format.comment",
+      "kind": "format",
+      "claim": "# the source\ncited law\n  source \"Law 1\"\n\n# the end",
+      "canonical": "# the source\ncited law\n  source \"Law 1\"\n\n# the end\n",
+      "why": "comments stay with their block"
+    },
+    {
+      "id": "format.unchecked",
+      "kind": "format",
+      "claim": "unchecked m\n  because \"how the book counts\"",
+      "canonical": "unchecked m\n  because \"how the book counts\"\n",
+      "why": "a sentence the language does not state"
+    },
+    {
+      "id": "format.fall",
+      "kind": "format",
+      "claim": "claim t\n  fall in population for state \"X\"\n  from year 2019 to year 2021\n  is 9.0%",
+      "canonical": "claim t\n  fall in population for state \"X\"\n  from year 2019 to year 2021\n  is 9.0%\n",
+      "why": "a movement between two years of one series",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.fall_points",
+      "kind": "format",
+      "claim": "claim t\n  rise in share\n  from year 2019 to year 2021\n  is 1.8 points",
+      "canonical": "claim t\n  rise in share\n  from year 2019 to year 2021\n  is 1.8 points\n",
+      "why": "a measure in percent moves in points",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.movements",
+      "kind": "format",
+      "claim": "claim t\n  fall in population for state \"X\"\n  from year 2019 to year 2021\n  is higher_than\n  fall in population for state \"Y\"\n  from year 2019 to year 2021",
+      "canonical": "claim t\n  fall in population for state \"X\"\n  from year 2019 to year 2021\n  is higher_than\n  fall in population for state \"Y\"\n  from year 2019 to year 2021\n",
+      "why": "two movements compared",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.previous",
+      "kind": "format",
+      "claim": "claim t\n  only year 2020, year 2021\n  of 18 years in year 2008 to 2025\n  have fall in population from the previous year > 0",
+      "canonical": "claim t\n  only year 2020, year 2021\n  of 18 years in year 2008 to 2025\n  have fall in population from the previous year > 0\n",
+      "why": "each year against the one before it",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.year_rank",
+      "kind": "format",
+      "claim": "claim t\n  year 2021 is 1st highest\n  of 19 years\n  by share\n  without_ties",
+      "canonical": "claim t\n  year 2021 is 1st highest\n  of 19 years\n  by share\n  without_ties\n",
+      "why": "an entity written by its column",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.psefo",
+      "kind": "format",
+      "claim": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    # O platô\n\n    Em 2025, {drop} a menos.\n\n  en\n    # The plateau\n\n    In 2025, {drop} fewer.\n",
+      "canonical": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    # O platô\n\n    Em 2025, {drop} a menos.\n\n  en\n    # The plateau\n\n    In 2025, {drop} fewer.\n",
+      "why": "a passage in two languages",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "text.missing_span",
+      "kind": "refused",
+      "claim": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    Em 2025, {drop} a menos.\n\n  en\n    In 2025, fewer.\n",
+      "error": "E301",
+      "says": [
+        "en",
+        "drop"
+      ],
+      "why": "every language prints the same values",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "text.missing_paragraph",
+      "kind": "refused",
+      "claim": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    Um.{=drop}\n\n    Dois.\n\n  en\n    One.{=drop}\n",
+      "error": "E302",
+      "says": [
+        "en"
+      ],
+      "why": "every language has the same paragraphs",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "text.unknown_span",
+      "kind": "refused",
+      "claim": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    Em 2025, {dorp} a menos.\n\n  en\n    In 2025, {dorp} fewer.\n",
+      "error": "E303",
+      "says": [
+        "did you mean \"drop\""
+      ],
+      "why": "a span names a statement",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "text.unused",
+      "kind": "refused",
+      "claim": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    Em 2025, menos.\n\n  en\n    In 2025, fewer.\n",
+      "error": "E304",
+      "says": [
+        "drop"
+      ],
+      "why": "a statement nobody reads",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "text.loose_number",
+      "kind": "refused",
+      "claim": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    Em 2025, {drop} a menos, ou 12%.\n\n  en\n    In 2025, {drop} fewer, or 12%.\n",
+      "error": "E305",
+      "says": [
+        "12%"
+      ],
+      "why": "a number in the text with no statement",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "type.movement_unit",
+      "kind": "refused",
+      "claim": "claim t\n  rise in share from year 2019 to year 2021 is 1.8%",
+      "error": "E104",
+      "says": [
+        "points"
+      ],
+      "why": "a measure in percent: 1.8% or 1.8 points?",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.dataset",
+      "kind": "format",
+      "claim": "dataset \"city\"\n  source \"TSE, results\"\n  link \"https://example.org/a\" accessed 2026-12-16\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  note \"annulled votes are out\"\n  sql\n    -- a comment; 'quotes' and # are text\n    select *\n\n    from t where uf = '{{UF}}';\n",
+      "canonical": "dataset \"city\"\n  source \"TSE, results\"\n  link \"https://example.org/a\" accessed 2026-12-16\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  note \"annulled votes are out\"\n  sql\n    -- a comment; 'quotes' and # are text\n    select *\n\n    from t where uf = '{{UF}}';\n",
+      "why": "a frozen table says its source and holds its whole query, untouched",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.database",
+      "kind": "format",
+      "claim": "database \"v1\"\n  frozen_on 2026-11-18\n  table votes snapshot \"7327752172516345950\"\n  sql\n    create view a as select 1;\n",
+      "canonical": "database \"v1\"\n  frozen_on 2026-11-18\n  table votes snapshot \"7327752172516345950\"\n  sql\n    create view a as select 1;\n",
+      "why": "a snapshot is a text: the number is too long for a float",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.record",
+      "kind": "format",
+      "claim": "record t\n  true at 2026-12-16T13:58:19Z engine \"psefo 0.1.0\"\n  result \"27.6%\"\n  print claim \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  print data \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  signed pt by \"checker\" at 2026-12-16T13:58:19Z pair \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "canonical": "record t\n  true at 2026-12-16T13:58:19Z engine \"psefo 0.1.0\"\n  result \"27.6%\"\n  print claim \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  print data \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  signed pt by \"checker\" at 2026-12-16T13:58:19Z pair \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "why": "what the engine answered, next to the claim",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.record_day",
+      "kind": "refused",
+      "claim": "record t\n  true at 2026-12-16 engine \"psefo 0.1.0\"\n",
+      "error": "E002",
+      "at": "2:11",
+      "says": [
+        "moment"
+      ],
+      "why": "a day does not say which of two freezes of that day was checked",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.record_hour",
+      "kind": "refused",
+      "claim": "record t\n  true at 2026-12-16T25:00:00Z engine \"psefo 0.1.0\"\n",
+      "error": "E001",
+      "at": "2:11",
+      "says": [
+        "UTC"
+      ],
+      "why": "there is no hour 25",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.queried_name",
+      "kind": "format",
+      "claim": "queried t \"Fernando de Noronha\"\n  source \"IBGE\"\n  sql\n    select name from places\n\nrecord t\n  true at 2026-12-16T13:58:19Z engine \"checker\"\n  note \"recount by hand\"\n  print written \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "canonical": "queried t \"Fernando de Noronha\"\n  source \"IBGE\"\n  sql\n    select name from places\n\nrecord t\n  true at 2026-12-16T13:58:19Z engine \"checker\"\n  note \"recount by hand\"\n  print written \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "why": "a query that answers a name, and what the checker says of the check",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.link",
+      "kind": "format",
+      "claim": "cited t\n  source \"IBGE\" link \"https://example.org/p\" accessed 2026-12-16\n  note \"the seat moved in 1989\"\n",
+      "canonical": "cited t\n  source \"IBGE\"\n  link \"https://example.org/p\" accessed 2026-12-16\n  note \"the seat moved in 1989\"\n",
+      "why": "an outside source: who, where, when; and a caveat",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.no_query",
+      "kind": "refused",
+      "claim": "dataset \"city\"\n  source \"TSE\"\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "error": "E103",
+      "at": "5:76",
+      "says": [
+        "query"
+      ],
+      "why": "a table of the database with no query has no path to the source",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.no_source",
+      "kind": "refused",
+      "claim": "dataset \"city\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "error": "E103",
+      "at": "2:3",
+      "says": [
+        "source"
+      ],
+      "why": "a table from nowhere",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.bad_print",
+      "kind": "refused",
+      "claim": "dataset \"city\"\n  source \"TSE\"\n  rows 5\n  sha256 \"abc\"\n",
+      "error": "E003",
+      "at": "4:10",
+      "says": [
+        "64"
+      ],
+      "why": "not a sha256",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.empty_sql",
+      "kind": "refused",
+      "claim": "database \"v1\"\n  frozen_on 2026-11-18\n  sql\n",
+      "error": "E001",
+      "at": "3:3",
+      "says": [
+        "four spaces"
+      ],
+      "why": "a query opened and not written",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "type.leader_base",
+      "kind": "refused",
+      "claim": "measure first\n  from \"votes\"\n  leader_of candidate by votes\n  unit \"text\"\n  during p\n",
+      "error": "E003",
+      "at": "1:1",
+      "says": [
+        "base"
+      ],
+      "why": "first among the valid votes or among all the votes cast? Only the Rust engine refuses it: the TypeScript reference, which signs the last books before the conversion, gains no rule",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "mean.simple",
+      "kind": "verdict",
+      "claim": "claim t\n  simple mean share of all cities in state \"X\"\n  is 35.1%",
+      "verdict": "true",
+      "oracle": "select round(avg(100.0*elected/valid),4) from city where state='X'",
+      "result": 35.0533,
+      "why": "the mean of the shares, said as such",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "mean.missing",
+      "kind": "verdict",
+      "claim": "claim t\n  simple mean share of all cities in state \"Y\"\n  is 55%",
+      "verdict": "unproven",
+      "oracle": "select count(*) from city where state='Y' and valid is null",
+      "result": 1,
+      "why": "Zeta has no share: no mean",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "percentile",
+      "kind": "verdict",
+      "claim": "claim t\n  percentile 90 population of all cities\n  is 8_500",
+      "verdict": "true",
+      "oracle": "select quantile_cont(population,0.9) from city",
+      "result": 8500,
+      "why": "position 1 + 5 × 0.9, between 8000 and 9000",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "median.even",
+      "kind": "verdict",
+      "claim": "claim t\n  median population of all cities\n  is 450",
+      "verdict": "true",
+      "oracle": "select median(population) from city",
+      "result": 450,
+      "why": "the mean of the two in the middle",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "median.limit",
+      "kind": "verdict",
+      "claim": "claim t\n  share of \"Alfa\" in cities\n  is higher_than\n  median share of all cities in state \"X\"",
+      "verdict": "true",
+      "oracle": "select (select 100.0*elected/valid from city where id=1) > median(100.0*elected/valid) from city where state='X'",
+      "result": true,
+      "why": "one place against the middle of its state",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "top.tie",
+      "kind": "verdict",
+      "claim": "claim t\n  total population of top 2 cities in state \"X\" by share\n  is 9_200",
+      "verdict": "unproven",
+      "oracle": "select count(*) from city where state='X' and 100.0*elected/valid=27.6",
+      "result": 2,
+      "why": "Beta and Gama share the second place",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "top.open",
+      "kind": "verdict",
+      "claim": "claim t\n  total population of top 1 cities in state \"Y\" by share\n  is 8_000",
+      "verdict": "unproven",
+      "oracle": "select count(*) from city where state='Y' and valid is null",
+      "result": 1,
+      "why": "Zeta could be the first",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "top.ratio",
+      "kind": "verdict",
+      "claim": "claim t\n  share of top 2 cities by population\n  is 50.9%",
+      "verdict": "true",
+      "oracle": "select round(100.0*sum(elected)/sum(valid),2) from (select * from city order by population desc limit 2)",
+      "result": 50.87,
+      "why": "a share of several places is the ratio of the sums",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.summaries",
+      "kind": "format",
+      "claim": "claim t\n  mean weighted_by population of share of all cities in state \"X\"\n  is >= 40%",
+      "canonical": "claim t\n  mean weighted_by population of share of all cities in state \"X\"\n  is >= 40%\n",
+      "why": "a mean says its weight",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.percentile",
+      "kind": "format",
+      "claim": "claim t\n  percentile 90 population of all cities\n  is 8500",
+      "canonical": "claim t\n  percentile 90 population of all cities\n  is 8500\n",
+      "why": "a percentile says which",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.top",
+      "kind": "format",
+      "claim": "claim t\n  population of top 2 cities in state \"X\" by population\n  is 9300",
+      "canonical": "claim t\n  population of top 2 cities in state \"X\" by population\n  is 9300\n",
+      "why": "the first n, inside a scope",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "type.top_all",
+      "kind": "refused",
+      "claim": "claim t\n  population of top 3 cities in state \"X\" by population\n  is 9_500",
+      "error": "E201",
+      "says": [
+        "all of them"
+      ],
+      "why": "three of three is not a selection",
+      "by": "rules",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "syntax.median_one",
+      "kind": "refused",
+      "claim": "claim t\n  median share of \"Alfa\" in cities\n  is 49.96%",
+      "error": "E101",
+      "says": [
+        "of many"
+      ],
+      "why": "a median of one place",
+      "at": "2:19",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "syntax.top_by",
+      "kind": "refused",
+      "claim": "claim t\n  population of top 2 cities\n  is 17_000",
+      "error": "E101",
+      "says": [
+        "by"
+      ],
+      "why": "the top by what?",
+      "at": "3:3",
+      "needs": "the Rust engine"
+    }
+  ]
+}

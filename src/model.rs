@@ -1,0 +1,719 @@
+//! The tree of a Psefo text. Serialized, it is the JSON of psefo/1: two notations of one tree.
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize, Serializer};
+use serde_json::Value;
+
+/// Column → a value, or a list of accepted values.
+pub type Filter = IndexMap<String, Value>;
+pub type Names = IndexMap<String, String>;
+
+/// A number written as JSON writes it: 5, not 5.0.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Deserialize)]
+#[serde(transparent)]
+pub struct Num(pub f64);
+impl Num {
+    pub fn json(self) -> Value {
+        if self.0.fract() == 0.0 && self.0.abs() < 9e15 { Value::from(self.0 as i64) } else { Value::from(self.0) }
+    }
+}
+impl Serialize for Num {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.json().serialize(s)
+    }
+}
+impl std::fmt::Display for Num {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.json())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Period {
+    pub covers: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_as_of: Option<String>,
+    pub name: Names,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lack {
+    pub key: Value,
+    pub name: String,
+    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Filter>,
+    pub because: String,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Universe {
+    pub data: String,
+    #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
+    pub only: Option<Filter>,
+    pub key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub size: u64,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub sizes: IndexMap<String, IndexMap<String, u64>>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub key_in: IndexMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lacks: Vec<Lack>,
+    pub name: Names,
+}
+impl Universe {
+    /// How many entities there are inside a filter; none when the vocabulary does not say.
+    pub fn expected(&self, scope: Option<&Filter>) -> Option<u64> {
+        let Some(f) = scope.filter(|f| !f.is_empty()) else { return Some(self.size) };
+        let (column, v) = f.first().filter(|_| f.len() == 1)?;
+        if v.is_array() {
+            return None;
+        }
+        self.sizes.get(column)?.get(&crate::rows::text(v)).copied()
+    }
+    /// The column that holds the key in another dataset.
+    pub fn key_in(&self, data: &str) -> &str {
+        self.key_in.get(data).unwrap_or(&self.key)
+    }
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Columns {
+    One(String),
+    Sum(Vec<String>),
+}
+impl Columns {
+    pub fn list(&self) -> &[String] {
+        match self {
+            Self::One(c) => std::slice::from_ref(c),
+            Self::Sum(cs) => cs,
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Leader {
+    pub by: String,
+    pub of: String,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Absent {
+    pub value: u8,
+    pub because: String,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Partial {
+    pub because: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top_by: Option<String>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Measure {
+    pub data: String,
+    #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
+    pub only: Option<Filter>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub column: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<(Columns, Columns)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sum: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rows: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leader: Option<Leader>,
+    pub unit: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    pub period: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rounded: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub absent: Option<Absent>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partial: Option<Partial>,
+    pub name: Names,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Term {
+    #[serde(rename = "where")]
+    pub conditions: Vec<Condition>,
+    pub name: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub wording: IndexMap<String, Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub computed_in: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Scalar {
+    pub measure: String,
+    #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
+    pub only: Option<Filter>,
+}
+/// One number for many entities, each with its own value. Without it, the value of them all together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Summary {
+    Mean,
+    WeightedMean(Scalar),
+    Median,
+    Percentile(Num),
+}
+/// The first n entities of a universe by a measure.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Top {
+    pub n: u64,
+    pub by: Scalar,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Quantity {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<Summary>,
+    #[serde(flatten)]
+    pub scalar: Scalar,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<Filter>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub over: Option<String>,
+    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Filter>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top: Option<Top>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Operand {
+    Number(Num),
+    Ratio { ratio: (Num, Num) },
+    ValueOf { number: String },
+    Quantity(Box<Quantity>),
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Bounds {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gt: Option<Operand>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gte: Option<Operand>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lt: Option<Operand>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lte: Option<Operand>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub equals: Option<Operand>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sign {
+    Gt,
+    Gte,
+    Lt,
+    Lte,
+    Equals,
+}
+impl Sign {
+    pub fn mark(self) -> &'static str {
+        match self {
+            Self::Gt => ">",
+            Self::Gte => ">=",
+            Self::Lt => "<",
+            Self::Lte => "<=",
+            Self::Equals => "=",
+        }
+    }
+    pub fn from_mark(s: &str) -> Option<Self> {
+        [Self::Gt, Self::Gte, Self::Lt, Self::Lte, Self::Equals].into_iter().find(|x| x.mark() == s)
+    }
+}
+impl Bounds {
+    pub fn slot(&mut self, s: Sign) -> &mut Option<Operand> {
+        match s {
+            Sign::Gt => &mut self.gt,
+            Sign::Gte => &mut self.gte,
+            Sign::Lt => &mut self.lt,
+            Sign::Lte => &mut self.lte,
+            Sign::Equals => &mut self.equals,
+        }
+    }
+    pub fn given(&self) -> impl Iterator<Item = (Sign, &Operand)> {
+        [(Sign::Gt, &self.gt), (Sign::Gte, &self.gte), (Sign::Lt, &self.lt), (Sign::Lte, &self.lte), (Sign::Equals, &self.equals)]
+            .into_iter()
+            .filter_map(|(s, o)| o.as_ref().map(|o| (s, o)))
+    }
+    pub fn is_empty(&self) -> bool {
+        self.given().next().is_none()
+    }
+}
+/// One name or several.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum OneOrMore {
+    One(String),
+    More(Vec<String>),
+}
+impl OneOrMore {
+    pub fn list(&self) -> &[String] {
+        match self {
+            Self::One(s) => std::slice::from_ref(s),
+            Self::More(v) => v,
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Measured {
+    #[serde(flatten)]
+    pub scalar: Scalar,
+    #[serde(flatten)]
+    pub bounds: Bounds,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is: Option<OneOrMore>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub among: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tied: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decimals: Option<u32>,
+}
+impl Measured {
+    pub fn named(&self) -> bool {
+        self.is.is_some() || self.among.is_some() || self.tied
+    }
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Condition {
+    Not {
+        not: Box<Condition>,
+    },
+    Term {
+        term: String,
+    },
+    Row {
+        row: Vec<Measured>,
+    },
+    Change {
+        from: Scalar,
+        to: Scalar,
+        #[serde(flatten)]
+        bounds: Bounds,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        decimals: Option<u32>,
+    },
+    Measured(Measured),
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Set {
+    pub over: String,
+    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Filter>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum By {
+    Change { from: Scalar, to: Scalar },
+    Value(Scalar),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CountAs {
+    Number,
+    Percent,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Order {
+    Highest,
+    Lowest,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Relation {
+    Greater,
+    Less,
+    Equal,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChangeAs {
+    Points,
+    Percent,
+    Times,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+pub enum Claim {
+    Value {
+        of: Quantity,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is: Option<Bounds>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        text: Option<OneOrMore>,
+    },
+    Count {
+        #[serde(flatten)]
+        set: Set,
+        #[serde(rename = "where")]
+        conditions: Vec<Condition>,
+        #[serde(rename = "as", skip_serializing_if = "Option::is_none")]
+        unit: Option<CountAs>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is: Option<Bounds>,
+    },
+    Every {
+        #[serde(flatten)]
+        set: Set,
+        #[serde(rename = "where")]
+        conditions: Vec<Condition>,
+    },
+    Some {
+        #[serde(flatten)]
+        set: Set,
+        #[serde(rename = "where")]
+        conditions: Vec<Condition>,
+    },
+    None {
+        #[serde(flatten)]
+        set: Set,
+        #[serde(rename = "where")]
+        conditions: Vec<Condition>,
+    },
+    Most {
+        #[serde(flatten)]
+        set: Set,
+        #[serde(rename = "where")]
+        conditions: Vec<Condition>,
+    },
+    Only {
+        #[serde(flatten)]
+        set: Set,
+        #[serde(rename = "where")]
+        conditions: Vec<Condition>,
+        who: Vec<Value>,
+    },
+    Rank {
+        #[serde(flatten)]
+        set: Set,
+        by: By,
+        order: Order,
+        who: Value,
+        position: u64,
+        ties: Vec<Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        decimals: Option<u32>,
+    },
+    Compare {
+        left: Quantity,
+        right: Quantity,
+        is: Relation,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        decimals: Option<u32>,
+    },
+    Change {
+        from: Quantity,
+        to: Quantity,
+        #[serde(rename = "as")]
+        unit: ChangeAs,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is: Option<Bounds>,
+    },
+    Times {
+        left: Quantity,
+        right: Quantity,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is: Option<Bounds>,
+    },
+    Share {
+        part: Quantity,
+        whole: Quantity,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is: Option<Bounds>,
+    },
+}
+impl Claim {
+    pub fn op(&self) -> &'static str {
+        match self {
+            Self::Value { .. } => "value",
+            Self::Count { .. } => "count",
+            Self::Every { .. } => "every",
+            Self::Some { .. } => "some",
+            Self::None { .. } => "none",
+            Self::Most { .. } => "most",
+            Self::Only { .. } => "only",
+            Self::Rank { .. } => "rank",
+            Self::Compare { .. } => "compare",
+            Self::Change { .. } => "change",
+            Self::Times { .. } => "times",
+            Self::Share { .. } => "share",
+        }
+    }
+    pub fn set(&self) -> Option<&Set> {
+        match self {
+            Self::Count { set, .. }
+            | Self::Every { set, .. }
+            | Self::Some { set, .. }
+            | Self::None { set, .. }
+            | Self::Most { set, .. }
+            | Self::Only { set, .. }
+            | Self::Rank { set, .. } => Some(set),
+            _ => None,
+        }
+    }
+    pub fn conditions(&self) -> &[Condition] {
+        match self {
+            Self::Count { conditions, .. }
+            | Self::Every { conditions, .. }
+            | Self::Some { conditions, .. }
+            | Self::None { conditions, .. }
+            | Self::Most { conditions, .. }
+            | Self::Only { conditions, .. } => conditions,
+            _ => &[],
+        }
+    }
+    pub fn quantities(&self) -> Vec<&Quantity> {
+        match self {
+            Self::Value { of, .. } => vec![of],
+            Self::Compare { left, right, .. } | Self::Times { left, right, .. } => vec![left, right],
+            Self::Share { part, whole, .. } => vec![part, whole],
+            Self::Change { from, to, .. } => vec![from, to],
+            _ => vec![],
+        }
+    }
+    pub fn limits(&self) -> Option<&Bounds> {
+        match self {
+            Self::Value { is, .. }
+            | Self::Count { is, .. }
+            | Self::Change { is, .. }
+            | Self::Times { is, .. }
+            | Self::Share { is, .. } => is.as_ref(),
+            _ => None,
+        }
+    }
+}
+
+/// The database the data were frozen from: its version, the snapshot of each table, and what is prepared before the queries.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Database {
+    pub frozen_on: String,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub tables: Names,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sql: Option<String>,
+}
+/// A frozen table: where it comes from, the query that made it, and the sha256 of its rows.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Dataset {
+    #[serde(flatten)]
+    pub origin: Origin,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
+    pub rows: u64,
+    pub sha256: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sql: Option<String>,
+}
+/// A source outside the data: who says it, where and when it was read.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Origin {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accessed: Option<String>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Signature {
+    pub by: String,
+    pub at: String,
+    pub pair: String,
+}
+/// What the engine recorded of a claim. Only the engine writes it; it is outside every print.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Record {
+    pub verdict: crate::eval::Verdict,
+    pub at: String,
+    pub engine: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<String>,
+    /// What the checker says about the check, for the people who make the book.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// written, claim, measures, data
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub prints: Names,
+    /// The key of every entity the claim names, by universe: who reads without the data needs them.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub entities: IndexMap<String, Filter>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub signatures: IndexMap<String, Signature>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Number,
+    Fact,
+    Label,
+    Cited,
+    Unchecked,
+    Gap,
+}
+impl Kind {
+    fn is_number(&self) -> bool {
+        *self == Self::Number
+    }
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    #[serde(default, skip_serializing_if = "Kind::is_number")]
+    pub kind: Kind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decimals: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub claim: Option<Claim>,
+    #[serde(flatten)]
+    pub origin: Origin,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// What the text shows when it is not the value: a name in the place of its code, a year without grouping.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub printed: Option<String>,
+    /// What the number is, in a few words: "% das cadeiras". A limit of its reading is a note.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// A number that still has a query of its own instead of a claim.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub query: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prelude: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub period: Option<String>,
+    /// A number of the text that no data gives: the year of the election before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub editorial: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+impl Entry {
+    pub fn number(&self) -> Option<f64> {
+        self.value.as_ref().and_then(Value::as_f64)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Vocabulary {
+    #[serde(default)]
+    pub periods: IndexMap<String, Period>,
+    #[serde(default)]
+    pub universes: IndexMap<String, Universe>,
+    #[serde(default)]
+    pub measures: IndexMap<String, Measure>,
+    #[serde(default)]
+    pub terms: IndexMap<String, Term>,
+}
+impl Vocabulary {
+    pub fn extend(&mut self, other: &Self) {
+        self.periods.extend(other.periods.clone());
+        self.universes.extend(other.universes.clone());
+        self.measures.extend(other.measures.clone());
+        self.terms.extend(other.terms.clone());
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
+pub enum Body {
+    Defaults { source: Option<String>, by: Option<String> },
+    Period(Period),
+    Universe(Universe),
+    Measure(Measure),
+    Term(Term),
+    Entry(Entry),
+    Database(Database),
+    Dataset(Dataset),
+    Record(Record),
+    Book { original: String },
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Block {
+    pub id: String,
+    pub body: Body,
+    pub comments: Vec<String>,
+    pub line: usize,
+    /// The print of a claim as it is written, for who has no data to read its names with.
+    pub written: Option<String>,
+    /// The entities it names, by universe, with their keys.
+    pub entities: IndexMap<String, Filter>,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Document {
+    pub blocks: Vec<Block>,
+    pub trailing: Vec<String>,
+}
+impl Document {
+    pub fn vocabulary(&self) -> Vocabulary {
+        let mut v = Vocabulary::default();
+        for b in &self.blocks {
+            match &b.body {
+                Body::Period(x) => {
+                    v.periods.insert(b.id.clone(), x.clone());
+                }
+                Body::Universe(x) => {
+                    v.universes.insert(b.id.clone(), x.clone());
+                }
+                Body::Measure(x) => {
+                    v.measures.insert(b.id.clone(), x.clone());
+                }
+                Body::Term(x) => {
+                    v.terms.insert(b.id.clone(), x.clone());
+                }
+                _ => {}
+            }
+        }
+        v
+    }
+    /// The language the book was written in.
+    pub fn original(&self) -> Option<&str> {
+        self.blocks.iter().find_map(|b| if let Body::Book { original } = &b.body { Some(original.as_str()) } else { None })
+    }
+    pub fn databases(&self) -> IndexMap<&str, &Database> {
+        self.blocks.iter().filter_map(|b| if let Body::Database(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn datasets(&self) -> IndexMap<&str, &Dataset> {
+        self.blocks.iter().filter_map(|b| if let Body::Dataset(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn records(&self) -> IndexMap<&str, &Record> {
+        self.blocks.iter().filter_map(|b| if let Body::Record(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    /// The entries, with the defaults written above them.
+    pub fn entries(&self) -> IndexMap<String, Entry> {
+        let mut out = IndexMap::new();
+        let mut defaults: (Option<String>, Option<String>) = (None, None);
+        for b in &self.blocks {
+            match &b.body {
+                Body::Defaults { source, by } => defaults = (source.clone(), by.clone()),
+                Body::Entry(e) => {
+                    let mut e = e.clone();
+                    if e.claim.is_some() || e.query.is_some() {
+                        e.origin.source = e.origin.source.or_else(|| defaults.0.clone());
+                        e.by = e.by.or_else(|| defaults.1.clone())
+                    }
+                    out.insert(b.id.clone(), e);
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+}
