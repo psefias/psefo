@@ -86,3 +86,16 @@ fn a_changed_prelude_makes_the_record_stale() {
     assert_eq!(state(&new[0].1), "recorded");
     assert_eq!(state(&new[0].1.replace("as select 1", "as select 2")), "stale");
 }
+#[test]
+fn an_entry_changed_without_a_check_loses_its_record() {
+    // in the middle of a file, and as its last two blocks
+    for text in [A, A.trim_end().trim_end_matches("# at the end")] {
+        let b = read(&[("a.psefo", text)]);
+        let checked = change(&b, json!({ "a.two": { "entry": two(), "check": check(json!(2), true, false) } })).unwrap();
+        assert!(checked[0].1.contains("record a.two"));
+        let mut three = two();
+        three["value"] = json!(3);
+        let new = change(&read(&[("a.psefo", &checked[0].1)]), json!({ "a.two": { "entry": three } })).unwrap();
+        assert!(new[0].1.contains("a.two 3") && !new[0].1.contains("record"), "{}", new[0].1);
+    }
+}

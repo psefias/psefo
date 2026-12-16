@@ -436,7 +436,11 @@ pub fn put(b: &Book, changes: &IndexMap<String, Option<Change>>) -> Result<Vec<(
             kept.push(String::new())
         }
         kept.extend(lines[to..].iter().map(|l| l.to_string()));
-        out[i].1 = format!("{}\n", kept.join("\n").trim_end())
+        // the blank lines at the end stay until every edit is made: the places of the others count them
+        out[i].1 = kept.join("\n") + "\n"
+    }
+    for ((_, new), _) in out.iter_mut().zip(&b.files).filter(|(new, old)| **new != **old) {
+        *new = format!("{}\n", new.trim_end())
     }
     for (i, texts) in added {
         out[i].1 = format!("{}\n\n{}\n", out[i].1.trim_end(), texts.iter().map(|t| t.trim_end()).collect::<Vec<_>>().join("\n\n"))
