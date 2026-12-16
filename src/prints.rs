@@ -84,7 +84,7 @@ pub fn measures(v: &Vocabulary, c: &Claim) -> String {
     for id in &used.terms {
         add("term", id, tree(v.terms.get(id)))
     }
-    for id in used.measures.iter().filter_map(|m| v.measures.get(m)).map(|m| &m.period) {
+    for id in used.measures.iter().filter_map(|m| v.measures.get(m)).filter_map(|m| m.period.named()) {
         add("period", id, tree(v.periods.get(id)))
     }
     print(&Value::Object(out))

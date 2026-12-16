@@ -140,18 +140,63 @@ impl Use {
     }
 }
 
+/// Where a measure is read: at a place, over a universe, or at each entity of the set the claim is about.
+#[derive(Clone, Copy)]
+struct Site<'b> {
+    scalar: &'b Scalar,
+    at: Option<&'b Filter>,
+    over: Option<&'b str>,
+}
+impl<'b> Site<'b> {
+    fn of(q: &'b Quantity) -> Self {
+        Self { scalar: &q.scalar, at: q.at.as_ref(), over: q.over.as_deref() }
+    }
+    fn each(scalar: &'b Scalar, over: Option<&'b str>) -> Self {
+        Self { scalar, at: None, over }
+    }
+}
+/// The time a value speaks of.
+#[derive(PartialEq)]
+enum Time {
+    Fixed { covers: String, as_of: Option<String> },
+    Each(String),
+}
+
 struct Check<'a> {
+    set: Option<&'a str>,
     v: &'a Vocabulary,
     out: IndexSet<String>,
 }
-impl Check<'_> {
+impl<'a> Check<'a> {
     fn bad(&mut self, message: String) {
         self.out.insert(message);
     }
     fn measure(&self, s: &Scalar) -> &Measure {
         &self.v.measures[&s.measure]
     }
-    fn pair(&mut self, a: &Scalar, b: &Scalar, what: &str, period_too: bool) {
+    /// The time of a value; the reason when it is a series and nobody said which point of it.
+    fn time(&self, s: Site) -> Result<Time, String> {
+        let m = self.measure(s.scalar);
+        let column = match &m.period {
+            When::Named(p) => {
+                let p = &self.v.periods[p];
+                return Ok(Time::Fixed { covers: p.covers.clone(), as_of: p.data_as_of.clone() });
+            }
+            When::Each { each } => each,
+        };
+        match [s.scalar.only.as_ref(), s.at, m.only.as_ref()].into_iter().flatten().find_map(|f| f.get(column)) {
+            Some(v) if !v.is_array() => Ok(Time::Fixed { covers: crate::rows::text(v), as_of: None }),
+            None if s.over.is_some_and(|o| self.v.universes[o].key_in(&m.data) == column) => Ok(Time::Each(column.clone())),
+            _ => Err(format!("{} has one value for each {column}: say which, {0} for {column} …", s.scalar.measure)),
+        }
+    }
+    fn timed(&mut self, s: Site) {
+        if let Err(why) = self.time(s) {
+            self.bad(why)
+        }
+    }
+    fn pair(&mut self, left: Site, right: Site, what: &str, period_too: bool) {
+        let (a, b) = (left.scalar, right.scalar);
         let (x, y) = (self.measure(a).clone(), self.measure(b).clone());
         if x.unit != y.unit {
             self.bad(format!("{what}: different units, {} in {} and {} in {}", a.measure, x.unit, b.measure, y.unit))
@@ -166,18 +211,19 @@ impl Check<'_> {
                 base(&y)
             ))
         }
-        let same = {
-            let (p, q) = (&self.v.periods[&x.period], &self.v.periods[&y.period]);
-            p.covers == q.covers && p.data_as_of == q.data_as_of
-        };
-        if period_too && !same {
-            self.bad(format!("{what}: different periods, {} in {} and {} in {}", a.measure, x.period, b.measure, y.period))
+        let (Ok(p), Ok(q)) = (self.time(left), self.time(right)) else { return };
+        if period_too && p != q {
+            let say = |m: &Measure, t: &Time| match (&m.period, t) {
+                (When::Named(p), _) => p.clone(),
+                (_, Time::Fixed { covers, .. }) => covers.clone(),
+                (_, Time::Each(c)) => format!("each {c}"),
+            };
+            self.bad(format!("{what}: different periods, {} in {} and {} in {}", a.measure, say(&x, &p), b.measure, say(&y, &q)))
         }
     }
-    fn forward(&mut self, a: &Scalar, b: &Scalar, what: &str) {
+    fn forward(&mut self, a: Site, b: Site, what: &str) {
         self.pair(a, b, what, false);
-        let covers = |s: &Scalar| self.v.periods[&self.measure(s).period].covers.clone();
-        let (x, y) = (covers(a), covers(b));
+        let (Ok(Time::Fixed { covers: x, .. }), Ok(Time::Fixed { covers: y, .. })) = (self.time(a), self.time(b)) else { return };
         if x >= y {
             self.bad(format!("{what}: \"from\" ({x}) must come before \"to\" ({y})"))
         }
@@ -205,19 +251,22 @@ impl Check<'_> {
             }
         }
         if let Some(Summary::WeightedMean(w)) = &q.summary {
-            self.numeric(w, "a weight")
+            self.numeric(w, "a weight");
+            self.timed(Site::each(w, q.over.as_deref()))
         }
         if let Some(t) = &q.top {
-            self.numeric(&t.by, "the top")
+            self.numeric(&t.by, "the top");
+            self.timed(Site::each(&t.by, q.over.as_deref()))
         }
+        self.timed(Site::of(q));
         self.numeric(&q.scalar, what)
     }
-    fn bounds(&mut self, b: &Bounds, left: Option<&Scalar>, what: &str) {
+    fn bounds(&mut self, b: &Bounds, left: Option<Site>, what: &str) {
         for (_, o) in b.given() {
             if let Operand::Quantity(q) = o {
                 self.quantity(q, what);
                 if let Some(l) = left {
-                    self.pair(l, &q.scalar, what, true)
+                    self.pair(l, Site::of(q), what, true)
                 }
             }
         }
@@ -248,7 +297,10 @@ impl Check<'_> {
                 }
             }
             Condition::Change { from, to, bounds, .. } => {
-                self.forward(from, to, "change");
+                let (a, b) = (Site::each(from, self.set), Site::each(to, self.set));
+                self.timed(a);
+                self.timed(b);
+                self.forward(a, b, "change");
                 self.numeric(from, "change");
                 self.bounds(bounds, None, "change")
             }
@@ -256,6 +308,8 @@ impl Check<'_> {
         }
     }
     fn measured(&mut self, m: &Measured) {
+        let here = Site::each(&m.scalar, self.set);
+        self.timed(here);
         if m.bounds.is_empty() != m.named() {
             self.bad(format!("{}: a condition has bounds or a name", m.scalar.measure));
             return;
@@ -266,7 +320,7 @@ impl Check<'_> {
             }
         } else {
             self.numeric(&m.scalar, "condition");
-            self.bounds(&m.bounds, Some(&m.scalar), "condition")
+            self.bounds(&m.bounds, Some(here), "condition")
         }
     }
 }
@@ -287,14 +341,14 @@ fn vacuous(b: &Bounds, top: Option<f64>) -> bool {
 /// Why a claim is refused, one line each; empty when it may be evaluated.
 pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry) -> Vec<String> {
     let Some(claim) = &entry.claim else { return vec!["no claim".into()] };
-    let mut k = Check { v, out: IndexSet::new() };
+    let mut k = Check { set: claim.set().map(|s| s.over.as_str()), v, out: IndexSet::new() };
     let used = Use::of(claim, &v.terms);
     for m in &used.measures {
         match v.measures.get(m) {
             None => k.bad(format!("unknown measure \"{m}\"")),
             Some(x) => {
-                if !v.periods.contains_key(&x.period) {
-                    k.bad(format!("measure \"{m}\": unknown period \"{}\"", x.period))
+                if let Some(p) = x.period.named().filter(|p| !v.periods.contains_key(*p)) {
+                    k.bad(format!("measure \"{m}\": unknown period \"{p}\""))
                 }
                 if x.unit == "%" && x.base.is_none() {
                     k.bad(format!("measure \"{m}\": a percentage needs its base"))
@@ -377,24 +431,33 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             }
             if !is_text {
                 k.quantity(of, "value")
+            } else if let (None, Err(why)) = (&of.over, k.time(Site::of(of))) {
+                k.bad(why)
             } else if let Some(o) = &of.over {
                 k.scoped(o, of.scope.as_ref());
+                k.timed(Site::of(of));
                 if of.summary.is_some() {
                     k.bad("a name has no mean nor median".into())
                 }
             }
             if let Some(b) = is {
-                k.bounds(b, Some(&of.scalar), "value")
+                k.bounds(b, Some(Site::of(of)), "value")
             }
         }
         Claim::Count { is: Some(b), .. } => k.bounds(b, None, "count"),
         Claim::Rank { by, ties, who, .. } => {
             match by {
                 By::Change { from, to } => {
-                    k.forward(from, to, "rank");
+                    let (a, b) = (Site::each(from, k.set), Site::each(to, k.set));
+                    k.timed(a);
+                    k.timed(b);
+                    k.forward(a, b, "rank");
                     k.numeric(from, "rank")
                 }
-                By::Value(s) => k.numeric(s, "rank"),
+                By::Value(s) => {
+                    k.timed(Site::each(s, k.set));
+                    k.numeric(s, "rank")
+                }
             }
             if ties.contains(who) {
                 k.bad("rank: \"tied_with\" lists the others, not the one ranked".into())
@@ -403,12 +466,12 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         Claim::Compare { left, right, .. } => {
             k.quantity(left, "compare");
             k.quantity(right, "compare");
-            k.pair(&left.scalar, &right.scalar, "compare", true)
+            k.pair(Site::of(left), Site::of(right), "compare", true)
         }
         Claim::Times { left, right, is } => {
             k.quantity(left, "times");
             k.quantity(right, "times");
-            k.pair(&left.scalar, &right.scalar, "times", true);
+            k.pair(Site::of(left), Site::of(right), "times", true);
             if let Some(b) = is {
                 k.bounds(b, None, "times")
             }
@@ -416,7 +479,7 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         Claim::Change { from, to, is, .. } => {
             k.quantity(from, "change");
             k.quantity(to, "change");
-            k.forward(&from.scalar, &to.scalar, "change");
+            k.forward(Site::of(from), Site::of(to), "change");
             if let Some(b) = is {
                 k.bounds(b, None, "change")
             }

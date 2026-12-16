@@ -100,8 +100,8 @@ cases live only here: read them from the pinned commit, do not copy them.
 - `spec/psefo-1.schema.json`: the JSON Schema of the tree, made from the types of the engine.
 - `conformance/cases.json`: the cases any engine has to pass; `cargo test` runs them here.
 
-Written down but not running yet: the sentences themselves inside `.psefo`, in several languages side by side; time series
-(`during each`); rises and falls between years; measures made of other measures.
+Written down but not running yet: the sentences themselves inside `.psefo`, in several languages side by side;
+`rise in` and `fall in` between years; measures made of other measures.
 
 ## License
 

@@ -115,6 +115,22 @@ pub struct Partial {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub top_by: Option<String>,
 }
+/// The time of a measure: a period by name, or a column of the data with one value for each year, month…
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum When {
+    Named(String),
+    Each { each: String },
+}
+impl When {
+    pub fn named(&self) -> Option<&String> {
+        if let Self::Named(p) = self { Some(p) } else { None }
+    }
+    pub fn each(&self) -> Option<&str> {
+        if let Self::Each { each } = self { Some(each) } else { None }
+    }
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Measure {
@@ -134,7 +150,7 @@ pub struct Measure {
     pub unit: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base: Option<String>,
-    pub period: String,
+    pub period: When,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rounded: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]

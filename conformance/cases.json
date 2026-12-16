@@ -1,6 +1,6 @@
 {
   "comment": "Conformance cases of Psefo, for any engine. kind: verdict (text to answer; `oracle` is SQL over `data`, independent of any engine, and its answer must be `result`), format (text to `canonical`, to the same tree and back), refused (the first problem has this `error` code, at `at` line:column, and its message holds every piece of `says`). `by` rules: the reference engine only refuses it; its code and position are for the Rust engine to give. `needs`: waits for a later change of the language. `vocabulary` is Psefo text, read before every case; names of entities come from the rows.",
-  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n",
+  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n",
   "data": {
     "city": [
       {
@@ -50,6 +50,56 @@
         "population": 500,
         "valid": null,
         "elected": null
+      }
+    ],
+    "yearly": [
+      {
+        "state": "X",
+        "year": 2019,
+        "enrolled": 100,
+        "children": 400
+      },
+      {
+        "state": "X",
+        "year": 2020,
+        "enrolled": 120,
+        "children": 400
+      },
+      {
+        "state": "X",
+        "year": 2021,
+        "enrolled": 90,
+        "children": 300
+      },
+      {
+        "state": "X",
+        "year": 2022,
+        "enrolled": 100,
+        "children": 400
+      },
+      {
+        "state": "Y",
+        "year": 2019,
+        "enrolled": 50,
+        "children": 100
+      },
+      {
+        "state": "Y",
+        "year": 2020,
+        "enrolled": 40,
+        "children": 100
+      },
+      {
+        "state": "Y",
+        "year": 2021,
+        "enrolled": 60,
+        "children": 100
+      },
+      {
+        "state": "Y",
+        "year": 2022,
+        "enrolled": null,
+        "children": 100
       }
     ]
   },
@@ -1058,6 +1108,129 @@
       "why": "the top by what?",
       "at": "3:3",
       "needs": "the Rust engine"
+    },
+    {
+      "id": "series.point",
+      "kind": "verdict",
+      "claim": "claim t\n  enrolled for year 2021 of state \"X\"\n  is 90",
+      "verdict": "true",
+      "oracle": "select sum(enrolled) from yearly where year=2021 and state='X'",
+      "result": 90,
+      "why": "one year of a series"
+    },
+    {
+      "id": "series.other_point",
+      "kind": "verdict",
+      "claim": "claim t\n  enrolled for year 2021 of state \"X\"\n  is 100",
+      "verdict": "false",
+      "oracle": "select sum(enrolled) from yearly where year=2021 and state='X'",
+      "result": 90,
+      "why": "the number of another year"
+    },
+    {
+      "id": "series.empty_point",
+      "kind": "verdict",
+      "claim": "claim t\n  enrolled for year 2022 of state \"Y\"\n  is 0",
+      "verdict": "unproven",
+      "oracle": "select count(*) from yearly where year=2022 and state='Y' and enrolled is null",
+      "result": 1,
+      "why": "an empty cell is not zero"
+    },
+    {
+      "id": "series.beyond",
+      "kind": "verdict",
+      "claim": "claim t\n  enrolled for year 2030 of state \"X\"\n  is 0",
+      "verdict": "unproven",
+      "oracle": "select count(*) from yearly where year=2030",
+      "result": 0,
+      "why": "\"absent is 0\" speaks of the years of the series, not of a year it does not reach"
+    },
+    {
+      "id": "series.change",
+      "kind": "verdict",
+      "claim": "claim t\n  change in percent\n  from enrolled for year 2019 of state \"X\"\n  to enrolled for year 2021 of state \"X\"\n  is -10%",
+      "verdict": "true",
+      "oracle": "select 100.0*(sum(enrolled) filter (where year=2021)/sum(enrolled) filter (where year=2019)-1) from yearly where state='X'",
+      "result": -10,
+      "why": "two years of one series"
+    },
+    {
+      "id": "series.change_points",
+      "kind": "verdict",
+      "claim": "claim t\n  change in points\n  from served for year 2019 of state \"X\"\n  to served for year 2021 of state \"X\"\n  is 5.0",
+      "verdict": "true",
+      "oracle": "select 100.0*(90/300.0-100/400.0)",
+      "result": 5,
+      "why": "25% to 30%: five points"
+    },
+    {
+      "id": "series.change_wrong",
+      "kind": "verdict",
+      "claim": "claim t\n  change in percent\n  from enrolled for year 2019 of state \"X\"\n  to enrolled for year 2021 of state \"X\"\n  is 10%",
+      "verdict": "false",
+      "oracle": "select 100.0*(90/100.0-1)",
+      "result": -10,
+      "why": "it fell, it did not rise"
+    },
+    {
+      "id": "series.rank",
+      "kind": "verdict",
+      "claim": "claim t\n  \"2020\" is 1st highest\n  of 4 years\n  by enrolled for state \"X\"\n  without_ties",
+      "verdict": "true",
+      "oracle": "select year from yearly where state='X' order by enrolled desc limit 1",
+      "result": 2020,
+      "why": "the best year"
+    },
+    {
+      "id": "series.rank_tied",
+      "kind": "verdict",
+      "claim": "claim t\n  \"2019\" is 2nd highest\n  of 4 years\n  by enrolled for state \"X\"\n  without_ties",
+      "verdict": "false",
+      "oracle": "select count(*) from yearly where state='X' and enrolled=100",
+      "result": 2,
+      "why": "2022 has the same number"
+    },
+    {
+      "id": "series.rank_open",
+      "kind": "verdict",
+      "claim": "claim t\n  \"2021\" is 1st highest\n  of 4 years\n  by enrolled for state \"Y\"\n  without_ties",
+      "verdict": "unproven",
+      "oracle": "select count(*) from yearly where state='Y' and enrolled is null",
+      "result": 1,
+      "why": "2022 is empty and could be higher"
+    },
+    {
+      "id": "series.count",
+      "kind": "verdict",
+      "claim": "claim t\n  3 of 4 years\n  have enrolled for state \"X\" >= 100",
+      "verdict": "true",
+      "oracle": "select count(*) from yearly where state='X' and enrolled>=100",
+      "result": 3,
+      "why": "in how many years"
+    },
+    {
+      "id": "series.no_year",
+      "kind": "refused",
+      "claim": "claim t\n  enrolled of state \"X\"\n  is 410",
+      "error": "E202",
+      "by": "rules",
+      "why": "410 adds up four years: which one?"
+    },
+    {
+      "id": "series.two_years",
+      "kind": "refused",
+      "claim": "claim t\n  enrolled for year 2019 of state \"X\"\n  is higher_than\n  enrolled for year 2021 of state \"X\"",
+      "error": "E202",
+      "by": "rules",
+      "why": "two years are a change, not a comparison"
+    },
+    {
+      "id": "series.backwards",
+      "kind": "refused",
+      "claim": "claim t\n  change in percent\n  from enrolled for year 2021 of state \"X\"\n  to enrolled for year 2019 of state \"X\"\n  is 11%",
+      "error": "E202",
+      "by": "rules",
+      "why": "from the later year to the earlier one"
     }
   ]
 }

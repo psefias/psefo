@@ -5,7 +5,7 @@ use crate::model::*;
 use crate::rows::{Rows, keys_of, name_of};
 use serde_json::Value;
 
-const KEYWORDS: &str = " defaults period universe measure term claim cited unchecked covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
+const KEYWORDS: &str = " defaults period universe measure each term claim cited unchecked covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
@@ -405,7 +405,10 @@ impl Writer<'_> {
                 });
                 out.push(format!("unit {}", quote(&m.unit)));
                 out.extend(given("base", &m.base));
-                out.push(format!("during {}", word(&m.period)));
+                out.push(match &m.period {
+                    When::Named(p) => format!("during {}", word(p)),
+                    When::Each { each } => format!("during each {}", column(each)),
+                });
                 out.extend(m.rounded.map(|d| format!("rounded {d}")));
                 out.extend(m.absent.as_ref().map(|a| format!("absent is 0 because {}", quote(&a.because))));
                 out.extend(m.partial.as_ref().map(|p| {

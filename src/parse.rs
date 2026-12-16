@@ -978,7 +978,7 @@ impl<'a> Parser<'a> {
             leader: None,
             unit: String::new(),
             base: None,
-            period: String::new(),
+            period: When::Named(String::new()),
             rounded: None,
             absent: None,
             partial: None,
@@ -1009,7 +1009,11 @@ impl<'a> Parser<'a> {
         m.base = self.string_after("base", "the base")?;
         self.need("during")?;
         let v = self.vocabulary;
-        m.period = self.known("periods", &v.periods)?;
+        m.period = if self.word("each") {
+            When::Each { each: self.name("the column of the time")? }
+        } else {
+            When::Named(self.known("periods", &v.periods)?)
+        };
         if self.word("rounded") {
             m.rounded = Some(self.places()?)
         }

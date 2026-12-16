@@ -33,6 +33,12 @@ A claim can only use a measure that says its formula, unit, base, period and dat
 | `measure` | one value for each entity: formula, unit, base, period, data |
 | `term` | a named condition; it cites measures, never another term |
 
+A series is one measure, `during each year`, where `year` is a column of the data. Every use says which point of it,
+`enrolled for year 2021`, unless the set itself is made of those points (`"2020" is 1st highest of 4 years by enrolled`).
+Without it the claim is refused: adding all the years up in silence is never what a sentence means. Two points are
+compared by `change`, from the earlier to the later. A point the data do not reach is `unproven`, even when the measure
+says `absent is 0`. In the tree, the `period` of such a measure is `{"each": "year"}` and not a name.
+
 ## 3. Type rules
 
 Checked before any datum is read.
@@ -153,7 +159,7 @@ decides is the answer: the verdict, the exact value and the names (who is in, wh
 These have a place in the grammar or cases marked `needs`, and the engine refuses them today:
 
 - the sentences inside the file (`psefo`, `section`, `figure`), in several languages, each number taken from its claim;
-- a measure over a series (`during each year`), `rise in`, `fall in`, `change in`;
+- `rise in`, `fall in` and `change in` between two points of a series (today: `change in percent from … to …`, with its sign);
 - a measure made of two others (`births share_of people`);
 - comparing every recorded answer with the present one, and saying why it moved (`conformance/recheck.json`).
 

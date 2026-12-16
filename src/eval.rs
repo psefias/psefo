@@ -275,9 +275,19 @@ impl<'a> Evaluator<'a> {
         });
         Members { list: found.into_values().collect(), lacking, problem }
     }
+    /// A point the series does not reach has no value, not even the zero of a missing row.
+    fn outside(&self, s: &Scalar, at: Option<&Filter>) -> Option<String> {
+        let m = self.of(s);
+        let column = m.period.each()?;
+        let v = [s.only.as_ref(), at, m.only.as_ref()].into_iter().flatten().find_map(|f| f.get(column))?;
+        (!self.grouped(&m.data, column).contains_key(&text(v))).then(|| format!("{} does not reach {column} {}", m.data, text(v)))
+    }
     /// A measure at one entity.
     fn at(&self, s: &Scalar, universe: &str, key: &str) -> Found {
         let (u, m) = (self.universe(universe), self.of(s));
+        if let Some(why) = self.outside(s, None) {
+            return Found::Nothing(why);
+        }
         let g = self.grouped(&m.data, u.key_in(&m.data));
         let rows = g.get(key).map_or(&[][..], Vec::as_slice);
         if s.only.is_none() {
@@ -287,6 +297,9 @@ impl<'a> Evaluator<'a> {
     }
     fn quantity(&self, q: &Quantity) -> Found {
         let m = self.of(&q.scalar);
+        if let Some(why) = self.outside(&q.scalar, q.at.as_ref()) {
+            return Found::Nothing(why);
+        }
         let rows = self.rows.rows(&m.data).iter().filter(|r| matches(r, q.scalar.only.as_ref()) && matches(r, m.only.as_ref()));
         if let Some(at) = &q.at {
             let own: Vec<&Row> = rows.filter(|r| matches(r, Some(at))).collect();

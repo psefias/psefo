@@ -323,7 +323,7 @@
           ]
         },
         "period": {
-          "type": "string"
+          "$ref": "#/$defs/When"
         },
         "rounded": {
           "type": [
@@ -394,6 +394,25 @@
         "by",
         "of"
       ]
+    },
+    "When": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "each": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "each"
+          ]
+        }
+      ],
+      "description": "The time of a measure: a period by name, or a column of the data with one value for each year, month…"
     },
     "Absent": {
       "type": "object",
