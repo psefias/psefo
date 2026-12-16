@@ -450,6 +450,7 @@ impl Writer<'_> {
                 let mut out = vec![format!("{verdict} at {} engine {}", r.at, quote(&r.engine))];
                 out.extend(given("result", &r.result));
                 out.extend(given("note", &r.note));
+                out.extend(given("database", &r.database));
                 out.extend(r.prints.iter().map(|(k, p)| format!("print {k} {}", quote(p))));
                 out.extend(r.entities.iter().flat_map(|(u, names)| {
                     names.iter().map(move |(n, k)| format!("entity {} in {} key {}", quote(n), word(u), cell(k)))

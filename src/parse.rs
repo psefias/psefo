@@ -868,6 +868,7 @@ impl<'a> Parser<'a> {
             engine,
             result: self.string_after("result", "the result")?,
             note: self.string_after("note", "what the checker says")?,
+            database: self.string_after("database", "the version of the database")?,
             prints: Names::new(),
             entities: IndexMap::new(),
             signatures: IndexMap::new(),

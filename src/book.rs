@@ -126,6 +126,9 @@ pub fn tree(b: &Book) -> Result<Value, String> {
                 if let Some(n) = &r.note {
                     e["check"]["note"] = n.as_str().into()
                 }
+                if let Some(d) = &r.database {
+                    e["check"]["database"] = d.as_str().into()
+                }
             }
             continue;
         }
@@ -223,7 +226,7 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
         }
     }
     let warnings = rounding(b, folder)?;
-    let old = b.all.records();
+    let (old, datasets) = (b.all.records(), b.all.datasets());
     let (mut fallen, mut counts) = (vec![], [0; 3]);
     let mut out = vec![];
     for ((f, text), p) in b.files.iter().zip(&b.read) {
@@ -255,12 +258,18 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
             .filter_map(|(k, p)| Some((k, p?)))
             .map(|(k, p)| (k.to_owned(), p))
             .collect();
+            // the version, when the tables the claim reaches are of one
+            let tables = prints::tables(&b.vocabulary, claim);
+            let mut read: Vec<_> = tables.iter().filter_map(|t| datasets.get(t.as_str())?.database.clone()).collect();
+            read.sort();
+            read.dedup();
             let mut r = Record {
                 verdict: a.verdict,
                 at: at.into(),
                 engine: ENGINE.into(),
                 result: Some(a.result),
                 note: None,
+                database: (read.len() == 1).then(|| read.remove(0)),
                 prints,
                 entities: x.entities.clone(),
                 signatures: Default::default(),
@@ -274,8 +283,8 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
                 } else if !o.signatures.is_empty() {
                     fallen.push(x.id.clone())
                 }
-                if (&o.verdict, &o.engine, &o.result, &o.prints, &o.entities)
-                    == (&r.verdict, &r.engine, &r.result, &r.prints, &r.entities)
+                if (&o.verdict, &o.engine, &o.result, &o.database, &o.prints, &o.entities)
+                    == (&r.verdict, &r.engine, &r.result, &r.database, &r.prints, &r.entities)
                 {
                     r.at = o.at.clone()
                 }
@@ -327,6 +336,9 @@ pub struct Checked {
     pub ok: bool,
     #[serde(default)]
     pub note: Option<String>,
+    /// The version of the database it ran on: one the texts have.
+    #[serde(default)]
+    pub database: Option<String>,
     /// The check read the frozen rows: the record keeps which ones.
     #[serde(default)]
     pub frozen: bool,
@@ -406,6 +418,9 @@ pub fn put(b: &Book, changes: &IndexMap<String, Option<Change>>) -> Result<Vec<(
         write(was, alone(Body::Entry(e)));
         let record = match &change.check {
             None => String::new(),
+            Some(Checked { database: Some(d), .. }) if !b.all.databases().contains_key(d.as_str()) => {
+                return Err(format!("{id}: the check ran on \"{d}\", and the texts have no such database"));
+            }
             Some(_) if full.query.is_none() => return Err(format!("{id}: only an entry with a query is checked")),
             Some(c) => {
                 let mut prints = Names::from_iter([("written".to_owned(), queried(b, &full))]);
@@ -419,6 +434,7 @@ pub fn put(b: &Book, changes: &IndexMap<String, Option<Change>>) -> Result<Vec<(
                     engine: c.by.clone(),
                     result: (c.value != back["value"]).then(|| c.value.to_string()),
                     note: c.note.clone().filter(|n| !n.is_empty()),
+                    database: c.database.clone(),
                     prints,
                     entities: Default::default(),
                     signatures: Default::default(),

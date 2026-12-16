@@ -589,6 +589,9 @@ pub struct Record {
     /// What the checker says about the check, for the people who make the book.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// The version of the database the check ran on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
     /// written, claim, measures, data
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub prints: Names,

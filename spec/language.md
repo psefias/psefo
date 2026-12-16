@@ -128,7 +128,7 @@ evaluation ends and the same data always give the same answer.
   rows and their sha256. The engine does not run the query. `psefo sql NAME` prints it with its `{{PARAMETERS}}` filled.
 - `record` is written by the engine only, one block an id, after the claims. No print covers it: recording an answer does
   not change what was proven.
-- A record says the verdict, the moment in UTC, the engine, the exact result, the prints, and the key of every entity the
+- A record says the verdict, the moment in UTC, the engine, the exact result, the version of the database it ran on, the prints, and the key of every entity the
   claim names, so the tree is the same with the data and without. A name of two places is refused until the claim says
   which one.
 - A reader without the data takes values and verdicts from the records. When the claim, a definition or the sha256 of a

@@ -99,3 +99,18 @@ fn an_entry_changed_without_a_check_loses_its_record() {
         assert!(new[0].1.contains("a.two 3") && !new[0].1.contains("record"), "{}", new[0].1);
     }
 }
+#[test]
+fn a_check_says_the_version_it_ran_on() {
+    let text = format!("database \"lake@2026-12-15\"\n  frozen_on 2026-12-15\n\n{A}");
+    let b = read(&[("a.psefo", &text)]);
+    let on = |v: &str| {
+        let mut c = check(json!(2), true, true);
+        c["database"] = json!(v);
+        change(&b, json!({ "a.two": { "entry": two(), "check": c } }))
+    };
+    let new = on("lake@2026-12-15").unwrap();
+    assert!(new[0].1.contains("\n  database \"lake@2026-12-15\"\n"), "{}", new[0].1);
+    let t = tree(&read(&[("a.psefo", &new[0].1)])).unwrap();
+    assert_eq!(t["numbers"]["a.two"]["check"]["database"], json!("lake@2026-12-15"));
+    assert!(on("lake@2026-12-13").unwrap_err().contains("no such database"));
+}
