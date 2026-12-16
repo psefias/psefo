@@ -136,6 +136,10 @@ evaluation ends and the same data always give the same answer.
 - `signed` in a record is a person who answers for the meaning of the sentence, in one language.
 - `queried` is a value, a number or a name, that still has a query of its own instead of a claim.
   `base` says what a share or a rate is counted in: `unit "%"` and `base "valid votes"`.
+  `ran_at` is when who wrote it ran the query; the moment of the checker is in the record.
+- A query may answer a table the book prints whole: the value is how many rows it has, `rows` has them, one list a line, and
+  `fills` names the tables of the book they go to.
+- `prelude "x"` is what runs before the queries that say `after "x"`. A changed prelude makes their records `stale`.
 - `gap` is a number the book still lacks: `gap t "births of 1994 by city" issue "data#12"`. It says what is missing, has no
   value and no record, and is never read as zero.
 - `psefo tree --published` leaves out who wrote, who checked and the issue of a gap.

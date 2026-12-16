@@ -14,6 +14,8 @@ pub struct Tree {
     original: Option<String>,
     databases: IndexMap<String, Database>,
     datasets: IndexMap<String, Dataset>,
+    /// What runs before the queries that name it.
+    preludes: IndexMap<String, String>,
     periods: IndexMap<String, Period>,
     universes: IndexMap<String, Universe>,
     measures: IndexMap<String, Measure>,

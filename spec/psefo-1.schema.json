@@ -24,6 +24,13 @@
         "$ref": "#/$defs/Dataset"
       }
     },
+    "preludes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "What runs before the queries that name it."
+    },
     "periods": {
       "type": "object",
       "additionalProperties": {
@@ -59,6 +66,7 @@
     "version",
     "databases",
     "datasets",
+    "preludes",
     "periods",
     "universes",
     "measures",
@@ -962,6 +970,37 @@
             "null"
           ],
           "description": "A number that still has a query of its own instead of a claim."
+        },
+        "ranAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When who wrote the entry ran its query. The checker's moment is in the record."
+        },
+        "rows": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": true
+          },
+          "description": "The table the query answers, when the book prints it whole; the value is then how many rows it has."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tables of the book these rows go to."
         },
         "prelude": {
           "type": [

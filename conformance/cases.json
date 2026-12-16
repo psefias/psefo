@@ -910,6 +910,38 @@
       "needs": "the Rust engine"
     },
     {
+      "id": "source.queried_rows",
+      "kind": "format",
+      "claim": "prelude \"themes\"\n  sql\n    create view tg as select 1;\n\nqueried t 2\n  source \"House\"\n  written_by \"ana\"\n  ran_at 2026-12-13T23:13:34.049Z\n  columns \"theme\", \"speeches\"\n  fills \"bubbles\", \"themes\"\n  after \"themes\"\n  sql\n    select * from tg\n  rows\n    [\"Health, 'x' # y\",1609]\n    [null,37.5]\n",
+      "canonical": "prelude \"themes\"\n  sql\n    create view tg as select 1;\n\nqueried t 2\n  source \"House\"\n  written_by \"ana\"\n  ran_at 2026-12-13T23:13:34.049Z\n  columns \"theme\", \"speeches\"\n  fills \"bubbles\", \"themes\"\n  after \"themes\"\n  sql\n    select * from tg\n  rows\n    [\"Health, 'x' # y\",1609]\n    [null,37.5]\n",
+      "why": "a table printed whole, and what runs before its query",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.bad_row",
+      "kind": "refused",
+      "claim": "queried t 1\n  source \"House\"\n  sql\n    select 1\n  rows\n    1, 2\n",
+      "error": "E003",
+      "at": "6:5",
+      "says": [
+        "list"
+      ],
+      "why": "a row is a JSON list",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "source.ran_day",
+      "kind": "refused",
+      "claim": "queried t 1\n  source \"House\"\n  ran_at 2026-12-13\n  sql\n    select 1\n",
+      "error": "E002",
+      "at": "3:10",
+      "says": [
+        "moment"
+      ],
+      "why": "a day does not say which run",
+      "needs": "the Rust engine"
+    },
+    {
       "id": "gap.full",
       "kind": "format",
       "claim": "gap t \"births of 1994 by city\"\n  issue \"data#12\"\n  written_by \"ana\"\n  note \"the source has them on paper\"\n",

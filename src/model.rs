@@ -642,6 +642,17 @@ pub struct Entry {
     /// A number that still has a query of its own instead of a claim.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
+    /// When who wrote the entry ran its query. The checker's moment is in the record.
+    #[serde(rename = "ranAt", skip_serializing_if = "Option::is_none")]
+    pub ran_at: Option<String>,
+    /// The table the query answers, when the book prints it whole; the value is then how many rows it has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows: Option<Vec<Vec<Value>>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<String>,
+    /// The tables of the book these rows go to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fills: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prelude: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -691,7 +702,10 @@ impl Vocabulary {
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::large_enum_variant)]
 pub enum Body {
-    Defaults { source: Option<String>, by: Option<String> },
+    Defaults {
+        source: Option<String>,
+        by: Option<String>,
+    },
     Period(Period),
     Universe(Universe),
     Measure(Measure),
@@ -700,7 +714,13 @@ pub enum Body {
     Database(Database),
     Dataset(Dataset),
     Record(Record),
-    Book { original: String },
+    Book {
+        original: String,
+    },
+    /// What runs before a query that says `after` its name.
+    Prelude {
+        sql: String,
+    },
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Block {
@@ -743,6 +763,12 @@ impl Document {
     /// The language the book was written in.
     pub fn original(&self) -> Option<&str> {
         self.blocks.iter().find_map(|b| if let Body::Book { original } = &b.body { Some(original.as_str()) } else { None })
+    }
+    pub fn preludes(&self) -> IndexMap<&str, &str> {
+        self.blocks
+            .iter()
+            .filter_map(|b| if let Body::Prelude { sql } = &b.body { Some((b.id.as_str(), sql.as_str())) } else { None })
+            .collect()
     }
     pub fn databases(&self) -> IndexMap<&str, &Database> {
         self.blocks.iter().filter_map(|b| if let Body::Database(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()

@@ -5,7 +5,7 @@ use crate::model::*;
 use crate::rows::{Rows, keys_of, name_of};
 use serde_json::Value;
 
-const KEYWORDS: &str = " defaults period universe measure each term claim cited unchecked gap issue covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
+const KEYWORDS: &str = " defaults period universe measure each term claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
@@ -462,6 +462,7 @@ impl Writer<'_> {
                 out
             }
             Body::Book { original } => vec![format!("written_in {original}")],
+            Body::Prelude { sql } => raw(&Some(sql.clone())).into_iter().collect(),
             Body::Entry(e) if e.query.is_some() || e.editorial => {
                 let mut out: Vec<String> = given("label", &e.label)
                     .into_iter()
@@ -470,10 +471,17 @@ impl Writer<'_> {
                     .chain(given("during", &e.period))
                     .chain(origin(&e.origin))
                     .chain(given("written_by", &e.by))
+                    .chain(e.ran_at.as_ref().map(|t| format!("ran_at {t}")))
                     .chain(notes(&e.notes))
+                    .chain((!e.columns.is_empty()).then(|| format!("columns {}", quotes(&e.columns))))
+                    .chain((!e.fills.is_empty()).then(|| format!("fills {}", quotes(&e.fills))))
                     .chain(given("after", &e.prelude))
                     .collect();
                 out.extend(raw(&e.query));
+                out.extend(e.rows.as_ref().map(|rows| {
+                    let lines: Vec<String> = rows.iter().map(|r| format!("    {}", Value::from(r.clone()))).collect();
+                    format!("rows\n{}", lines.join("\n"))
+                }));
                 out
             }
             Body::Entry(e) if e.kind == Kind::Gap => {
@@ -514,10 +522,11 @@ impl Writer<'_> {
             Body::Dataset(_) => "dataset",
             Body::Record(_) => "record",
             Body::Book { .. } => "book",
+            Body::Prelude { .. } => "prelude",
         };
         let head = if b.id.is_empty() {
             kind.to_owned()
-        } else if matches!(b.body, Body::Database(_) | Body::Dataset(_)) {
+        } else if matches!(b.body, Body::Database(_) | Body::Dataset(_) | Body::Prelude { .. }) {
             format!("{kind} {}", quote(&b.id))
         } else {
             match &b.body {

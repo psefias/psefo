@@ -203,7 +203,7 @@ fn a_name_of_two_places_needs_to_say_which() {
 #[test]
 fn a_number_without_a_claim_keeps_its_query_and_its_answer() {
     let b = Book::new("queried");
-    b.write("a.psefo", "queried a.one 1.5 as \"one and a half\"\n  unit \"%\"\n  source \"TSE\"\n  after \"atlas\"\n  sql\n    select 1.5\n\neditorial a.two 2022\n  source \"the election before\"\n\nrecord a.one\n  true at 2026-11-18T13:58:19Z engine \"checker\"\n  result \"1.4983\"\n");
+    b.write("a.psefo", "prelude \"atlas\"\n  sql\n    create view a as select 1\n\nqueried a.one 1.5 as \"one and a half\"\n  unit \"%\"\n  source \"TSE\"\n  after \"atlas\"\n  sql\n    select 1.5\n\neditorial a.two 2022\n  source \"the election before\"\n\nrecord a.one\n  true at 2026-11-18T13:58:19Z engine \"checker\"\n  result \"1.4983\"\n");
     let e = psefo::Entry {
         value: Some(json!(1.5)),
         decimals: Some(1),
@@ -212,7 +212,10 @@ fn a_number_without_a_claim_keeps_its_query_and_its_answer() {
         prelude: Some("atlas".into()),
         ..Default::default()
     };
-    b.write("a.psefo", &format!("{}  print written \"{}\"\n", b.read("a.psefo"), psefo::prints::queried(&e)));
+    b.write(
+        "a.psefo",
+        &format!("{}  print written \"{}\"\n", b.read("a.psefo"), psefo::prints::queried(&e, Some("create view a as select 1"))),
+    );
     let before = b.read("a.psefo");
     b.record("2026-12-16T13:58:19Z");
     assert_eq!(b.read("a.psefo"), before);
@@ -240,7 +243,7 @@ fn an_answer_falls_when_the_rows_it_read_are_frozen_again() {
     let tables = psefo::prints::tables_of_query(query, ["city", "cit", "state"].into_iter());
     assert_eq!(tables, ["city"]);
     let data = psefo::prints::data(&tables, |_| Some(sha.clone())).unwrap();
-    b.write("q.psefo", &format!("queried q.one 10\n  source \"TSE\"\n  sql\n    {query}\n\nrecord q.one\n  true at 2026-11-18T13:58:19.026Z engine \"checker\"\n  print written \"{}\"\n  print data \"{data}\"\n", psefo::prints::queried(&e)));
+    b.write("q.psefo", &format!("queried q.one 10\n  source \"TSE\"\n  sql\n    {query}\n\nrecord q.one\n  true at 2026-11-18T13:58:19.026Z engine \"checker\"\n  print written \"{}\"\n  print data \"{data}\"\n", psefo::prints::queried(&e, None)));
     b.record("2026-12-16T13:58:19Z");
     let files = "words.psefo a.psefo q.psefo";
     let state = |t: &Value| ["a.one", "q.one"].map(|id| t["numbers"][id]["record"].as_str().unwrap().to_owned());
@@ -260,7 +263,7 @@ fn a_query_may_answer_a_name() {
     let e = psefo::Entry { value: Some(json!("Beta")), query: Some("select 'Beta'".into()), ..Default::default() };
     let text = format!(
         "queried a.one \"Beta\"\n  source \"TSE\"\n  sql\n    select 'Beta'\n\nrecord a.one\n  true at 2026-11-18T13:58:19Z engine \"checker\"\n  note \"by hand\"\n  print written \"{}\"\n",
-        psefo::prints::queried(&e)
+        psefo::prints::queried(&e, None)
     );
     b.write("a.psefo", &text);
     assert_eq!(

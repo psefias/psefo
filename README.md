@@ -69,7 +69,7 @@ use psefo::{Evaluator, MemoryRows, parse};
 ```
 
 The library reads no file and no network; the caller brings the rows (`Rows`). `wasm/` builds the same engine for
-JavaScript, with `tree`, `check`, `schema` and `codes`.
+JavaScript, with `tree`, `check`, `put`, `schema` and `codes`. `put` writes entries and checks back into the texts.
 
 ## Pin a version
 

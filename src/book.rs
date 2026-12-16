@@ -1,7 +1,7 @@
 //! A book: many texts read together, checked, recorded and shown as one tree. No file and no network here either.
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Rows, Verdict, Vocabulary,
-    model::{Block, Body, Document, Filter, Names, Record},
+    model::{Block, Body, Document, Entry, Filter, Names, Record},
     parse, parse_without_rows, prints,
 };
 use indexmap::IndexMap;
@@ -60,10 +60,21 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                 Body::Record(_) => "record",
                 Body::Dataset(_) => "dataset",
                 Body::Database(_) => "database",
+                Body::Prelude { .. } => "prelude",
                 _ => continue,
             };
             if let Some(other) = seen.insert((kind, b.id.clone()), f) {
                 return Err(format!("{f}:{}: {kind} {} is already in {other}", b.line, b.id));
+            }
+        }
+    }
+    let preludes = all.preludes();
+    for ((f, _), p) in files.iter().zip(&read) {
+        for b in &p.document.blocks {
+            if let Body::Entry(Entry { prelude: Some(name), .. }) = &b.body
+                && !preludes.contains_key(name.as_str())
+            {
+                return Err(format!("{f}:{}: {} runs after \"{name}\" and there is no prelude \"{name}\"", b.line, b.id));
             }
         }
     }
@@ -86,6 +97,10 @@ fn resolve(v: &mut Value, entities: &IndexMap<String, Filter>) {
     }
 }
 
+fn queried(b: &Book, e: &Entry) -> String {
+    prints::queried(e, e.prelude.as_ref().and_then(|p| b.all.preludes().get(p.as_str()).copied()))
+}
+
 /// The tree a reader gets: every entry with its recorded answer. A claim changed after its record is stale and has none.
 pub fn tree(b: &Book) -> Result<Value, String> {
     let records = b.all.records();
@@ -103,7 +118,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     let mut numbers = serde_json::to_value(b.all.entries()).unwrap_or_default();
     for (id, e) in numbers.as_object_mut().into_iter().flatten() {
         if let (Some(r), Some(query)) = (records.get(id.as_str()), &entries[id].query) {
-            let stale = r.prints.get("written") != Some(&prints::queried(&entries[id]))
+            let stale = r.prints.get("written") != Some(&queried(b, &entries[id]))
                 || other_data(r, &prints::tables_of_query(query, datasets.keys().copied()));
             e["record"] = if stale { "stale" } else { "recorded" }.into();
             if !stale {
@@ -142,7 +157,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     }
     let v = &b.vocabulary;
     Ok(
-        json!({ "version": "psefo/1", "original": original, "databases": b.all.databases(), "datasets": b.all.datasets(), "periods": v.periods, "universes": v.universes, "measures": v.measures, "terms": v.terms, "numbers": numbers }),
+        json!({ "version": "psefo/1", "original": original, "databases": b.all.databases(), "datasets": b.all.datasets(), "preludes": b.all.preludes(), "periods": v.periods, "universes": v.universes, "measures": v.measures, "terms": v.terms, "numbers": numbers }),
     )
 }
 
@@ -151,6 +166,7 @@ pub fn published(mut tree: Value) -> Value {
     for e in tree["numbers"].as_object_mut().into_iter().flat_map(|n| n.values_mut()).filter_map(Value::as_object_mut) {
         e.shift_remove("by");
         e.shift_remove("issue");
+        e.shift_remove("ranAt");
         if let Some(Value::Object(c)) = e.get_mut("check") {
             c.shift_remove("by");
             c.shift_remove("note");
@@ -292,6 +308,142 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
             }
         ),
     })
+}
+
+/// What a person or a program changes in a book without writing Psefo: an entry as the tree has it, and the checker's answer.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    pub entry: Value,
+    #[serde(default)]
+    pub check: Option<Checked>,
+}
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Checked {
+    pub by: String,
+    pub at: String,
+    pub value: Value,
+    pub ok: bool,
+    #[serde(default)]
+    pub note: Option<String>,
+    /// The check read the frozen rows: the record keeps which ones.
+    #[serde(default)]
+    pub frozen: bool,
+}
+
+/// Puts entries in the texts, and null takes one out. Only the blocks that change are written again. Gives the changed files.
+pub fn put(b: &Book, changes: &IndexMap<String, Option<Change>>) -> Result<Vec<(String, String)>, String> {
+    let none = Vocabulary::default();
+    let datasets = b.all.datasets();
+    let mut out = b.files.clone();
+    // where each block is written: file, first line, one past the last
+    let place = |id: &str, record: bool| {
+        b.files.iter().zip(&b.read).enumerate().find_map(|(i, ((_, t), p))| {
+            let x = p.document.blocks.iter().find(|x| {
+                x.id == id && if record { matches!(x.body, Body::Record(_)) } else { matches!(x.body, Body::Entry(_)) }
+            })?;
+            let rest = t.lines().skip(x.line).position(|l| !l.is_empty() && !l.starts_with(' '));
+            Some((i, x.line - 1, rest.map_or(t.lines().count(), |n| x.line + n)))
+        })
+    };
+    let queries = |i: usize| b.read[i].document.blocks.iter().filter(|x| matches!(&x.body, Body::Entry(_))).count();
+    let home = |id: &str| {
+        let own = id
+            .split_once('.')
+            .and_then(|(text, _)| b.files.iter().position(|(f, _)| f.rsplit('/').next() == Some(&format!("{text}.psefo"))));
+        own.or_else(|| (0..b.files.len()).max_by_key(|i| queries(*i))).ok_or("there is no file to write in".to_owned())
+    };
+    let mut edits: Vec<(usize, usize, usize, String)> = vec![];
+    let mut added: IndexMap<usize, Vec<String>> = IndexMap::new();
+    for (id, change) in changes {
+        let (was, recorded) = (place(id, false), place(id, true));
+        let Some(change) = change else {
+            for (i, from, to) in was.ok_or(format!("there is no {id} to take out")).map(Some)?.into_iter().chain(recorded) {
+                edits.push((i, from, to, String::new()))
+            }
+            continue;
+        };
+        if b.all.entries().get(id).is_some_and(|e| e.claim.is_some()) {
+            return Err(format!("{id} is a claim: it is changed in its text and checked by the engine"));
+        }
+        let full: Entry = serde_json::from_value(change.entry.clone()).map_err(|e| format!("{id}: {e}"))?;
+        // a field this model does not have would be lost in silence
+        let (back, given) = (serde_json::to_value(&full).unwrap_or_default(), change.entry.as_object());
+        let silent = |k: &str, v: &Value| {
+            v.is_null() || (k == "kind" && v == "number") || v == false || v.as_array().is_some_and(Vec::is_empty)
+        };
+        if let Some((k, _)) = given.into_iter().flatten().find(|(k, v)| back.get(*k).is_none() && !silent(k, v)) {
+            return Err(format!("{id}: an entry has no \"{k}\""));
+        }
+        if full.claim.is_some() || (full.query.is_none() && !full.editorial && full.kind != crate::model::Kind::Gap) {
+            return Err(format!("{id}: only an entry with a query, an editorial one or a gap is put this way"));
+        }
+        let i = was.map_or_else(|| home(id), |w| Ok(w.0))?;
+        let mut e = full.clone();
+        // what the top of the file already says
+        let default = b.read[i].document.blocks.iter().rev().find_map(|x| match &x.body {
+            Body::Defaults { source, by } if was.is_none_or(|w| x.line <= w.1) => Some((source, by)),
+            _ => None,
+        });
+        if let Some((source, by)) = default.filter(|_| e.query.is_some()) {
+            if e.origin.source == *source && e.origin.link.is_none() {
+                e.origin.source = None
+            }
+            if e.by == *by {
+                e.by = None
+            }
+        }
+        let alone = |body| {
+            let x = Block { id: id.clone(), body, comments: vec![], line: 0, written: None, entities: Default::default() };
+            crate::format(&Document { blocks: vec![x], trailing: vec![] }, &none, None)
+        };
+        let mut write = |place: Option<(usize, usize, usize)>, text: String| match place {
+            Some((i, from, to)) => edits.push((i, from, to, text)),
+            None if !text.is_empty() => added.entry(i).or_default().push(text),
+            None => {}
+        };
+        write(was, alone(Body::Entry(e)));
+        let record = match &change.check {
+            None => String::new(),
+            Some(_) if full.query.is_none() => return Err(format!("{id}: only an entry with a query is checked")),
+            Some(c) => {
+                let mut prints = Names::from_iter([("written".to_owned(), queried(b, &full))]);
+                let tables = prints::tables_of_query(full.query.as_deref().unwrap_or_default(), datasets.keys().copied());
+                if let Some(p) = prints::data(&tables, |t| datasets.get(t).map(|d| d.sha256.clone())).filter(|_| c.frozen) {
+                    prints.insert("data".into(), p);
+                }
+                alone(Body::Record(Record {
+                    verdict: if c.ok { Verdict::True } else { Verdict::False },
+                    at: c.at.clone(),
+                    engine: c.by.clone(),
+                    result: (c.value != back["value"]).then(|| c.value.to_string()),
+                    note: c.note.clone().filter(|n| !n.is_empty()),
+                    prints,
+                    entities: Default::default(),
+                    signatures: Default::default(),
+                }))
+            }
+        };
+        write(recorded, record);
+    }
+    edits.sort_by_key(|e| std::cmp::Reverse((e.0, e.1)));
+    for (i, from, to, text) in edits {
+        let lines: Vec<&str> = out[i].1.lines().collect();
+        let mut kept: Vec<String> = lines[..from].iter().map(|l| l.to_string()).collect();
+        if !text.is_empty() {
+            kept.extend(text.trim_end().lines().map(str::to_owned));
+            kept.push(String::new())
+        }
+        kept.extend(lines[to..].iter().map(|l| l.to_string()));
+        out[i].1 = format!("{}\n", kept.join("\n").trim_end())
+    }
+    for (i, texts) in added {
+        out[i].1 = format!("{}\n\n{}\n", out[i].1.trim_end(), texts.iter().map(|t| t.trim_end()).collect::<Vec<_>>().join("\n\n"))
+    }
+    // what is written is read again: a text with a problem never leaves here
+    book(out.clone(), None, true)?;
+    Ok(out.into_iter().zip(&b.files).filter(|(new, old)| new != *old).map(|(new, _)| new).collect())
 }
 
 /// A query with its parameters filled. The first line says where it is written, so an error of the database has an address.

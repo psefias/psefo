@@ -137,7 +137,7 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
                 return Err(fail("a text between quotes does not close on its line".into()));
             }
             let raw: String = rest[..=n].iter().collect();
-            let text = serde_json::from_str(&raw)
+            let text: String = serde_json::from_str(&raw)
                 .map_err(|_| fail("bad escape in a text: use \\\" for a quote and \\\\ for a backslash".into()))?;
             (Kind::String, n + 1, text)
         } else if c == '`' {
@@ -166,9 +166,10 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
             (kind, n, rest[..n].iter().collect())
         };
         let opens = kind == Kind::Name
-            && text == "sql"
+            && (text == "sql" || text == "rows")
             && column == 3
             && rest[n..].iter().take_while(|c| **c != '\n').all(|c| c.is_whitespace());
+        let opener: String = text.clone();
         out.push(Token { kind, text, line, column, width: n });
         at += n;
         if opens {
@@ -192,7 +193,7 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
                     code: "E001",
                     line: first - 1,
                     column,
-                    message: "\"sql\" opens a text: write it below, indented by four spaces".into(),
+                    message: format!("\"{opener}\" opens a text: write it below, indented by four spaces"),
                 });
             }
             out.push(Token { kind: Kind::String, text: raw.join("\n"), line: first, column: 5, width: 0 });

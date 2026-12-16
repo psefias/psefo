@@ -1152,13 +1152,30 @@ impl<'a> Parser<'a> {
                     period: self.string_after("during", "the period")?,
                     origin: self.origin()?,
                     by: self.string_after("written_by", "who wrote it")?,
+                    ran_at: if self.word("ran_at") { Some(self.moment()?) } else { None },
                     notes: self.notes()?,
                     ..Entry::default()
                 };
+                if self.word("columns") {
+                    e.columns = self.list(|p| p.string("a column"))?
+                }
+                if self.word("fills") {
+                    e.fills = self.list(|p| p.string("a table of the book"))?
+                }
                 e.prelude = self.string_after("after", "what runs before the query")?;
                 e.query = self.string_after("sql", "the query")?;
                 if e.query.is_none() {
                     return self.fail("E103", "a queried answer shows its query: \"sql\" and the text below it");
+                }
+                if self.word("rows") {
+                    let at = self.token().clone();
+                    let mut rows = vec![];
+                    for (i, l) in self.string("the rows")?.lines().enumerate() {
+                        rows.push(serde_json::from_str(l).or_else(|_| {
+                            Self::fail_at("E003", "a row is a list: [\"Beta\", 12]", &Token { line: at.line + i, ..at.clone() })
+                        })?)
+                    }
+                    e.rows = Some(rows)
                 }
                 block(id, Body::Entry(e))
             }
@@ -1187,6 +1204,13 @@ impl<'a> Parser<'a> {
                 let original = self.name("a language")?;
                 block(id, Body::Book { original })
             }
+            "prelude" => {
+                let id = self.string("its name")?;
+                match self.string_after("sql", "what runs")? {
+                    Some(sql) => block(id, Body::Prelude { sql }),
+                    None => return self.fail("E103", "a prelude shows what runs: \"sql\" and the text below it"),
+                }
+            }
             "database" => {
                 let id = self.string("its version")?;
                 block(id, Body::Database(self.database()?))
@@ -1212,6 +1236,7 @@ impl<'a> Parser<'a> {
                         "universe",
                         "measure",
                         "term",
+                        "prelude",
                         "database",
                         "dataset",
                         "record",
@@ -1223,7 +1248,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, cited, unchecked, gap, defaults, period, universe, measure, term, database, dataset, record, queried, editorial or book, not {}{}",
+                        "a block starts with claim, cited, unchecked, gap, defaults, period, universe, measure, term, prelude, database, dataset, record, queried, editorial or book, not {}{}",
                         Self::describe(&head),
                         hint(near)
                     ),

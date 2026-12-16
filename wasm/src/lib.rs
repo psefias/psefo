@@ -53,6 +53,15 @@ pub fn check(texts: &str, tables: &str) -> Result<String, String> {
     serde_json::to_string(&book::check(&b, &rows)?.0).map_err(|e| e.to_string())
 }
 
+/// `changes` is {"id": {"entry", "check"} or null}: the entry as the tree has it, the checker's answer; null takes it out.
+/// The files that change: {"file": "text"}.
+#[wasm_bindgen]
+pub fn put(texts: &str, changes: &str) -> Result<String, String> {
+    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), None, true)?;
+    let changed: Texts = book::put(&b, &read("changes", changes)?)?.into_iter().collect();
+    serde_json::to_string(&changed).map_err(|e| e.to_string())
+}
+
 /// The JSON Schema of what `tree` returns.
 #[wasm_bindgen]
 pub fn schema() -> String {

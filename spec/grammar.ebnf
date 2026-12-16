@@ -4,7 +4,7 @@
    A rule marked [R] is for the Rust engine: the TypeScript reference does not read it. The others are run by cases.json. *)
 file        = { block } ;
 block       = period | universe | measure | derived | term | defaults | claim | cited | unchecked | section | psefo
-            | database | dataset | record | book | queried | editorial | gap ;
+            | database | dataset | record | book | queried | editorial | gap | prelude ;
 
 (* [R] A book: sections list psefos in order; a psefo is a passage, one file each. Its statements are indented by two
    spaces and its texts follow them. *)
@@ -45,7 +45,9 @@ credit      = [ origin ] [ "written_by" STRING ] { "note" STRING } ;     (* [R] 
 book        = "book" NAME "written_in" LANGUAGE ;            (* the language the signatures answer for first *)
 (* STRING: the query answers a name. A queried value keeps its own query; its answer stays in its record. *)
 queried     = "queried" ID ( NUMBER | STRING ) [ "as" STRING ] [ "label" STRING ] [ "unit" STRING ] [ "base" STRING ] [ "during" STRING ] origin
-              [ "written_by" STRING ] { "note" STRING } [ "after" STRING ] "sql" RAW ;
+              [ "written_by" STRING ] [ "ran_at" MOMENT ] { "note" STRING } [ "columns" STRING { "," STRING } ]
+              [ "fills" STRING { "," STRING } ] [ "after" STRING ] "sql" RAW [ "rows" RAW ] ;   (* rows: one JSON list a line *)
+prelude     = "prelude" STRING "sql" RAW ;                   (* what runs before the queries that say after it *)
 editorial   = "editorial" ID NUMBER [ "as" STRING ] [ "label" STRING ] [ "during" STRING ] origin { "note" STRING } ;
 cited       = "cited" ID origin { "note" STRING } ;
 unchecked   = "unchecked" ID [ origin ] "because" STRING { "note" STRING } ;

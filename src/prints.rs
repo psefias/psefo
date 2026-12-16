@@ -52,9 +52,13 @@ pub fn claim(e: &Entry) -> String {
     print(&json!({ "kind": e.kind, "value": e.value, "decimals": e.decimals, "claim": e.claim }))
 }
 
-/// A number with a query of its own: what it says and what is run.
-pub fn queried(e: &Entry) -> String {
-    print(&json!({ "value": e.value, "decimals": e.decimals, "printed": e.printed, "query": e.query, "after": e.prelude }))
+/// A number with a query of its own: what it says and what is run, with the text of its prelude and not its name.
+pub fn queried(e: &Entry, prelude: Option<&str>) -> String {
+    let mut v = json!({ "value": e.value, "decimals": e.decimals, "printed": e.printed, "query": e.query, "after": prelude });
+    if let Some(rows) = &e.rows {
+        v["rows"] = json!(rows)
+    }
+    print(&v)
 }
 
 /// Every definition the claim reaches, without the names shown to a reader.
