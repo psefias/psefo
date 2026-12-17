@@ -815,8 +815,8 @@
     {
       "id": "format.year_rank",
       "kind": "format",
-      "claim": "claim t\n  year 2021 is 1st highest\n  of 19 years\n  by share\n  without_ties",
-      "canonical": "claim t\n  year 2021 is 1st highest\n  of 19 years\n  by share\n  without_ties\n",
+      "claim": "claim t\n  year 2021 is 1st highest\n  of 4 years\n  by share\n  without_ties",
+      "canonical": "claim t\n  year 2021 is 1st highest\n  of 4 years\n  by share\n  without_ties\n",
       "why": "an entity written by its column",
       "needs": "the Rust engine"
     },
@@ -824,7 +824,7 @@
       "id": "format.psefo",
       "kind": "format",
       "claim": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    # O platô\n\n    Em 2025, {drop} a menos.\n\n  en\n    # The plateau\n\n    In 2025, {drop} fewer.\n",
-      "canonical": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5_045\n\n  pt\n    # O platô\n\n    Em 2025, {drop} a menos.\n\n  en\n    # The plateau\n\n    In 2025, {drop} fewer.\n",
+      "canonical": "psefo plateau\n\n  claim drop\n    fall in population from year 2024 to year 2025 is 5045\n\n  pt\n    # O platô\n\n    Em 2025, {drop} a menos.\n\n  en\n    # The plateau\n\n    In 2025, {drop} fewer.\n",
       "why": "a passage in two languages",
       "needs": "the Rust engine"
     },

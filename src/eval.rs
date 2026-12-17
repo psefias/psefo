@@ -294,6 +294,9 @@ impl<'a> Evaluator<'a> {
     /// A measure at one entity.
     fn at(&self, s: &Scalar, universe: &str, key: &str) -> Found {
         let (u, m) = (self.universe(universe), self.of(s));
+        if let Some(d) = &m.derived {
+            return self.eval_derived_at(m, d, s.only.as_ref(), universe, key);
+        }
         if let Some(why) = self.outside(s, None) {
             return Found::Nothing(why);
         }
@@ -304,8 +307,152 @@ impl<'a> Evaluator<'a> {
         }
         value_of(m, &rows.iter().copied().filter(|r| matches(r, s.only.as_ref())).collect::<Vec<_>>())
     }
+    fn combine_derived(m: &Measure, op: DerivedOp, left: Found, right: Found) -> Found {
+        let (Some(a), Some(b)) = (left.range(), right.range()) else {
+            return match (left, right) {
+                (Found::Nothing(w), _) | (_, Found::Nothing(w)) => Found::Nothing(w),
+                _ => Found::Nothing("derived measure needs numeric inputs".into()),
+            };
+        };
+        match op {
+            DerivedOp::Minus => Found::Number(a.minus(b), None),
+            DerivedOp::ShareOf => match a.over(b) {
+                Some(r) => Found::Number(r.scale(100.0), None),
+                None => Found::Nothing("the denominator is not positive".into()),
+            },
+            DerivedOp::Ratio => match a.over(b) {
+                Some(r) => Found::Number(r.scale(hundred(&m.unit)), None),
+                None => Found::Nothing("the denominator is not positive".into()),
+            },
+        }
+    }
+    fn eval_derived_part_at(&self, part: &DerivedPart, extra: Option<&Filter>, universe: &str, key: &str) -> Found {
+        let mut only = part.scalar.only.clone().unwrap_or_default();
+        if let Some(e) = extra {
+            for (k, v) in e {
+                only.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
+        if let Some((n, col)) = &part.over {
+            // Rolling window over n consecutive points of `col` ending at `key` (or at `only[col]`).
+            let cur_val = only
+                .get(col)
+                .cloned()
+                .unwrap_or_else(|| if let Ok(i) = key.parse::<i64>() { Json::from(i) } else { Json::from(key) });
+            let Some(cur_num) = number(&cur_val) else {
+                return Found::Nothing(format!("cannot build window over non-numeric {col}"));
+            };
+            let mut total = Interval::point(0.0);
+            for offset in 0..*n {
+                let pt = cur_num - offset as f64;
+                let mut f = only.clone();
+                f.insert(col.clone(), Num(pt).json());
+                let s = Scalar { measure: part.scalar.measure.clone(), only: Some(f) };
+                let u = self.universe(universe);
+                let found = if u.key == *col {
+                    self.at(
+                        &Scalar { measure: part.scalar.measure.clone(), only: part.scalar.only.clone() },
+                        universe,
+                        &Num(pt).to_string(),
+                    )
+                } else {
+                    self.at(&s, universe, key)
+                };
+                match found.range() {
+                    Some(iv) => total = Interval { lo: total.lo + iv.lo, hi: total.hi + iv.hi },
+                    None => return found,
+                }
+            }
+            return Found::Number(total, None);
+        }
+        let s = Scalar { measure: part.scalar.measure.clone(), only: (!only.is_empty()).then_some(only) };
+        self.at(&s, universe, key)
+    }
+    fn eval_derived_at(&self, m: &Measure, d: &Derived, extra: Option<&Filter>, universe: &str, key: &str) -> Found {
+        let a = self.eval_derived_part_at(&d.left, extra, universe, key);
+        let b = self.eval_derived_part_at(&d.right, extra, universe, key);
+        Self::combine_derived(m, d.op, a, b)
+    }
+    fn eval_derived_part_qty(&self, part: &DerivedPart, base: &Quantity) -> Found {
+        let mut only = part.scalar.only.clone().unwrap_or_default();
+        if let Some(o) = &base.scalar.only {
+            for (k, v) in o {
+                only.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
+        if let Some((n, col)) = &part.over {
+            let cur_val = base.at.as_ref().and_then(|f| f.get(col)).or_else(|| only.get(col)).cloned();
+            let Some(cur_num) = cur_val.as_ref().and_then(number) else {
+                return Found::Nothing(format!("window over {col} needs a point for {col}"));
+            };
+            let mut total = Interval::point(0.0);
+            for offset in 0..*n {
+                let pt = Num(cur_num - offset as f64).json();
+                let mut at = base.at.clone().unwrap_or_default();
+                at.insert(col.clone(), pt);
+                let q = Quantity {
+                    summary: None,
+                    scalar: Scalar { measure: part.scalar.measure.clone(), only: (!only.is_empty()).then_some(only.clone()) },
+                    at: Some(at),
+                    over: None,
+                    scope: None,
+                    except: vec![],
+                    subset: vec![],
+                    top: None,
+                };
+                match self.quantity(&q).range() {
+                    Some(iv) => total = Interval { lo: total.lo + iv.lo, hi: total.hi + iv.hi },
+                    None => return Found::Nothing(format!("missing point in {n}-{col} window")),
+                }
+            }
+            return Found::Number(total, None);
+        }
+        let q = Quantity {
+            summary: None,
+            scalar: Scalar { measure: part.scalar.measure.clone(), only: (!only.is_empty()).then_some(only) },
+            at: base.at.clone(),
+            over: base.over.clone(),
+            scope: base.scope.clone(),
+            except: base.except.clone(),
+            subset: base.subset.clone(),
+            top: base.top.clone(),
+        };
+        self.quantity(&q)
+    }
+    fn apply_qualifiers(&self, x: &mut Members<'a>, over: &str, except: &[Json], subset: &[Condition]) -> Result<(), String> {
+        if !except.is_empty() {
+            let excl: HashSet<String> = except.iter().map(text).collect();
+            x.list.retain(|m| !excl.contains(&m.key));
+        }
+        if !subset.is_empty() {
+            if !x.lacking.is_empty() {
+                return Err(format!("missing {} for where filter", list(&x.lacking)));
+            }
+            let mut kept = vec![];
+            let mut open = vec![];
+            for m in std::mem::take(&mut x.list) {
+                match all(subset.iter().map(|c| self.condition(c, over, &m.key))) {
+                    Some(true) => kept.push(m),
+                    Some(false) => {}
+                    None => open.push(m.name),
+                }
+            }
+            if !open.is_empty() {
+                return Err(format!("where filter is not decided for {}", list(&open)));
+            }
+            x.list = kept;
+        }
+        Ok(())
+    }
     fn quantity(&self, q: &Quantity) -> Found {
         let m = self.of(&q.scalar);
+        if let Some(d) = &m.derived
+            && q.summary.is_none()
+        {
+            let a = self.eval_derived_part_qty(&d.left, q);
+            let b = self.eval_derived_part_qty(&d.right, q);
+            return Self::combine_derived(m, d.op, a, b);
+        }
         if let Some(why) = self.outside(&q.scalar, q.at.as_ref()) {
             return Found::Nothing(why);
         }
@@ -322,6 +469,9 @@ impl<'a> Evaluator<'a> {
         let mut x = self.members(over, q.scope.as_ref());
         if let Some(p) = x.problem {
             return Found::Nothing(p);
+        }
+        if let Err(why) = self.apply_qualifiers(&mut x, over, &q.except, &q.subset) {
+            return Found::Nothing(why);
         }
         if let Some(t) = &q.top
             && let Err(why) = self.keep_top(&mut x, t, over)
@@ -358,9 +508,10 @@ impl<'a> Evaluator<'a> {
         }
         value_of(m, &own)
     }
-    /// Leaves the first n: the cut has to be clear, a tie across it has no top n.
+    /// Leaves the first (or last) n: the cut has to be clear, a tie across it has no top/bottom n.
     fn keep_top(&self, x: &mut Members<'a>, top: &Top, over: &str) -> Result<(), String> {
         let n = top.n as usize;
+        let which = if top.bottom { "bottom" } else { "top" };
         let mut open = std::mem::take(&mut x.lacking);
         let mut all = vec![];
         for m in std::mem::take(&mut x.list) {
@@ -370,15 +521,26 @@ impl<'a> Evaluator<'a> {
             }
         }
         if !open.is_empty() {
-            return Err(format!("no {} for {}: the top {n} is open", top.by.measure, list(&open)));
+            return Err(format!("no {} for {}: the {which} {n} is open", top.by.measure, list(&open)));
         }
-        all.sort_by(|a, b| b.0.lo.total_cmp(&a.0.lo));
+        if top.bottom {
+            all.sort_by(|a, b| a.0.lo.total_cmp(&b.0.lo));
+        } else {
+            all.sort_by(|a, b| b.0.lo.total_cmp(&a.0.lo));
+        }
         if let (Some(last), Some(next)) = (all.get(n - 1), all.get(n)) {
-            let least = all[..n].iter().map(|a| a.0.lo).fold(f64::INFINITY, f64::min);
-            let most = all[n..].iter().map(|a| a.0.hi).fold(f64::NEG_INFINITY, f64::max);
-            if Interval::point(least).greater(Interval::point(most)) != Some(true) {
+            let clear = if top.bottom {
+                let most_in = all[..n].iter().map(|a| a.0.hi).fold(f64::NEG_INFINITY, f64::max);
+                let least_out = all[n..].iter().map(|a| a.0.lo).fold(f64::INFINITY, f64::min);
+                Interval::point(least_out).greater(Interval::point(most_in)) == Some(true)
+            } else {
+                let least = all[..n].iter().map(|a| a.0.lo).fold(f64::INFINITY, f64::min);
+                let most = all[n..].iter().map(|a| a.0.hi).fold(f64::NEG_INFINITY, f64::max);
+                Interval::point(least).greater(Interval::point(most)) == Some(true)
+            };
+            if !clear {
                 return Err(format!(
-                    "{} and {} are not told apart by {}: the top {n} is open",
+                    "{} and {} are not told apart by {}: the {which} {n} is open",
                     last.1.name, next.1.name, top.by.measure
                 ));
             }
@@ -417,6 +579,30 @@ impl<'a> Evaluator<'a> {
         let weights: Vec<f64> = match s {
             Summary::Median => return quantile(50.0),
             Summary::Percentile(p) => return quantile(p.0),
+            Summary::Highest => {
+                if values.is_empty() {
+                    return Found::Nothing(format!("no value for {}", list(&missing)));
+                }
+                let lo = values.iter().map(|(i, _)| i.lo).fold(f64::NEG_INFINITY, f64::max);
+                let hi = if missing.is_empty() {
+                    values.iter().map(|(i, _)| i.hi).fold(f64::NEG_INFINITY, f64::max)
+                } else {
+                    f64::INFINITY
+                };
+                return Found::Number(Interval { lo, hi }, None);
+            }
+            Summary::Lowest => {
+                if values.is_empty() {
+                    return Found::Nothing(format!("no value for {}", list(&missing)));
+                }
+                let hi = values.iter().map(|(i, _)| i.hi).fold(f64::INFINITY, f64::min);
+                let lo = if missing.is_empty() {
+                    values.iter().map(|(i, _)| i.lo).fold(f64::INFINITY, f64::min)
+                } else {
+                    f64::NEG_INFINITY
+                };
+                return Found::Number(Interval { lo, hi }, None);
+            }
             _ if !missing.is_empty() => return Found::Nothing(format!("no value for {}", list(&missing))),
             Summary::Mean => vec![1.0; n],
             Summary::WeightedMean(w) => {
@@ -472,6 +658,7 @@ impl<'a> Evaluator<'a> {
     fn condition(&self, c: &Condition, universe: &str, key: &str) -> Tri {
         match c {
             Condition::Not { not } => self.condition(not, universe, key).map(|t| !t),
+            Condition::Or { or } => any(or.iter().map(|c| self.condition(c, universe, key))),
             Condition::Term { term } => all(self.v.terms[term].conditions.iter().map(|c| self.condition(c, universe, key))),
             Condition::Row { row } => {
                 let (first, u) = (self.of(&row[0].scalar), self.universe(universe));
@@ -489,11 +676,76 @@ impl<'a> Evaluator<'a> {
                 // a partial extract shows a row that meets the condition; that none meets it, it cannot show
                 if seen == Some(true) || first.partial.is_none() { seen } else { None }
             }
+            Condition::Previous { direction, scalar, previous, bounds, decimals } => {
+                let u = self.universe(universe);
+                let mut pts: Vec<(Option<f64>, String)> = self
+                    .rows
+                    .rows(&u.data)
+                    .iter()
+                    .filter(|r| matches(r, u.only.as_ref()))
+                    .filter_map(|r| r.get(previous).filter(|v| !v.is_null()))
+                    .map(|v| (number(v), text(v)))
+                    .collect();
+                pts.sort_by(|a, b| match (a.0, b.0) {
+                    (Some(x), Some(y)) => x.total_cmp(&y),
+                    _ => a.1.cmp(&b.1),
+                });
+                pts.dedup_by(|a, b| a.1 == b.1);
+                let pos = pts.iter().position(|(_, k)| k == key)?;
+                if pos == 0 {
+                    return None;
+                }
+                let prev_key = &pts[pos - 1].1;
+                let a = self.at(scalar, universe, prev_key).printed(*decimals)?;
+                let b = self.at(scalar, universe, key).printed(*decimals)?;
+                let delta = match direction {
+                    Direction::Fall => a.minus(b),
+                    Direction::Rise | Direction::Change => b.minus(a),
+                };
+                self.bounded(delta, bounds, &self.of(scalar).unit)
+            }
             Condition::Change { from, to, bounds, decimals } => {
                 self.bounded(self.change(from, to, universe, key, *decimals)?, bounds, &self.of(from).unit)
             }
             Condition::Measured(m) => self.on_value(m, &self.at(&m.scalar, universe, key)),
         }
+    }
+    /// Evaluate a movement's start and end quantities.
+    fn movement_endpoints(&self, m: &Movement) -> (Found, Found) {
+        let make = |pt: &Filter| {
+            let mut at = m.scalar.only.clone().unwrap_or_default();
+            for (k, v) in pt {
+                at.insert(k.clone(), v.clone());
+            }
+            Quantity {
+                summary: None,
+                scalar: Scalar { measure: m.scalar.measure.clone(), only: None },
+                at: Some(at),
+                over: None,
+                scope: None,
+                except: vec![],
+                subset: vec![],
+                top: None,
+            }
+        };
+        let (q_from, q_to) = (make(&m.from), make(&m.to));
+        let eval_side = |q: &Quantity| {
+            let meas = self.of(&q.scalar);
+            if meas.derived.is_some() {
+                return self.quantity(q);
+            }
+            if let Some(why) = self.outside(&q.scalar, q.at.as_ref()) {
+                return Found::Nothing(why);
+            }
+            let own: Vec<&Row> = self
+                .rows
+                .rows(&meas.data)
+                .iter()
+                .filter(|r| matches(r, meas.only.as_ref()) && matches(r, q.at.as_ref()))
+                .collect();
+            value_of(meas, &own)
+        };
+        (eval_side(&q_from), eval_side(&q_to))
     }
     /// The difference between two periods at one entity; with decimals, between the two printed values.
     fn change(&self, from: &Scalar, to: &Scalar, universe: &str, key: &str, decimals: Option<u32>) -> Option<Interval> {
@@ -633,6 +885,90 @@ impl<'a> Evaluator<'a> {
                     _ => answer(r, "x", evidence),
                 }
             }
+            Claim::Movement { movement: m, unit, is } => {
+                let (a, b) = self.movement_endpoints(m);
+                let Some(x) = a.range() else {
+                    return Evaluation::blocked(format!(
+                        "{} at {}: {}",
+                        m.scalar.measure,
+                        json(&m.from),
+                        if let Found::Nothing(w) = a { w } else { "no value".into() }
+                    ));
+                };
+                let Some(y) = b.range() else {
+                    return Evaluation::blocked(format!(
+                        "{} at {}: {}",
+                        m.scalar.measure,
+                        json(&m.to),
+                        if let Found::Nothing(w) = b { w } else { "no value".into() }
+                    ));
+                };
+                let evidence = vec![format!("{} after {}", span(y, None), span(x, None))];
+                let delta = match m.direction {
+                    Direction::Fall => x.minus(y),
+                    Direction::Rise | Direction::Change => y.minus(x),
+                };
+                let dir_ok = match m.direction {
+                    Direction::Rise => y.greater(x),
+                    Direction::Fall => x.greater(y),
+                    Direction::Change => Some(true),
+                };
+                let (val, unit_str) = match unit {
+                    MoveUnit::Percent => {
+                        let Some(r) = delta.over(x) else { return Evaluation::blocked("the denominator is not positive") };
+                        (r.scale(100.0), "%")
+                    }
+                    MoveUnit::Points => (delta, "points"),
+                    MoveUnit::Units => (delta, self.of(&m.scalar).unit.as_str()),
+                };
+                let mut e = self.answer(entry, val, unit_str, is.as_ref(), None, evidence);
+                match dir_ok {
+                    Some(false) => {
+                        e.verdict = Verdict::False;
+                        e.reasons.clear();
+                    }
+                    None if e.verdict == Verdict::True => {
+                        e.verdict = Verdict::Unproven;
+                        e.reasons.push("the data give a range that does not decide the direction".into());
+                    }
+                    _ => {}
+                }
+                e
+            }
+            Claim::CompareMovements { left, right, is, decimals } => {
+                let eval_one = |m: &Movement| -> Result<Interval, Evaluation> {
+                    let (a, b) = self.movement_endpoints(m);
+                    let x = a
+                        .printed(*decimals)
+                        .ok_or_else(|| Evaluation::blocked(format!("{} at {}: no value", m.scalar.measure, json(&m.from))))?;
+                    let y = b
+                        .printed(*decimals)
+                        .ok_or_else(|| Evaluation::blocked(format!("{} at {}: no value", m.scalar.measure, json(&m.to))))?;
+                    Ok(match m.direction {
+                        Direction::Fall => x.minus(y),
+                        Direction::Rise | Direction::Change => y.minus(x),
+                    })
+                };
+                let x = match eval_one(left) {
+                    Ok(v) => v,
+                    Err(e) => return e,
+                };
+                let y = match eval_one(right) {
+                    Ok(v) => v,
+                    Err(e) => return e,
+                };
+                let t = match is {
+                    Relation::Equal => x.equal(y),
+                    Relation::Greater => x.greater(y),
+                    Relation::Less => y.greater(x),
+                };
+                Evaluation::new(
+                    t,
+                    format!("{} against {}", span(x, *decimals), span(y, *decimals)),
+                    vec![],
+                    if t.is_none() { vec!["the two ranges overlap".into()] } else { vec![] },
+                )
+            }
             Claim::Count { set, conditions, .. }
             | Claim::Every { set, conditions }
             | Claim::Some { set, conditions }
@@ -652,9 +988,12 @@ impl<'a> Evaluator<'a> {
         ties: &[Json],
         decimals: Option<u32>,
     ) -> Evaluation {
-        let x = self.members(&set.over, set.scope.as_ref());
+        let mut x = self.members(&set.over, set.scope.as_ref());
         if let Some(p) = x.problem {
             return Evaluation::new(None, "incomplete universe", vec![], vec![p]);
+        }
+        if let Err(why) = self.apply_qualifiers(&mut x, &set.over, &set.except, &set.subset) {
+            return Evaluation::blocked(why);
         }
         let total = x.list.len() + x.lacking.len();
         let key = text(who);
@@ -728,9 +1067,12 @@ impl<'a> Evaluator<'a> {
     }
     /// The claims that go through the entities of a universe and sort them: yes, no, not decided.
     fn over(&self, entry: &Entry, claim: &Claim, set: &Set, conditions: &[Condition]) -> Evaluation {
-        let x = self.members(&set.over, set.scope.as_ref());
+        let mut x = self.members(&set.over, set.scope.as_ref());
         if let Some(p) = x.problem {
             return Evaluation::new(None, "incomplete universe", vec![], vec![p]);
+        }
+        if let Err(why) = self.apply_qualifiers(&mut x, &set.over, &set.except, &set.subset) {
+            return Evaluation::blocked(why);
         }
         let total = x.list.len() + x.lacking.len();
         let (mut yes, mut no, mut open) = (vec![], vec![], x.lacking);
