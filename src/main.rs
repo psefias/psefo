@@ -1,10 +1,13 @@
-//! psefo: the language from the command line and over MCP (stdio JSON-RPC 2.0).
+//! psefo: the language from the command line, over MCP, and over LSP (stdio JSON-RPC 2.0).
+mod lsp;
 mod mcp;
 
 use psefo::{
-    CHECK_SCHEMA, Row, Rows, SCHEMA, Verdict,
+    CHECK_SCHEMA, Evaluator, Row, Rows, SCHEMA, Verdict,
     book::{self, Frozen},
+    model::Names,
     prints,
+    recheck::{RecheckStatus, Snapshot, compare},
 };
 use serde_json::{Value, json};
 use std::{
@@ -21,6 +24,7 @@ const HELP: &str = "psefo: claims checked against frozen data
 
   psefo check FILE... --data DIR [--json]    the verdict of every claim; DIR holds one <name>.jsonl a dataset
   psefo record FILE... --data DIR [--at MOMENT] writes the answers and their prints into the files
+  psefo recheck FILE... --data DIR [--json]  compare recorded answers against fresh evaluation and attribute causes
   psefo tree FILE... [--data DIR]            the tree, as JSON; without --data, values and verdicts come from the records
   psefo tree FILE... --published             the same without who wrote and who checked: what a reader of the package gets
   psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
@@ -28,6 +32,7 @@ const HELP: &str = "psefo: claims checked against frozen data
   psefo fmt FILE... [--data DIR] [--write]   the canonical text
   psefo schema [--check]                     print the psefo/1 tree JSON Schema (or --check for evaluation output)
   psefo mcp                                  start the Model Context Protocol (MCP) validation server over stdio
+  psefo lsp                                  start the Language Server Protocol (LSP) server over stdio
   psefo --version                            print the version
 
 The definitions of all the files are read together. Exit code: 0 all true, 1 something is not, 2 the text or the data cannot be read.";
@@ -135,6 +140,10 @@ fn run(args: &[String]) -> Result<bool, String> {
         mcp::serve()?;
         return Ok(true);
     }
+    if command == "lsp" {
+        lsp::serve()?;
+        return Ok(true);
+    }
     if command == "schema" {
         print!("{}", if flag("--check") { CHECK_SCHEMA } else { SCHEMA });
         return Ok(true);
@@ -159,7 +168,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         return Ok(true);
     }
     let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
-    if !["check", "fmt", "tree", "record", "sql"].contains(&command) || files.is_empty() {
+    if !["check", "recheck", "fmt", "tree", "record", "sql"].contains(&command) || files.is_empty() {
         return Err(HELP.into());
     }
     let folder = data.map(|d| Folder::open(Path::new(d)).map_err(|e| format!("{d}: {e}"))).transpose()?;
@@ -189,6 +198,45 @@ fn run(args: &[String]) -> Result<bool, String> {
             if let Some(rest) = book::not_checked(&b) {
                 println!("{rest}")
             }
+        }
+        "recheck" => {
+            let folder = folder.as_ref().ok_or("recheck needs --data")?;
+            let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
+            let entries = b.all.entries();
+            let records = b.all.records();
+            let ev = Evaluator::new(&b.vocabulary, &entries, folder);
+            let mut report = indexmap::IndexMap::new();
+            let mut all_ids: indexmap::IndexSet<String> = entries.keys().cloned().collect();
+            all_ids.extend(records.keys().map(|k| (*k).to_owned()));
+            for id in all_ids {
+                let was = records.get(id.as_str()).map(|r| Snapshot::from_record(r));
+                let now = entries.get(&id).and_then(|e| {
+                    let claim = e.claim.as_ref()?;
+                    let eval = ev.evaluate(e);
+                    let mut pr = Names::new();
+                    pr.insert("claim".into(), prints::claim(e));
+                    pr.insert("measures".into(), prints::measures(&b.vocabulary, claim));
+                    if let Some(d) = prints::data(&prints::tables(&b.vocabulary, claim), |t| folder.sha(t)) {
+                        pr.insert("data".into(), d);
+                    }
+                    Some(Snapshot::from_eval(&eval, engine.clone(), eval.result.clone(), pr))
+                });
+                if was.is_some() || now.is_some() {
+                    report.insert(id, compare(was.as_ref(), now.as_ref(), None));
+                }
+            }
+            folder.whole()?;
+            let clean = report.values().all(|r| {
+                matches!(r.status, RecheckStatus::Same | RecheckStatus::Moved | RecheckStatus::Repaired | RecheckStatus::New)
+            });
+            if flag("--json") {
+                println!("{:#}", json!(report));
+            } else {
+                for (id, r) in &report {
+                    println!("{:?}\t{id}\tcauses={:?}", r.status, r.causes);
+                }
+            }
+            return Ok(clean);
         }
         "fmt" => {
             for ((f, t), p) in b.files.iter().zip(&b.read) {

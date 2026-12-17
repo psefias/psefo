@@ -62,9 +62,10 @@ Checked before any datum is read.
 | E213 | a measure over a column its query rounds says `rounded`, when a claim compares it; where only the values look rounded, the engine warns |
 | E210 | a formula is one column or one ratio of sums of columns; the grammar is wider than this rule |
 
-The rules are told in two ways. A problem found while reading the text has one of these codes: E001, E002, E003, E101 to E105,
-E201, E203, E204, E211, E212, E213, E401 (`psefo::codes::CODES`; a code never changes its meaning). The other rules are
-checked when the claim is evaluated: the answer is `false` with the result `refused` and the reason in words, with no code yet.
+The rules are enforced statically with stable diagnostic codes (`psefo::codes::CODES`, `E001`–`E501`; a code never changes
+its meaning): lexical and syntactic checks (`E001`–`E003`, `E101`–`E105`, `E211`–`E213`, `E401`), passage prose parity and
+unbacked-number checks (`E301`–`E305`), unified static type and domain checks (`E201`–`E210`), and engine-drift detection
+(`E501`). Every refusal during `evaluate` carries its code in `reasons`.
 
 Message format: `file:line code, what is wrong, what to write`. Example:
 
@@ -118,7 +119,7 @@ dropped in silence: to leave entities out, the claim says `except` or `where`.
 leaves it open: `unproven`. All of a universe is not a top (E201). `total` may be written before a measure; the canonical
 text leaves it out.
 
-`highest` and `lowest` as summaries, and correlation, wait for a sentence that `rank` and `value` cannot hold.
+`highest` and `lowest` are available as interval-sound summaries (`highest share of all cities`, `lowest population of all cities`), and `bottom n` mirrors `top n` (`population of bottom 5 cities by population`). Conditions support Kleene three-valued disjunction (`or`) and parenthesized groups alongside conjunction (`and`); universes and quantities accept `except` exclusions and `where` filters; measures may be derived from other measures (`measure x is a share_of b`, `/`, `-`, with rolling windows `over N col`).
 
 There is no loop, recursion, user function, date of today, random number or network. Nesting has a fixed depth, so every
 evaluation ends and the same data always give the same answer.
@@ -197,14 +198,14 @@ that nothing changed, never that the statement is true. The print of a table dec
 what is revised: one row corrected touches every claim over that table, and most of them give `same`. What
 decides is the answer: the verdict, the exact value and the names (who is in, who ties, who is missing).
 
-## 7. Not running yet
+## 7. Passages, movements, derived measures, and recheck
 
-These have a place in the grammar or cases marked `needs`, and the engine refuses them today:
+All blocks defined in `grammar.ebnf` are implemented and verified by the conformance suites:
 
-- the sentences inside the file (`psefo`, `section`, `figure`), in several languages, each number taken from its claim;
-- `rise in`, `fall in` and `change in` between two points of a series (today: `change in percent from … to …`, with its sign);
-- a measure made of two others (`births share_of people`);
-- comparing every recorded answer with the present one, and saying why it moved (`conformance/recheck.json`).
+- multilingual passages (`psefo`, `section`, `figure`, `import`) with prose span and loose-number checks (`E301`–`E305`);
+- series movements (`rise in`, `fall in`, `change in`, `from the previous <col>`) and movement comparisons;
+- derived measures (`share_of`, `/`, `-`, and rolling windows `over N <col>`);
+- incremental recheck, causal provenance (`claim`, `measures`, `data`, `engine`, `unknown`), engine drift (`E501`), and passage revision propagation (`conformance/recheck.json`).
 
 ## 8. What it is not
 
