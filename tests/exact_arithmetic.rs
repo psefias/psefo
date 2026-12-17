@@ -1,0 +1,133 @@
+//! Tests proving Psefo's arbitrary-precision exact rational arithmetic eliminates all IEEE-754 floating-point drift.
+use psefo::{Evaluator, MemoryRows, Row, Verdict, Vocabulary, format, parse, value::Rat};
+use serde_json::json;
+use std::collections::HashMap;
+
+fn eval_claim(vocab: &str, claim: &str, data: serde_json::Value) -> Verdict {
+    let mut map: HashMap<String, Vec<Row>> = HashMap::new();
+    for (k, v) in data.as_object().unwrap() {
+        map.insert(k.clone(), v.as_array().unwrap().iter().map(|r| r.as_object().unwrap().clone()).collect());
+    }
+    let rows = MemoryRows(map);
+    let vp = parse(vocab, &Vocabulary::default(), Some(&rows));
+    assert_eq!(vp.problems, []);
+    let v = vp.document.vocabulary();
+    let cp = parse(claim, &v, Some(&rows));
+    assert_eq!(cp.problems, [], "parse problems for:\n{claim}");
+    let formatted = format(&cp.document, &v, Some(&rows));
+    let reparsed = parse(&formatted, &v, Some(&rows));
+    assert_eq!(reparsed.problems, [], "reparse problems for:\n{formatted}");
+    let entries = cp.document.entries();
+    let ev = Evaluator::new(&v, &entries, &rows);
+    ev.evaluate(entries.values().next().unwrap()).verdict
+}
+
+#[test]
+fn classic_ieee754_traps_are_exact() {
+    let vocab = r#"period p
+  covers 2026
+  name en "2026"
+
+universe items
+  from "ledger"
+  key id
+  size 2
+  name en "items"
+
+measure amount
+  from "ledger"
+  sum cents
+  unit "USD"
+  during p
+  name en "amount"
+"#;
+    // 0.1 + 0.2 == 0.3 exact (never 0.30000000000000004)
+    let data = json!({
+        "ledger": [
+            { "id": 1, "cents": 0.1 },
+            { "id": 2, "cents": 0.2 }
+        ]
+    });
+    assert_eq!(eval_claim(vocab, "claim t\n  amount of all items is 0.3 exact\n", data.clone()), Verdict::True);
+    assert_eq!(eval_claim(vocab, "claim t\n  amount of all items is = 0.3\n", data), Verdict::True);
+}
+
+#[test]
+fn trillion_scale_exact_cents_accounting() {
+    let vocab = r#"period p
+  covers 2026
+  name en "2026"
+
+universe accounts
+  from "treasury"
+  key id
+  size 2
+  name en "accounts"
+
+measure balance
+  from "treasury"
+  sum amount
+  unit "USD"
+  during p
+  name en "balance"
+"#;
+    // 999,999,999,999,999.01 + 0.02 = 999,999,999,999,999.03 (17 significant digits: completely lost in f64!)
+    let data = json!({
+        "treasury": [
+            { "id": 1, "amount": "999999999999999.01" },
+            { "id": 2, "amount": "0.02" }
+        ]
+    });
+    assert_eq!(
+        eval_claim(vocab, "claim t\n  balance of all accounts is 999_999_999_999_999.03 exact\n", data.clone()),
+        Verdict::True
+    );
+    assert_eq!(
+        eval_claim(vocab, "claim t\n  balance of all accounts is 999_999_999_999_999.02 exact\n", data.clone()),
+        Verdict::False
+    );
+    assert_eq!(
+        eval_claim(vocab, "claim t\n  balance of all accounts is > 999_999_999_999_999.02\n", data.clone()),
+        Verdict::True
+    );
+    assert_eq!(eval_claim(vocab, "claim t\n  balance of all accounts is < 999_999_999_999_999.03\n", data), Verdict::False);
+}
+
+#[test]
+fn sub_epsilon_ratio_distinction_is_exact() {
+    let vocab = r#"period p
+  covers 2026
+  name en "2026"
+
+universe places
+  from "votes"
+  key id
+  size 1
+  name en "places"
+
+measure share
+  from "votes"
+  ratio yes / total
+  unit "%"
+  base "valid votes"
+  during p
+  name en "share"
+"#;
+    // 499_999_999_999 / 1_000_000_000_000 = 49.9999999999% < 50% (within 1e-10 of 50%, beats old 1e-9 EPS!)
+    let data = json!({
+        "votes": [
+            { "id": 1, "yes": 499999999999_i64, "total": 1000000000000_i64 }
+        ]
+    });
+    assert_eq!(eval_claim(vocab, "claim t\n  share of all places is < 50%\n", data.clone()), Verdict::True);
+    assert_eq!(eval_claim(vocab, "claim t\n  share of all places is = 50%\n", data), Verdict::False);
+}
+
+#[test]
+fn exact_half_away_from_zero_rounding() {
+    assert_eq!(Rat::parse_decimal("49.95").unwrap().format_fixed(1), "50.0");
+    assert_eq!(Rat::parse_decimal("-0.05").unwrap().format_fixed(1), "-0.1");
+    assert_eq!(Rat::parse_decimal("0.005").unwrap().format_fixed(2), "0.01");
+    assert_eq!(Rat::parse_decimal("276").unwrap().div(&Rat::parse_decimal("1000").unwrap()).unwrap().to_exact_string(), "69/250");
+    assert_eq!(Rat::parse_decimal("552").unwrap().div(&Rat::parse_decimal("2000").unwrap()).unwrap().to_exact_string(), "69/250");
+}

@@ -896,6 +896,17 @@
         {
           "type": "object",
           "properties": {
+            "exact": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "exact"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
             "ratio": {
               "type": "array",
               "prefixItems": [
@@ -1109,6 +1120,13 @@
           "$ref": "#/$defs/Kind"
         },
         "value": true,
+        "exact": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Exact decimal string when a numeric literal exceeds IEEE-754 f64 exactness (e.g. 20-digit accounting amounts)."
+        },
         "decimals": {
           "type": [
             "integer",

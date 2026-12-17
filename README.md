@@ -52,7 +52,7 @@ If a claim omits required context (*highest of which set?*, *percentage of what 
 | Property | How Psefo enforces it |
 |---|---|
 | **Deterministic & Total** | No loops, recursion, user functions, wall-clock reads, randomness, SQL execution, or network calls. Every check terminates and returns the exact same verdict across platforms. |
-| **Exact + Interval Arithmetic** | Arithmetic uses exact values; rounding (half away from zero) happens once at comparison time. Pre-rounded columns (`rounded N`) and missing rows propagate sound intervals—if a bound falls inside uncertainty, the verdict is `unproven`. |
+| **Exact Rational & Interval Arithmetic** | Every calculation uses arbitrary-precision exact rationals (zero IEEE-754 floating-point drift, exact even for trillion-scale accounting in cents). Rounding (half away from zero) happens once at comparison time. Pre-rounded columns (`rounded N`) and missing rows propagate exact intervals—if a bound falls inside uncertainty, the verdict is `unproven`. |
 | **Kleene Three-Valued Logic** | `false` dominates `unproven` in `and`; `true` dominates `unproven` in `or`. Missing rows, `null`, and zero denominators are never silently coerced to zero unless explicitly declared (`absent is 0 because "…"`). |
 | **Cryptographic Provenance** | Four canonical SHA-256 prints (`claim`, `measures`, `data`, `text`) detect staleness, attribute exact causes on `recheck`, catch engine drift (`E501`), and compute which passages/languages need revision. |
 | **Canonical Round-Trip** | `parse(format(parse(doc))) == parse(doc)` is a tested normative invariant; `.psefo` text and `psefo/1` JSON AST are lossless dual notations. |

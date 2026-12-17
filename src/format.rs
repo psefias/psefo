@@ -220,6 +220,7 @@ impl Writer<'_> {
     fn operand(&self, o: &Operand, unit: &str) -> String {
         match o {
             Operand::Number(n) => format!("{}{}", digits(&n.to_string()), percent(unit)),
+            Operand::Exact { exact } => format!("{}{}", digits(exact), percent(unit)),
             Operand::Ratio { ratio: (a, b) } => format!("{}/{}", digits(&a.to_string()), digits(&b.to_string())),
             Operand::ValueOf { number } => format!("value_of {}", word(number)),
             Operand::Quantity(q) => format!("({})", self.quantity(q)),
@@ -300,7 +301,14 @@ impl Writer<'_> {
         if let (Some(_), Some(name)) = (&e.query, e.value.as_ref().and_then(|v| v.as_str())) {
             return Some(quote(name));
         }
-        let (v, u) = (e.number()?, percent(unit));
+        let u = percent(unit);
+        if let Some(ex) = &e.exact {
+            return Some(match e.decimals {
+                None => format!("{}{u} exact", digits(ex)),
+                Some(_) => format!("{}{u}", digits(ex)),
+            });
+        }
+        let v = e.number()?;
         let Some(d) = e.decimals else { return Some(format!("{}{u} exact", digits(&Num(v).to_string()))) };
         let fixed = format!("{v:.*}", d as usize);
         Some(if fixed.parse() == Ok(v) {

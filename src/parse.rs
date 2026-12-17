@@ -15,6 +15,7 @@ type Read<X> = Result<X, Problem>;
 
 struct Printed {
     value: f64,
+    exact: Option<String>,
     decimals: Option<u32>,
     percent: bool,
 }
@@ -421,11 +422,18 @@ impl<'a> Parser<'a> {
         if self.word("value_of") {
             return Ok((Operand::ValueOf { number: self.name("the id of a claim")? }, false));
         }
-        let n = Num(self.number("a limit")?);
+        let raw = self.token().text.replace('_', "");
+        let v = self.number("a limit")?;
+        let n = Num(v);
         if self.mark("/") {
             return Ok((Operand::Ratio { ratio: (n, Num(self.number("a number")?)) }, false));
         }
-        Ok((Operand::Number(n), self.mark("%")))
+        let op = if crate::value::Rat::parse_decimal(&raw) != crate::value::Rat::from_f64(v) {
+            Operand::Exact { exact: raw }
+        } else {
+            Operand::Number(n)
+        };
+        Ok((op, self.mark("%")))
     }
     fn sign(&self, n: usize) -> Option<Sign> {
         let t = self.ahead(n);
@@ -457,7 +465,9 @@ impl<'a> Parser<'a> {
     }
     fn printed(&mut self) -> Read<Printed> {
         let raw = self.token().text.clone();
+        let clean = raw.replace('_', "");
         let (value, percent) = (self.number("the printed number")?, self.mark("%"));
+        let exact = (crate::value::Rat::parse_decimal(&clean) != crate::value::Rat::from_f64(value)).then_some(clean);
         let decimals = if self.word("exact") {
             None
         } else if self.word("decimals") {
@@ -465,7 +475,7 @@ impl<'a> Parser<'a> {
         } else {
             Some(raw.split_once('.').map_or(0, |(_, d)| d.chars().take_while(char::is_ascii_digit).count() as u32))
         };
-        Ok(Printed { value, decimals, percent })
+        Ok(Printed { value, exact, decimals, percent })
     }
     fn is_range(&self) -> bool {
         let mut n = 1;
@@ -725,7 +735,13 @@ impl<'a> Parser<'a> {
     }
     fn entry(claim: Claim, printed: Option<Printed>) -> Entry {
         match printed {
-            Some(p) => Entry { value: Some(Num(p.value).json()), decimals: p.decimals, claim: Some(claim), ..Entry::default() },
+            Some(p) => Entry {
+                value: Some(Num(p.value).json()),
+                exact: p.exact,
+                decimals: p.decimals,
+                claim: Some(claim),
+                ..Entry::default()
+            },
             None => Entry { kind: Kind::Fact, claim: Some(claim), ..Entry::default() },
         }
     }
@@ -996,7 +1012,7 @@ impl<'a> Parser<'a> {
         let mut e = self.statement()?;
         if self.word("printed") {
             let p = self.printed()?;
-            e = Entry { kind: Kind::Number, value: Some(Num(p.value).json()), decimals: p.decimals, ..e }
+            e = Entry { kind: Kind::Number, value: Some(Num(p.value).json()), exact: p.exact, decimals: p.decimals, ..e }
         }
         if self.word("prints") {
             e.kind = Kind::Label;
