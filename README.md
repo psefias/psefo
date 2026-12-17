@@ -68,7 +68,9 @@ If a claim omits required context (*highest of which set?*, *percentage of what 
 </p>
 
 <p align="center">
-  <a href="https://psefias.github.io/psefo/architecture.html"><strong>Interactive Architecture Walkthrough (HTML)</strong></a>
+  <a href="https://psefias.github.io/psefo/"><strong>Product Page &amp; Live Flow</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://psefias.github.io/psefo/architecture.html">Fullscreen Interactive Diagram</a>
   &nbsp;·&nbsp;
   <a href="docs/architecture.html">Offline HTML</a>
   &nbsp;·&nbsp;
