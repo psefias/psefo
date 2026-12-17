@@ -7,61 +7,83 @@
 <meta name="description" content="Psefo is a declarative language and pure-Rust Level-3 compiler that verifies factual claims in prose against frozen data snapshots using exact rational arithmetic.">
 <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
 <style>
-/* Self-hosted SIL OFL 1.1 typography matching psefia.ui (Archivo, Literata, Noto Sans Mono) */
+/* Official self-hosted Psefia typography (Psefia Sans, Psefia Serif, Psefia Mono - SIL OFL 1.1) */
 @font-face {
-  font-family: 'Archivo';
+  font-family: 'Psefia Sans';
   font-style: normal;
-  font-weight: 400 800;
+  font-weight: 400;
   font-display: swap;
-  src: url('fonts/archivo-normal-latin-ext-400_500_600_700_800.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url('fonts/psefia-sans-normal-400.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Archivo';
+  font-family: 'Psefia Sans';
   font-style: normal;
-  font-weight: 400 800;
+  font-weight: 500;
   font-display: swap;
-  src: url('fonts/archivo-normal-latin-400_500_600_700_800.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('fonts/psefia-sans-normal-500.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Literata';
+  font-family: 'Psefia Sans';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 600;
   font-display: swap;
-  src: url('fonts/literata-normal-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url('fonts/psefia-sans-normal-600.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Literata';
+  font-family: 'Psefia Sans';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 700;
   font-display: swap;
-  src: url('fonts/literata-normal-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('fonts/psefia-sans-normal-700.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Literata';
+  font-family: 'Psefia Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/psefia-serif-normal-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Psefia Serif';
   font-style: italic;
-  font-weight: 400 600;
+  font-weight: 400;
   font-display: swap;
-  src: url('fonts/literata-italic-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url('fonts/psefia-serif-italic-400.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Literata';
-  font-style: italic;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url('fonts/literata-italic-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Noto Sans Mono';
+  font-family: 'Psefia Serif';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 600;
   font-display: swap;
-  src: url('fonts/notosansmono-normal-latin.woff2') format('woff2');
+  src: url('fonts/psefia-serif-normal-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Psefia Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/psefia-mono-normal-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Psefia Mono';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/psefia-mono-italic-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Psefia Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('fonts/psefia-mono-normal-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Psefia Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/psefia-mono-normal-700.woff2') format('woff2');
 }
 
 /* Official psefia.ui tokens (light paper + dark obsidian) */
@@ -90,11 +112,20 @@
   --ty-err: #9c2b21;
   --ty-err-soft: rgb(156 43 33 / 0.11);
   --ty-code-bg: #f1ede4;
+  --syn-kw: #1f3f8f;
+  --syn-str: #15623b;
+  --syn-num: #985a0b;
+  --syn-key: #3a2373;
+  --syn-slot: #9c3318;
+  --syn-cmd: #1f3f8f;
+  --syn-sub: #0f626a;
+  --syn-cmt: #6c655b;
+  --syn-op: #5a5248;
   --ty-shadow: 0 1px 2px rgb(28 26 23 / 0.05), 0 8px 24px rgb(28 26 23 / 0.04);
   --ty-radius: 8px;
-  --ty-font-sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --ty-font-serif: 'Literata', Georgia, 'Times New Roman', serif;
-  --ty-font-mono: 'Noto Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ty-font-sans: 'Psefia Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --ty-font-serif: 'Psefia Serif', Georgia, 'Times New Roman', serif;
+  --ty-font-mono: 'Psefia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 [data-ty-mode='dark'] {
@@ -121,6 +152,15 @@
   --ty-err: #f08b82;
   --ty-err-soft: rgb(240 139 130 / 0.14);
   --ty-code-bg: #141414;
+  --syn-kw: #9fb6ea;
+  --syn-str: #74d69f;
+  --syn-num: #e6b863;
+  --syn-key: #c9b8f5;
+  --syn-slot: #f2998e;
+  --syn-cmd: #9fb6ea;
+  --syn-sub: #6fd2d6;
+  --syn-cmt: #8b857b;
+  --syn-op: #9c958b;
   --ty-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px rgb(0 0 0 / 0.3);
 }
 
@@ -167,6 +207,18 @@ button {
   margin: 0 auto;
   padding: 0 28px;
 }
+
+/* Syntax and terminal token colors */
+.tok-kw { color: var(--syn-kw); font-weight: 600; }
+.tok-str { color: var(--syn-str); }
+.tok-num { color: var(--syn-num); font-weight: 500; }
+.tok-key { color: var(--syn-key); font-weight: 500; }
+.tok-slot { color: var(--syn-slot); font-weight: 600; }
+.tok-cmd { color: var(--syn-cmd); font-weight: 700; }
+.tok-sub { color: var(--syn-sub); font-weight: 600; }
+.tok-cmt { color: var(--syn-cmt); font-style: italic; }
+.tok-op { color: var(--syn-op); }
+.tok-prompt { color: var(--syn-cmt); user-select: none; }
 
 /* Sticky single-line navigation (64px) */
 .topbar {
@@ -1082,7 +1134,7 @@ button {
           <a class="btn-secondary" href="https://github.com/psefias/psefo/blob/main/spec/STANDARD.md" target="_blank" rel="noopener" data-i18n="hero.ctaSecondary">Read the standard</a>
         </div>
         <div class="install-bar">
-          <span><span class="prompt">$ </span>cargo install psefo</span>
+          <span><span class="tok-prompt">$ </span><span class="tok-cmd">cargo</span> <span class="tok-sub">install</span> <span class="tok-str">psefo</span></span>
           <button type="button" class="copy-btn" data-copy="cargo install psefo" data-i18n="ui.copy">Copy</button>
         </div>
       </div>
@@ -1214,7 +1266,7 @@ button {
               <h3 data-i18n="b1.title">Readable claims with multilingual passages</h3>
               <p data-i18n="b1.desc">Write derived measures, year-over-year movements, exclusions, and rankings in plain syntax, then bind translated sentences to the same verified slot.</p>
             </div>
-            <pre class="code-sample">psefo plateau
+            <pre class="code-sample" id="bentoPsefo">psefo plateau
   claim drop
     fall in population from year 2024 to year 2025 is 5045
   en
@@ -1660,13 +1712,87 @@ button {
     syncIframeTheme(m);
   }
 
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function highlightPsefo(src) {
+    const kw = /\b(psefo|claim|measure|period|universe|record|section|figure|import|from|to|is|of|by|sum|rounded|across|total|fall|rise|change|in|year|without_ties|with_ties|highest|lowest|except|where|and|or|not|en|pt|es|fr|de|print|engine|result|true|false|unproven)\b/;
+    return src.split('\n').map(function (line) {
+      if (/^\s*(\/\/|#)/.test(line)) {
+        return '<span class="tok-cmt">' + escHtml(line) + '</span>';
+      }
+      const rx = /("(?:[^"\\]|\\.)*")|(\{[a-zA-Z0-9_.-]+\})|(\bE\d{3}\b)|(\b\d+(?:\.\d+)?(?:st|nd|rd|th|%)?\b)|(\b(?:psefo|claim|measure|period|universe|record|section|figure|import|from|to|is|of|by|sum|rounded|across|total|fall|rise|change|in|year|without_ties|with_ties|highest|lowest|except|where|and|or|not|en|pt|es|fr|de|print|engine|result|true|false|unproven)\b)|([><=]+)/g;
+      let out = '', last = 0, m;
+      while ((m = rx.exec(line)) !== null) {
+        if (m.index > last) out += escHtml(line.slice(last, m.index));
+        if (m[1]) out += '<span class="tok-str">' + escHtml(m[1]) + '</span>';
+        else if (m[2]) out += '<span class="tok-slot">' + escHtml(m[2]) + '</span>';
+        else if (m[3]) out += '<span class="tok-slot">' + escHtml(m[3]) + '</span>';
+        else if (m[4]) out += '<span class="tok-num">' + escHtml(m[4]) + '</span>';
+        else if (m[5]) out += '<span class="tok-kw">' + escHtml(m[5]) + '</span>';
+        else if (m[6]) out += '<span class="tok-op">' + escHtml(m[6]) + '</span>';
+        last = rx.lastIndex;
+      }
+      if (last < line.length) out += escHtml(line.slice(last));
+      // Highlight identifier right after claim/measure/psefo/record
+      out = out.replace(/(<span class="tok-kw">(?:claim|measure|psefo|record)<\/span>\s+)([a-zA-Z_][a-zA-Z0-9_.-]*)/g, '$1<span class="tok-key">$2</span>');
+      return out;
+    }).join('\n');
+  }
+
+  function highlightJsonl(src) {
+    return src.split('\n').map(function (line) {
+      if (/^\s*\/\//.test(line)) {
+        return '<span class="tok-cmt">' + escHtml(line) + '</span>';
+      }
+      const rx = /("(?:[^"\\]|\\.)*")(?=\s*:)|("(?:[^"\\]|\\.)*")|(\b-?\d+(?:\.\d+)?\b)|([{}[\]:,])/g;
+      let out = '', last = 0, m;
+      while ((m = rx.exec(line)) !== null) {
+        if (m.index > last) out += escHtml(line.slice(last, m.index));
+        if (m[1]) out += '<span class="tok-key">' + escHtml(m[1]) + '</span>';
+        else if (m[2]) out += '<span class="tok-str">' + escHtml(m[2]) + '</span>';
+        else if (m[3]) out += '<span class="tok-num">' + escHtml(m[3]) + '</span>';
+        else if (m[4]) out += '<span class="tok-op">' + escHtml(m[4]) + '</span>';
+        last = rx.lastIndex;
+      }
+      if (last < line.length) out += escHtml(line.slice(last));
+      return out;
+    }).join('\n');
+  }
+
+  function highlightCli(src) {
+    return src.split('\n').map(function (line) {
+      if (!line.trim()) return '';
+      if (/^\s*#/.test(line)) return '<span class="tok-cmt">' + escHtml(line) + '</span>';
+      const hashIdx = line.indexOf(' #');
+      const codePart = hashIdx >= 0 ? line.slice(0, hashIdx) : line;
+      const cmtPart = hashIdx >= 0 ? line.slice(hashIdx) : '';
+      const rx = /("(?:[^"\\]|\\.)*")|(--[a-zA-Z0-9_-]+)|(\b(?:cargo|psefo-neural|psefo)\b)|(\b(?:install|check|record|recheck|fmt|tree|sql|schema|mcp|lsp|detect|reward|align)\b)|(\b[a-zA-Z0-9_./-]+\.(?:psefo|txt|jsonl)\b|\bdata\/|\bneural\b)|(\|)/g;
+      let out = '<span class="tok-prompt">$ </span>', last = 0, m;
+      while ((m = rx.exec(codePart)) !== null) {
+        if (m.index > last) out += escHtml(codePart.slice(last, m.index));
+        if (m[1]) out += '<span class="tok-str">' + escHtml(m[1]) + '</span>';
+        else if (m[2]) out += '<span class="tok-key">' + escHtml(m[2]) + '</span>';
+        else if (m[3]) out += '<span class="tok-cmd">' + escHtml(m[3]) + '</span>';
+        else if (m[4]) out += '<span class="tok-sub">' + escHtml(m[4]) + '</span>';
+        else if (m[5]) out += '<span class="tok-num">' + escHtml(m[5]) + '</span>';
+        else if (m[6]) out += '<span class="tok-op">' + escHtml(m[6]) + '</span>';
+        last = rx.lastIndex;
+      }
+      if (last < codePart.length) out += escHtml(codePart.slice(last));
+      if (cmtPart) out += '<span class="tok-cmt">' + escHtml(cmtPart) + '</span>';
+      return out;
+    }).join('\n');
+  }
+
   function renderCase(id) {
     currentCase = id;
     const c = CASES[id];
     const t = c[lang];
     document.getElementById('wbSentence').textContent = t.sentence;
-    document.getElementById('wbPsefo').textContent = c.psefo;
-    document.getElementById('wbData').textContent = c.data;
+    document.getElementById('wbPsefo').innerHTML = highlightPsefo(c.psefo);
+    document.getElementById('wbData').innerHTML = highlightJsonl(c.data);
     const badge = document.getElementById('wbBadge');
     badge.textContent = c.badge;
     badge.className = 'v-badge ' + c.cls;
@@ -1679,7 +1805,7 @@ button {
 
   function renderCli(id) {
     currentCli = id;
-    document.getElementById('cliPre').textContent = CLI_SNIPPETS[id];
+    document.getElementById('cliPre').innerHTML = highlightCli(CLI_SNIPPETS[id]);
     document.querySelectorAll('[data-cli]').forEach(function (el) {
       el.setAttribute('aria-selected', el.getAttribute('data-cli') === id ? 'true' : 'false');
     });
@@ -1760,6 +1886,8 @@ button {
   }
 
   // Initialize before iframe settles so flowdiag-theme matches immediately
+  const bentoCode = document.getElementById('bentoPsefo');
+  if (bentoCode) bentoCode.innerHTML = highlightPsefo(bentoCode.textContent);
   try { localStorage.setItem('flowdiag-theme', mode); } catch (_) {}
   applyLang(lang);
   renderCli(currentCli);
