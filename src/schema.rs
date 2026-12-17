@@ -71,3 +71,10 @@ struct Signed {
 pub fn generate() -> String {
     format!("{:#}\n", schemars::schema_for!(Tree).to_value())
 }
+
+/// The evaluation map printed by `psefo check --json`.
+pub type CheckOutput = IndexMap<String, crate::eval::Evaluation>;
+
+pub fn generate_check() -> String {
+    format!("{:#}\n", schemars::schema_for!(CheckOutput).to_value())
+}

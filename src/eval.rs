@@ -32,6 +32,7 @@ impl From<Tri> for Verdict {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Evaluation {
     pub verdict: Verdict,
     /// What the data give: "24", "position 9 of 217".

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Psefo logo" width="128" height="128" />
+</p>
+
 # Psefo
 
 A language for verifiable claims. You write what a sentence states; Psefo checks it against a frozen copy of the data and
@@ -40,6 +44,8 @@ psefo check  book.psefo chapter.psefo --data data     # the verdicts
 psefo record book.psefo chapter.psefo --data data     # writes them into the files, with the moment and the sha256 of the rows
 psefo tree   book.psefo chapter.psefo                 # everything as JSON, for another program; no data needed
 psefo fmt    chapter.psefo                            # the canonical text
+psefo schema [--check]                                # print the psefo/1 or check-output JSON Schema
+psefo mcp                                             # run the MCP (Model Context Protocol) validation server over stdio
 ```
 
 `check` ends with 0 when every claim is true, 1 when one is not, and 2 when the text or the data cannot be read, so it
@@ -101,12 +107,33 @@ wasm-bindgen target/wasm32-unknown-unknown/release/psefo_wasm.wasm --target node
 Keep the hash beside the build. Check `version` in the tree (`psefo/1`): another number is another shape. The conformance
 cases live only here: read them from the pinned commit, do not copy them.
 
-## The language
+## As an MCP server
 
+The same Rust binary includes a zero-dependency stdio [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`psefo mcp`) so coding agents and editors can validate claims deterministically without writing custom glue:
+
+```json
+{
+  "mcpServers": {
+    "psefo": {
+      "command": "psefo",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Exposed tools: `psefo_check`, `psefo_tree`, `psefo_fmt`, `psefo_day`, `psefo_codes`, `psefo_standard`.  
+Exposed resources: `psefo://spec/standard`, `psefo://spec/language`, `psefo://spec/grammar`, `psefo://spec/schema`, `psefo://spec/check-schema`.
+
+## The standard
+
+- `spec/STANDARD.md`: normative RFC-style specification (`psefo/1`), determinism rules, prints, and conformance levels.
 - `spec/language.md`: what each statement means and when it is true.
-- `spec/grammar.ebnf`: the syntax.
-- `spec/psefo-1.schema.json`: the JSON Schema of the tree, made from the types of the engine.
-- `conformance/cases.json`: the cases any engine has to pass; `cargo test` runs them here.
+- `spec/grammar.ebnf`: the concrete syntax.
+- `spec/psefo-1.schema.json`: JSON Schema of the `psefo/1` tree, generated from the engine types.
+- `spec/psefo-check-1.schema.json`: JSON Schema of `psefo check --json` verdicts, generated from the engine types.
+- `conformance/cases.json`: the cases any conforming engine must pass (`cargo test` runs them here).
+- `docs/neural-architecture.md`: why the verification kernel remains symbolic and how Psefo pairs with neural networks (autoformalization + RLVR).
 
 Written down but not running yet: the sentences themselves inside `.psefo`, in several languages side by side;
 `rise in` and `fall in` between years; measures made of other measures.
