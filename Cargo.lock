@@ -567,6 +567,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "psefo-neural"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "psefo",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "psefo-wasm"
 version = "0.1.0"
 dependencies = [
