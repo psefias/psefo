@@ -17,7 +17,7 @@ Psefo's core value proposition is mathematical and cryptographic soundness over 
 | Three-valued logic (`true` / `false` / `unproven`) | Sound Kleene logic; missing cells never become `0` | Probabilistic; tends to hallucinate plausible values |
 | Cryptographic provenance (`sha256` prints) | Bit-exact, verifiable offline | Impossible to guarantee |
 | Determinism & auditability | Same input → identical verdict forever | Sensitive to weights, temperature, hardware, batching |
-| Runtime cost | Sub-millisecond on CPU, ~100 KB WASM | GPU / high latency |
+| Runtime cost | Sub-millisecond on CPU, single native binary | GPU / high latency |
 
 Replacing the evaluator with a neural network would destroy the very guarantee that makes Psefo useful ("true in this version of these data, proven deterministically").
 
@@ -33,7 +33,7 @@ flowchart LR
     Detector --> Formalizer["2. Neural Autoformalizer\n(Small LM + RLVR)"]
     Vocab["Vocabulary & Frozen Data\n(.psefo + .jsonl)"] --> Formalizer
     Formalizer -->|".psefo candidate"| Kernel["3. Psefo Symbolic Kernel\n(CLI / MCP: parse + typecheck + check)"]
-    Kernel -->|"E001-E401 / false / unproven\n(verifiable reward / feedback)"| Formalizer
+    Kernel -->|"E001-E501 / false / unproven\n(verifiable reward / feedback)"| Formalizer
     Kernel -->|"true + canonical reading"| Aligner["4. Neural Alignment Checker\n(NLI Cross-Encoder)"]
     Prose --> Aligner
     Aligner -->|"verified pair / drift flag"| Human["Human Sign-off\n(signed record)"]
@@ -47,7 +47,7 @@ flowchart LR
 ### Layer 2: Neural Autoformalizer (Prose + Schema → `.psefo`) with RLVR
 - **Task:** Translate a natural-language sentence plus the document's `universe`/`measure`/`period` vocabulary into valid `.psefo` syntax.
 - **Why Psefo is ideal for RLVR (Reinforcement Learning with Verifiable Rewards):**
-  - Psefo compiles and evaluates in **< 5 ms** on CPU with structured diagnostics (`E001`–`E401`, `true`, `false`, `unproven`).
+  - Psefo compiles and evaluates in **< 5 ms** on CPU with structured diagnostics (`E001`–`E501`, `true`, `false`, `unproven`).
   - During reinforcement learning (e.g. GRPO / PPO), `psefo` acts as an exact, unhackable reward oracle:
     - $R_{\text{parse}} = +0.2$ if the candidate parses cleanly without `E001`–`E003`.
     - $R_{\text{type}} = +0.3$ if all static type rules (`E101`–`E213`) pass.
