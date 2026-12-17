@@ -258,6 +258,7 @@ pub struct Quantity {
 #[serde(untagged)]
 pub enum Operand {
     Number(Num),
+    Exact { exact: String },
     Ratio { ratio: (Num, Num) },
     ValueOf { number: String },
     Quantity(Box<Quantity>),
@@ -744,6 +745,9 @@ pub struct Entry {
     pub kind: Kind,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<Value>,
+    /// Exact decimal string when a numeric literal exceeds IEEE-754 f64 exactness (e.g. 20-digit accounting amounts).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exact: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decimals: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -796,6 +800,12 @@ pub struct Entry {
 impl Entry {
     pub fn number(&self) -> Option<f64> {
         self.value.as_ref().and_then(Value::as_f64)
+    }
+    pub fn exact_rat(&self) -> Option<crate::value::Rat> {
+        if let Some(s) = &self.exact {
+            return crate::value::Rat::parse_decimal(s);
+        }
+        self.value.as_ref().and_then(crate::rows::exact)
     }
 }
 

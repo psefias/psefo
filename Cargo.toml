@@ -7,7 +7,6 @@ description = "Psefo, a language for verifiable claims: what a sentence states, 
 license = "Apache-2.0"
 readme = "README.md"
 repository = "https://github.com/psefias/psefo"
-homepage = "https://github.com/psefias/psefo"
 documentation = "https://docs.rs/psefo"
 keywords = ["fact-checking", "language", "data", "parser", "verification"]
 categories = ["parser-implementations", "command-line-utilities", "text-processing"]
