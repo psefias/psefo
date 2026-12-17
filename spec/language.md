@@ -15,8 +15,8 @@ A claim says, in this order: what is stated, of whom, under which condition.
 
 ```
 claim north.half
-  104 of 399 municipalities in state "N"
-  have elected_share < 50%
+  12 of 40 districts in region "North"
+  have coverage < 50%
 ```
 
 `in` names the place and `have` is what is stated. Indentation is two spaces. Keywords are English; names between quotes
@@ -69,7 +69,7 @@ checked when the claim is evaluated: the answer is `false` with the result `refu
 Message format: `file:line code, what is wrong, what to write`. Example:
 
 ```
-pr.psefo:3 E101: "lowest" of which set? Write: of 399 municipalities in state "PR"
+north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "North"
 ```
 
 ## 4. Evaluation
@@ -96,8 +96,8 @@ pr.psefo:3 E101: "lowest" of which set? Write: of 399 municipalities in state "P
 | `m of p changes_by d from t1 to t2` | the difference, in the basis declared, is inside the bound |
 | `chart "x" shows m of all N …` | every printed cell equals the datum at the printed decimals, and no entity is left out |
 
-The value of a ratio measure at a larger place is the ratio of the sums (the share of a state), never the mean of the
-shares. The mean has to be written: `mean share of all municipalities`.
+The value of a ratio measure at a larger place is the ratio of the sums (the share of a region), never the mean of the
+shares. The mean has to be written: `mean share of all districts`.
 
 Summaries of a universe, over the exact values of its entities:
 
@@ -127,24 +127,24 @@ evaluation ends and the same data always give the same answer.
 ### A difference between two amounts
 
 ```
-claim third.margin
-  votes_for of "David" in candidates
+claim lead.margin
+  loans of "Beta" in cities
   is 1_041 more_than
-  votes_for of "Moura" in candidates
+  loans of "Alfa" in cities
 ```
 
 The side that has more comes first, so the number is always above 0 and there is one way to write it. With the sides the other
 way round the claim is false, and the answer shows the difference with its sign. Equal sides are `equal_to`, and a difference
 with no size is `higher_than`. Both sides have the same unit, base and period (E201, E202); it is not for shares.
 
-A sentence may still say it from the other side: "Moura had 1,041 fewer than David" has this same claim and prints the same
+A sentence may still say it from the other side: "Alfa had 1,041 fewer than Beta" has this same claim and prints the same
 number. The engine does not read the sentence: that it gives the number to the right side is what a person reads and signs, and
 the canonical reading names both sides. Turning the sides makes another claim, and the signature falls.
 
 ### Days
 
 A day is written year-month-day in the text and in the data. A measure with `unit "date"` reads one from a column, and a claim
-states it: `count_day of state "RS" is 2026-11-13`. A cell written in another way is `unproven`, and the reason shows the cell
+states it: `report_day of region "North" is 2026-11-13`. A cell written in another way is `unproven`, and the reason shows the cell
 and the form expected: 04/10/2026 is two days, and none is guessed. A day that is not in the calendar is refused (E003).
 
 `cited file.day 2026-10-29` with its `source` is a day that only the source says. It has no verdict, and `check` counts the cited
@@ -171,7 +171,7 @@ The tree holds the day as it is written. Printing gives it the form of each lang
   dataset is not the one recorded, the record is `stale` and its verdict is not repeated.
 - `signed` in a record is a person who answers for the meaning of the sentence, in one language.
 - `queried` is a value, a number or a name, that still has a query of its own instead of a claim.
-  `base` says what a share or a rate is counted in: `unit "%"` and `base "valid votes"`.
+  `base` says what a share or a rate is counted in: `unit "%"` and `base "total responses"`.
   `ran_at` is when who wrote it ran the query; the moment of the checker is in the record.
 - A query may answer a table the book prints whole: the value is how many rows it has, `rows` has them, one list a line, and
   `fills` names the tables of the book they go to.

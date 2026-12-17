@@ -1,6 +1,6 @@
 {
   "comment": "Conformance cases of Psefo, for any engine. kind: verdict (text to answer; `oracle` is SQL over `data`, independent of any engine, and its answer must be `result`), format (text to `canonical`, to the same tree and back), refused (the first problem has this `error` code, at `at` line:column, and its message holds every piece of `says`). `by` rules: the reference engine only refuses it; its code and position are for the Rust engine to give. `needs`: waits for a later change of the language. `vocabulary` is Psefo text, read before every case; names of entities come from the rows.",
-  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n\nuniverse candidates\n  from \"senate\"\n  key id\n  label name\n  size 6\n  name en \"candidates\"\n\nmeasure votes_for\n  from \"senate\"\n  value votes\n  unit \"votes\"\n  during p\n  name en \"votes\"\n\nmeasure votes_before\n  from \"senate\"\n  value votes\n  unit \"votes\"\n  during before\n  name en \"votes\"\n\nmeasure count_day\n  from \"counts\"\n  value day\n  unit \"date\"\n  during p\n  name en \"day of the count\"\n",
+  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n\nuniverse teams\n  from \"standings\"\n  key id\n  label name\n  size 6\n  name en \"teams\"\n\nmeasure points_for\n  from \"standings\"\n  value points\n  unit \"points\"\n  during p\n  name en \"points\"\n\nmeasure points_before\n  from \"standings\"\n  value points\n  unit \"points\"\n  during before\n  name en \"points\"\n\nmeasure report_day\n  from \"reports\"\n  value day\n  unit \"date\"\n  during p\n  name en \"day of the report\"\n",
   "data": {
     "city": [
       {
@@ -102,53 +102,53 @@
         "children": 100
       }
     ],
-    "senate": [
+    "standings": [
       {
         "id": 1,
-        "name": "Carvalho",
-        "votes": 511142
+        "name": "Amber",
+        "points": 511142
       },
       {
         "id": 2,
-        "name": "Alessandro",
-        "votes": 399775
+        "name": "Beryl",
+        "points": 399775
       },
       {
         "id": 3,
-        "name": "David",
-        "votes": 378710
+        "name": "Cobalt",
+        "points": 378710
       },
       {
         "id": 4,
-        "name": "Moura",
-        "votes": 377669
+        "name": "Dune",
+        "points": 377669
       },
       {
         "id": 5,
-        "name": "Nobody",
-        "votes": null
+        "name": "Empty",
+        "points": null
       },
       {
         "id": 6,
-        "name": "Twin",
-        "votes": 377669
+        "name": "Echo",
+        "points": 377669
       }
     ],
-    "counts": [
+    "reports": [
       {
-        "state": "RS",
+        "region": "North",
         "day": "2026-11-13"
       },
       {
-        "state": "AC",
+        "region": "East",
         "day": "04/10/2026"
       },
       {
-        "state": "AP",
+        "region": "West",
         "day": "2026-02-30"
       },
       {
-        "state": "MG",
+        "region": "South",
         "day": null
       }
     ]
@@ -170,7 +170,7 @@
       "verdict": "false",
       "oracle": "select count(*) from city where state='X' and 100.0*elected/valid<50",
       "result": 3,
-      "why": "rounding to 50.0 before comparing gives 2: the Paraná error"
+      "why": "rounding to 50.0 before comparing gives 2: premature rounding error"
     },
     {
       "id": "count.wrong_total",
@@ -898,24 +898,24 @@
     {
       "id": "source.dataset",
       "kind": "format",
-      "claim": "dataset \"city\"\n  source \"TSE, results\"\n  link \"https://example.org/a\" accessed 2026-12-16\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  note \"annulled votes are out\"\n  sql\n    -- a comment; 'quotes' and # are text\n    select *\n\n    from t where uf = '{{UF}}';\n",
-      "canonical": "dataset \"city\"\n  source \"TSE, results\"\n  link \"https://example.org/a\" accessed 2026-12-16\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  note \"annulled votes are out\"\n  sql\n    -- a comment; 'quotes' and # are text\n    select *\n\n    from t where uf = '{{UF}}';\n",
+      "claim": "dataset \"city\"\n  source \"Public Registry, annual report\"\n  link \"https://example.org/a\" accessed 2026-12-16\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  note \"void entries are excluded\"\n  sql\n    -- a comment; 'quotes' and # are text\n    select *\n\n    from t where region = '{{REGION}}';\n",
+      "canonical": "dataset \"city\"\n  source \"Public Registry, annual report\"\n  link \"https://example.org/a\" accessed 2026-12-16\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  note \"void entries are excluded\"\n  sql\n    -- a comment; 'quotes' and # are text\n    select *\n\n    from t where region = '{{REGION}}';\n",
       "why": "a frozen table says its source and holds its whole query, untouched",
       "needs": "the Rust engine"
     },
     {
       "id": "source.database",
       "kind": "format",
-      "claim": "database \"v1\"\n  frozen_on 2026-11-18\n  table votes snapshot \"7327752172516345950\"\n  sql\n    create view a as select 1;\n",
-      "canonical": "database \"v1\"\n  frozen_on 2026-11-18\n  table votes snapshot \"7327752172516345950\"\n  sql\n    create view a as select 1;\n",
+      "claim": "database \"v1\"\n  frozen_on 2026-11-18\n  table records snapshot \"7327752172516345950\"\n  sql\n    create view a as select 1;\n",
+      "canonical": "database \"v1\"\n  frozen_on 2026-11-18\n  table records snapshot \"7327752172516345950\"\n  sql\n    create view a as select 1;\n",
       "why": "a snapshot is a text: the number is too long for a float",
       "needs": "the Rust engine"
     },
     {
       "id": "source.record",
       "kind": "format",
-      "claim": "record t\n  true at 2026-12-16T13:58:19Z engine \"psefo 0.1.0\"\n  result \"27.6%\"\n  print claim \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  print data \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  signed pt by \"checker\" at 2026-12-16T13:58:19Z pair \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
-      "canonical": "record t\n  true at 2026-12-16T13:58:19Z engine \"psefo 0.1.0\"\n  result \"27.6%\"\n  print claim \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  print data \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  signed pt by \"checker\" at 2026-12-16T13:58:19Z pair \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "claim": "record t\n  true at 2026-12-16T13:58:19Z engine \"psefo 0.1.0\"\n  result \"27.6%\"\n  print claim \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  print data \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  signed en by \"checker\" at 2026-12-16T13:58:19Z pair \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "canonical": "record t\n  true at 2026-12-16T13:58:19Z engine \"psefo 0.1.0\"\n  result \"27.6%\"\n  print claim \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  print data \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  signed en by \"checker\" at 2026-12-16T13:58:19Z pair \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
       "why": "what the engine answered, next to the claim",
       "needs": "the Rust engine"
     },
@@ -946,31 +946,31 @@
     {
       "id": "source.queried_name",
       "kind": "format",
-      "claim": "queried t \"Fernando de Noronha\"\n  source \"IBGE\"\n  sql\n    select name from places\n\nrecord t\n  true at 2026-12-16T13:58:19Z engine \"checker\"\n  note \"recount by hand\"\n  print written \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
-      "canonical": "queried t \"Fernando de Noronha\"\n  source \"IBGE\"\n  sql\n    select name from places\n\nrecord t\n  true at 2026-12-16T13:58:19Z engine \"checker\"\n  note \"recount by hand\"\n  print written \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "claim": "queried t \"Port Harbor\"\n  source \"Statistics Bureau\"\n  sql\n    select name from places\n\nrecord t\n  true at 2026-12-16T13:58:19Z engine \"checker\"\n  note \"recount by hand\"\n  print written \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "canonical": "queried t \"Port Harbor\"\n  source \"Statistics Bureau\"\n  sql\n    select name from places\n\nrecord t\n  true at 2026-12-16T13:58:19Z engine \"checker\"\n  note \"recount by hand\"\n  print written \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
       "why": "a query that answers a name, and what the checker says of the check",
       "needs": "the Rust engine"
     },
     {
       "id": "source.queried_base",
       "kind": "format",
-      "claim": "queried t 8.3\n  unit \"%\"\n  base \"valid votes\"\n  during \"2026\"\n  source \"TSE\"\n  sql\n    select 8.3\n",
-      "canonical": "queried t 8.3\n  unit \"%\"\n  base \"valid votes\"\n  during \"2026\"\n  source \"TSE\"\n  sql\n    select 8.3\n",
+      "claim": "queried t 8.3\n  unit \"%\"\n  base \"total responses\"\n  during \"2026\"\n  source \"Public Registry\"\n  sql\n    select 8.3\n",
+      "canonical": "queried t 8.3\n  unit \"%\"\n  base \"total responses\"\n  during \"2026\"\n  source \"Public Registry\"\n  sql\n    select 8.3\n",
       "why": "a share without what it is counted in says little",
       "needs": "the Rust engine"
     },
     {
       "id": "source.queried_rows",
       "kind": "format",
-      "claim": "prelude \"themes\"\n  sql\n    create view tg as select 1;\n\nqueried t 2\n  source \"House\"\n  written_by \"ana\"\n  ran_at 2026-12-13T23:13:34.049Z\n  columns \"theme\", \"speeches\"\n  fills \"bubbles\", \"themes\"\n  after \"themes\"\n  sql\n    select * from tg\n  rows\n    [\"Health, 'x' # y\",1609]\n    [null,37.5]\n",
-      "canonical": "prelude \"themes\"\n  sql\n    create view tg as select 1;\n\nqueried t 2\n  source \"House\"\n  written_by \"ana\"\n  ran_at 2026-12-13T23:13:34.049Z\n  columns \"theme\", \"speeches\"\n  fills \"bubbles\", \"themes\"\n  after \"themes\"\n  sql\n    select * from tg\n  rows\n    [\"Health, 'x' # y\",1609]\n    [null,37.5]\n",
+      "claim": "prelude \"topics\"\n  sql\n    create view tg as select 1;\n\nqueried t 2\n  source \"Archive\"\n  written_by \"editor\"\n  ran_at 2026-12-13T23:13:34.049Z\n  columns \"topic\", \"items\"\n  fills \"bubbles\", \"topics\"\n  after \"topics\"\n  sql\n    select * from tg\n  rows\n    [\"Health, 'x' # y\",1609]\n    [null,37.5]\n",
+      "canonical": "prelude \"topics\"\n  sql\n    create view tg as select 1;\n\nqueried t 2\n  source \"Archive\"\n  written_by \"editor\"\n  ran_at 2026-12-13T23:13:34.049Z\n  columns \"topic\", \"items\"\n  fills \"bubbles\", \"topics\"\n  after \"topics\"\n  sql\n    select * from tg\n  rows\n    [\"Health, 'x' # y\",1609]\n    [null,37.5]\n",
       "why": "a table printed whole, and what runs before its query",
       "needs": "the Rust engine"
     },
     {
       "id": "source.bad_row",
       "kind": "refused",
-      "claim": "queried t 1\n  source \"House\"\n  sql\n    select 1\n  rows\n    1, 2\n",
+      "claim": "queried t 1\n  source \"Archive\"\n  sql\n    select 1\n  rows\n    1, 2\n",
       "error": "E003",
       "at": "6:5",
       "says": [
@@ -982,7 +982,7 @@
     {
       "id": "source.ran_day",
       "kind": "refused",
-      "claim": "queried t 1\n  source \"House\"\n  ran_at 2026-12-13\n  sql\n    select 1\n",
+      "claim": "queried t 1\n  source \"Archive\"\n  ran_at 2026-12-13\n  sql\n    select 1\n",
       "error": "E002",
       "at": "3:10",
       "says": [
@@ -994,8 +994,8 @@
     {
       "id": "gap.full",
       "kind": "format",
-      "claim": "gap t \"births of 1994 by city\"\n  issue \"data#12\"\n  written_by \"ana\"\n  note \"the source has them on paper\"\n",
-      "canonical": "gap t \"births of 1994 by city\"\n  issue \"data#12\"\n  written_by \"ana\"\n  note \"the source has them on paper\"\n",
+      "claim": "gap t \"births of 1994 by city\"\n  issue \"data#12\"\n  written_by \"editor\"\n  note \"the source has them on paper\"\n",
+      "canonical": "gap t \"births of 1994 by city\"\n  issue \"data#12\"\n  written_by \"editor\"\n  note \"the source has them on paper\"\n",
       "why": "what is missing is said, and where it is being solved",
       "needs": "the Rust engine"
     },
@@ -1026,15 +1026,15 @@
     {
       "id": "source.link",
       "kind": "format",
-      "claim": "cited t\n  source \"IBGE\" link \"https://example.org/p\" accessed 2026-12-16\n  note \"the seat moved in 1989\"\n",
-      "canonical": "cited t\n  source \"IBGE\"\n  link \"https://example.org/p\" accessed 2026-12-16\n  note \"the seat moved in 1989\"\n",
+      "claim": "cited t\n  source \"Statistics Bureau\" link \"https://example.org/p\" accessed 2026-12-16\n  note \"the boundary changed in 1989\"\n",
+      "canonical": "cited t\n  source \"Statistics Bureau\"\n  link \"https://example.org/p\" accessed 2026-12-16\n  note \"the boundary changed in 1989\"\n",
       "why": "an outside source: who, where, when; and a caveat",
       "needs": "the Rust engine"
     },
     {
       "id": "source.no_query",
       "kind": "refused",
-      "claim": "dataset \"city\"\n  source \"TSE\"\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
+      "claim": "dataset \"city\"\n  source \"Public Registry\"\n  database \"v1\"\n  rows 5\n  sha256 \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n",
       "error": "E103",
       "at": "5:76",
       "says": [
@@ -1058,7 +1058,7 @@
     {
       "id": "source.bad_print",
       "kind": "refused",
-      "claim": "dataset \"city\"\n  source \"TSE\"\n  rows 5\n  sha256 \"abc\"\n",
+      "claim": "dataset \"city\"\n  source \"Public Registry\"\n  rows 5\n  sha256 \"abc\"\n",
       "error": "E003",
       "at": "4:10",
       "says": [
@@ -1357,77 +1357,77 @@
     {
       "id": "difference.exact",
       "kind": "verdict",
-      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 1_041 more_than\n  votes_for of \"Moura\" in candidates",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 1_041 more_than\n  points_for of \"Dune\" in teams",
       "verdict": "true",
-      "oracle": "select (select votes from senate where name='David')-(select votes from senate where name='Moura')",
+      "oracle": "select (select points from standings where name='Cobalt')-(select points from standings where name='Dune')",
       "result": 1041,
-      "why": "Sergipe, Senate, 2026: third and fourth places"
+      "why": "exact difference between third and fourth places"
     },
     {
       "id": "difference.wrong",
       "kind": "verdict",
-      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 1_040 more_than\n  votes_for of \"Moura\" in candidates",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 1_040 more_than\n  points_for of \"Dune\" in teams",
       "verdict": "false",
-      "oracle": "select (select votes from senate where name='David')-(select votes from senate where name='Moura')",
+      "oracle": "select (select points from standings where name='Cobalt')-(select points from standings where name='Dune')",
       "result": 1041,
-      "why": "one vote less than the data give"
+      "why": "one point less than the data give"
     },
     {
       "id": "difference.swapped",
       "kind": "verdict",
-      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is 1_041 more_than\n  votes_for of \"David\" in candidates",
+      "claim": "claim t\n  points_for of \"Dune\" in teams\n  is 1_041 more_than\n  points_for of \"Cobalt\" in teams",
       "verdict": "false",
-      "oracle": "select (select votes from senate where name='Moura')-(select votes from senate where name='David')",
+      "oracle": "select (select points from standings where name='Dune')-(select points from standings where name='Cobalt')",
       "result": -1041,
       "why": "the sides say who has more; the size alone is not enough"
     },
     {
       "id": "difference.tie",
       "kind": "verdict",
-      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is 1 more_than\n  votes_for of \"Twin\" in candidates",
+      "claim": "claim t\n  points_for of \"Dune\" in teams\n  is 1 more_than\n  points_for of \"Echo\" in teams",
       "verdict": "false",
-      "oracle": "select (select votes from senate where name='Moura')-(select votes from senate where name='Twin')",
+      "oracle": "select (select points from standings where name='Dune')-(select points from standings where name='Echo')",
       "result": 0,
       "why": "equal sides have no difference to state"
     },
     {
       "id": "difference.missing",
       "kind": "verdict",
-      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 1_041 more_than\n  votes_for of \"Nobody\" in candidates",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 1_041 more_than\n  points_for of \"Empty\" in teams",
       "verdict": "unproven",
-      "oracle": "select (select votes from senate where name='David')-(select votes from senate where name='Nobody')",
+      "oracle": "select (select points from standings where name='Cobalt')-(select points from standings where name='Empty')",
       "result": null,
       "why": "an empty cell is unknown, never zero"
     },
     {
       "id": "difference.limit",
       "kind": "verdict",
-      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is > 1_000 more_than\n  votes_for of \"Moura\" in candidates",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is > 1_000 more_than\n  points_for of \"Dune\" in teams",
       "verdict": "true",
-      "oracle": "select (select votes from senate where name='David')-(select votes from senate where name='Moura')",
+      "oracle": "select (select points from standings where name='Cobalt')-(select points from standings where name='Dune')",
       "result": 1041,
       "why": "over a thousand"
     },
     {
       "id": "difference.limit_swapped",
       "kind": "verdict",
-      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is < 2_000 more_than\n  votes_for of \"David\" in candidates",
+      "claim": "claim t\n  points_for of \"Dune\" in teams\n  is < 2_000 more_than\n  points_for of \"Cobalt\" in teams",
       "verdict": "false",
-      "oracle": "select (select votes from senate where name='Moura')-(select votes from senate where name='David')",
+      "oracle": "select (select points from standings where name='Dune')-(select points from standings where name='Cobalt')",
       "result": -1041,
       "why": "\"fewer than 2,000 more\" still says that the first has more"
     },
     {
       "id": "format.difference",
       "kind": "format",
-      "claim": "claim t\n  votes_for of \"David\" in candidates is 1041 more_than\n  votes_for of \"Moura\" in candidates",
-      "canonical": "claim t\n  votes_for of \"David\" in candidates\n  is 1041 more_than\n  votes_for of \"Moura\" in candidates\n",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams is 1041 more_than\n  points_for of \"Dune\" in teams",
+      "canonical": "claim t\n  points_for of \"Cobalt\" in teams\n  is 1041 more_than\n  points_for of \"Dune\" in teams\n",
       "why": ""
     },
     {
       "id": "refused.difference_zero",
       "kind": "refused",
-      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is 0 more_than\n  votes_for of \"Twin\" in candidates",
+      "claim": "claim t\n  points_for of \"Dune\" in teams\n  is 0 more_than\n  points_for of \"Echo\" in teams",
       "error": "E003",
       "at": "3:6",
       "says": [
@@ -1438,7 +1438,7 @@
     {
       "id": "refused.difference_negative",
       "kind": "refused",
-      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is -1_041 more_than\n  votes_for of \"David\" in candidates",
+      "claim": "claim t\n  points_for of \"Dune\" in teams\n  is -1_041 more_than\n  points_for of \"Cobalt\" in teams",
       "error": "E003",
       "at": "3:6",
       "says": [
@@ -1461,15 +1461,15 @@
     {
       "id": "type.difference_units",
       "kind": "refused",
-      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 10 more_than\n  population of \"Beta\" in cities",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 10 more_than\n  population of \"Beta\" in cities",
       "error": "E201",
       "by": "rules",
-      "why": "votes and people"
+      "why": "points and people"
     },
     {
       "id": "type.difference_period",
       "kind": "refused",
-      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 10 more_than\n  votes_before of \"Moura\" in candidates",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 10 more_than\n  points_before of \"Dune\" in teams",
       "error": "E202",
       "by": "rules",
       "why": "two years are a change, not a difference"
@@ -1477,66 +1477,66 @@
     {
       "id": "date.exact",
       "kind": "verdict",
-      "claim": "claim t\n  count_day of state \"RS\"\n  is 2026-11-13",
+      "claim": "claim t\n  report_day of region \"North\"\n  is 2026-11-13",
       "verdict": "true",
-      "oracle": "select day from counts where state='RS'",
+      "oracle": "select day from reports where region='North'",
       "result": "2026-11-13",
       "why": ""
     },
     {
       "id": "date.wrong",
       "kind": "verdict",
-      "claim": "claim t\n  count_day of state \"RS\"\n  is 2026-11-14",
+      "claim": "claim t\n  report_day of region \"North\"\n  is 2026-11-14",
       "verdict": "false",
-      "oracle": "select day from counts where state='RS'",
+      "oracle": "select day from reports where region='North'",
       "result": "2026-11-13",
       "why": ""
     },
     {
       "id": "date.other_form",
       "kind": "verdict",
-      "claim": "claim t\n  count_day of state \"AC\"\n  is 2026-10-04",
+      "claim": "claim t\n  report_day of region \"East\"\n  is 2026-10-04",
       "verdict": "unproven",
-      "oracle": "select day from counts where state='AC'",
+      "oracle": "select day from reports where region='East'",
       "result": "04/10/2026",
       "why": "April or October: the data have to say year-month-day, nothing is guessed"
     },
     {
       "id": "date.impossible_in_data",
       "kind": "verdict",
-      "claim": "claim t\n  count_day of state \"AP\"\n  is 2026-03-02",
+      "claim": "claim t\n  report_day of region \"West\"\n  is 2026-03-02",
       "verdict": "unproven",
-      "oracle": "select day from counts where state='AP'",
+      "oracle": "select day from reports where region='West'",
       "result": "2026-02-30",
       "why": "the data have a day that does not exist"
     },
     {
       "id": "date.missing",
       "kind": "verdict",
-      "claim": "claim t\n  count_day of state \"MG\"\n  is 2026-11-13",
+      "claim": "claim t\n  report_day of region \"South\"\n  is 2026-11-13",
       "verdict": "unproven",
-      "oracle": "select day from counts where state='MG'",
+      "oracle": "select day from reports where region='South'",
       "result": null,
       "why": ""
     },
     {
       "id": "format.date",
       "kind": "format",
-      "claim": "claim t\n  count_day of state \"RS\" is 2026-11-13",
-      "canonical": "claim t\n  count_day of state \"RS\"\n  is 2026-11-13\n",
+      "claim": "claim t\n  report_day of region \"North\" is 2026-11-13",
+      "canonical": "claim t\n  report_day of region \"North\"\n  is 2026-11-13\n",
       "why": ""
     },
     {
       "id": "format.cited_date",
       "kind": "format",
-      "claim": "cited t 2026-10-29 source \"TSE\"",
-      "canonical": "cited t 2026-10-29\n  source \"TSE\"\n",
+      "claim": "cited t 2026-10-29 source \"Public Registry\"",
+      "canonical": "cited t 2026-10-29\n  source \"Public Registry\"\n",
       "why": ""
     },
     {
       "id": "refused.impossible_day",
       "kind": "refused",
-      "claim": "claim t\n  count_day of state \"RS\"\n  is 2026-02-30",
+      "claim": "claim t\n  report_day of region \"North\"\n  is 2026-02-30",
       "error": "E003",
       "at": "3:6",
       "says": [
@@ -1548,7 +1548,7 @@
     {
       "id": "refused.impossible_cited_day",
       "kind": "refused",
-      "claim": "cited t 2026-02-29\n  source \"TSE\"",
+      "claim": "cited t 2026-02-29\n  source \"Public Registry\"",
       "error": "E003",
       "at": "1:9",
       "says": [
@@ -1559,7 +1559,7 @@
     {
       "id": "refused.cited_day_form",
       "kind": "refused",
-      "claim": "cited t \"29/10/2026\"\n  source \"TSE\"",
+      "claim": "cited t \"29/10/2026\"\n  source \"Public Registry\"",
       "error": "E002",
       "at": "1:9",
       "says": [
@@ -1582,7 +1582,7 @@
     {
       "id": "type.date_as_number",
       "kind": "refused",
-      "claim": "claim t\n  count_day of state \"RS\"\n  is 2026",
+      "claim": "claim t\n  report_day of region \"North\"\n  is 2026",
       "error": "E201",
       "by": "rules",
       "why": "a date is not a number"
@@ -1590,7 +1590,7 @@
     {
       "id": "type.number_as_date",
       "kind": "refused",
-      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 2026-11-13",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 2026-11-13",
       "error": "E201",
       "by": "rules",
       "why": ""

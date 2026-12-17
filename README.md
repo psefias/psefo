@@ -31,6 +31,8 @@ data is read.
 
 ## Try it
 
+Install from crates.io (`cargo install psefo`) or from a local checkout:
+
 ```
 cargo install --path .
 cd examples/library
@@ -73,9 +75,15 @@ JavaScript, with `tree`, `check`, `put`, `day`, `schema` and `codes`. `put` writ
 
 ## Pin a version
 
-Until 1.0 the syntax and the tree can change, so depend on one exact commit, never on a branch.
+Until 1.0 the syntax and the tree can change, so pin an exact crate version or commit, never a moving branch.
 
-Rust:
+Rust (crates.io):
+
+```toml
+psefo = "=0.1.0"
+```
+
+Or from Git:
 
 ```toml
 psefo = { git = "https://github.com/psefias/psefo", rev = "<full commit hash>" }
@@ -105,4 +113,4 @@ Written down but not running yet: the sentences themselves inside `.psefo`, in s
 
 ## License
 
-Apache 2.0.
+Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for copyright attribution.
