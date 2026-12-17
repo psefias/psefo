@@ -1,7 +1,6 @@
 # The language
 
-Psefo, version 0.1. The syntax is in `grammar.ebnf`. Rules marked there with [R] are the newest ones. What is written down but does
-not run yet is in section 7.
+Psefo, version 0.1. The concrete syntax is in `grammar.ebnf`, and the normative specification is in `STANDARD.md`.
 
 A claim is what a sentence states, as data. It is evaluated over a fixed version of the data and is `true`, `false` or
 `unproven`.

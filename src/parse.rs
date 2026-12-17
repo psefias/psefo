@@ -510,6 +510,17 @@ impl<'a> Parser<'a> {
     }
 
     // ---- conditions
+    fn condition_and_group(&mut self) -> Read<Condition> {
+        let first = self.condition()?;
+        if !self.is_word(0, "and") {
+            return Ok(first);
+        }
+        let mut items = vec![first];
+        while self.word("and") {
+            items.push(self.condition()?);
+        }
+        Ok(Condition::And { and: items })
+    }
     fn condition_or(&mut self) -> Read<Condition> {
         let first = self.condition()?;
         if !self.is_word(0, "or") {
@@ -518,6 +529,17 @@ impl<'a> Parser<'a> {
         let mut branches = vec![first];
         while self.word("or") {
             branches.push(self.condition()?);
+        }
+        Ok(Condition::Or { or: branches })
+    }
+    fn condition_group(&mut self) -> Read<Condition> {
+        let first = self.condition_and_group()?;
+        if !self.is_word(0, "or") {
+            return Ok(first);
+        }
+        let mut branches = vec![first];
+        while self.word("or") {
+            branches.push(self.condition_and_group()?);
         }
         Ok(Condition::Or { or: branches })
     }
@@ -535,7 +557,7 @@ impl<'a> Parser<'a> {
     }
     fn condition(&mut self) -> Read<Condition> {
         if self.mark("(") {
-            let c = self.condition_or()?;
+            let c = self.condition_group()?;
             self.need_mark(")")?;
             return Ok(c);
         }
@@ -1323,6 +1345,7 @@ impl<'a> Parser<'a> {
         fn term_ok(c: &Condition) -> bool {
             match c {
                 Condition::Measured(_) | Condition::Row { .. } => true,
+                Condition::And { and } => and.iter().all(term_ok),
                 Condition::Or { or } => or.iter().all(term_ok),
                 _ => false,
             }

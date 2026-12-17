@@ -458,6 +458,9 @@ impl<'a> Evaluator<'a> {
         if !except.is_empty() {
             let excl: HashSet<String> = except.iter().map(text).collect();
             x.list.retain(|m| !excl.contains(&m.key));
+            let excl_lacking_names: HashSet<String> =
+                self.universe(over).lacks.iter().filter(|l| excl.contains(&text(&l.key))).map(|l| l.name.clone()).collect();
+            x.lacking.retain(|name| !excl_lacking_names.contains(name));
         }
         if !subset.is_empty() {
             if !x.lacking.is_empty() {
@@ -693,6 +696,7 @@ impl<'a> Evaluator<'a> {
     fn condition(&self, c: &Condition, universe: &str, key: &str) -> Tri {
         match c {
             Condition::Not { not } => self.condition(not, universe, key).map(|t| !t),
+            Condition::And { and } => all(and.iter().map(|c| self.condition(c, universe, key))),
             Condition::Or { or } => any(or.iter().map(|c| self.condition(c, universe, key))),
             Condition::Term { term } => all(self.v.terms[term].conditions.iter().map(|c| self.condition(c, universe, key))),
             Condition::Row { row } => {

@@ -173,13 +173,31 @@ fn run(args: &[String]) -> Result<bool, String> {
     }
     let folder = data.map(|d| Folder::open(Path::new(d)).map_err(|e| format!("{d}: {e}"))).transpose()?;
     let rows = folder.as_ref().map(|f| f as &dyn Rows);
-    let texts = files
-        .into_iter()
-        .map(|f| {
-            let t = if f == "-" { stdin()? } else { fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))? };
-            Ok((f, t))
-        })
-        .collect::<Result<Vec<_>, String>>()?;
+    let mut texts = vec![];
+    let mut visited = std::collections::HashSet::new();
+    let mut queue: std::collections::VecDeque<String> = files.into_iter().collect();
+    while let Some(f) = queue.pop_front() {
+        let key = if f == "-" {
+            "-".to_owned()
+        } else {
+            fs::canonicalize(&f).map(|p| p.display().to_string()).unwrap_or_else(|_| f.clone())
+        };
+        if !visited.insert(key) {
+            continue;
+        }
+        let t = if f == "-" { stdin()? } else { fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))? };
+        if f != "-" {
+            let base = Path::new(&f).parent().unwrap_or_else(|| Path::new("."));
+            for line in t.lines() {
+                if let Some(rest) = line.strip_prefix("import ")
+                    && let Ok(rel) = serde_json::from_str::<String>(rest.trim())
+                {
+                    queue.push_back(base.join(rel).display().to_string());
+                }
+            }
+        }
+        texts.push((f, t));
+    }
     let b = book::book(texts, rows, rows.is_none() && ["tree", "sql"].contains(&command))?;
     match command {
         "sql" => println!("{}", book::sql(&b, &name, flag("--setup"), &set)?),

@@ -260,7 +260,13 @@ impl Writer<'_> {
     }
     fn condition(&self, c: &Condition) -> String {
         match c {
-            Condition::Not { not } => format!("not {}", self.condition(not)),
+            Condition::Not { not } => match not.as_ref() {
+                Condition::And { .. } | Condition::Or { .. } => format!("not ({})", self.condition(not)),
+                _ => format!("not {}", self.condition(not)),
+            },
+            Condition::And { and } => {
+                format!("({})", and.iter().map(|c| self.condition(c)).collect::<Vec<_>>().join(" and "))
+            }
             Condition::Or { or } => or.iter().map(|c| self.condition(c)).collect::<Vec<_>>().join(" or "),
             Condition::Term { term } => format!("meets {}", word(term)),
             Condition::Row { row } => {
