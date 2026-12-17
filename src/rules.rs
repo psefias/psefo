@@ -152,6 +152,11 @@ impl Use {
     fn condition(&mut self, c: &Condition, terms: &IndexMap<String, Term>) {
         match c {
             Condition::Not { not } => self.condition(not, terms),
+            Condition::And { and } => {
+                for b in and {
+                    self.condition(b, terms);
+                }
+            }
             Condition::Or { or } => {
                 for b in or {
                     self.condition(b, terms);
@@ -296,10 +301,21 @@ impl<'a> Check<'a> {
     fn quantity(&mut self, q: &Quantity, what: &str) {
         if let Some(o) = &q.over {
             self.scoped(o, q.scope.as_ref());
+            let prev_set = self.set;
+            self.set = self.v.universes.get_key_value(o).map(|(k, _)| k.as_str());
+            for c in &q.subset {
+                self.condition(c);
+            }
+            self.set = prev_set;
             if let (Some(t), Some(size)) = (&q.top, self.v.universes[o].expected(q.scope.as_ref()))
-                && t.n >= size
+                && q.subset.is_empty()
+                && t.n >= size.saturating_sub(q.except.len() as u64)
             {
-                self.bad("E208", format!("{what}: the top {} of {size} {o} is all of them", t.n))
+                let eff = size.saturating_sub(q.except.len() as u64);
+                self.bad(
+                    "E208",
+                    format!("{what}: the {} {} of {eff} {o} is all of them", if t.bottom { "bottom" } else { "top" }, t.n),
+                )
             }
         }
         if let Some(Summary::WeightedMean(w)) = &q.summary {
@@ -332,6 +348,11 @@ impl<'a> Check<'a> {
     fn condition(&mut self, c: &Condition) {
         match c {
             Condition::Not { not } => self.condition(not),
+            Condition::And { and } => {
+                for b in and {
+                    self.condition(b);
+                }
+            }
             Condition::Or { or } => {
                 for b in or {
                     self.condition(b);
@@ -628,6 +649,14 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         Claim::CompareMovements { left, right, .. } => {
             k.numeric(&left.scalar, "movement");
             k.numeric(&right.scalar, "movement");
+            for mv in [left, right] {
+                if let (Some((_, fv)), Some((_, tv))) = (mv.from.first(), mv.to.first()) {
+                    let (a, b) = (crate::rows::text(fv), crate::rows::text(tv));
+                    if a >= b {
+                        k.bad("E202", format!("movement: \"from\" ({a}) must come before \"to\" ({b})"));
+                    }
+                }
+            }
             let ls = Site::each(&left.scalar, None);
             let rs = Site::each(&right.scalar, None);
             k.pair(ls, rs, "movement", false);
