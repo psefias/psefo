@@ -123,8 +123,8 @@
   --syn-op: #5a5248;
   --ty-shadow: 0 1px 2px rgb(28 26 23 / 0.05), 0 8px 24px rgb(28 26 23 / 0.04);
   --ty-radius: 8px;
-  --ty-font-sans: 'Psefia Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --ty-font-serif: 'Psefia Serif', Georgia, 'Times New Roman', serif;
+  --ty-font-sans: 'Psefia Sans', 'Hiragino Sans', 'Yu Gothic UI', 'PingFang SC', 'Noto Sans CJK SC', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --ty-font-serif: 'Psefia Serif', 'Hiragino Mincho ProN', 'Songti SC', Georgia, 'Times New Roman', serif;
   --ty-font-mono: 'Psefia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -279,7 +279,7 @@ button {
   flex: none;
 }
 
-/* Official psefia.ui LanguageMenu (quiet trigger + popover) & compact circular ThemeSwitcher */
+/* Official psefia.ui LanguageMenu (themed trigger + 2-column popover) & compact circular ThemeSwitcher */
 .lang-wrap {
   position: relative;
 }
@@ -287,27 +287,28 @@ button {
 .lang-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   height: 36px;
-  padding: 0 11px;
-  border-radius: var(--ty-radius);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ty-ink-2);
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--ty-line-strong);
+  background: var(--ty-surface);
+  color: var(--ty-ink);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .lang-trigger:hover,
 .lang-trigger[aria-expanded='true'] {
-  background: var(--ty-surface);
-  border-color: var(--ty-line);
+  background: var(--ty-surface-raised);
+  border-color: var(--ty-brand);
   color: var(--ty-ink);
 }
 .lang-trigger svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   flex: none;
+  color: var(--ty-brand);
 }
 .lang-trigger__code {
   font-family: var(--ty-font-mono);
@@ -318,32 +319,34 @@ button {
 
 .lang-popover {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
   z-index: 60;
-  width: 236px;
-  padding: 8px;
+  width: min(352px, calc(100vw - 28px));
+  padding: 10px;
   border-radius: 10px;
   border: 1px solid var(--ty-line-strong);
-  background: var(--ty-surface-raised);
+  background: var(--ty-surface);
+  color: var(--ty-ink);
   box-shadow: var(--ty-shadow);
 }
 .lang-popover[hidden] {
   display: none;
 }
 .lang-popover__hd {
-  padding: 4px 10px 7px;
+  padding: 2px 8px 8px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ty-ink-3);
+  color: var(--ty-brand);
   border-bottom: 1px solid var(--ty-line);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .lang-list {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -352,29 +355,36 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-height: 36px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 6px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: transparent;
   color: var(--ty-ink);
-  font-size: 14px;
+  font-size: 13.5px;
   text-align: left;
-  transition: background-color 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .lang-item:hover {
-  background: var(--ty-surface-sunken);
+  background: var(--ty-brand-soft);
+  border-color: var(--ty-line);
 }
 .lang-item[aria-pressed='true'] {
-  background: var(--ty-brand-soft);
+  background: var(--ty-brand);
+  border-color: var(--ty-brand);
+  color: var(--ty-on-brand);
   font-weight: 600;
 }
 .lang-item code {
   font-family: var(--ty-font-mono);
   font-size: 11px;
   color: var(--ty-ink-3);
+}
+.lang-item[aria-pressed='true'] code {
+  color: var(--ty-on-brand);
+  opacity: 0.85;
 }
 
 .theme-compact {
@@ -1294,17 +1304,14 @@ button {
         </button>
         <div class="lang-popover" id="langPopover" role="dialog" aria-label="Language" hidden>
           <div class="lang-popover__hd" data-i18n="ui.language">Language</div>
-          <ul class="lang-list">
-            <li>
-              <button type="button" class="lang-item" data-set-lang="en" lang="en" aria-pressed="true">
-                <span>English</span><code>en</code>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="lang-item" data-set-lang="pt" lang="pt-BR" aria-pressed="false">
-                <span>Português</span><code>pt-BR</code>
-              </button>
-            </li>
+          <ul class="lang-list" id="langList">
+            <li><button type="button" class="lang-item" data-set-lang="en" lang="en" aria-pressed="true"><span>English</span><code>en</code></button></li>
+            <li><button type="button" class="lang-item" data-set-lang="pt" lang="pt-BR" aria-pressed="false"><span>Português</span><code>pt-BR</code></button></li>
+            <li><button type="button" class="lang-item" data-set-lang="es" lang="es" aria-pressed="false"><span>Español</span><code>es</code></button></li>
+            <li><button type="button" class="lang-item" data-set-lang="fr" lang="fr" aria-pressed="false"><span>Français</span><code>fr</code></button></li>
+            <li><button type="button" class="lang-item" data-set-lang="de" lang="de" aria-pressed="false"><span>Deutsch</span><code>de</code></button></li>
+            <li><button type="button" class="lang-item" data-set-lang="ja" lang="ja" aria-pressed="false"><span>日本語</span><code>ja</code></button></li>
+            <li><button type="button" class="lang-item" data-set-lang="zh" lang="zh-CN" aria-pressed="false"><span>简体中文</span><code>zh-CN</code></button></li>
           </ul>
         </div>
       </div>
@@ -1639,243 +1646,22 @@ button {
   </div>
 </footer>
 
+<script src="i18n.js"></script>
 <script>
 (function () {
-  const I18N = {
-    en: {
-      'nav.idea': 'The idea',
-      'nav.arch': 'Architecture',
-      'nav.lang': 'Language',
-      'nav.spec': 'Quickstart',
-      'hero.eyebrow': 'Open language and Rust compiler',
-      'hero.title': 'Every number in prose, proven.',
-      'hero.sub': 'Psefo separates what a factual sentence states from the rows that back it, verifying claims with exact rational arithmetic.',
-      'hero.ctaPrimary': 'Explore interactive flow',
-      'hero.ctaSecondary': 'Read the standard',
-      'ui.copy': 'Copy',
-      'ui.copied': 'Copied',
-      'ui.language': 'Language',
-      'ui.toDark': 'Switch to dark mode',
-      'ui.toLight': 'Switch to light mode',
-      'wb.tab1': 'Ranking',
-      'wb.tab2': 'Pre-rounded interval',
-      'wb.tab3': 'Static error E101',
-      'wb.tab4': 'Exact trillion cents',
-      'idea.eyebrow': 'What Psefo is',
-      'idea.statement': 'Books, policy briefs, and AI-written reports cite rankings, shares, and yearly changes that silently drift the moment a table updates.',
-      'idea.note': 'Psefo is a small, readable specification language and a zero-dependency Rust compiler. Instead of hiding math inside notebooks or ad-hoc SQL, authors write each factual claim once in .psefo, pin the exact JSONL snapshot by SHA-256, and let a total symbolic kernel prove whether the prose still holds across every language.',
-      'idea.c1k': 'No floating-point drift',
-      'idea.c1v': 'Every sum, ratio, percentage, and movement runs on arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code>). Rounding happens once at comparison time, half away from zero.',
-      'idea.c2k': 'Honest about uncertainty',
-      'idea.c2v': 'Pre-rounded columns carry exact intervals <code>+- 1/(2 * 10^N)</code>. If a claim falls inside rounding uncertainty or missing rows, Psefo answers <code>unproven</code> instead of guessing.',
-      'idea.c3k': 'One claim, many languages',
-      'idea.c3v': 'A <code>psefo</code> passage pairs one verified claim with prose in English, Portuguese, Spanish, or any locale, flagging loose unbacked numbers statically via <code>E305</code>.',
-      'idea.c4k': 'Incremental Level-3 recheck',
-      'idea.c4v': 'Four canonical SHA-256 prints (<code>claim</code>, <code>measures</code>, <code>data</code>, <code>text</code>) tell you exactly what changed, catch engine drift (<code>E501</code>), and mark which passages need revision.',
-      'arch.eyebrow': 'Interactive architecture',
-      'arch.title': 'Walk through the Level-3 compiler and neuro-symbolic loop.',
-      'arch.sub': 'Use the arrow keys, Play, or step buttons inside the diagram to inspect each stage, view real Rust and .psefo snippets, and jump straight to the source files.',
-      'arch.fullscreen': 'Open fullscreen',
-      'arch.png': 'View PNG',
-      'arch.chromeTitle': 'Dynamic dataflow player',
-      'arch.chromeHint': 'Press Next or arrow keys inside the canvas to step through 8 guided beats.',
-      'arch.h1t': 'Declarative front-end',
-      'arch.h1d': 'Off-side parser, lossless canonical formatter, and psefo/1 JSON AST schema.',
-      'arch.h2t': 'Static gate before data',
-      'arch.h2d': '28 stable codes E001 to E501 block ambiguous rankings, units, and ties early.',
-      'arch.h3t': 'Exact symbolic kernel',
-      'arch.h3d': 'BigUint/Rat arithmetic, exact intervals, Kleene logic, and 4 SHA-256 prints.',
-      'arch.h4t': 'Pure-Rust RLVR loop',
-      'arch.h4d': 'psefo-neural detects claims, scores candidates in microseconds, and checks alignment.',
-      'lang.eyebrow': 'Language and ecosystem',
-      'lang.title': 'Built for human editors, CI pipelines, and AI agents.',
-      'lang.sub': 'Everything ships in one native Rust binary with built-in MCP and LSP servers, plus an optional zero-Python neuro-symbolic crate.',
-      'b1.title': 'Readable claims with multilingual passages',
-      'b1.desc': 'Write derived measures, year-over-year movements, exclusions, and rankings in plain syntax, then bind translated sentences to the same verified slot.',
-      'b2.title': '28 static diagnostic codes',
-      'b2.desc': 'Ambiguous prose is rejected at compile time with actionable fixes before a single row is read.',
-      'b2.e101': 'Missing universe on a superlative or ranking claim.',
-      'b2.e102': 'Ranking does not state how ties are handled.',
-      'b2.e213': 'Pre-rounded column compared without declaring rounding.',
-      'b2.e305': 'Prose number outside a verified claim slot.',
-      'b2.e501': 'Engine drift when prints match but verdicts diverge.',
-      'b3.title': 'Kleene three-valued logic',
-      'b3.desc': 'Missing rows, null cells, and zero denominators are never coerced to zero unless explicitly declared in the vocabulary.',
-      'b3.t': 'Proven across the entire exact rational interval.',
-      'b3.f': 'Refuted by frozen rows; dominates unproven in conjunctions.',
-      'b3.u': 'Boundary falls inside pre-rounding uncertainty or missing data.',
-      'b4.title': 'Symbolic kernel + pure-Rust psefo-neural',
-      'b4.desc': 'Verification stays 100% deterministic and symbolic. Around it, the zero-Python psefo-neural crate trains and runs three neuro-symbolic layers in process.',
-      'b4.l1': 'Multilingual claim-span detector (en, pt, es, fr, de) and prose coverage audit.',
-      'b4.l2': 'Microsecond in-process RLVR reward oracle (parse, type, eval, canonical) and autoformalizer.',
-      'b4.l3': 'Prose-to-claim alignment checker, hard-negative generator, and JSONL dataset export.',
-      'm.c1': 'Core conformance',
-      'm.c2': 'Level-3 recheck suite',
-      'm.c3': 'Stable diagnostic codes',
-      'm.c4': 'Zero Python, Apache-2.0',
-      'qs.eyebrow': 'Quickstart',
-      'qs.title': 'One native binary for CI, editors, and agents.',
-      'qs.sub': 'Install from source or crates.io, verify frozen datasets locally, or attach Psefo directly to an IDE or coding agent over stdio.',
-      'spec.eyebrow': 'The standard',
-      'spec.title': 'Open specification and JSON Schemas.',
-      'spec.sub': 'Every rule, syntax production, AST node, and verdict shape is documented and machine-checked in the repository.',
-      'spec.s1': 'Normative psefo/1 RFC and determinism rules',
-      'spec.s2': 'Statement semantics and truth conditions',
-      'spec.s3': 'Formal concrete syntax grammar',
-      'spec.s4': 'Generated JSON Schema for canonical AST',
-      'spec.s5': 'Symbolic kernel and 3-layer RLVR architecture',
-      'footer.flow': 'Interactive diagram',
-      'footer.mcp': 'Diagram engine'
-    },
-    pt: {
-      'nav.idea': 'A ideia',
-      'nav.arch': 'Arquitetura',
-      'nav.lang': 'Linguagem',
-      'nav.spec': 'Comece agora',
-      'hero.eyebrow': 'Linguagem aberta e compilador em Rust',
-      'hero.title': 'Cada número na prosa, provado.',
-      'hero.sub': 'Psefo separa o que uma frase afirma das linhas que a sustentam, verificando alegações com aritmética racional exata.',
-      'hero.ctaPrimary': 'Explorar fluxo interativo',
-      'hero.ctaSecondary': 'Ler a especificação',
-      'ui.copy': 'Copiar',
-      'ui.copied': 'Copiado',
-      'ui.language': 'Idioma',
-      'ui.toDark': 'Mudar para modo escuro',
-      'ui.toLight': 'Mudar para modo claro',
-      'wb.tab1': 'Ranking',
-      'wb.tab2': 'Intervalo arredondado',
-      'wb.tab3': 'Erro estático E101',
-      'wb.tab4': 'Centavos no trilhão',
-      'idea.eyebrow': 'O que é o Psefo',
-      'idea.statement': 'Livros, relatórios públicos e textos gerados por IA citam rankings, participações e variações anuais que ficam desatualizados no instante em que uma tabela muda.',
-      'idea.note': 'Psefo é uma linguagem declarativa legível e um compilador Rust sem dependências externas. Em vez de esconder cálculos em notebooks ou SQL avulso, você escreve cada afirmação uma vez em .psefo, fixa o snapshot JSONL com SHA-256 e deixa um núcleo simbólico total provar se a prosa continua verdadeira em todos os idiomas.',
-      'idea.c1k': 'Zero erro de ponto flutuante',
-      'idea.c1v': 'Somas, razões, percentuais e variações rodam em racionais exatos de precisão arbitrária (<code>BigUint</code>/<code>Rat</code>). O arredondamento ocorre uma única vez na comparação.',
-      'idea.c2k': 'Honestidade sobre incerteza',
-      'idea.c2v': 'Colunas pré-arredondadas propagam intervalos exatos <code>+- 1/(2 * 10^N)</code>. Se o limite cai na margem de incerteza ou faltam linhas, o Psefo responde <code>unproven</code> em vez de chutar.',
-      'idea.c3k': 'Uma afirmação, vários idiomas',
-      'idea.c3v': 'Um bloco <code>psefo</code> liga uma única afirmação verificada a frases em português, inglês, espanhol ou qualquer idioma, barrando números soltos na prosa com <code>E305</code>.',
-      'idea.c4k': 'Recheck incremental Nível 3',
-      'idea.c4v': 'Quatro impressões SHA-256 canônicas (<code>claim</code>, <code>measures</code>, <code>data</code>, <code>text</code>) apontam a causa exata de cada mudança, detectam desvio de motor (<code>E501</code>) e marcam passagens para revisão.',
-      'arch.eyebrow': 'Arquitetura interativa',
-      'arch.title': 'Explore o compilador Nível 3 e o ciclo neuro-simbólico.',
-      'arch.sub': 'Use as setas, Play ou os botões dentro do diagrama para percorrer cada etapa, ler trechos reais de Rust e .psefo e abrir os arquivos-fonte no GitHub.',
-      'arch.fullscreen': 'Abrir em tela cheia',
-      'arch.png': 'Ver PNG',
-      'arch.chromeTitle': 'Fluxo dinâmico interativo',
-      'arch.chromeHint': 'Clique em Avançar ou use as setas dentro do canvas para percorrer as 8 etapas guiadas.',
-      'arch.h1t': 'Front-end declarativo',
-      'arch.h1d': 'Parser off-side, formatador canônico sem perda e schema JSON psefo/1.',
-      'arch.h2t': 'Portão estático antes dos dados',
-      'arch.h2d': '28 códigos estáveis E001 a E501 barram rankings, unidades e empates ambíguos.',
-      'arch.h3t': 'Núcleo simbólico exato',
-      'arch.h3d': 'Aritmética BigUint/Rat, intervalos exatos, lógica de Kleene e 4 impressões SHA-256.',
-      'arch.h4t': 'Ciclo RLVR 100% Rust',
-      'arch.h4d': 'psefo-neural detecta alegações, calcula recompensa em microssegundos e checa alinhamento.',
-      'lang.eyebrow': 'Linguagem e ecossistema',
-      'lang.title': 'Feito para editores, pipelines de CI e agentes de IA.',
-      'lang.sub': 'Tudo embarcado em um único binário Rust nativo com servidores MCP e LSP integrados, além da crate neuro-simbólica sem Python.',
-      'b1.title': 'Afirmações legíveis com passagens multilíngues',
-      'b1.desc': 'Escreva medidas derivadas, variações anuais, exclusões e rankings em sintaxe limpa e conecte traduções ao mesmo valor verificado.',
-      'b2.title': '28 códigos de diagnóstico estático',
-      'b2.desc': 'Prosa ambígua é recusada na compilação com correção clara antes de ler uma única linha de dados.',
-      'b2.e101': 'Universo ausente em afirmação de superlativo ou ranking.',
-      'b2.e102': 'Ranking sem regra explícita para empates.',
-      'b2.e213': 'Coluna pré-arredondada comparada sem declarar precisão.',
-      'b2.e305': 'Número solto na prosa fora de um slot verificado.',
-      'b2.e501': 'Desvio de motor quando impressões batem mas veredito muda.',
-      'b3.title': 'Lógica trivalorada de Kleene',
-      'b3.desc': 'Linhas ausentes, células nulas e denominadores zero nunca viram zero silenciosamente sem declaração explícita no vocabulário.',
-      'b3.t': 'Provado em todo o intervalo racional exato.',
-      'b3.f': 'Refutado pelas linhas congeladas; domina unproven em conjunções.',
-      'b3.u': 'Limite cai dentro da incerteza de arredondamento ou de dados ausentes.',
-      'b4.title': 'Núcleo simbólico + psefo-neural 100% Rust',
-      'b4.desc': 'A verificação permanece 100% determinística e simbólica. Ao redor dela, a crate psefo-neural executa 3 camadas neuro-simbólicas sem Python.',
-      'b4.l1': 'Detector multilíngue de trechos factuais (en, pt, es, fr, de) e auditoria de cobertura.',
-      'b4.l2': 'Oráculo RLVR em microssegundos (parse, type, eval, canonical) e autoformalizador.',
-      'b4.l3': 'Verificador de alinhamento prosa-claim, gerador de hard-negatives e exportador JSONL.',
-      'm.c1': 'Conformidade central',
-      'm.c2': 'Suíte de recheck Nível 3',
-      'm.c3': 'Códigos de diagnóstico estáveis',
-      'm.c4': 'Zero Python, Apache-2.0',
-      'qs.eyebrow': 'Comece agora',
-      'qs.title': 'Um único binário nativo para CI, IDEs e agentes.',
-      'qs.sub': 'Instale localmente ou pelo crates.io, valide datasets congelados ou conecte o Psefo direto no seu editor ou agente via stdio.',
-      'spec.eyebrow': 'O padrão',
-      'spec.title': 'Especificação aberta e JSON Schemas.',
-      'spec.sub': 'Cada regra, produção gramatical, nó da AST e formato de veredito é documentado e testado automaticamente no repositório.',
-      'spec.s1': 'Especificação normativa psefo/1 e regras de determinismo',
-      'spec.s2': 'Semântica das afirmações e condições de verdade',
-      'spec.s3': 'Gramática formal em EBNF',
-      'spec.s4': 'JSON Schema gerado da AST canônica',
-      'spec.s5': 'Núcleo simbólico e arquitetura RLVR em 3 camadas',
-      'footer.flow': 'Diagrama interativo',
-      'footer.mcp': 'Motor do diagrama'
-    }
-  };
+  const I18N = window.PSEFO_I18N;
+  const CASES = window.PSEFO_CASES;
+  const LOCALES = window.PSEFO_LOCALES || [];
+  const LANG_TAGS = { en: 'en', pt: 'pt-BR', es: 'es', fr: 'fr', de: 'de', ja: 'ja', zh: 'zh-CN' };
 
-  const CASES = {
-    rank: {
-      en: {
-        sentence: '"Beta had the highest reading score among the 4 cities, with no ties."',
-        detail: 'position 1 of 4, Beta with 62 (next: 58)',
-      },
-      pt: {
-        sentence: '"Beta teve a maior pontuação de leitura entre as 4 cidades, sem empates."',
-        detail: 'posição 1 de 4, Beta com 62 (próximo: 58)',
-      },
-      psefo: 'claim beta.first\n  "Beta" is 1st highest\n  of 4 cities\n  by reading\n  without_ties',
-      data: '{"name":"Alpha","reading":58}\n{"name":"Beta","reading":62}\n{"name":"Gamma","reading":49}\n{"name":"Delta","reading":55}',
-      badge: 'true',
-      cls: 'ok',
-      print: 'print data: sha256:c3d4...9f1a'
-    },
-    rounded: {
-      en: {
-        sentence: '"City A leads City B on a rate already rounded to 1 decimal place."',
-        detail: 'intervals [12.35, 12.45] and [12.35, 12.45] overlap',
-      },
-      pt: {
-        sentence: '"Cidade A lidera Cidade B em uma taxa já arredondada para 1 casa decimal."',
-        detail: 'intervalos [12.35, 12.45] e [12.35, 12.45] se sobrepõem',
-      },
-      psefo: 'measure rate\n  from "city" sum score\n  rounded 1\n\nclaim a.leads\n  "City A" > "City B" by rate',
-      data: '{"name":"City A","score":12.4}\n{"name":"City B","score":12.4}',
-      badge: 'unproven',
-      cls: 'warn',
-      print: 'interval: +- 1/(2 * 10^1)'
-    },
-    error: {
-      en: {
-        sentence: '"North has the lowest rate" (missing which set of places is being compared).',
-        detail: 'E101: "lowest" of which set? Write: of 40 districts',
-      },
-      pt: {
-        sentence: '"Norte tem a menor taxa" (sem declarar qual conjunto está sendo comparado).',
-        detail: 'E101: "lowest" de qual conjunto? Escreva: of 40 districts',
-      },
-      psefo: 'claim north.min\n  "North" is lowest\n  by reading',
-      data: '// Static type check runs\n// BEFORE reading any row.\n// Ambiguous claims fail fast.',
-      badge: 'E101',
-      cls: 'err',
-      print: 'exit code 2 (static check)'
-    },
-    cents: {
-      en: {
-        sentence: '"At trillion-scale cents, 999,999,999,999,999.01 + 0.02 equals .03 exactly."',
-        detail: 'exact BigUint/Rat equality (zero f64 rounding loss)',
-      },
-      pt: {
-        sentence: '"Na escala de trilhões em centavos, 999.999.999.999.999,01 + 0,02 soma ,03 exato."',
-        detail: 'igualdade exata BigUint/Rat (zero perda f64)',
-      },
-      psefo: 'claim budget.exact\n  total of budget across 2 ledgers\n  is 999999999999999.03',
-      data: '{"ledger":1,"usd":"999999999999999.01"}\n{"ledger":2,"usd":"0.02"}',
-      badge: 'true',
-      cls: 'ok',
-      print: 'exact rational: 99999999999999903/100'
-    }
-  };
+  function normalizeLang(raw) {
+    if (!raw) return null;
+    const s = String(raw).toLowerCase();
+    if (I18N[s]) return s;
+    const prefix = s.split('-')[0];
+    if (I18N[prefix]) return prefix;
+    return null;
+  }
 
   const CLI_SNIPPETS = {
     cli: 'cargo install psefo\n\npsefo check   book.psefo chapter.psefo --data data/\npsefo record  book.psefo chapter.psefo --data data/\npsefo recheck book.psefo chapter.psefo --data data/\npsefo fmt     chapter.psefo --write',
@@ -1886,10 +1672,17 @@ button {
 
   let lang = (function () {
     try {
-      const saved = localStorage.getItem('psefo-site-lang');
-      if (saved === 'pt' || saved === 'en') return saved;
+      const q = normalizeLang(new URLSearchParams(location.search).get('lang'));
+      if (q) return q;
+      const saved = normalizeLang(localStorage.getItem('psefo-site-lang'));
+      if (saved) return saved;
     } catch (_) {}
-    return (navigator.language || '').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+    const navList = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+    for (let i = 0; i < navList.length; i++) {
+      const hit = normalizeLang(navList[i]);
+      if (hit) return hit;
+    }
+    return 'en';
   })();
 
   let mode = (function () {
@@ -2058,19 +1851,20 @@ button {
   }
 
   function applyLang(l) {
-    lang = l;
-    document.documentElement.setAttribute('lang', l === 'pt' ? 'pt-BR' : 'en');
-    try { localStorage.setItem('psefo-site-lang', l); } catch (_) {}
-    langCodeEl.textContent = l === 'pt' ? 'pt-BR' : 'en';
+    lang = I18N[l] ? l : 'en';
+    const tag = LANG_TAGS[lang] || lang;
+    document.documentElement.setAttribute('lang', tag);
+    try { localStorage.setItem('psefo-site-lang', lang); } catch (_) {}
+    langCodeEl.textContent = tag;
     document.querySelectorAll('[data-set-lang]').forEach(function (el) {
-      el.setAttribute('aria-pressed', el.getAttribute('data-set-lang') === l ? 'true' : 'false');
+      el.setAttribute('aria-pressed', el.getAttribute('data-set-lang') === lang ? 'true' : 'false');
     });
-    const dict = I18N[l];
+    const dict = I18N[lang];
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       const k = el.getAttribute('data-i18n');
       if (dict[k]) el.innerHTML = dict[k];
     });
-    applyMode(mode);
+    applyMode(mode, false);
     renderCase(currentCase);
   }
 

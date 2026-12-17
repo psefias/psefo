@@ -1,0 +1,438 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=psefoBlue,citecolor=psefoBlue,urlcolor=psefoBlue]{hyperref}
+
+% Editorial palette harmonised with Psefia UI
+\definecolor{psefoBlue}{HTML}{1F3F8F}
+\definecolor{psefoInk}{HTML}{1C1A17}
+\definecolor{psefoMuted}{HTML}{5D574F}
+\definecolor{psefoCodeBg}{HTML}{F7F4EE}
+\definecolor{psefoRule}{HTML}{D8D2C6}
+\definecolor{psefoGreen}{HTML}{155E38}
+\definecolor{psefoOchre}{HTML}{985A0B}
+\definecolor{psefoTerracotta}{HTML}{9C2B21}
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+
+\lstdefinelanguage{psefo}{
+  morekeywords={psefo,claim,measure,period,universe,record,section,figure,import,
+    covers,name,from,key,label,size,sum,count,unit,during,rounded,absent,because,
+    is,of,by,in,to,across,total,share_of,over,rise,fall,change,previous,
+    highest,lowest,bottom,top,without_ties,with_ties,except,where,and,or,not,
+    at,engine,result,print,true,false,unproven,en,pt,es,fr,de,ja,zh},
+  sensitive=true,
+  morecomment=[l]{\#},
+  morecomment=[l]{//},
+  morestring=[b]"
+}
+
+\lstset{
+  basicstyle=\ttfamily\small\color{psefoInk},
+  backgroundcolor=\color{psefoCodeBg},
+  frame=single,
+  rulecolor=\color{psefoRule},
+  frameround=tttt,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.9em,
+  belowskip=0.9em,
+  keywordstyle=\bfseries\color{psefoBlue},
+  stringstyle=\color{psefoGreen},
+  commentstyle=\itshape\color{psefoMuted},
+  showstringspaces=false,
+  breaklines=true,
+  columns=fullflexible
+}
+
+\title{\textbf{Psefo: A Total Declarative Language and Exact-Rational Symbolic Kernel for Verifying Factual Claims Against Frozen Tabular Data}}
+
+\author{
+  Natalia Mesquita\thanks{Independent researcher and creator of Psefo (\url{https://github.com/psefias/psefo}).} \\
+  \texttt{psefias}
+  \and
+  Guilherme Baufaker R\^{e}go\thanks{Co-author (\texttt{baufaker@protonmail.com}).} \\
+  \texttt{baufaker@protonmail.com}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Published prose---including reference books, civic reports, policy briefs, and summaries drafted by large language models (LLMs)---routinely embeds numerical statements such as rankings, totals, shares, and inter-annual movements whose provenance is detached from the tables that justify them. Whenever source snapshots are updated, rounding rules change, or text is translated into another language, prose silently drifts from evidence. We present \textbf{Psefo} (\texttt{psefo/1}), a total, deterministic declarative specification language and zero-dependency Rust compiler designed to decouple \emph{what a sentence states} from \emph{the frozen tabular rows that prove it}. Psefo enforces five structural guarantees: (1)~a lossless dual notation between indentation-sensitive \texttt{.psefo} text and a canonical JSON Abstract Syntax Tree (AST); (2)~a unified static type and completeness checker with 28 stable diagnostic codes (\texttt{E001}--\texttt{E501}) that rejects missing universes, undeclared tie policies, dimensional mismatches, undeclared pre-rounding, and unbacked prose numbers before reading a single data row; (3)~arbitrary-precision reduced rational arithmetic (\texttt{BigUint}/\texttt{Rat}) with exact pre-rounded interval propagation ($\pm \frac{1}{2 \cdot 10^N}$) and single-point decimal rounding, eliminating IEEE-754 floating-point drift; (4)~strong Kleene three-valued evaluation ($\{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$); and (5)~Level-3 cryptographic provenance via four canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{text}) supporting causal incremental \texttt{recheck} and engine-drift detection (\texttt{E501}). Around this strictly symbolic kernel, we introduce \texttt{psefo-neural}, a pure-Rust, zero-Python three-layer neuro-symbolic architecture providing multilingual claim detection, a microsecond in-process RLVR reward oracle, and prose-to-claim alignment verification. Our reference compiler passes \textbf{156/156} normative core conformance cases and \textbf{42/42} Level-3 recheck cases, ships as a single native Rust binary embedding Model Context Protocol (MCP) and Language Server Protocol (LSP) servers, and has been deployed to verify factual claims across a 49-book multilingual catalog.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Domain-Specific Languages, Fact Verification, Exact Rational Arithmetic, Interval Analysis, Kleene Three-Valued Logic, Cryptographic Provenance, Neuro-Symbolic RLVR.
+
+\section{Introduction}
+\label{sec:intro}
+
+A large fraction of non-fiction publishing, public-sector reporting, data journalism, and modern LLM-assisted analysis consists of \emph{quantitative prose}: sentences asserting that a city ranks first without ties, that a population fell by a specific amount between two census years, that a top-$k$ subset accounts for more than half of a national total, or that an indicator remains above a policy threshold across every district. Despite the ubiquity of such sentences, the software stack behind them remains fragile. Numbers are computed in ad-hoc scripts, spreadsheets, or live SQL databases, transcribed into prose, and translated into multiple languages. Five failure modes follow systematically:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+  \item \textbf{Silent prose-data drift.} When an underlying table is revised or re-frozen, previously true rankings, margins, and percentages become stale without breaking the document build.
+  \item \textbf{Hidden ambiguity in natural language.} Phrases such as ``the lowest rate'' or ``ranked first'' omit the comparison universe, the tie-breaking rule, or the handling of missing rows, allowing incompatible interpretations to pass unchecked.
+  \item \textbf{Floating-point and rounding artefacts.} Standard IEEE-754 binary floating-point arithmetic (\texttt{f64}) introduces representation errors~\cite{goldberg1991floating,ieee754_2019} ($0.1 + 0.2 \neq 0.3$, precision loss in 17-digit financial ledgers, and tie/inequality inversions near rational boundaries), while published tables that arrive \emph{pre-rounded} to $N$ decimal places are routinely compared as if they were exact.
+  \item \textbf{Multilingual divergence.} Translating a report across English, Portuguese, Spanish, French, German, Japanese, or Chinese duplicates literal numbers across files, multiplying transcription errors.
+  \item \textbf{Unverifiable LLM synthesis.} Neural language models excel at drafting prose and translating across languages, yet probabilistic token generation cannot guarantee numerical soundness.
+\end{enumerate}
+
+Literate programming~\cite{knuth1984literate} and computational notebooks couple prose with Turing-complete code, making static analysis undecidable and exposing builds to live database state, wall-clock nondeterminism, and arbitrary runtime dependencies. Conversely, neural table fact-checking benchmarks such as FEVER~\cite{thorne2018fever} and TabFact~\cite{chen2020tabfact} treat verification as probabilistic classification rather than exact deduction, offering neither soundness guarantees nor cryptographic audit trails.
+
+\paragraph{Our contribution.} We present \textbf{Psefo} (\texttt{psefo/1}), an open-source (Apache-2.0) total declarative language and pure-Rust Level-3 compiler for verifiable quantitative claims against frozen tabular snapshots. Psefo makes five technical contributions:
+
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt]
+  \item \textbf{Total, dual-notation claim language (Section~\ref{sec:lang}).} An indentation-sensitive concrete syntax (\texttt{.psefo}) paired losslessly with a schema-validated canonical JSON AST (\texttt{psefo/1}), covering vocabularies, derived measures, rankings, quantifiers, exclusions, series movements, Kleene disjunctions, and multilingual \texttt{psefo} passages.
+  \item \textbf{Pre-data static type and completeness discipline (Section~\ref{sec:static}).} A unified static checker enforcing 28 stable diagnostic codes (\texttt{E001}--\texttt{E501}) prior to reading any data row.
+  \item \textbf{Exact rational, pre-rounded interval, and Kleene $\mathbb{K}_3$ semantics (Section~\ref{sec:semantics}).} A zero-dependency arbitrary-precision rational kernel (\texttt{BigUint}/\texttt{Rat}) combined with Moore-style exact intervals~\cite{moore1966interval} for pre-rounded columns and Kleene strong three-valued logic~\cite{kleene1952introduction} for honest \texttt{unproven} verdicts.
+  \item \textbf{Level-3 cryptographic provenance and causal \texttt{recheck} (Section~\ref{sec:recheck}).} Four canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{text}) enabling deterministic staleness attribution, engine-drift detection (\texttt{E501}), and targeted multilingual revision propagation.
+  \item \textbf{Single-binary tooling and pure-Rust neuro-symbolic RLVR (Section~\ref{sec:arch}).} One native Rust executable serving CLI workflows, Model Context Protocol (\texttt{psefo mcp})~\cite{mcp_spec}, and Language Server Protocol (\texttt{psefo lsp})~\cite{lsp_spec}, complemented by \texttt{psefo-neural}, a zero-Python three-layer neuro-symbolic crate providing microsecond RLVR rewards~\cite{deepseek2025r1} without compromising symbolic soundness.
+\end{itemize}
+
+\section{The Psefo/1 Language and Dual-Notation Grammar}
+\label{sec:lang}
+
+Psefo separates a verification project into two strictly isolated artefacts: (i)~one or more \texttt{.psefo} source files defining the analytical vocabulary, claims, multilingual passages, and archived records; and (ii)~a directory of frozen tabular snapshots in JSON Lines (\texttt{*.jsonl}) format. The Psefo compiler opens no network socket, executes no SQL, invokes no external interpreter, and never reads wall-clock time during evaluation.
+
+\subsection{Concrete Syntax and Block Structure}
+
+Inspired by Landin's off-side rule~\cite{landin1966next700}, Psefo uses indentation-delimited top-level blocks. Listing~\ref{lst:example} illustrates a self-contained Psefo document declaring a period, a universe, a derived measure, a ranking claim with an explicit tie rule, and a multilingual passage bound to a verified movement claim.
+
+\begin{lstlisting}[language=psefo,caption={A complete Psefo/1 excerpt showing vocabulary declarations, a derived measure, an explicit-tie ranking claim, and a multilingual \texttt{psefo} passage with verified slot interpolation.},label={lst:example}]
+period y2026
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "city"
+  key id
+  label name
+  size 4
+  name en "cities"
+
+measure population
+  from "city"
+  sum people
+  unit "people"
+  during y2026
+  name en "population"
+
+measure books_per_person
+  is books / population
+  unit "books"
+  name en "books per person"
+
+claim beta.first
+  "Beta" is 1st highest
+  of 4 cities
+  by reading
+  without_ties
+
+psefo plateau
+  claim drop
+    fall in population from year 2024 to year 2025 is 5045
+  en
+    Between 2024 and 2025, population fell by {drop}.
+  pt
+    Entre 2024 e 2025, a populacao caiu em {drop}.
+\end{lstlisting}
+
+The concrete grammar (\texttt{spec/grammar.ebnf}) is LL(1/2) with deterministic tokenization and supports:
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt]
+  \item \textbf{Vocabularies:} \texttt{period}, \texttt{universe} (with explicit cardinality \texttt{size}), \texttt{measure} (base aggregations, explicit pre-rounding \texttt{rounded N}, explicit absence semantics \texttt{absent is 0 because "..."}), and derived measures combining existing measures via \texttt{share\_of}, binary division (\texttt{/}), subtraction (\texttt{-}), and rolling windows (\texttt{over N col}).
+  \item \textbf{Statements:} entity value comparisons, superlatives (\texttt{highest}/\texttt{lowest}), ordinal rankings with mandatory tie policy (\texttt{without\_ties} or \texttt{with\_ties}), subset exclusions (\texttt{except}, \texttt{where}), \texttt{top N}/\texttt{bottom N} slices, inclusive series ranges (\texttt{cell to cell}), temporal movements (\texttt{rise}/\texttt{fall}/\texttt{change} and \texttt{from the previous}), and Boolean combinations via \texttt{and}, \texttt{or}, and \texttt{not}.
+  \item \textbf{Passages and documents:} \texttt{section}, \texttt{figure}, relative \texttt{import}, and \texttt{psefo} passages binding one or more verified claims to prose slots (\texttt{\{id\}}) across arbitrary BCP-47 language tags.
+\end{itemize}
+
+\subsection{Canonical AST and Lossless Round-Trip Invariant}
+
+Every valid \texttt{.psefo} document compiles to a canonical JSON Abstract Syntax Tree governed by a machine-generated JSON Schema (\texttt{spec/psefo-1.schema.json}). A canonical formatter $\text{format} : \text{AST} \to \text{Text}$ serializes any AST back to normalized \texttt{.psefo} source.
+
+\begin{theorem}[Lossless Canonical Round-Trip]
+\label{thm:roundtrip}
+For every syntactically valid \texttt{psefo/1} document $D$ accepted by the parser,
+\begin{align*}
+  \mathrm{parse}\!\left(\mathrm{format}\!\left(\mathrm{parse}(D)\right)\right) &= \mathrm{parse}(D), \\
+  \mathrm{format}\!\left(\mathrm{parse}\!\left(\mathrm{format}\!\left(\mathrm{parse}(D)\right)\right)\right) &= \mathrm{format}\!\left(\mathrm{parse}(D)\right).
+\end{align*}
+\end{theorem}
+
+This idempotence invariant makes \texttt{.psefo} text and \texttt{psefo/1} JSON lossless dual notations: human editors author and diff canonical text while downstream pipelines, publishers, and neuro-symbolic verifiers operate directly on the structured AST.
+
+\section{Static Type and Completeness System (\texttt{E001}--\texttt{E501})}
+\label{sec:static}
+
+A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a compile-time error, not a runtime guess}. Before opening a single \texttt{.jsonl} file, the compiler executes a unified static pass $\Gamma \vdash D : \mathsf{ok}$ against the declared vocabulary environment $\Gamma$ and emits structured diagnostics drawn from a fixed registry of \textbf{28 stable error codes} (\texttt{E001}--\texttt{E501}), summarized in Table~\ref{tab:diagnostics}.
+
+\begin{table}[t]
+\centering
+\caption{Taxonomy of the 28 stable diagnostic codes enforced by the Psefo/1 compiler (\texttt{src/codes.rs}, \texttt{src/rules.rs}). All static classes (\texttt{E001}--\texttt{E305}) execute strictly before inspecting data rows.}
+\label{tab:diagnostics}
+\small
+\begin{tabular}{@{}llp{8.3cm}@{}}
+\toprule
+\textbf{Range} & \textbf{Class} & \textbf{Normative Conditions Enforced} \\
+\midrule
+\texttt{E001}--\texttt{E009} & Lexical \& Syntax & Indentation/off-side violations, malformed literals, impossible calendar dates (e.g., February~30), invalid imports, unknown keywords. \\
+\texttt{E101}--\texttt{E106} & Semantic Completeness & Missing comparison universe on rankings/superlatives (\texttt{E101}), undeclared tie rule (\texttt{E102}), ambiguous homonymous entity names, missing cardinality or measure bindings. \\
+\texttt{E201}--\texttt{E213} & Units, Periods \& Rounding & Incompatible measure units (\texttt{E201}) or time periods (\texttt{E202}), vacuous subset limits (\texttt{E205}), undeclared pre-rounded column comparisons (\texttt{E213}), invalid derived-measure bases. \\
+\texttt{E301}--\texttt{E305} & Passages \& Slots & Unknown or duplicate claim references inside \texttt{psefo} blocks, unused claim slots, and unbacked literal numbers appearing in prose outside verified \texttt{\{slot\}} bindings (\texttt{E305}). \\
+\texttt{E401}, \texttt{E501} & Provenance \& Drift & Missing/corrupt frozen dataset bindings (\texttt{E401}) and Level-3 engine drift (\texttt{E501}) when all four SHA-256 prints match an archived record yet the fresh verdict differs. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, rule \texttt{E305} closes the ``loose number loophole'' common in data journalism: inside a \texttt{psefo} passage, any numerical literal written directly in prose that is not bound to a verified \texttt{\{slot\}} (or explicitly cited as a calendar year/date) is rejected statically at compile time. Similarly, \texttt{E101} and \texttt{E102} make it syntactically impossible to publish an under-specified superlative (``North is lowest'') without naming both the universe cardinality (``of 40 districts'') and the tie policy.
+
+\section{Exact Rational, Interval, and Kleene Semantics}
+\label{sec:semantics}
+
+\subsection{Arbitrary-Precision Exact Rationals}
+
+Standard analytical engines represent quantities as 64-bit IEEE-754 binary floating-point values (\texttt{f64}), which carry 53 bits of significand precision ($\approx 15.95$ decimal digits) and cannot represent base-10 fractions such as $0.1$ or $0.01$ exactly~\cite{goldberg1991floating}. In financial accounting, national budgets, or tightly contested rankings, \texttt{f64} silently collapses distinct values or flips boundary inequalities.
+
+Psefo eliminates \texttt{f64} from its entire evaluation kernel (\texttt{src/value.rs}, \texttt{src/eval.rs}). Every numeric literal and JSONL decimal string $s = \pm d_k \dots d_0 . d_{-1} \dots d_{-m}$ is parsed directly into a canonical reduced rational
+\[
+  q \;=\; \frac{p}{r} \in \mathbb{Q}, \qquad p \in \mathbb{Z},\; r \in \mathbb{Z}_{>0},\; \gcd(|p|, r) = 1,
+\]
+implemented over a zero-dependency arbitrary-precision unsigned integer representation (\texttt{BigUint} in base $10^9$ limbs) and signed reduced fraction (\texttt{Rat}). Sums, differences, products, ratios, percentages, shares, rolling aggregates, and temporal movements remain exact elements of $\mathbb{Q}$ throughout evaluation. Decimal rounding—strictly \emph{half away from zero}—is performed at most once, at the comparison boundary declared by the claim.
+
+\subsection{Exact Pre-Rounded Interval Propagation}
+
+Public statistical agencies frequently release tables already rounded to $N$ decimal places (e.g., rates rounded to 1 decimal place). Treating a reported value $12.4$ as the exact rational $\frac{124}{10}$ produces false certainty when two entities both display $12.4$ or differ by $0.1$.
+
+\begin{definition}[Pre-Rounded Rational Interval]
+\label{def:interval}
+Let a measure $m$ declare \texttt{rounded} $N$ ($N \in \mathbb{Z}_{\ge 0}$). Each observed decimal value $v \in \mathbb{Q}$ read from a frozen snapshot denotes the closed rational interval
+\[
+  I(v, N) \;=\; \left[\, v - \frac{1}{2 \cdot 10^N},\;\; v + \frac{1}{2 \cdot 10^N} \,\right] \;\subset\; \mathbb{Q}.
+\]
+An unrounded exact value $v$ denotes the degenerate point interval $[v, v]$.
+\end{definition}
+
+Arithmetic operations lift monotonically to closed rational intervals $[a,b]$ and $[c,d]$ following Moore's interval arithmetic~\cite{moore1966interval}:
+\begin{align*}
+  [a,b] + [c,d] &= [a+c,\, b+d], &
+  [a,b] - [c,d] &= [a-d,\, b-c], \\
+  [a,b] \div [c,d] &= \bigl[\min S,\, \max S\bigr] \quad (0 \notin [c,d]), &
+  S &= \{a/c,\, a/d,\, b/c,\, b/d\}.
+\end{align*}
+If $0 \in [c,d]$ for a denominator, or if required rows are absent without an explicit \texttt{absent is} declaration, evaluation yields an indeterminate interval rather than coercing missingness to zero.
+
+\subsection{Strong Kleene Three-Valued Logic}
+
+Given two rational intervals $X = [x_-, x_+]$ and $Y = [y_-, y_+]$, atomic comparison predicates evaluate into Kleene's strong three-valued truth domain $\mathbb{K}_3 = \{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$~\cite{kleene1952introduction}:
+\[
+  [\![ X > Y ]\!] \;=\;
+  \begin{cases}
+    \mathsf{true}     & \text{if } x_- > y_+, \\
+    \mathsf{false}    & \text{if } x_+ \le y_-, \\
+    \mathsf{unproven} & \text{otherwise (overlapping uncertainty).}
+  \end{cases}
+\]
+Compound statements combine verdicts under strong Kleene connectives (Table~\ref{tab:kleene}): $\mathsf{false}$ dominates $\mathsf{unproven}$ in conjunction (\texttt{and}), and $\mathsf{true}$ dominates $\mathsf{unproven}$ in disjunction (\texttt{or}).
+
+\begin{table}[t]
+\centering
+\caption{Strong Kleene $\mathbb{K}_3$ truth tables implemented in Psefo (\texttt{src/eval.rs}). Abbreviations: $\mathsf{T} = \mathsf{true}$, $\mathsf{F} = \mathsf{false}$, $\mathsf{U} = \mathsf{unproven}$.}
+\label{tab:kleene}
+\small
+\begin{tabular}{@{}c|ccc@{\qquad}c|ccc@{\qquad}c|c@{}}
+\toprule
+$\wedge$ (\texttt{and}) & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ &
+$\vee$ (\texttt{or}) & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ &
+$x$ & $\neg x$ (\texttt{not}) \\
+\midrule
+$\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ &
+$\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{T}$ &
+$\mathsf{T}$ & $\mathsf{F}$ \\
+$\mathsf{U}$ & $\mathsf{U}$ & $\mathsf{U}$ & $\mathsf{F}$ &
+$\mathsf{U}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{U}$ &
+$\mathsf{U}$ & $\mathsf{U}$ \\
+$\mathsf{F}$ & $\mathsf{F}$ & $\mathsf{F}$ & $\mathsf{F}$ &
+$\mathsf{F}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ &
+$\mathsf{F}$ & $\mathsf{T}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Interval Soundness]
+\label{prop:soundness}
+Suppose every latent unrounded value $v^\star$ lies within its pre-rounded interval $I(v, N)$. If Psefo evaluates a claim $C$ to $\mathsf{true}$ (respectively $\mathsf{false}$), then $C$ holds (respectively fails) under every latent assignment $v^\star \in \prod I(v_i, N_i)$.
+\end{proposition}
+\begin{proof}
+By structural induction on expressions and formulas. Base intervals contain $v^\star$ by Definition~\ref{def:interval}. Each rational interval operator encloses the exact image of its real/rational counterpart by interval monotonicity~\cite{moore1966interval}. Atomic predicates return $\mathsf{true}$ only when the relation holds for all pairs in $X \times Y$ and $\mathsf{false}$ only when it fails for all pairs. Strong Kleene connectives are monotone with respect to the information ordering $\mathsf{U} \sqsubseteq \mathsf{T}, \mathsf{F}$, preserving soundness across arbitrary Boolean combinations.
+\end{proof}
+
+\begin{proposition}[Totality and Determinism]
+\label{prop:totality}
+Psefo has no loops, recursion, user-defined functions, randomness, network calls, or wall-clock dependencies. Every statically valid document $D$ evaluated against a finite JSONL snapshot $\mathcal{S}$ terminates in polynomial time in $|D| + |\mathcal{S}|$ and produces bit-identical verdicts across architectures and operating systems.
+\end{proposition}
+
+\section{Cryptographic Provenance and Level-3 Recheck}
+\label{sec:recheck}
+
+When \texttt{psefo record} verifies a claim $c$, it writes a structured \texttt{record} block embedding the verdict, UTC timestamp, engine version string, human-readable result summary, and four canonical SHA-256 digests~\cite{fips180_4}:
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt]
+  \item \texttt{print claim}: SHA-256 over the canonical AST of claim $c$.
+  \item \texttt{print measures}: SHA-256 over the transitive closure of vocabulary definitions (periods, universes, base and derived measures) referenced by $c$.
+  \item \texttt{print data}: SHA-256 over the canonicalized subset of frozen JSONL rows read during evaluation of $c$.
+  \item \texttt{print text}: SHA-256 over the prose passages bound to $c$ across all declared languages.
+\end{enumerate}
+
+During incremental maintenance, \texttt{psefo recheck} compares each archived \texttt{record} against a fresh evaluation and classifies every claim into an exhaustive causal lattice (Table~\ref{tab:recheck}). In particular, if all prints (\texttt{claim}, \texttt{measures}, \texttt{data}) remain identical to the archived record yet the fresh verdict or result changes, Psefo raises diagnostic \texttt{E501} (\emph{engine drift}), flagging a regression in the compiler itself rather than blaming the author or dataset. When a claim moves or breaks, Psefo automatically identifies which multilingual \texttt{psefo} passages and language branches depend on that claim and require editorial revision.
+
+\begin{table}[t]
+\centering
+\caption{Level-3 \texttt{recheck} classification lattice (\texttt{src/recheck.rs}, verified by 42/42 cases in \texttt{conformance/recheck.json}).}
+\label{tab:recheck}
+\small
+\begin{tabular}{@{}lp{4.2cm}p{7.4cm}@{}}
+\toprule
+\textbf{Status} & \textbf{Print Diff} & \textbf{Operational Meaning} \\
+\midrule
+\texttt{same} & All prints match, same verdict & Claim remains verified; zero editorial work required. \\
+\texttt{moved} & \texttt{data} or \texttt{measures} changed, verdict still \texttt{true} & Underlying number shifted while truth held; check prose slots. \\
+\texttt{broken} & Verdict changed $\mathsf{true} \to \mathsf{false}$ & Claim refuted by new snapshot or definition; revision mandatory. \\
+\texttt{unsettled} & Verdict became $\mathsf{unproven}$ & New uncertainty or missing rows prevent proof. \\
+\texttt{E501} (drift) & All prints match, verdict diverged & Compiler/engine nondeterminism or version regression detected. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{System Architecture and Pure-Rust Neuro-Symbolic RLVR}
+\label{sec:arch}
+
+Figure~\ref{fig:architecture} illustrates the complete end-to-end architecture of Psefo, encompassing the declarative front-end, static gate, exact symbolic kernel, cryptographic Level-3 provenance store, single-binary delivery interfaces, and the pure-Rust neuro-symbolic RLVR loop.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figures/architecture.png}
+  \caption{End-to-end architecture of Psefo (\texttt{psefo/1}) and the pure-Rust \texttt{psefo-neural} RLVR loop. Declarative \texttt{.psefo} claims and frozen JSONL snapshots converge inside a deterministic exact-rational (\texttt{BigUint}/\texttt{Rat}) and Kleene three-valued kernel, emitting four SHA-256 prints and serving CLI, MCP, and LSP from one native Rust binary. Diagram rendered via the interactive Architecture Diagram MCP Server~\cite{arch_mcp_2025}; an explorable HTML walkthrough is hosted at \url{https://psefias.github.io/psefo/architecture.html}.}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Single Native Binary: CLI, MCP, and LSP}
+
+The root crate (\texttt{psefo}) compiles to a single zero-dependency Rust binary exposing:
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt]
+  \item \textbf{CLI (\texttt{check}, \texttt{record}, \texttt{recheck}, \texttt{fmt}, \texttt{tree}, \texttt{sql}, \texttt{schema}):} Deterministic exit codes (\texttt{0} = all true, \texttt{1} = false/unproven, \texttt{2} = static/syntax error) for CI gating and reproducible publishing.
+  \item \textbf{Built-in MCP Server (\texttt{psefo mcp}):} Zero-dependency JSON-RPC~2.0 stdio server exposing \texttt{psefo\_check}, \texttt{psefo\_recheck}, \texttt{psefo\_fmt}, \texttt{psefo\_tree}, \texttt{psefo\_sql}, and \texttt{psefo\_schema} directly to coding and writing agents~\cite{mcp_spec}.
+  \item \textbf{Built-in LSP Server (\texttt{psefo lsp}):} Zero-dependency Language Server Protocol implementation providing live \texttt{E001}--\texttt{E501} diagnostics, hover documentation, go-to-definition, completion, and canonical formatting inside editors~\cite{lsp_spec}.
+  \item \textbf{WebAssembly Target (\texttt{psefo-wasm}):} Compiles the identical symbolic kernel to the \texttt{wasm32} target for client-side verification.
+\end{itemize}
+
+\subsection{Why the Kernel Stays Symbolic: Pure-Rust \texttt{psefo-neural}}
+
+A central architectural lesson of autoformalization~\cite{wu2022autoformalization} and Reinforcement Learning with Verifiable Rewards (RLVR)~\cite{deepseek2025r1} is that \emph{neural models should propose and align, while a deterministic symbolic verifier must judge}. Placing neural weights inside the verification kernel would destroy totality, reproducibility, and exactness. Instead, the workspace includes \texttt{psefo-neural}, a 100\% pure-Rust, zero-Python crate wrapping the in-process \texttt{psefo} library in three layers:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+  \item \textbf{Layer 1 (\texttt{detector}):} Multilingual factual claim-span detector (\texttt{en}, \texttt{pt}, \texttt{es}, \texttt{fr}, \texttt{de}), prose coverage auditor, and trainable pure-Rust neural classifier.
+  \item \textbf{Layer 2 (\texttt{reward}, \texttt{formalizer}):} A microsecond in-process RLVR oracle scoring candidate \texttt{.psefo} formalizations $c$ against a vocabulary $\Gamma$ and frozen snapshot $\mathcal{S}$ via a graded verifiable reward:
+  \[
+    R(c) \;=\; 0.2 \cdot \mathbb{I}[\text{parse}(c)] \;+\; 0.3 \cdot \mathbb{I}[\text{type}(\Gamma, c)] \;+\; 0.5 \cdot \mathbb{I}[\text{eval}(\Gamma, \mathcal{S}, c) = \mathsf{true}] \;+\; 0.1 \cdot \mathbb{I}[\text{canonical}(c)],
+  \]
+  paired with a closed-loop autoformalizer behind a pluggable \texttt{GenerationBackend} trait that feeds exact \texttt{E001}--\texttt{E501} diagnostics back to the generator.
+  \item \textbf{Layer 3 (\texttt{alignment}, \texttt{dataset}):} Canonical reading synthesizer, semantic-drift hard-negative generator (perturbing entity, direction, universe, or tie policy while keeping valid syntax), structural + trainable pure-Rust neural pair alignment checker, and JSONL dataset exporter for downstream model training.
+\end{enumerate}
+
+\section{Evaluation, Conformance, and Deployment}
+\label{sec:eval}
+
+We evaluate the reference Rust implementation (\texttt{psefo 0.1.0}, Rust edition 2024, MSRV 1.88) along three axes: normative specification conformance, exact rational soundness against IEEE-754 traps, and real-world multilingual publishing deployment.
+
+\subsection{Normative Conformance Suite}
+
+Table~\ref{tab:conformance} summarizes the automated test suite executed continuously in CI across native Rust and WebAssembly targets (\texttt{cargo test --workspace --all-features}). Every normative case in the language specification passes with zero skipped or waiting cases.
+
+\begin{table}[t]
+\centering
+\caption{Verification coverage of the reference \texttt{psefo 0.1.0} workspace (all suites run deterministically via \texttt{cargo test --workspace --all-features}).}
+\label{tab:conformance}
+\small
+\begin{tabular}{@{}p{4.5cm}p{7.8cm}r@{}}
+\toprule
+\textbf{Suite} & \textbf{Scope Verified} & \textbf{Pass Rate} \\
+\midrule
+\texttt{conformance/cases.json} & Core grammar, static rules \texttt{E001}--\texttt{E305}, Kleene, intervals, round-trip & 156 / 156 \\
+\texttt{conformance/recheck.json} & Level-3 \texttt{recheck}, 4 prints, causal diff, \texttt{E501} drift, revisions & 42 / 42 \\
+\texttt{tests/exact\_arithmetic.rs} & \texttt{BigUint}/\texttt{Rat} exactness, trillion cents, sub-$10^{-9}$ ratios, half-away-from-zero & 4 / 4 \\
+\texttt{tests/contract.rs} & JSON Schema parity (\texttt{psefo-1} AST + \texttt{psefo-check-1}), 28-code registry & 5 / 5 \\
+\texttt{tests/mcp.rs} \& \texttt{tests/lsp.rs} & Built-in stdio MCP JSON-RPC tools \& LSP diagnostics/hover/goto/fmt & 4 / 4 \\
+\texttt{neural/tests/layers.rs} & Pure-Rust Layer~1 detector, Layer~2 RLVR oracle, Layer~3 alignment/export & 3 / 3 \\
+\texttt{tests/cli.rs}, \texttt{day.rs}, \texttt{prints.rs}, \texttt{put.rs} & End-to-end CLI, calendar validity, SHA-256 print sensitivity, record edits & 30 / 30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Exactness Versus IEEE-754 Floating-Point}
+
+Table~\ref{tab:exactness} records four concrete boundary cases from \texttt{tests/exact\_arithmetic.rs} where naive \texttt{f64} arithmetic produces silent errors while Psefo's \texttt{BigUint}/\texttt{Rat} kernel computes the exact mathematical result.
+
+\begin{table}[t]
+\centering
+\caption{Representative numerical boundary cases where IEEE-754 \texttt{f64} drifts and Psefo's exact rational kernel remains exact (\texttt{tests/exact\_arithmetic.rs}).}
+\label{tab:exactness}
+\small
+\begin{tabular}{@{}p{5.2cm}p{4.3cm}p{4.5cm}@{}}
+\toprule
+\textbf{Boundary Expression} & \textbf{IEEE-754 \texttt{f64}} & \textbf{Psefo (\texttt{BigUint}/\texttt{Rat})} \\
+\midrule
+$0.1 + 0.2 == 0.3$ & $\mathsf{false}$ ($0.30000000000000004$) & $\mathsf{true}$ ($3/10 = 3/10$) \\
+$999{,}999{,}999{,}999{,}999.01 + 0.02 == \dots.03$ & Precision lost beyond $2^{53}$ & $\mathsf{true}$ (exact 17-digit cents) \\
+$499{,}999{,}999{,}999 / 10^{12} < 50\%$ & Collapses under $10^{-9}$ tolerance & $\mathsf{true}$ (exact strict inequality) \\
+Half-away-from-zero on $2.5$, $0.15$ (1~dec.) & Binary $0.15 < \frac{3}{20}$ rounds to $0.1$ & Exact $3$, $0.2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Real-World Multilingual Catalog Deployment}
+
+To validate Psefo outside synthetic tests, we deployed the compiler across an operational editorial catalog of \textbf{49 multilingual civic-data books} (spanning national and sub-national statistical indicators frozen as JSONL snapshots). All quantitative claims in the catalog compile cleanly under \texttt{psefo check} in continuous integration, demonstrating that the language is expressive enough for real editorial prose—rankings, shares, per-capita ratios, year-over-year movements, and regional exclusions—while strict enough to block ambiguous phrasing and floating-point drift before publication.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Table-based fact verification.} FEVER~\cite{thorne2018fever} and TabFact~\cite{chen2020tabfact} formulated factual verification over text and tables as supervised neural inference. While valuable for open-domain retrieval, neural classifiers cannot provide mathematical soundness guarantees, detect pre-rounding overlap, or issue reproducible SHA-256 provenance prints. Psefo adopts the complementary neuro-symbolic view: neural components (Layer~1 and Layer~3 in \texttt{psefo-neural}) assist with span detection and alignment, while truth evaluation itself is 100\% symbolic.
+
+\paragraph{Formal theorem provers and autoformalization.} Proof assistants such as Lean~4~\cite{demoura2021lean4} provide expressive dependent type theory capable of formalizing arbitrary mathematics, and recent work pairs LLMs with formal verifiers for autoformalization~\cite{wu2022autoformalization} and RLVR~\cite{deepseek2025r1}. Psefo targets a deliberately smaller, domain-specific niche: \emph{tabular quantitative prose}. By trading Turing completeness for totality, built-in unit/period/tie checking, and exact pre-rounded intervals, Psefo requires no tactic proofs and evaluates candidate claims in microseconds—making it directly practical both for non-programmer editors and as a high-throughput RLVR reward oracle.
+
+\paragraph{Literate programming and reproducible publishing.} Systems rooted in Knuth's literate programming~\cite{knuth1984literate} (e.g., Jupyter, R~Markdown, Quarto) interleave prose with general-purpose Python or R scripts. Because scripts are Turing-complete and depend on mutable runtime environments, they do not statically reject missing universes (\texttt{E101}), undeclared ties (\texttt{E102}), or unbacked prose numbers (\texttt{E305}), nor do they propagate pre-rounded intervals under Kleene $\mathbb{K}_3$ logic.
+
+\section{Limitations and Future Work}
+\label{sec:limitations}
+
+Psefo intentionally restricts its scope to verifiable quantitative claims over frozen tabular snapshots. Three boundaries merit explicit discussion:
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+  \item \textbf{Semantic prose-to-claim gap.} While \texttt{E305} prevents unbacked numbers inside a \texttt{psefo} passage, a symbolic compiler alone cannot guarantee that the natural-language wording around a \texttt{\{slot\}} faithfully paraphrases the underlying claim (e.g., writing ``rose by \texttt{\{drop\}}'' when the claim computed a fall). Layer~3 of \texttt{psefo-neural} addresses this boundary via canonical reading synthesis and hard-negative alignment training; evaluating large-scale multilingual alignment benchmarks remains active future work.
+  \item \textbf{Statistical inference beyond descriptive aggregates.} Psefo verifies exact deterministic statements (totals, ratios, shares, rankings, rolling windows, movements). Inferential statistics (confidence intervals from sampling designs, regressions, causal estimators) are outside \texttt{psefo/1} and intentionally left to specialized statistical frameworks.
+  \item \textbf{Data acquisition provenance.} Psefo pins frozen JSONL snapshots via \texttt{print data} (SHA-256) and documents extraction queries via \texttt{psefo sql}, but assumes upstream collection fidelity of the frozen snapshot itself.
+\end{enumerate}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented Psefo (\texttt{psefo/1}), a total declarative language and zero-dependency Rust compiler that closes the gap between quantitative prose and frozen tabular evidence. By combining a lossless dual-notation AST, 28 pre-data static diagnostic codes, arbitrary-precision exact rational arithmetic, pre-rounded interval propagation, strong Kleene three-valued logic, and four-print Level-3 cryptographic \texttt{recheck}—paired with built-in MCP/LSP servers and a pure-Rust neuro-symbolic RLVR layer—Psefo turns factual claims in multilingual books, reports, and AI-assisted workflows into reproducible, machine-checked artefacts.
+
+\paragraph{Artifact availability.} The complete compiler, normative specification (\texttt{spec/STANDARD.md}, \texttt{spec/grammar.ebnf}, and JSON Schemas), conformance suites (156~core + 42~recheck cases), pure-Rust \texttt{psefo-neural} crate, and interactive architecture walkthrough are openly available under the Apache-2.0 license at \url{https://github.com/psefias/psefo} and \url{https://psefias.github.io/psefo/}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
