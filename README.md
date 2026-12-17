@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Psefo logo" width="128" height="128" />
+  <img src="assets/logo.png" alt="Psefo" width="240" />
 </p>
 
 # Psefo
