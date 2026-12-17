@@ -50,7 +50,7 @@ queried     = "queried" ID ( NUMBER | STRING ) [ "as" STRING ] [ "label" STRING 
               [ "fills" STRING { "," STRING } ] [ "after" STRING ] "sql" RAW [ "rows" RAW ] ;   (* rows: one JSON list a line *)
 prelude     = "prelude" STRING "sql" RAW ;                   (* what runs before the queries that say after it *)
 editorial   = "editorial" ID NUMBER [ "as" STRING ] [ "label" STRING ] [ "during" STRING ] origin { "note" STRING } ;
-cited       = "cited" ID origin { "note" STRING } ;
+cited       = "cited" ID [ DAY ] origin { "note" STRING } ;
 unchecked   = "unchecked" ID [ origin ] "because" STRING { "note" STRING } ;
 claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] credit ;
 
@@ -65,8 +65,9 @@ change      = "change" "in" ( "points" | "percent" | "times" ) "from" quantity "
 moved       = movement "is" ( stated [ "points" ] | ( "higher_than" | "lower_than" | "equal_to" ) movement ) ;  (* [R] *)
 movement    = ( "rise" | "fall" | "change" ) "in" scalar "from" column "to" column ;
 about       = quantity "is" ( stated
-                            | stated ( "times" | "share_of" ) quantity
+                            | stated ( "times" | "share_of" | "more_than" ) quantity
                             | ( "higher_than" | "lower_than" | "equal_to" ) quantity [ decimals ]
+                            | DAY                        (* a measure whose unit is "date" *)
                             | STRING | "tied" STRING { "," STRING } ) ;
 
 set         = [ INTEGER ] NAME [ scope ] ;                   (* INTEGER: the size, checked against the vocabulary *)
@@ -101,7 +102,7 @@ INTEGER     = digit { digit | "_" } ;
 NUMBER      = [ "-" ] INTEGER [ "." digit { digit } ] ;
 ORDINAL     = INTEGER ( "st" | "nd" | "rd" | "th" ) ;
 DATE        = digit digit digit digit [ "-" digit digit [ "-" digit digit ] ] ;
-DAY         = digit digit digit digit "-" digit digit "-" digit digit ;
+DAY         = digit digit digit digit "-" digit digit "-" digit digit ;   (* a day of the calendar: 2026-02-30 is refused *)
 PRINT       = STRING ;                                       (* a sha256: 64 characters, 0 to 9 and a to f *)
 STRING      = '"' { character | '\"' | '\\' } '"' ;
 LANGUAGE    = "pt" | "en" | "es" | "fr" | "de" ;

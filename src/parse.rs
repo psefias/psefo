@@ -716,10 +716,44 @@ impl<'a> Parser<'a> {
         if self.token().kind == T::String {
             return Ok(Self::entry(Claim::Value { of: left, is: None, text: Some(OneOrMore::One(self.next().text)) }, None));
         }
+        if self.token().kind == T::Date {
+            let e = Self::entry(Claim::Value { of: left, is: None, text: None }, None);
+            return Ok(Entry { kind: Kind::Date, value: Some(self.day()?.into()), ..e });
+        }
         let s = self.stated()?;
         if self.word("times") {
             Self::unit_is(&s, "times", "a ratio")?;
             return Ok(Self::entry(Claim::Times { left, right: self.quantity()?, is: s.bounds }, s.printed));
+        }
+        if self.word("more_than") {
+            let right = self.quantity()?;
+            if self.unit(&left.scalar.measure) == "%" || s.percent {
+                return Self::fail_at(
+                    "E201",
+                    "more_than is for amounts, not for shares; between two years a share has \"change in points\"",
+                    &s.at,
+                );
+            }
+            let low = s.bounds.iter().flat_map(Bounds::given).find_map(|(_, o)| match o {
+                Operand::Number(n) if n.0 <= 0.0 => Some(n.0),
+                _ => None,
+            });
+            if let Some(n) = s.printed.as_ref().map(|p| p.value).filter(|n| *n <= 0.0).or(low) {
+                return Self::fail_at(
+                    "E003",
+                    format!(
+                        "{} more_than: {}",
+                        Num(n),
+                        if n < 0.0 {
+                            "write the larger side first, with a number above 0"
+                        } else {
+                            "for two equal sides write \"equal_to\", and \"higher_than\" for any difference"
+                        }
+                    ),
+                    &s.at,
+                );
+            }
+            return Ok(Self::entry(Claim::Difference { left, right, is: s.bounds }, s.printed));
         }
         if self.word("share_of") {
             return Ok(Self::entry(Claim::Share { part: left, whole: self.quantity()?, is: s.bounds }, s.printed));
@@ -798,14 +832,16 @@ impl<'a> Parser<'a> {
     }
     fn day(&mut self) -> Read<String> {
         if self.token().kind == T::Date && self.token().text.len() == 10 {
-            Ok(self.next().text)
+            let at = self.next();
+            crate::day::problem(&at.text).map_or(Ok(at.text.clone()), |why| Self::fail_at("E003", why, &at))
         } else {
             self.fail("E002", format!("expected a whole date (2026-11-18), found {}", self.seen()))
         }
     }
     fn moment(&mut self) -> Read<String> {
         if self.token().kind == T::Moment {
-            Ok(self.next().text)
+            let at = self.next();
+            crate::day::problem(&at.text[..10]).map_or(Ok(at.text.clone()), |why| Self::fail_at("E003", why, &at))
         } else {
             self.fail("E002", format!("expected a moment in UTC (2026-12-16T13:58:19Z), found {}", self.seen()))
         }
@@ -907,7 +943,17 @@ impl<'a> Parser<'a> {
         Ok(out)
     }
     fn date(&mut self) -> Read<String> {
-        if matches!(self.token().kind, T::Date | T::Number) {
+        if self.token().kind == T::Date {
+            // a month is a day of it: 2026-13 is no month
+            let at = self.next();
+            let (day, month) = (at.text.clone(), at.text.len() == 7);
+            return match crate::day::problem(&if month { format!("{day}-01") } else { day.clone() }) {
+                Some(_) if month => Self::fail_at("E003", format!("there is no month {day} in the calendar"), &at),
+                Some(why) => Self::fail_at("E003", why, &at),
+                None => Ok(day),
+            };
+        }
+        if self.token().kind == T::Number {
             Ok(self.next().text)
         } else {
             self.fail("E002", format!("expected a date, found {}", self.seen()))
@@ -1087,6 +1133,12 @@ impl<'a> Parser<'a> {
             }
             "cited" | "unchecked" => {
                 let id = self.name("an id")?;
+                // what is cited may be a day, for the text to print; nothing here checks it
+                let day = if kind == "cited" && self.token().kind != T::End && !self.is_word(0, "source") {
+                    Some(self.day()?.into())
+                } else {
+                    None
+                };
                 let (origin, reason, notes) = (self.origin()?, self.string_after("because", "the reason")?, self.notes()?);
                 if kind == "cited" && origin.source.is_none() {
                     return self.fail("E103", "a cited sentence needs its source");
@@ -1098,6 +1150,7 @@ impl<'a> Parser<'a> {
                     id,
                     Body::Entry(Entry {
                         kind: if kind == "cited" { Kind::Cited } else { Kind::Unchecked },
+                        value: day,
                         origin,
                         reason,
                         notes,

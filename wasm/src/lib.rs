@@ -62,6 +62,12 @@ pub fn put(texts: &str, changes: &str) -> Result<String, String> {
     serde_json::to_string(&changed).map_err(|e| e.to_string())
 }
 
+/// A day as a language prints it: "2026-11-18" is 18/11/2026 in pt, es and fr, 18.11.2026 in de and Nov. 18, 2026 in en.
+#[wasm_bindgen]
+pub fn day(day: &str, language: &str) -> Result<String, String> {
+    psefo::day::print(day, language)
+}
+
 /// The JSON Schema of what `tree` returns.
 #[wasm_bindgen]
 pub fn schema() -> String {

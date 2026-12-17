@@ -1088,14 +1088,23 @@
       "description": "An entry, with what the engine recorded of it. A stale record has no check, evaluation nor signatures."
     },
     "Kind": {
-      "type": "string",
-      "enum": [
-        "number",
-        "fact",
-        "label",
-        "cited",
-        "unchecked",
-        "gap"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "number",
+            "fact",
+            "label",
+            "cited",
+            "unchecked",
+            "gap"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "date",
+          "description": "A day, 2026-11-18, that the data give. A day that is only cited has the kind \"cited\"."
+        }
       ]
     },
     "Claim": {
@@ -1488,6 +1497,37 @@
             "left",
             "right"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "difference"
+            },
+            "left": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "right": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "description": "How much the left has more than the right, in their unit."
         },
         {
           "type": "object",

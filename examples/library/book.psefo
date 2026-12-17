@@ -8,9 +8,9 @@ dataset "loans"
   source "City libraries, yearly report"
   database "loans@2026-11-18"
   rows 4
-  sha256 "36922c4a01e6c5b3299dcb9e9141bcf2cc1548209c6d055d6fee53d083921da4"
+  sha256 "21ec694eb0e00a7e5004e07353693b5066e9fd16800b3fb71831ad312e0b6f46"
   sql
-    select id, city, people, readers, loans
+    select id, city, people, readers, loans, closed_on
     from library_report
     where year = 2026
 
@@ -32,3 +32,17 @@ measure reading
   base "people of the city"
   during y2026
   name en "people who borrowed a book"
+
+measure loans
+  from "loans"
+  value loans
+  unit "loans"
+  during y2026
+  name en "books lent"
+
+measure closed_on
+  from "loans"
+  value closed_on
+  unit "date"
+  during y2026
+  name en "the day the library sent its numbers"

@@ -173,6 +173,9 @@ fn run(args: &[String]) -> Result<bool, String> {
                 fs::write(&f, text).map_err(|e| format!("{f}: {e}"))?
             }
             println!("{}", r.summary);
+            if let Some(rest) = book::not_checked(&b) {
+                println!("{rest}")
+            }
         }
         "fmt" => {
             for ((f, t), p) in b.files.iter().zip(&b.read) {
@@ -203,13 +206,10 @@ fn run(args: &[String]) -> Result<bool, String> {
                         a.reasons.iter().chain(&a.evidence).map(|r| format!("\n           {r}")).collect::<String>()
                     )
                 }
-                println!(
-                    "{} true, {} false, {} unproven, {} cited or unchecked",
-                    count(Verdict::True),
-                    count(Verdict::False),
-                    count(Verdict::Unproven),
-                    b.all.entries().len() - answers.len()
-                );
+                println!("{} true, {} false, {} unproven", count(Verdict::True), count(Verdict::False), count(Verdict::Unproven));
+                if let Some(rest) = book::not_checked(&b) {
+                    println!("{rest}")
+                }
             }
             return Ok(count(Verdict::True) == answers.len());
         }

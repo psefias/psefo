@@ -1,4 +1,4 @@
-{"id":1,"city":"Alfa","people":9000,"readers":4500,"loans":18200}
-{"id":2,"city":"Beta","people":2000,"readers":1240,"loans":9100}
-{"id":3,"city":"Gama","people":3000,"readers":900,"loans":2700}
-{"id":4,"city":"Delta","people":6000,"readers":1500,"loans":5200}
+{"id":1,"city":"Alfa","people":9000,"readers":4500,"loans":18200,"closed_on":"2026-11-03"}
+{"id":2,"city":"Beta","people":2000,"readers":1240,"loans":9100,"closed_on":"2026-11-10"}
+{"id":3,"city":"Gama","people":3000,"readers":900,"loans":2700,"closed_on":"2026-11-04"}
+{"id":4,"city":"Delta","people":6000,"readers":1500,"loans":5200,"closed_on":"2026-11-05"}
