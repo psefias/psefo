@@ -1072,6 +1072,191 @@ button {
   line-height: 1.45;
 }
 
+/* Section 4.5: Dedicated Neuro-Symbolic Architecture (#neural) */
+.neural-section {
+  background: var(--ty-paper-tint);
+}
+
+.neural-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5.4fr) minmax(0, 6.6fr);
+  gap: 44px;
+  align-items: start;
+}
+
+.reward-card {
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius);
+  background: var(--ty-surface);
+  padding: 20px 22px;
+  margin-top: 24px;
+  display: grid;
+  gap: 14px;
+}
+
+.reward-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ty-ink);
+}
+
+.reward-bar {
+  display: grid;
+  grid-template-columns: 2fr 3fr 5fr 1.2fr;
+  gap: 6px;
+}
+
+.reward-seg {
+  padding: 9px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reward-seg strong {
+  font-family: var(--ty-font-mono);
+  font-size: 13px;
+  color: var(--ty-brand);
+}
+
+.reward-seg span {
+  font-size: 11.5px;
+  color: var(--ty-ink-3);
+}
+
+.reward-seg.eval strong { color: var(--ty-ok); }
+.reward-seg.type strong { color: var(--ty-warn); }
+.reward-seg.canon strong { color: var(--ty-tessera); }
+
+.reward-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ty-ink-3);
+  line-height: 1.5;
+}
+
+.neural-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.layer-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.layer-card {
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius);
+  background: var(--ty-surface);
+  padding: 22px 24px;
+  display: grid;
+  gap: 8px;
+}
+
+.layer-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.layer-card h3 {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 700;
+  color: var(--ty-ink);
+}
+
+.layer-mod {
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ty-brand);
+  background: var(--ty-brand-soft);
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+
+.layer-card p {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--ty-ink-2);
+  line-height: 1.58;
+}
+
+/* Section 5.5: Inline Normative Specification Explorer (#standard) */
+.spec-explorer {
+  border: 1px solid var(--ty-line-strong);
+  border-radius: var(--ty-radius);
+  background: var(--ty-surface);
+  box-shadow: var(--ty-shadow);
+  overflow: hidden;
+}
+
+.spec-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ty-line);
+  background: var(--ty-paper-tint);
+}
+
+.spec-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.spec-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spec-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--ty-line);
+  background: var(--ty-surface);
+  font-size: 13px;
+  color: var(--ty-ink-3);
+}
+
+.spec-meta code {
+  font-family: var(--ty-font-mono);
+  font-size: 12.5px;
+  color: var(--ty-brand);
+  font-weight: 600;
+}
+
+.spec-pre {
+  margin: 0;
+  padding: 20px 22px;
+  background: var(--ty-code-bg);
+  font-family: var(--ty-font-mono);
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: var(--ty-ink);
+  max-height: 460px;
+  overflow: auto;
+  white-space: pre;
+}
+
 /* Section 5: Verified Numbers Strip */
 .metrics-band {
   padding: 46px 0;
@@ -1242,6 +1427,7 @@ button {
 @media (max-width: 1024px) {
   .hero-grid,
   .idea-grid,
+  .neural-grid,
   .bento-row-a,
   .bento-row-b,
   .spec-grid {
@@ -1266,6 +1452,7 @@ button {
   .wb-code-grid,
   .contrast-row,
   .layers-grid,
+  .reward-bar,
   .flow-hint-bar {
     grid-template-columns: 1fr;
   }
@@ -1289,7 +1476,8 @@ button {
     <nav class="nav-links" aria-label="Primary">
       <a href="#idea" data-i18n="nav.idea">The idea</a>
       <a href="#architecture" data-i18n="nav.arch">Architecture</a>
-      <a href="#language" data-i18n="nav.lang">Language</a>
+      <a href="#neural" data-i18n="nav.neural">Neural + RLVR</a>
+      <a href="#standard" data-i18n="nav.standard">Standard</a>
       <a href="#quickstart" data-i18n="nav.spec">Quickstart</a>
     </nav>
 
@@ -1337,7 +1525,7 @@ button {
         <p class="hero-sub" data-i18n="hero.sub">Psefo separates what a factual sentence states from the rows that back it, verifying claims with exact rational arithmetic.</p>
         <div class="hero-ctas">
           <a class="btn-primary" href="#architecture" data-i18n="hero.ctaPrimary">Explore interactive flow</a>
-          <a class="btn-secondary" href="https://github.com/psefias/psefo/blob/main/spec/STANDARD.md" target="_blank" rel="noopener" data-i18n="hero.ctaSecondary">Read the standard</a>
+          <a class="btn-secondary" href="#standard" data-i18n="hero.ctaSecondary">Read the standard</a>
         </div>
         <div class="install-bar">
           <span><span class="tok-prompt">$ </span><span class="tok-cmd">cargo</span> <span class="tok-sub">install</span> <span class="tok-str">psefo</span></span>
@@ -1383,7 +1571,7 @@ button {
       <div>
         <span class="eyebrow" data-i18n="idea.eyebrow">What Psefo is</span>
         <p class="idea-statement" data-i18n="idea.statement">Books, policy briefs, and AI-written reports cite rankings, shares, and yearly changes that silently drift the moment a table updates.</p>
-        <p class="idea-note" data-i18n="idea.note">Psefo is a small, readable specification language and a zero-dependency Rust compiler. Instead of hiding math inside notebooks or ad-hoc SQL, authors write each factual claim once in .psefo, pin the exact JSONL snapshot by SHA-256, and let a total symbolic kernel prove whether the prose still holds across every language.</p>
+        <p class="idea-note" data-i18n="idea.note">Psefo is a small, readable specification language and a standalone Rust compiler. Instead of hiding math inside notebooks or ad-hoc SQL, authors write each factual claim once in .psefo, pin the exact JSONL snapshot by SHA-256, and let a total symbolic kernel prove whether the prose still holds across every language.</p>
       </div>
 
       <div class="contrast-list">
@@ -1462,9 +1650,9 @@ button {
   <section class="section" id="language">
     <div class="container reveal">
       <div class="section-hd">
-        <span class="eyebrow" data-i18n="lang.eyebrow">Language and ecosystem</span>
+        <span class="eyebrow" data-i18n="lang.eyebrow">Language guarantees</span>
         <h2 data-i18n="lang.title">Built for human editors, CI pipelines, and AI agents.</h2>
-        <p data-i18n="lang.sub">Everything ships in one native Rust binary with built-in MCP and LSP servers, plus an optional zero-Python neuro-symbolic crate.</p>
+        <p data-i18n="lang.sub">Everything ships in one native Rust binary with built-in MCP and LSP servers, plus the companion psefo-neural crate.</p>
       </div>
 
       <div class="bento-stack">
@@ -1528,26 +1716,82 @@ button {
 
           <article class="paper-card">
             <div>
-              <h3 data-i18n="b4.title">Symbolic kernel + pure-Rust psefo-neural</h3>
-              <p data-i18n="b4.desc">Verification stays 100% deterministic and symbolic. Around it, the zero-Python psefo-neural crate trains and runs three neuro-symbolic layers in process.</p>
+              <h3 data-i18n="b4.title">Single native binary: CLI, MCP, and LSP</h3>
+              <p data-i18n="b4.desc">One compiled Rust executable runs CI verification, exposes JSON-RPC tools to coding agents over MCP, and serves live diagnostics and formatting in editors via LSP.</p>
             </div>
             <div class="layers-grid">
               <div class="layer-chip">
-                <strong>Layer 1</strong>
-                <span data-i18n="b4.l1">Multilingual claim-span detector (en, pt, es, fr, de) and prose coverage audit.</span>
+                <strong>CLI</strong>
+                <span data-i18n="b4.c1">CI checks, records, Level-3 causal recheck, and canonical formatting.</span>
               </div>
               <div class="layer-chip">
-                <strong>Layer 2</strong>
-                <span data-i18n="b4.l2">Microsecond in-process RLVR reward oracle (parse, type, eval, canonical) and autoformalizer.</span>
+                <strong>MCP</strong>
+                <span data-i18n="b4.c2">Built-in stdio MCP server for agentic fact verification and schema lookup.</span>
               </div>
               <div class="layer-chip">
-                <strong>Layer 3</strong>
-                <span data-i18n="b4.l3">Prose-to-claim alignment checker, hard-negative generator, and JSONL dataset export.</span>
+                <strong>LSP</strong>
+                <span data-i18n="b4.c3">Live E001-E501 diagnostics, hover docs, go-to-definition, and formatting.</span>
               </div>
             </div>
-            <pre class="neural-cmd" id="bentoNeural">psefo-neural reward cand.psefo --vocab book.psefo --data data/ # parse +0.2, type +0.3, eval +0.5</pre>
+            <pre class="neural-cmd" id="bentoNeural">psefo check book.psefo --data data/ && psefo mcp # or psefo lsp</pre>
           </article>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dedicated Section: Neuro-Symbolic Architecture (#neural) -->
+  <section class="section neural-section" id="neural">
+    <div class="container neural-grid reveal">
+      <div>
+        <span class="eyebrow" data-i18n="neural.eyebrow">Neuro-symbolic architecture</span>
+        <h2 style="margin:0 0 14px;font-size:clamp(26px,3vw,36px);line-height:1.14;letter-spacing:-0.02em;color:var(--ty-ink);" data-i18n="neural.title">Neural models propose and align. The symbolic kernel judges.</h2>
+        <p style="margin:0;font-size:16px;line-height:1.65;color:var(--ty-ink-2);" data-i18n="neural.lead">Verification never depends on probabilistic weights. Instead, the pure-Rust psefo-neural crate wraps the in-process Psefo compiler in three specialized layers for claim discovery, reinforcement learning with verifiable rewards (RLVR), and semantic alignment.</p>
+
+        <div class="reward-card">
+          <h3 data-i18n="neural.rewardTitle">Graded in-process RLVR reward signal</h3>
+          <div class="reward-bar">
+            <div class="reward-seg"><strong>+0.2</strong><span>parse</span></div>
+            <div class="reward-seg type"><strong>+0.3</strong><span>type</span></div>
+            <div class="reward-seg eval"><strong>+0.5</strong><span>eval true</span></div>
+            <div class="reward-seg canon"><strong>+0.1</strong><span>canonical</span></div>
+          </div>
+          <p class="reward-note" data-i18n="neural.rewardNote">Evaluated directly against the exact BigUint/Rat kernel in microseconds with deterministic compiler diagnostics.</p>
+          <pre class="neural-cmd" id="neuralPipeline">psefo-neural detect prose.txt
+psefo-neural reward cand.psefo --data data/
+psefo-neural align  --claim c.psefo --id beta.first</pre>
+        </div>
+
+        <div class="neural-links">
+          <a class="btn-primary btn-sm" href="https://github.com/psefias/psefo/blob/main/paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-i18n="neural.paperLink">Read the arXiv paper</a>
+          <a class="btn-secondary btn-sm" href="https://github.com/psefias/psefo/blob/main/docs/neural-architecture.md" target="_blank" rel="noopener" data-i18n="neural.archDoc">Neural architecture notes</a>
+        </div>
+      </div>
+
+      <div class="layer-stack">
+        <article class="layer-card">
+          <div class="layer-card-top">
+            <h3 data-i18n="neural.l1t">Layer 1: Multilingual claim-span detector</h3>
+            <span class="layer-mod" data-i18n="neural.l1m">psefo_neural::detector</span>
+          </div>
+          <p data-i18n="neural.l1d">Locates quantitative sentences across English, Portuguese, Spanish, French, and German, audits prose coverage, and trains a compact native Rust neural classifier.</p>
+        </article>
+
+        <article class="layer-card">
+          <div class="layer-card-top">
+            <h3 data-i18n="neural.l2t">Layer 2: Microsecond RLVR oracle &amp; autoformalizer</h3>
+            <span class="layer-mod" data-i18n="neural.l2m">psefo_neural::reward · formalizer</span>
+          </div>
+          <p data-i18n="neural.l2d">Compiles candidate .psefo outputs in process and returns a dense graded reward plus exact E001-E501 compiler feedback to any pluggable GenerationBackend.</p>
+        </article>
+
+        <article class="layer-card">
+          <div class="layer-card-top">
+            <h3 data-i18n="neural.l3t">Layer 3: Prose-to-claim alignment &amp; dataset export</h3>
+            <span class="layer-mod" data-i18n="neural.l3m">psefo_neural::alignment · dataset</span>
+          </div>
+          <p data-i18n="neural.l3d">Synthesizes canonical readings, generates semantic-drift hard negatives (flipped entity, direction, universe, or tie rule), verifies alignment, and exports JSONL.</p>
+        </article>
       </div>
     </div>
   </section>
@@ -1572,13 +1816,47 @@ button {
       </div>
       <div class="metric-item">
         <div class="metric-num">100% Rust</div>
-        <div class="metric-label" data-i18n="m.c4">Zero Python, Apache-2.0</div>
+        <div class="metric-label" data-i18n="m.c4">Open source, Apache-2.0</div>
         <div class="metric-sub">CLI, MCP, LSP, WASM</div>
       </div>
     </div>
   </section>
 
-  <!-- Section 6: Quickstart & Normative Spec -->
+  <!-- Section 5.5: Inline Normative Standard, Language, Grammar, and Schemas (#standard) -->
+  <section class="section" id="standard">
+    <div class="container reveal">
+      <div class="section-hd">
+        <span class="eyebrow" data-i18n="std.eyebrow">Normative specification</span>
+        <h2 data-i18n="std.title">Standard, language, EBNF grammar, and JSON Schemas.</h2>
+        <p data-i18n="std.sub">Inspect the normative psefo/1 standard, statement semantics, concrete grammar, and generated Draft 2020-12 JSON Schemas directly on this page or open the full files on GitHub.</p>
+      </div>
+
+      <div class="spec-explorer">
+        <div class="spec-bar">
+          <div class="spec-tabs" role="tablist" aria-label="Specification documents">
+            <button type="button" class="wb-tab" role="tab" aria-selected="true" data-spec-tab="standard" data-i18n="std.tabStd">Standard (RFC)</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="language" data-i18n="std.tabLang">Language</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="grammar" data-i18n="std.tabEbnf">Grammar (EBNF)</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="astSchema" data-i18n="std.tabAst">AST Schema</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="checkSchema" data-i18n="std.tabCheck">Check Schema</button>
+          </div>
+          <div class="spec-bar-actions">
+            <button type="button" class="copy-btn" id="specCopy" data-i18n="ui.copy">Copy</button>
+            <a class="chrome-link" id="specGhLink" href="https://github.com/psefias/psefo/blob/main/spec/STANDARD.md" target="_blank" rel="noopener">
+              <span data-i18n="std.openGh">View full file on GitHub</span>
+            </a>
+          </div>
+        </div>
+        <div class="spec-meta">
+          <code id="specFilePath">spec/STANDARD.md</code>
+          <span id="specFileRole">psefo/1 · Normative RFC · Apache-2.0</span>
+        </div>
+        <pre class="spec-pre" id="specPre"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Quickstart & Repository Links -->
   <section class="section" id="quickstart">
     <div class="container spec-grid reveal">
       <div>
@@ -1601,30 +1879,34 @@ button {
       </div>
 
       <div>
-        <span class="eyebrow" data-i18n="spec.eyebrow">The standard</span>
-        <h2 style="margin:0 0 14px;font-size:clamp(24px,2.6vw,32px);color:var(--ty-ink);letter-spacing:-0.02em;" data-i18n="spec.title">Open specification and JSON Schemas.</h2>
-        <p style="margin:0 0 22px;color:var(--ty-ink-2);" data-i18n="spec.sub">Every rule, syntax production, AST node, and verdict shape is documented and machine-checked in the repository.</p>
+        <span class="eyebrow" data-i18n="std.eyebrow">Normative specification</span>
+        <h2 style="margin:0 0 14px;font-size:clamp(24px,2.6vw,32px);color:var(--ty-ink);letter-spacing:-0.02em;">GitHub &amp; artifacts.</h2>
+        <p style="margin:0 0 22px;color:var(--ty-ink-2);">Source files, conformance test suites, JSON Schemas, and the arXiv LaTeX paper live together in the public repository.</p>
 
         <div class="spec-links">
           <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/STANDARD.md" target="_blank" rel="noopener">
             <span class="spec-path">spec/STANDARD.md</span>
-            <span class="spec-desc" data-i18n="spec.s1">Normative psefo/1 RFC and determinism rules</span>
+            <span class="spec-desc">psefo/1 RFC · determinism &amp; prints</span>
           </a>
           <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/language.md" target="_blank" rel="noopener">
             <span class="spec-path">spec/language.md</span>
-            <span class="spec-desc" data-i18n="spec.s2">Statement semantics and truth conditions</span>
+            <span class="spec-desc">Statement semantics &amp; truth rules</span>
           </a>
           <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/grammar.ebnf" target="_blank" rel="noopener">
             <span class="spec-path">spec/grammar.ebnf</span>
-            <span class="spec-desc" data-i18n="spec.s3">Formal concrete syntax grammar</span>
+            <span class="spec-desc">ISO/IEC 14977 concrete EBNF</span>
           </a>
           <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/psefo-1.schema.json" target="_blank" rel="noopener">
             <span class="spec-path">spec/psefo-1.schema.json</span>
-            <span class="spec-desc" data-i18n="spec.s4">Generated JSON Schema for canonical AST</span>
+            <span class="spec-desc">Canonical AST JSON Schema</span>
           </a>
-          <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/docs/neural-architecture.md" target="_blank" rel="noopener">
-            <span class="spec-path">docs/neural-architecture.md</span>
-            <span class="spec-desc" data-i18n="spec.s5">Symbolic kernel and 3-layer RLVR architecture</span>
+          <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/psefo-check-1.schema.json" target="_blank" rel="noopener">
+            <span class="spec-path">spec/psefo-check-1.schema.json</span>
+            <span class="spec-desc">Evaluation verdict JSON Schema</span>
+          </a>
+          <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/paper/psefo-arxiv.pdf" target="_blank" rel="noopener">
+            <span class="spec-path">paper/psefo-arxiv.pdf</span>
+            <span class="spec-desc">Scientific paper (LaTeX + PDF)</span>
           </a>
         </div>
       </div>
@@ -1641,6 +1923,7 @@ button {
     <div class="footer-links">
       <a href="https://github.com/psefias/psefo" target="_blank" rel="noopener">GitHub</a>
       <a href="architecture.html" data-i18n="footer.flow">Interactive diagram</a>
+      <a href="https://github.com/psefias/psefo/blob/main/paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-i18n="footer.paper">arXiv paper (PDF)</a>
       <a href="https://github.com/aws-samples/sample-architecture-diagram-mcp-server" target="_blank" rel="noopener" data-i18n="footer.mcp">Diagram engine</a>
     </div>
   </div>
@@ -1842,6 +2125,233 @@ button {
     });
   }
 
+  const SPEC_DOCS = {
+    standard: {
+      path: 'spec/STANDARD.md',
+      role: 'psefo/1 · Normative RFC 2119 · Apache-2.0',
+      url: 'https://github.com/psefias/psefo/blob/main/spec/STANDARD.md',
+      kind: 'md',
+      content: [
+        '# Psefo/1 Normative Standard (Draft 0.1 · Apache-2.0)',
+        '',
+        '## Source Encoding & Canonical Form',
+        '1. Source files MUST be encoded in UTF-8; canonical strings MUST normalize to Unicode NFC.',
+        '2. Indentation in canonical form MUST be 2 ASCII spaces with Unix line endings (\\n).',
+        '3. Lossless Round-Trip Invariant: parse(format(parse(D))) == parse(D).',
+        '',
+        '## Determinism & Isolation',
+        '1. Evaluators MUST NOT open network sockets, run SQL, read wall-clock time, or use randomness.',
+        '2. Every valid document MUST terminate (no loops, recursion, or user functions).',
+        '3. Identical .psefo source + frozen JSONL rows MUST yield bit-identical verdicts across platforms.',
+        '',
+        '## Static Validation & 28 Codes (E001-E501)',
+        '1. Static validation MUST run before reading a single data row.',
+        '2. Missing universes (E101), undeclared ties (E102), unit/period clashes (E201-E202),',
+        '   undeclared pre-rounding (E213), unbacked prose numbers (E305), and engine drift (E501)',
+        '   carry stable normative codes.',
+        '',
+        '## Exact Arithmetic, Intervals & Kleene Logic',
+        '1. All calculations run on exact reduced rationals (BigUint/Rat); half-away-from-zero',
+        '   rounding applies once at comparison time.',
+        '2. Pre-rounded columns propagate exact intervals +- 1/(2 * 10^N).',
+        '3. Verdicts lie in {"true", "false", "unproven"} under strong Kleene three-valued logic.',
+        '',
+        '## Four SHA-256 Prints & Level-3 Recheck',
+        '1. print claim · print measures · print data · print text (canonical sorted JSON SHA-256).',
+        '2. Level-3 recheck classifies: same | moved | broken | unsettled | E501 engine drift.'
+      ].join('\n')
+    },
+    language: {
+      path: 'spec/language.md',
+      role: 'Statement semantics, derived measures, movements & multilingual passages',
+      url: 'https://github.com/psefias/psefo/blob/main/spec/language.md',
+      kind: 'psefo',
+      content: [
+        '# Vocabulary: period, universe, base and derived measures',
+        'period y2026',
+        '  covers 2026',
+        '  name en "2026"',
+        '',
+        'universe cities',
+        '  from "city" key id label name size 4',
+        '  name en "cities"',
+        '',
+        'measure rate',
+        '  from "city" ratio books / people',
+        '  unit "books" during y2026 rounded 1',
+        '',
+        'measure books_share',
+        '  is books share_of total_books',
+        '  unit "percent"',
+        '',
+        '# Claims: ranking, quantifiers, exclusions, Kleene or, and movements',
+        'claim beta.first',
+        '  "Beta" is 1st highest of 4 cities by rate without_ties',
+        '',
+        'claim growth.checked',
+        '  rise in books from year 2024 to year 2025 is 1240',
+        '',
+        '# Multilingual passage: one verified claim, prose in any locale (E305 guards loose numbers)',
+        'psefo chapter1.lead',
+        '  claim drop',
+        '    fall in population from year 2024 to year 2025 is 5045',
+        '  en',
+        '    Between 2024 and 2025, population fell by {drop}.',
+        '  pt',
+        '    Entre 2024 e 2025, a população caiu em {drop}.'
+      ].join('\n')
+    },
+    grammar: {
+      path: 'spec/grammar.ebnf',
+      role: 'ISO/IEC 14977 Concrete Syntax · Off-Side LL(1/2)',
+      url: 'https://github.com/psefias/psefo/blob/main/spec/grammar.ebnf',
+      kind: 'ebnf',
+      content: [
+        '(* Psefo/1 Formal Concrete Grammar - ISO/IEC 14977 EBNF *)',
+        'file        = { block } ;',
+        'block       = import | period | universe | measure | derived | term | defaults',
+        '            | claim | cited | unchecked | section | psefo | database | dataset',
+        '            | record | book | queried | editorial | gap | prelude ;',
+        '',
+        'import      = "import" STRING ;',
+        'section     = "section" NAME { LANGUAGE STRING } "contains" NAME { "," NAME } ;',
+        'psefo       = "psefo" NAME { claim | cited | unchecked | gap | figure } { TEXT } ;',
+        '',
+        'period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;',
+        'universe    = "universe" NAME "from" STRING [ "only" filter ] "key" COLUMN',
+        '              [ "label" COLUMN ] "size" INTEGER { label } ;',
+        'measure     = "measure" NAME "from" STRING [ "only" filter ]',
+        '              ( "value" COLUMN | "ratio" columns "/" columns | "sum" COLUMN',
+        '              | "count_rows" | "leader_of" COLUMN "by" COLUMN )',
+        '              "unit" STRING [ "base" STRING ] "during" [ "each" ] NAME',
+        '              [ "rounded" INTEGER ] [ "absent" "is" "0" "because" STRING ] { label } ;',
+        'derived     = "measure" NAME "is" part ( "share_of" | "/" | "-" ) part',
+        '              "unit" STRING [ "base" STRING ] { label } ;',
+        '',
+        'claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] credit ;',
+        'statement   = count | quantified | only | rank | change | moved | about ;',
+        'rank        = entity "is" ORDINAL ( "lowest" | "highest" ) "of" set "by" scalar [ decimals ] ties ;',
+        'ties        = "without_ties" | "tied_with" entity { "," entity } ;',
+        'moved       = ( "rise" | "fall" | "change" ) "in" scalar "from" column "to" column',
+        '              "is" ( stated [ "points" ] | ( "higher_than" | "lower_than" | "equal_to" ) movement ) ;',
+        'record      = "record" ID ( "true" | "false" | "unproven" ) "at" MOMENT "engine" STRING',
+        '              [ "result" STRING ] { "print" ( "written" | "claim" | "measures" | "data" ) PRINT } ;'
+      ].join('\n')
+    },
+    astSchema: {
+      path: 'spec/psefo-1.schema.json',
+      role: 'JSON Schema Draft 2020-12 · Canonical psefo/1 AST Tree',
+      url: 'https://github.com/psefias/psefo/blob/main/spec/psefo-1.schema.json',
+      kind: 'json',
+      content: [
+        '{',
+        '  "$schema": "https://json-schema.org/draft/2020-12/schema",',
+        '  "title": "Document",',
+        '  "type": "object",',
+        '  "properties": {',
+        '    "version":   { "type": "string", "const": "psefo/1" },',
+        '    "original":  { "type": ["string", "null"] },',
+        '    "databases": { "type": "object", "additionalProperties": { "$ref": "#/$defs/Database" } },',
+        '    "datasets":  { "type": "object", "additionalProperties": { "$ref": "#/$defs/Dataset" } },',
+        '    "periods":   { "type": "object", "additionalProperties": { "$ref": "#/$defs/Period" } },',
+        '    "universes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/Universe" } },',
+        '    "measures":  { "type": "object", "additionalProperties": { "$ref": "#/$defs/Measure" } },',
+        '    "terms":     { "type": "object", "additionalProperties": { "$ref": "#/$defs/Term" } },',
+        '    "claims":    { "type": "object", "additionalProperties": { "$ref": "#/$defs/Claim" } },',
+        '    "psefos":    { "type": "object", "additionalProperties": { "$ref": "#/$defs/Psefo" } },',
+        '    "records":   { "type": "object", "additionalProperties": { "$ref": "#/$defs/Record" } }',
+        '  },',
+        '  "required": ["version"]',
+        '}'
+      ].join('\n')
+    },
+    checkSchema: {
+      path: 'spec/psefo-check-1.schema.json',
+      role: 'JSON Schema Draft 2020-12 · psefo check --json Output',
+      url: 'https://github.com/psefias/psefo/blob/main/spec/psefo-check-1.schema.json',
+      kind: 'json',
+      content: [
+        '{',
+        '  "$schema": "https://json-schema.org/draft/2020-12/schema",',
+        '  "title": "Map_of_Evaluation",',
+        '  "type": "object",',
+        '  "additionalProperties": { "$ref": "#/$defs/Evaluation" },',
+        '  "$defs": {',
+        '    "Evaluation": {',
+        '      "type": "object",',
+        '      "properties": {',
+        '        "verdict":  { "$ref": "#/$defs/Verdict" },',
+        '        "result":   { "type": "string", "description": "What the data give." },',
+        '        "evidence": { "type": "array", "items": { "type": "string" } },',
+        '        "reasons":  { "type": "array", "items": { "type": "string" } }',
+        '      },',
+        '      "required": ["verdict", "result", "evidence", "reasons"]',
+        '    },',
+        '    "Verdict": {',
+        '      "type": "string",',
+        '      "enum": ["true", "false", "unproven"]',
+        '    }',
+        '  }',
+        '}'
+      ].join('\n')
+    }
+  };
+
+  let currentSpecTab = 'standard';
+
+  function highlightEbnf(src) {
+    return src.split('\n').map(function (line) {
+      if (/^\s*\(\*/.test(line)) return '<span class="tok-cmt">' + escHtml(line) + '</span>';
+      const rx = /("(?:[^"\\]|\\.)*")|(\b[A-Z][A-Z0-9_]*\b)|(^([a-z_][a-z0-9_]*)(?=\s*=))|([=|{}\[\]();])/g;
+      let out = '', last = 0, m;
+      while ((m = rx.exec(line)) !== null) {
+        if (m.index > last) out += escHtml(line.slice(last, m.index));
+        if (m[1]) out += '<span class="tok-str">' + escHtml(m[1]) + '</span>';
+        else if (m[2]) out += '<span class="tok-num">' + escHtml(m[2]) + '</span>';
+        else if (m[3]) out += '<span class="tok-kw">' + escHtml(m[3]) + '</span>';
+        else if (m[5]) out += '<span class="tok-op">' + escHtml(m[5]) + '</span>';
+        last = rx.lastIndex;
+      }
+      if (last < line.length) out += escHtml(line.slice(last));
+      return out;
+    }).join('\n');
+  }
+
+  function highlightStandardMd(src) {
+    return src.split('\n').map(function (line) {
+      if (/^#/.test(line)) return '<span class="tok-kw">' + escHtml(line) + '</span>';
+      const rx = /(\b(?:MUST NOT|MUST|SHALL|SHOULD|MAY)\b)|(\bE\d{3}(?:-E\d{3})?\b)|(\b(?:psefo\/1|BigUint\/Rat|SHA-256|UTF-8|NFC|JSONL)\b)|(\b(?:true|false|unproven|same|moved|broken|unsettled)\b)/g;
+      let out = '', last = 0, m;
+      while ((m = rx.exec(line)) !== null) {
+        if (m.index > last) out += escHtml(line.slice(last, m.index));
+        if (m[1]) out += '<span class="tok-slot">' + escHtml(m[1]) + '</span>';
+        else if (m[2]) out += '<span class="tok-slot">' + escHtml(m[2]) + '</span>';
+        else if (m[3]) out += '<span class="tok-key">' + escHtml(m[3]) + '</span>';
+        else if (m[4]) out += '<span class="tok-str">' + escHtml(m[4]) + '</span>';
+        last = rx.lastIndex;
+      }
+      if (last < line.length) out += escHtml(line.slice(last));
+      return out;
+    }).join('\n');
+  }
+
+  function renderSpecTab(id) {
+    currentSpecTab = id;
+    const doc = SPEC_DOCS[id];
+    if (!doc) return;
+    document.getElementById('specFilePath').textContent = doc.path;
+    document.getElementById('specFileRole').textContent = doc.role;
+    document.getElementById('specGhLink').setAttribute('href', doc.url);
+    const pre = document.getElementById('specPre');
+    if (doc.kind === 'json') pre.innerHTML = highlightJsonl(doc.content);
+    else if (doc.kind === 'ebnf') pre.innerHTML = highlightEbnf(doc.content);
+    else if (doc.kind === 'psefo') pre.innerHTML = highlightPsefo(doc.content);
+    else pre.innerHTML = highlightStandardMd(doc.content);
+    document.querySelectorAll('[data-spec-tab]').forEach(function (el) {
+      el.setAttribute('aria-selected', el.getAttribute('data-spec-tab') === id ? 'true' : 'false');
+    });
+  }
+
   function renderCli(id) {
     currentCli = id;
     document.getElementById('cliPre').innerHTML = highlightCli(CLI_SNIPPETS[id]);
@@ -1915,6 +2425,19 @@ button {
     });
   });
 
+  document.querySelectorAll('[data-spec-tab]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      renderSpecTab(el.getAttribute('data-spec-tab'));
+    });
+  });
+
+  const specCopyBtn = document.getElementById('specCopy');
+  if (specCopyBtn) {
+    specCopyBtn.addEventListener('click', function (e) {
+      copyText(SPEC_DOCS[currentSpecTab].content, e.currentTarget);
+    });
+  }
+
   function copyText(text, btn) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).catch(function () {});
@@ -1954,9 +2477,12 @@ button {
   if (bentoCode) bentoCode.innerHTML = highlightPsefo(bentoCode.textContent);
   const bentoNeural = document.getElementById('bentoNeural');
   if (bentoNeural) bentoNeural.innerHTML = highlightCli(bentoNeural.textContent);
+  const neuralPipe = document.getElementById('neuralPipeline');
+  if (neuralPipe) neuralPipe.innerHTML = highlightCli(neuralPipe.textContent);
   try { localStorage.setItem('flowdiag-theme', mode); } catch (_) {}
   applyLang(lang);
   renderCli(currentCli);
+  renderSpecTab(currentSpecTab);
 })();
 </script>
 </body>
