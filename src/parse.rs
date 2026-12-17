@@ -328,7 +328,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at("E401", "the top 0 is nobody", &at);
             }
             let (over, scope) = (self.a_universe()?, self.filter_after("in")?);
-            self.need_or("by", "E101", "Say what puts them first: \"of top 10 municipalities by population\"")?;
+            self.need_or("by", "E101", "Say what puts them first: \"of top 10 cities by population\"")?;
             return Ok(Quantity { summary, scalar, at: None, over: Some(over), scope, top: Some(Top { n, by: self.scalar()? }) });
         }
         if summary.is_some() {
@@ -343,11 +343,11 @@ impl<'a> Parser<'a> {
         if self.is_cell(0) {
             self.next();
         }
-        self.need_or("in", "E101", "Say where the name is: \"São Luís\" in municipalities")?;
+        self.need_or("in", "E101", "Say where the name is: \"Beta\" in cities")?;
         let universe = self.a_universe()?;
         let rest = if self.mark(",") { self.filter()? } else { Filter::new() };
         let after = std::mem::replace(&mut self.at, back);
-        // of two places with one name, the rest of the place may say which: "Santana" in municipalities, uf "AP"
+        // of two places with one name, the rest of the place may say which: "Springfield" in cities, region "North"
         let u = &self.vocabulary.universes[&universe];
         let within: Filter = rest
             .iter()
@@ -529,7 +529,7 @@ impl<'a> Parser<'a> {
     }
 
     // ---- claims
-    /// "of 399 municipalities in uf "PR"": the total is checked against the vocabulary.
+    /// "of 4 cities in region \"North\"": the total is checked against the vocabulary.
     fn set(&mut self) -> Read<Set> {
         let at = self.token().clone();
         let total = if at.kind == T::Number { Some(self.integer("how many there are")?) } else { None };
@@ -558,7 +558,7 @@ impl<'a> Parser<'a> {
         if !self.word("of") {
             return self.fail(
                 "E101",
-                format!("a superlative needs its set: \"of 399 municipalities in uf \"PR\"\"; found {}", self.seen()),
+                format!("a superlative needs its set: \"of 4 cities in region \"North\"\"; found {}", self.seen()),
             );
         }
         self.set()
@@ -574,7 +574,7 @@ impl<'a> Parser<'a> {
             let of = self.word("of");
             let at = self.token().clone();
             if !matches!(at.kind, T::Number | T::Name | T::Quoted) || self.is_word(0, "have") {
-                return self.fail("E101", "a count needs its set: \"104 of 399 municipalities in uf \"PR\"\"");
+                return self.fail("E101", "a count needs its set: \"2 of 4 cities in region \"North\"\"");
             }
             let percent = printed.percent;
             (Some(printed), percent, if of { self.set()? } else { self.set_of(None, &at)? })
@@ -871,7 +871,7 @@ impl<'a> Parser<'a> {
     fn dataset(&mut self) -> Read<Dataset> {
         let origin = self.origin()?;
         if origin.source.is_none() {
-            return self.fail("E103", "a dataset says its source: source \"TSE, …\"");
+            return self.fail("E103", "a dataset says its source: source \"National Statistics, …\"");
         }
         let database = self.string_after("database", "the version of the database")?;
         self.need("rows")?;

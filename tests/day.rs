@@ -2,12 +2,12 @@
 use psefo::{book, day};
 use serde_json::Value;
 
-const WORDS: &str = "period now\n  covers 2026\n\nuniverse people\n  from \"t\"\n  key id\n  label name\n  size 2\n\nmeasure votes\n  from \"t\"\n  value votes\n  unit \"votes\"\n  during now\n";
+const WORDS: &str = "period now\n  covers 2026\n\nuniverse teams\n  from \"t\"\n  key id\n  label name\n  size 2\n\nmeasure points\n  from \"t\"\n  value points\n  unit \"points\"\n  during now\n";
 fn tree(claims: &str) -> Result<Value, String> {
     book::tree(&book::book(vec![("w.psefo".into(), WORDS.into()), ("a.psefo".into(), claims.into())], None, true)?)
 }
 fn margin(a: &str, b: &str) -> psefo::Entry {
-    let text = format!("claim x.margin\n  votes of \"{a}\" in people\n  is 1_041 more_than\n  votes of \"{b}\" in people\n");
+    let text = format!("claim x.margin\n  points of \"{a}\" in teams\n  is 1_041 more_than\n  points of \"{b}\" in teams\n");
     let words = psefo::parse(WORDS, &psefo::Vocabulary::default(), None).document.vocabulary();
     psefo::parse_without_rows(&text, &words).document.entries()["x.margin"].clone()
 }
@@ -42,16 +42,16 @@ fn an_impossible_day_says_its_file_and_line_wherever_it_is() {
 }
 #[test]
 fn a_cited_day_is_in_the_tree_and_never_has_a_verdict() {
-    let t = tree("cited x.day 2026-10-29\n  source \"TSE\"\n").unwrap();
+    let t = tree("cited x.day 2026-10-29\n  source \"Public Registry\"\n").unwrap();
     let e = &t["numbers"]["x.day"];
     assert_eq!((e["kind"].as_str(), e["value"].as_str()), (Some("cited"), Some("2026-10-29")));
     assert!(e.get("evaluation").is_none() && e.get("check").is_none() && e.get("record").is_none());
 }
-/// "David had 1,041 more than Moura" and "Moura had 1,041 fewer than David" are one claim, and both print its number: it has no
+/// "Cobalt had 1,041 more than Dune" and "Dune had 1,041 fewer than Cobalt" are one claim, and both print its number: it has no
 /// sign. The sides turned are another claim, so a signature given to one never stands for the other.
 #[test]
 fn the_number_of_a_difference_has_no_side_and_its_claim_has() {
-    let (a, b) = (margin("David", "Moura"), margin("Moura", "David"));
+    let (a, b) = (margin("Cobalt", "Dune"), margin("Dune", "Cobalt"));
     assert_eq!((a.number(), b.number()), (Some(1041.0), Some(1041.0)));
     assert_ne!(psefo::prints::claim(&a), psefo::prints::claim(&b));
 }
