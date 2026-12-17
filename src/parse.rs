@@ -25,23 +25,33 @@ struct Stated {
     at: Token,
 }
 
-/// The nearest known name, when it is near enough to be a slip.
+/// The nearest known name (Damerau-Levenshtein), when it is near enough to be a slip.
 fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let a: Vec<char> = name.chars().collect();
     let (mut best, mut least) = (None, (a.len() / 3).max(1) + 1);
     for k in known {
         let b: Vec<char> = k.chars().collect();
-        let mut row: Vec<usize> = (0..=b.len()).collect();
-        for i in 1..=a.len() {
-            let mut next = vec![i];
-            for j in 1..=b.len() {
-                next.push((next[j - 1] + 1).min(row[j] + 1).min(row[j - 1] + usize::from(a[i - 1] != b[j - 1])))
-            }
-            row = next;
+        let (m, n) = (a.len(), b.len());
+        let mut dp = vec![vec![0usize; n + 1]; m + 1];
+        for (i, row) in dp.iter_mut().enumerate() {
+            row[0] = i;
         }
-        if row[b.len()] < least {
-            least = row[b.len()];
-            best = Some(k)
+        for (j, cell) in dp[0].iter_mut().enumerate() {
+            *cell = j;
+        }
+        for i in 1..=m {
+            for j in 1..=n {
+                let cost = usize::from(a[i - 1] != b[j - 1]);
+                let mut v = (dp[i - 1][j] + 1).min(dp[i][j - 1] + 1).min(dp[i - 1][j - 1] + cost);
+                if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                    v = v.min(dp[i - 2][j - 2] + 1);
+                }
+                dp[i][j] = v;
+            }
+        }
+        if dp[m][n] < least {
+            least = dp[m][n];
+            best = Some(k);
         }
     }
     best
@@ -203,23 +213,35 @@ impl<'a> Parser<'a> {
         }
         Ok(self.string("a value")?.into())
     }
+    fn column_filter(&mut self, allow_range: bool) -> Read<(String, Value)> {
+        let column = self.name("a column")?;
+        let v = if self.word("one_of") {
+            let mut cells = vec![self.cell()?];
+            while self.is_mark(0, ",") && self.is_cell(1) {
+                self.next();
+                cells.push(self.cell()?)
+            }
+            Value::Array(cells)
+        } else {
+            let first = self.cell()?;
+            if allow_range && self.is_word(0, "to") && self.is_cell(1) {
+                self.next();
+                let second = self.cell()?;
+                serde_json::json!({ "from": first, "to": second })
+            } else {
+                first
+            }
+        };
+        Ok((column, v))
+    }
     fn filter(&mut self) -> Read<Filter> {
         let mut out = Filter::new();
         loop {
-            let (at, column) = (self.token().clone(), self.name("a column")?);
+            let at = self.token().clone();
+            let (column, v) = self.column_filter(true)?;
             if out.contains_key(&column) {
                 return Self::fail_at("E204", format!("\"{column}\" is given twice"), &at);
             }
-            let v = if self.word("one_of") {
-                let mut cells = vec![self.cell()?];
-                while self.is_mark(0, ",") && self.is_cell(1) {
-                    self.next();
-                    cells.push(self.cell()?)
-                }
-                Value::Array(cells)
-            } else {
-                self.cell()?
-            };
             out.insert(column, v);
             if !self.mark(",") {
                 return Ok(out);
@@ -232,12 +254,16 @@ impl<'a> Parser<'a> {
     fn scalar(&mut self) -> Read<Scalar> {
         Ok(Scalar { measure: self.a_measure()?, only: self.filter_after("for")? })
     }
-    /// An entity: its key, or its name when its universe has a label.
+    /// An entity: its key, "COLUMN cell", or its name when its universe has a label.
     fn entity(&mut self, universe: &str, within: Option<&Filter>) -> Read<Value> {
         if self.word("key") {
             return self.cell();
         }
         let (at, u) = (self.token().clone(), &self.vocabulary.universes[universe]);
+        if matches!(at.kind, T::Name | T::Quoted) && self.is_cell(1) && at.text == u.key {
+            self.next();
+            return self.cell();
+        }
         if u.label.is_none() || at.kind != T::String {
             return self.cell();
         }
@@ -270,7 +296,7 @@ impl<'a> Parser<'a> {
             ),
         }
     }
-    /// "median", "simple mean", "mean weighted_by w of", "percentile 90": before a measure, not the name of one.
+    /// "median", "simple mean", "mean weighted_by w of", "percentile 90", "highest", "lowest": before a measure.
     fn summary(&mut self) -> Read<Option<Summary>> {
         if self.is_word(1, "of") || self.is_word(1, "for") {
             return Ok(None);
@@ -280,6 +306,12 @@ impl<'a> Parser<'a> {
         }
         if self.word("median") {
             return Ok(Some(Summary::Median));
+        }
+        if self.word("highest") {
+            return Ok(Some(Summary::Highest));
+        }
+        if self.word("lowest") {
+            return Ok(Some(Summary::Lowest));
         }
         if self.word("simple") {
             self.need("mean")?;
@@ -306,36 +338,56 @@ impl<'a> Parser<'a> {
         self.need("of")?;
         Ok(Some(Summary::WeightedMean(by)))
     }
+    fn except_and_where(&mut self, over: &str, scope: Option<&Filter>) -> Read<(Vec<Value>, Vec<Condition>)> {
+        let except = if self.word("except") { self.list(|p| p.entity(over, scope))? } else { vec![] };
+        let subset = if self.word("where") { self.conditions(Self::condition_or)? } else { vec![] };
+        Ok((except, subset))
+    }
     fn quantity(&mut self) -> Read<Quantity> {
         let summary = self.summary()?;
         let scalar = self.scalar()?;
         self.need_or("of", "E101", "A value has a place: \"of all <universe>\", or \"of\" and the place")?;
         if self.word("all") {
+            let over = self.a_universe()?;
+            let scope = self.filter_after("in")?;
+            let (except, subset) = self.except_and_where(&over, scope.as_ref())?;
+            return Ok(Quantity { summary, scalar, at: None, over: Some(over), scope, except, subset, top: None });
+        }
+        if (self.is_word(0, "top") || self.is_word(0, "bottom")) && self.ahead(1).kind == T::Number {
+            let bottom = self.next().text == "bottom";
+            let at = self.token().clone();
+            let n = self.integer("how many")?;
+            if n == 0 {
+                return Self::fail_at("E401", format!("the {} 0 is nobody", if bottom { "bottom" } else { "top" }), &at);
+            }
+            let (over, scope) = (self.a_universe()?, self.filter_after("in")?);
+            let (except, subset) = self.except_and_where(&over, scope.as_ref())?;
+            self.need_or("by", "E101", "Say what puts them first: \"of top 10 cities by population\"")?;
             return Ok(Quantity {
                 summary,
                 scalar,
                 at: None,
-                over: Some(self.a_universe()?),
-                scope: self.filter_after("in")?,
-                top: None,
+                over: Some(over),
+                scope,
+                except,
+                subset,
+                top: Some(Top { n, by: self.scalar()?, bottom }),
             });
-        }
-        if self.is_word(0, "top") && self.ahead(1).kind == T::Number {
-            self.next();
-            let at = self.token().clone();
-            let n = self.integer("how many")?;
-            if n == 0 {
-                return Self::fail_at("E401", "the top 0 is nobody", &at);
-            }
-            let (over, scope) = (self.a_universe()?, self.filter_after("in")?);
-            self.need_or("by", "E101", "Say what puts them first: \"of top 10 cities by population\"")?;
-            return Ok(Quantity { summary, scalar, at: None, over: Some(over), scope, top: Some(Top { n, by: self.scalar()? }) });
         }
         if summary.is_some() {
             return self.fail("E101", "a mean, a median or a percentile is of many: \"of all <universe>\"");
         }
         if self.token().kind != T::String && !self.is_word(0, "key") {
-            return Ok(Quantity { summary, scalar, at: Some(self.filter()?), over: None, scope: None, top: None });
+            return Ok(Quantity {
+                summary,
+                scalar,
+                at: Some(self.filter()?),
+                over: None,
+                scope: None,
+                except: vec![],
+                subset: vec![],
+                top: None,
+            });
         }
         // the universe comes after the name, so it is read first
         let back = self.at;
@@ -358,7 +410,7 @@ impl<'a> Parser<'a> {
         self.at = after;
         let mut at = Filter::from_iter([(u.key.clone(), key)]);
         at.extend(rest);
-        Ok(Quantity { summary, scalar, at: Some(at), over: None, scope: None, top: None })
+        Ok(Quantity { summary, scalar, at: Some(at), over: None, scope: None, except: vec![], subset: vec![], top: None })
     }
     fn operand(&mut self) -> Read<(Operand, bool)> {
         if self.mark("(") {
@@ -458,7 +510,35 @@ impl<'a> Parser<'a> {
     }
 
     // ---- conditions
+    fn condition_or(&mut self) -> Read<Condition> {
+        let first = self.condition()?;
+        if !self.is_word(0, "or") {
+            return Ok(first);
+        }
+        let mut branches = vec![first];
+        while self.word("or") {
+            branches.push(self.condition()?);
+        }
+        Ok(Condition::Or { or: branches })
+    }
+    fn direction(&mut self) -> Option<Direction> {
+        if self.word("rise") {
+            Some(Direction::Rise)
+        } else if self.word("fall") {
+            Some(Direction::Fall)
+        } else if self.is_word(0, "change") && self.is_word(1, "in") {
+            self.next();
+            Some(Direction::Change)
+        } else {
+            None
+        }
+    }
     fn condition(&mut self) -> Read<Condition> {
+        if self.mark("(") {
+            let c = self.condition_or()?;
+            self.need_mark(")")?;
+            return Ok(c);
+        }
         if self.word("not") {
             let c = self.condition()?;
             if matches!(c, Condition::Not { .. }) {
@@ -476,6 +556,19 @@ impl<'a> Parser<'a> {
             let row = self.conditions(Self::measured)?;
             self.need_mark(")")?;
             return Ok(Condition::Row { row });
+        }
+        if let Some(direction) = self.direction() {
+            self.need("in")?;
+            let scalar = self.scalar()?;
+            self.need("from")?;
+            self.need("the")?;
+            self.need("previous")?;
+            let previous = self.name("a column")?;
+            let (bounds, percent) = self.bounds()?;
+            if percent && self.unit(&scalar.measure) != "%" {
+                // percentage movement is allowed
+            }
+            return Ok(Condition::Previous { direction, scalar, previous, bounds, decimals: self.decimals()? });
         }
         if self.word("change") {
             self.need("from")?;
@@ -525,7 +618,7 @@ impl<'a> Parser<'a> {
     }
     fn have(&mut self) -> Read<Vec<Condition>> {
         self.need_or("have", "E103", "Say what they have: \"have <measure> < 50%\"")?;
-        self.conditions(Self::condition)
+        self.conditions(Self::condition_or)
     }
 
     // ---- claims
@@ -536,7 +629,10 @@ impl<'a> Parser<'a> {
         self.set_of(total, &at)
     }
     fn set_of(&mut self, total: Option<u64>, at: &Token) -> Read<Set> {
-        let set = Set { over: self.a_universe()?, scope: self.filter_after("in")? };
+        let over = self.a_universe()?;
+        let scope = self.filter_after("in")?;
+        let (except, subset) = self.except_and_where(&over, scope.as_ref())?;
+        let set = Set { over, scope, except, subset };
         if let Some(total) = total {
             match self.vocabulary.universes[&set.over].expected(set.scope.as_ref()) {
                 None => {
@@ -546,8 +642,19 @@ impl<'a> Parser<'a> {
                         at,
                     );
                 }
-                Some(size) if size != total => {
+                Some(size) if set.except.is_empty() && set.subset.is_empty() && size != total => {
                     return Self::fail_at("E212", format!("there are {size} {} there, not {total}", set.over), at);
+                }
+                Some(size)
+                    if !set.except.is_empty()
+                        && set.subset.is_empty()
+                        && size.saturating_sub(set.except.len() as u64) != total =>
+                {
+                    return Self::fail_at(
+                        "E212",
+                        format!("there are {} {} there, not {total}", size.saturating_sub(set.except.len() as u64), set.over),
+                        at,
+                    );
                 }
                 _ => {}
             }
@@ -602,7 +709,8 @@ impl<'a> Parser<'a> {
     }
     fn rank(&mut self) -> Read<Entry> {
         let back = self.at;
-        if self.next().text == "key" && self.list[back].kind == T::Name {
+        let first = self.next();
+        if (first.text == "key" && first.kind == T::Name) || (matches!(first.kind, T::Name | T::Quoted) && self.is_cell(0)) {
             self.next();
         }
         self.need("is")?;
@@ -647,7 +755,9 @@ impl<'a> Parser<'a> {
     fn only(&mut self) -> Read<Entry> {
         let back = self.at;
         loop {
-            self.word("key");
+            if !self.word("key") && matches!(self.token().kind, T::Name | T::Quoted) && self.is_cell(1) {
+                self.next();
+            }
             self.cell()?;
             if !self.mark(",") {
                 break;
@@ -658,6 +768,55 @@ impl<'a> Parser<'a> {
         let who = self.list(|p| p.entity(&set.over, set.scope.as_ref()))?;
         self.at = after;
         Ok(Self::entry(Claim::Only { set, conditions: self.have()?, who }, None))
+    }
+    fn movement(&mut self) -> Read<Movement> {
+        let direction = if self.word("rise") {
+            Direction::Rise
+        } else if self.word("fall") {
+            Direction::Fall
+        } else {
+            self.need("change")?;
+            Direction::Change
+        };
+        self.need("in")?;
+        let scalar = self.scalar()?;
+        self.need("from")?;
+        let (fc, fv) = self.column_filter(false)?;
+        self.need("to")?;
+        let (tc, tv) = self.column_filter(false)?;
+        Ok(Movement { direction, scalar, from: Filter::from_iter([(fc, fv)]), to: Filter::from_iter([(tc, tv)]) })
+    }
+    fn moved(&mut self) -> Read<Entry> {
+        let movement = self.movement()?;
+        if !self.word("is") {
+            return self.fail("E103", "how much is the movement? Write \"is\" and a number, a limit or a comparison");
+        }
+        for (w, is) in [("higher_than", Relation::Greater), ("lower_than", Relation::Less), ("equal_to", Relation::Equal)] {
+            if self.word(w) {
+                return Ok(Self::entry(
+                    Claim::CompareMovements { left: movement, right: self.movement()?, is, decimals: self.decimals()? },
+                    None,
+                ));
+            }
+        }
+        let s = self.stated()?;
+        let points = self.word("points");
+        let m_unit = self.unit(&movement.scalar.measure);
+        if m_unit == "%" && s.percent {
+            return Self::fail_at(
+                "E104",
+                format!("{} is in \"%\": a change between two percentages says \"points\", not \"%\"", movement.scalar.measure),
+                &s.at,
+            );
+        }
+        let unit = if points {
+            MoveUnit::Points
+        } else if s.percent {
+            MoveUnit::Percent
+        } else {
+            MoveUnit::Units
+        };
+        Ok(Self::entry(Claim::Movement { movement, unit, is: s.bounds }, s.printed))
     }
     fn change(&mut self) -> Read<Entry> {
         let unit = if !self.word("in") {
@@ -784,10 +943,26 @@ impl<'a> Parser<'a> {
         if self.word("only") {
             return self.only();
         }
+        if self.is_word(0, "rise")
+            || self.is_word(0, "fall")
+            || (self.is_word(0, "change")
+                && self.is_word(1, "in")
+                && !self.is_word(2, "points")
+                && !self.is_word(2, "percent")
+                && !self.is_word(2, "times"))
+        {
+            return self.moved();
+        }
         if self.word("change") {
             return self.change();
         }
-        if kind == T::String || self.is_word(0, "key") {
+        if kind == T::String
+            || self.is_word(0, "key")
+            || (matches!(kind, T::Name | T::Quoted)
+                && self.is_cell(1)
+                && self.is_word(2, "is")
+                && self.ahead(3).kind == T::Ordinal)
+        {
             return self.rank();
         }
         if kind == T::End {
@@ -1013,7 +1188,60 @@ impl<'a> Parser<'a> {
         self.need_mark(")")?;
         Ok(Columns::Sum(out))
     }
+    fn derived_part(&mut self) -> Read<DerivedPart> {
+        let scalar = self.scalar()?;
+        let over = if self.word("over") {
+            let n = self.integer("the window size")?;
+            if n == 0 {
+                return self.fail("E401", "a window covers at least 1 period");
+            }
+            Some((n, self.name("a column")?))
+        } else {
+            None
+        };
+        Ok(DerivedPart { scalar, over })
+    }
     fn measure(&mut self) -> Read<Measure> {
+        if self.word("is") {
+            let left = self.derived_part()?;
+            let op = if self.word("share_of") {
+                DerivedOp::ShareOf
+            } else if self.mark("/") {
+                DerivedOp::Ratio
+            } else if self.mark("-") {
+                DerivedOp::Minus
+            } else {
+                return self.fail("E002", format!("expected \"share_of\", \"/\" or \"-\", found {}", self.seen()));
+            };
+            let right = self.derived_part()?;
+            self.need("unit")?;
+            let unit = self.string("the unit")?;
+            let base = self.string_after("base", "the base")?;
+            let period = self
+                .vocabulary
+                .measures
+                .get(&left.scalar.measure)
+                .map(|m| m.period.clone())
+                .unwrap_or_else(|| When::Named(String::new()));
+            let name = self.labels()?;
+            return Ok(Measure {
+                data: String::new(),
+                only: None,
+                column: None,
+                ratio: None,
+                sum: None,
+                rows: false,
+                leader: None,
+                derived: Some(Derived { left, op, right }),
+                unit,
+                base,
+                period,
+                rounded: None,
+                absent: None,
+                partial: None,
+                name,
+            });
+        }
         self.need("from")?;
         let mut m = Measure {
             data: self.string("the data")?,
@@ -1023,6 +1251,7 @@ impl<'a> Parser<'a> {
             sum: None,
             rows: false,
             leader: None,
+            derived: None,
             unit: String::new(),
             base: None,
             period: When::Named(String::new()),
@@ -1086,12 +1315,19 @@ impl<'a> Parser<'a> {
     fn term(&mut self) -> Read<Term> {
         self.need("means")?;
         let mut t = Term {
-            conditions: self.conditions(Self::condition)?,
+            conditions: self.conditions(Self::condition_or)?,
             name: self.labels()?,
             wording: IndexMap::new(),
             computed_in: None,
         };
-        if !t.conditions.iter().all(|c| matches!(c, Condition::Measured(_) | Condition::Row { .. })) {
+        fn term_ok(c: &Condition) -> bool {
+            match c {
+                Condition::Measured(_) | Condition::Row { .. } => true,
+                Condition::Or { or } => or.iter().all(term_ok),
+                _ => false,
+            }
+        }
+        if !t.conditions.iter().all(term_ok) {
             return Self::fail_at(
                 "E003",
                 "a term is made of conditions on measures: no \"not\", \"change\" or other term",
@@ -1106,6 +1342,242 @@ impl<'a> Parser<'a> {
         Ok(t)
     }
 
+    fn section(&mut self) -> Read<Section> {
+        let mut titles = Names::new();
+        while !self.is_word(0, "contains") && self.token().kind != T::End {
+            let lang = self.name("a language")?;
+            titles.insert(lang, self.string("the title")?);
+        }
+        self.need("contains")?;
+        let contains = self.list(|p| p.name("a passage"))?;
+        Ok(Section { titles, contains })
+    }
+    fn figure(&mut self) -> Read<Figure> {
+        self.need("shows")?;
+        let scalar = self.scalar()?;
+        self.need("by")?;
+        let by = self.name("a column")?;
+        let over = if self.word("over") { Some(self.name("a column")?) } else { None };
+        let (from, to) = if self.word("from") {
+            let a = self.cell()?;
+            self.need("to")?;
+            let b = self.cell()?;
+            (Some(a), Some(b))
+        } else {
+            (None, None)
+        };
+        Ok(Figure { scalar, by, over, from, to })
+    }
+    fn psefo(&mut self) -> Read<Passage> {
+        // Sub-blocks inside a psefo passage start at column 3 (2-space indent).
+        let mut groups: Vec<Vec<Token>> = vec![];
+        while self.token().kind != T::End {
+            let t = self.next();
+            if t.column == 3 || groups.is_empty() {
+                groups.push(vec![]);
+            }
+            groups.last_mut().unwrap().push(t);
+        }
+        let mut passage = Passage::default();
+        let mut text_lines: IndexMap<String, Token> = IndexMap::new();
+        for g in groups {
+            let head = &g[0];
+            let kind = if head.kind == T::Name { head.text.as_str() } else { "" };
+            let last = g.last().unwrap();
+            let mut sub_list = g.clone();
+            sub_list.push(Token {
+                kind: T::End,
+                text: String::new(),
+                line: last.line,
+                column: last.column + last.width,
+                width: 0,
+            });
+            let mut sub = Parser {
+                list: sub_list,
+                at: 0,
+                vocabulary: self.vocabulary,
+                rows: self.rows,
+                unread: self.unread,
+                entities: IndexMap::new(),
+            };
+            match kind {
+                "pt" | "en" | "es" | "fr" | "de" => {
+                    let lang_tok = sub.next();
+                    let body = sub.string("the passage text")?;
+                    if sub.token().kind != T::End {
+                        return sub.fail("E002", format!("unexpected {}", sub.seen()));
+                    }
+                    if passage.texts.contains_key(&lang_tok.text) {
+                        return Self::fail_at("E204", format!("language \"{}\" is given twice", lang_tok.text), &lang_tok);
+                    }
+                    text_lines.insert(lang_tok.text.clone(), lang_tok.clone());
+                    passage.texts.insert(lang_tok.text, body);
+                }
+                "figure" => {
+                    sub.next();
+                    let fig = sub.figure()?;
+                    if sub.token().kind != T::End {
+                        return sub.fail("E002", format!("unexpected {}", sub.seen()));
+                    }
+                    passage.figures.push(fig);
+                }
+                "claim" | "cited" | "unchecked" | "gap" => {
+                    let b = sub.block()?;
+                    for (u, es) in sub.entities {
+                        self.entities.entry(u).or_default().extend(es);
+                    }
+                    if passage.entries.contains_key(&b.id) {
+                        return Self::fail_at("E204", format!("claim {} is defined twice", b.id), head);
+                    }
+                    if let Body::Entry(e) = b.body {
+                        passage.entries.insert(b.id, e);
+                    }
+                }
+                _ => {
+                    return Self::fail_at(
+                        "E002",
+                        format!(
+                            "inside a psefo, expected claim, cited, unchecked, gap, figure or a language, found {}",
+                            Self::describe(head)
+                        ),
+                        head,
+                    );
+                }
+            }
+        }
+        Self::check_passage_texts(&passage, &text_lines)?;
+        Ok(passage)
+    }
+    fn check_passage_texts(passage: &Passage, text_lines: &IndexMap<String, Token>) -> Read<()> {
+        if passage.texts.is_empty() {
+            return Ok(());
+        }
+        let known: Vec<&str> = passage.entries.keys().map(String::as_str).collect();
+        let mut spans_by_lang: IndexMap<&str, Vec<String>> = IndexMap::new();
+        let mut all_used: HashSet<String> = HashSet::new();
+        let mut para_counts: Vec<(&str, usize)> = vec![];
+        for (lang, body) in &passage.texts {
+            let tok = &text_lines[lang];
+            let (spans, loose) = Self::scan_prose(body);
+            for id in &spans {
+                if !passage.entries.contains_key(id) {
+                    return Self::fail_at(
+                        "E303",
+                        format!("unknown span \"{{{id}}}\" in {lang}{}", hint(nearest(id, known.iter().copied()))),
+                        tok,
+                    );
+                }
+                all_used.insert(id.clone());
+            }
+            if let Some(num) = loose {
+                return Self::fail_at("E305", format!("loose number \"{num}\" in {lang} has no backing statement"), tok);
+            }
+            let paras = body.split("\n\n").filter(|p| !p.trim().is_empty()).count();
+            para_counts.push((lang.as_str(), paras));
+            spans_by_lang.insert(lang.as_str(), spans);
+        }
+        if let Some((_, want)) = para_counts.first().copied() {
+            for (lang, got) in para_counts.iter().skip(1) {
+                if *got != want {
+                    return Self::fail_at(
+                        "E302",
+                        format!("language \"{lang}\" has {got} paragraphs, expected {want}"),
+                        &text_lines[*lang],
+                    );
+                }
+            }
+        }
+        let all_spans: indexmap::IndexSet<&str> = spans_by_lang.values().flat_map(|v| v.iter().map(String::as_str)).collect();
+        for (lang, spans) in &spans_by_lang {
+            let have: HashSet<&str> = spans.iter().map(String::as_str).collect();
+            for id in &all_spans {
+                if !have.contains(id) {
+                    return Self::fail_at(
+                        "E301",
+                        format!("language \"{lang}\" is missing span \"{{{id}}}\""),
+                        &text_lines[*lang],
+                    );
+                }
+            }
+        }
+        for id in passage.entries.keys() {
+            if !all_used.contains(id) {
+                let first_tok = text_lines.values().next().unwrap();
+                return Self::fail_at("E304", format!("statement \"{id}\" is never used in the text"), first_tok);
+            }
+        }
+        Ok(())
+    }
+    /// Extract `{id}` / `{=id1 id2}` spans and detect the first unbacked numeric literal outside spans.
+    fn scan_prose(text: &str) -> (Vec<String>, Option<String>) {
+        let chars: Vec<char> = text.chars().collect();
+        let mut spans = vec![];
+        let mut plain = String::new();
+        let mut i = 0;
+        while i < chars.len() {
+            if chars[i] == '{' && chars.get(i + 1) == Some(&'{') {
+                plain.push('{');
+                i += 2;
+                continue;
+            }
+            if chars[i] == '}' && chars.get(i + 1) == Some(&'}') {
+                plain.push('}');
+                i += 2;
+                continue;
+            }
+            if chars[i] == '{'
+                && let Some(rel) = chars[i + 1..].iter().position(|&c| c == '}')
+            {
+                let inner: String = chars[i + 1..i + 1 + rel].iter().collect();
+                let trimmed = inner.trim();
+                if let Some(rest) = trimmed.strip_prefix('=') {
+                    for id in rest.split_whitespace() {
+                        if !id.is_empty() {
+                            spans.push(id.to_owned());
+                        }
+                    }
+                } else if !trimmed.is_empty() {
+                    spans.push(trimmed.to_owned());
+                }
+                plain.push(' ');
+                i += rel + 2;
+                continue;
+            }
+            plain.push(chars[i]);
+            i += 1;
+        }
+        // Scan plain prose for loose numbers (ignoring standalone 4-digit calendar years 1800..=2199).
+        let p: Vec<char> = plain.chars().collect();
+        let mut loose = None;
+        let mut j = 0;
+        while j < p.len() {
+            let prev_word = j > 0 && (p[j - 1].is_alphabetic() || p[j - 1] == '_');
+            if p[j].is_ascii_digit() && !prev_word {
+                let start = j;
+                while j < p.len()
+                    && (p[j].is_ascii_digit()
+                        || matches!(p[j], '.' | ',' | '_') && p.get(j + 1).is_some_and(char::is_ascii_digit))
+                {
+                    j += 1;
+                }
+                if p.get(j) == Some(&'%') {
+                    j += 1;
+                }
+                let tok: String = p[start..j].iter().collect();
+                let is_year = tok.len() == 4
+                    && tok.bytes().all(|b| b.is_ascii_digit())
+                    && tok.parse::<u32>().is_ok_and(|y| (1800..=2199).contains(&y));
+                if !is_year {
+                    loose = Some(tok);
+                    break;
+                }
+            } else {
+                j += 1;
+            }
+        }
+        (spans, loose)
+    }
+
     // ---- a block
     fn block(&mut self) -> Read<Block> {
         let head = self.next();
@@ -1116,6 +1588,18 @@ impl<'a> Parser<'a> {
             "defaults" => {
                 let (source, by) = self.credit()?;
                 block(String::new(), Body::Defaults { source, by })
+            }
+            "import" => {
+                let path = self.string("a file path")?;
+                block(path.clone(), Body::Import { path })
+            }
+            "section" => {
+                let id = self.name("a section")?;
+                block(id, Body::Section(self.section()?))
+            }
+            "psefo" => {
+                let id = self.name("a passage")?;
+                block(id, Body::Psefo(self.psefo()?))
             }
             "claim" => {
                 let id = self.name("an id")?;
@@ -1286,6 +1770,9 @@ impl<'a> Parser<'a> {
                         "unchecked",
                         "gap",
                         "defaults",
+                        "import",
+                        "section",
+                        "psefo",
                         "period",
                         "universe",
                         "measure",
@@ -1302,7 +1789,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, cited, unchecked, gap, defaults, period, universe, measure, term, prelude, database, dataset, record, queried, editorial or book, not {}{}",
+                        "a block starts with claim, cited, unchecked, gap, defaults, import, section, psefo, period, universe, measure, term, prelude, database, dataset, record, queried, editorial or book, not {}{}",
                         Self::describe(&head),
                         hint(near)
                     ),
@@ -1357,14 +1844,16 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     }
     let mut blocks: Vec<Option<Block>> = groups.iter().map(|_| None).collect();
     let (mut problems, mut vocabulary) = (vec![], outer.clone());
-    for step in 0..4 {
+    for step in 0..5 {
         let reading = vocabulary.clone();
         for (i, g) in groups.iter().enumerate() {
             let kind = g[0].text.as_str();
+            let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
             let mine = match step {
                 0 => kind == "period" || kind == "universe",
-                1 => kind == "measure",
-                2 => kind == "term",
+                1 => kind == "measure" && !is_derived,
+                2 => is_derived,
+                3 => kind == "term",
                 _ => !VOCABULARY.contains(&kind),
             };
             if !mine {
@@ -1389,7 +1878,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     for (b, g) in blocks.iter().zip(&groups) {
         let Some(b) = b else { continue };
         let kind = match b.body {
-            Body::Defaults { .. } => continue,
+            Body::Defaults { .. } | Body::Import { .. } => continue,
             Body::Entry(_) => "claim",
             _ => g[0].text.as_str(),
         };

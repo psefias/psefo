@@ -321,6 +321,16 @@
             }
           ]
         },
+        "derived": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Derived"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "unit": {
           "type": "string"
         },
@@ -369,7 +379,6 @@
         }
       },
       "required": [
-        "data",
         "unit",
         "period",
         "name"
@@ -401,6 +410,69 @@
       "required": [
         "by",
         "of"
+      ]
+    },
+    "Derived": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/DerivedPart"
+        },
+        "op": {
+          "$ref": "#/$defs/DerivedOp"
+        },
+        "right": {
+          "$ref": "#/$defs/DerivedPart"
+        }
+      },
+      "required": [
+        "left",
+        "op",
+        "right"
+      ]
+    },
+    "DerivedPart": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "over": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "prefixItems": [
+            {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
+    "DerivedOp": {
+      "type": "string",
+      "enum": [
+        "share_of",
+        "ratio",
+        "minus"
       ]
     },
     "When": {
@@ -509,6 +581,20 @@
         {
           "type": "object",
           "properties": {
+            "or": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "or"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
             "term": {
               "type": "string"
             }
@@ -529,6 +615,90 @@
           },
           "required": [
             "row"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/Direction"
+            },
+            "measure": {
+              "type": "string"
+            },
+            "for": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "previous": {
+              "type": "string"
+            },
+            "gt": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gte": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lt": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lte": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "equals": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decimals": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "direction",
+            "measure",
+            "previous"
           ]
         },
         {
@@ -794,6 +964,16 @@
           ],
           "additionalProperties": true
         },
+        "except": {
+          "type": "array",
+          "items": true
+        },
+        "subset": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        },
         "top": {
           "anyOf": [
             {
@@ -815,7 +995,9 @@
           "type": "string",
           "enum": [
             "mean",
-            "median"
+            "median",
+            "highest",
+            "lowest"
           ]
         },
         {
@@ -873,13 +1055,16 @@
         },
         "by": {
           "$ref": "#/$defs/Scalar"
+        },
+        "bottom": {
+          "type": "boolean"
         }
       },
       "required": [
         "n",
         "by"
       ],
-      "description": "The first n entities of a universe by a measure."
+      "description": "The first (or last) n entities of a universe by a measure."
     },
     "OneOrMore": {
       "anyOf": [
@@ -894,6 +1079,14 @@
         }
       ],
       "description": "One name or several."
+    },
+    "Direction": {
+      "type": "string",
+      "enum": [
+        "rise",
+        "fall",
+        "change"
+      ]
     },
     "Statement": {
       "type": "object",
@@ -1162,6 +1355,16 @@
               ],
               "additionalProperties": true
             },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
             "where": {
               "type": "array",
               "items": {
@@ -1212,6 +1415,16 @@
               ],
               "additionalProperties": true
             },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
             "where": {
               "type": "array",
               "items": {
@@ -1241,6 +1454,16 @@
                 "null"
               ],
               "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
             },
             "where": {
               "type": "array",
@@ -1272,6 +1495,16 @@
               ],
               "additionalProperties": true
             },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
             "where": {
               "type": "array",
               "items": {
@@ -1302,6 +1535,16 @@
               ],
               "additionalProperties": true
             },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
             "where": {
               "type": "array",
               "items": {
@@ -1331,6 +1574,16 @@
                 "null"
               ],
               "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
             },
             "where": {
               "type": "array",
@@ -1366,6 +1619,16 @@
                 "null"
               ],
               "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
             },
             "by": {
               "$ref": "#/$defs/By"
@@ -1558,6 +1821,89 @@
             "part",
             "whole"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "movement"
+            },
+            "direction": {
+              "$ref": "#/$defs/Direction"
+            },
+            "measure": {
+              "type": "string"
+            },
+            "for": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "from": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "to": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "as": {
+              "$ref": "#/$defs/MoveUnit"
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "direction",
+            "measure",
+            "from",
+            "to",
+            "as"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "compare_movements"
+            },
+            "left": {
+              "$ref": "#/$defs/Movement"
+            },
+            "right": {
+              "$ref": "#/$defs/Movement"
+            },
+            "is": {
+              "$ref": "#/$defs/Relation"
+            },
+            "decimals": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right",
+            "is"
+          ]
         }
       ]
     },
@@ -1666,6 +2012,46 @@
         "points",
         "percent",
         "times"
+      ]
+    },
+    "MoveUnit": {
+      "type": "string",
+      "enum": [
+        "units",
+        "percent",
+        "points"
+      ]
+    },
+    "Movement": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "$ref": "#/$defs/Direction"
+        },
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "from": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "to": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "direction",
+        "measure",
+        "from",
+        "to"
       ]
     },
     "State": {

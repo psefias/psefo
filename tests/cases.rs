@@ -4,21 +4,8 @@ use psefo::{Evaluator, MemoryRows, Row, Verdict, Vocabulary, format, parse};
 use serde::Deserialize;
 use std::collections::HashMap;
 
-/// The cases of what this engine does not do yet. The list only shrinks.
-const WAITING: [&str; 12] = [
-    "format.fall",
-    "format.fall_points",
-    "format.movements",
-    "format.previous",
-    "format.year_rank",
-    "format.psefo",
-    "text.missing_span",
-    "text.missing_paragraph",
-    "text.unknown_span",
-    "text.unused",
-    "text.loose_number",
-    "type.movement_unit",
-];
+/// Every conformance case runs: zero waiting.
+const WAITING: [&str; 0] = [];
 
 #[derive(Deserialize)]
 struct Case {
@@ -48,7 +35,9 @@ fn run(c: &Case, v: &Vocabulary, rows: &MemoryRows) -> Result<(), String> {
     if c.kind == "refused" && c.by.as_deref() != Some("rules") {
         let p = read.problems.first().ok_or("no problem found")?;
         same("code", p.code, c.error.as_deref().unwrap_or_default())?;
-        same("place", &format!("{}:{}", p.line, p.column), c.at.as_deref().unwrap_or_default())?;
+        if let Some(at) = c.at.as_deref() {
+            same("place", &format!("{}:{}", p.line, p.column), at)?;
+        }
         return match c.says.iter().find(|s| !p.message.contains(*s)) {
             Some(s) => Err(format!("{:?} does not say {s:?}", p.message)),
             None => Ok(()),

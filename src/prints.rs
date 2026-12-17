@@ -63,7 +63,8 @@ pub fn queried(e: &Entry, prelude: Option<&str>) -> String {
 
 /// Every definition the claim reaches, without the names shown to a reader.
 pub fn measures(v: &Vocabulary, c: &Claim) -> String {
-    let used = Use::of(c, &v.terms);
+    let mut used = Use::of(c, &v.terms);
+    used.expand_derived(&v.measures);
     let bare = |x: Option<Value>| {
         let mut x = x.unwrap_or_default();
         if let Value::Object(o) = &mut x {
@@ -96,11 +97,13 @@ pub fn measures(v: &Vocabulary, c: &Claim) -> String {
 
 /// The frozen tables a claim reads.
 pub fn tables(v: &Vocabulary, c: &Claim) -> Vec<String> {
-    let used = Use::of(c, &v.terms);
+    let mut used = Use::of(c, &v.terms);
+    used.expand_derived(&v.measures);
     used.measures
         .iter()
         .filter_map(|m| v.measures.get(m))
         .map(|m| &m.data)
+        .filter(|d| !d.is_empty())
         .chain(used.universes.iter().filter_map(|u| v.universes.get(u)).map(|u| &u.data))
         .cloned()
         .collect()

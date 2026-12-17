@@ -70,7 +70,14 @@ impl Universe {
     pub fn expected(&self, scope: Option<&Filter>) -> Option<u64> {
         let Some(f) = scope.filter(|f| !f.is_empty()) else { return Some(self.size) };
         let (column, v) = f.first().filter(|_| f.len() == 1)?;
-        if v.is_array() {
+        if let Value::Object(o) = v
+            && column == &self.key
+            && let (Some(a), Some(b)) = (o.get("from").and_then(Value::as_i64), o.get("to").and_then(Value::as_i64))
+            && b >= a
+        {
+            return Some((b - a + 1) as u64);
+        }
+        if v.is_array() || v.is_object() {
             return None;
         }
         self.sizes.get(column)?.get(&crate::rows::text(v)).copied()
@@ -131,9 +138,33 @@ impl When {
         if let Self::Each { each } = self { Some(each) } else { None }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum DerivedOp {
+    ShareOf,
+    Ratio,
+    Minus,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct DerivedPart {
+    #[serde(flatten)]
+    pub scalar: Scalar,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub over: Option<(u64, String)>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Derived {
+    pub left: DerivedPart,
+    pub op: DerivedOp,
+    pub right: DerivedPart,
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Measure {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub data: String,
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
     pub only: Option<Filter>,
@@ -147,6 +178,8 @@ pub struct Measure {
     pub rows: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub leader: Option<Leader>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub derived: Option<Derived>,
     pub unit: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base: Option<String>,
@@ -188,13 +221,17 @@ pub enum Summary {
     WeightedMean(Scalar),
     Median,
     Percentile(Num),
+    Highest,
+    Lowest,
 }
-/// The first n entities of a universe by a measure.
+/// The first (or last) n entities of a universe by a measure.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Top {
     pub n: u64,
     pub by: Scalar,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bottom: bool,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -209,6 +246,10 @@ pub struct Quantity {
     pub over: Option<String>,
     #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
     pub scope: Option<Filter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subset: Vec<Condition>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub top: Option<Top>,
 }
@@ -313,6 +354,31 @@ impl Measured {
         self.is.is_some() || self.among.is_some() || self.tied
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum Direction {
+    Rise,
+    Fall,
+    Change,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum MoveUnit {
+    Units,
+    Percent,
+    Points,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Movement {
+    pub direction: Direction,
+    #[serde(flatten)]
+    pub scalar: Scalar,
+    pub from: Filter,
+    pub to: Filter,
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
@@ -320,11 +386,24 @@ pub enum Condition {
     Not {
         not: Box<Condition>,
     },
+    Or {
+        or: Vec<Condition>,
+    },
     Term {
         term: String,
     },
     Row {
         row: Vec<Measured>,
+    },
+    Previous {
+        direction: Direction,
+        #[serde(flatten)]
+        scalar: Scalar,
+        previous: String,
+        #[serde(flatten)]
+        bounds: Bounds,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        decimals: Option<u32>,
     },
     Change {
         from: Scalar,
@@ -342,6 +421,10 @@ pub struct Set {
     pub over: String,
     #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
     pub scope: Option<Filter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subset: Vec<Condition>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -478,6 +561,22 @@ pub enum Claim {
         #[serde(skip_serializing_if = "Option::is_none")]
         is: Option<Bounds>,
     },
+    Movement {
+        #[serde(flatten)]
+        movement: Movement,
+        #[serde(rename = "as")]
+        unit: MoveUnit,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is: Option<Bounds>,
+    },
+    #[serde(rename = "compare_movements")]
+    CompareMovements {
+        left: Movement,
+        right: Movement,
+        is: Relation,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        decimals: Option<u32>,
+    },
 }
 impl Claim {
     pub fn op(&self) -> &'static str {
@@ -495,6 +594,8 @@ impl Claim {
             Self::Times { .. } => "times",
             Self::Difference { .. } => "difference",
             Self::Share { .. } => "share",
+            Self::Movement { .. } => "movement",
+            Self::CompareMovements { .. } => "compare_movements",
         }
     }
     pub fn set(&self) -> Option<&Set> {
@@ -538,7 +639,8 @@ impl Claim {
             | Self::Change { is, .. }
             | Self::Times { is, .. }
             | Self::Difference { is, .. }
-            | Self::Share { is, .. } => is.as_ref(),
+            | Self::Share { is, .. }
+            | Self::Movement { is, .. } => is.as_ref(),
             _ => None,
         }
     }
@@ -715,6 +817,38 @@ impl Vocabulary {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Figure {
+    #[serde(flatten)]
+    pub scalar: Scalar,
+    pub by: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub over: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<Value>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Passage {
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub entries: IndexMap<String, Entry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub figures: Vec<Figure>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub texts: IndexMap<String, String>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Section {
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub titles: Names,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contains: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::large_enum_variant)]
 pub enum Body {
@@ -722,6 +856,11 @@ pub enum Body {
         source: Option<String>,
         by: Option<String>,
     },
+    Import {
+        path: String,
+    },
+    Section(Section),
+    Psefo(Passage),
     Period(Period),
     Universe(Universe),
     Measure(Measure),
@@ -809,6 +948,16 @@ impl Document {
                         e.by = e.by.or_else(|| defaults.1.clone())
                     }
                     out.insert(b.id.clone(), e);
+                }
+                Body::Psefo(p) => {
+                    for (id, e) in &p.entries {
+                        let mut e = e.clone();
+                        if e.claim.is_some() || e.query.is_some() {
+                            e.origin.source = e.origin.source.or_else(|| defaults.0.clone());
+                            e.by = e.by.or_else(|| defaults.1.clone())
+                        }
+                        out.insert(id.clone(), e);
+                    }
                 }
                 _ => {}
             }
