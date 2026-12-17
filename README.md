@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-111111?style=flat-square" alt="Apache-2.0 License" /></a>
   <a href="spec/STANDARD.md"><img src="https://img.shields.io/badge/standard-psefo%2F1%20Level%203-d9a74e?style=flat-square" alt="Psefo/1 Level 3 Standard" /></a>
   <a href="conformance/cases.json"><img src="https://img.shields.io/badge/conformance-156%2F156%20%2B%2042%2F42-111111?style=flat-square" alt="Conformance 156/156 + 42/42" /></a>
-  <img src="https://img.shields.io/badge/stack-100%25%20Rust%20%7C%20WASM-111111?style=flat-square" alt="100% Rust" />
+  <img src="https://img.shields.io/badge/stack-100%25%20Rust-111111?style=flat-square" alt="100% Rust" />
 </p>
 
 ---
@@ -79,14 +79,13 @@ If a claim omits required context (*highest of which set?*, *percentage of what 
                                                  └────────┬───────┘
                                                           ▼
                        ┌────────────────────────────────────────────────────┐
-                       │  CLI · MCP Server · LSP Server · WASM · psefo-neural│
+                       │    CLI · MCP Server · LSP Server · psefo-neural    │
                        └────────────────────────────────────────────────────┘
 ```
 
 | Crate / Component | Purpose |
 |---|---|
-| `psefo` (root crate & CLI) | Full Level-3 compiler, evaluator, recheck engine, formatter, JSON Schema generator, zero-dependency **MCP** (`psefo mcp`) and **LSP** (`psefo lsp`) servers. |
-| `wasm/` (`psefo-wasm`) | WebAssembly bindings (`tree`, `check`, `put`, `day`, `schema`, `codes`) for browsers and Node.js. |
+| `psefo` (root crate & CLI) | Full Level-3 Rust compiler, evaluator, recheck engine, formatter, JSON Schema generator, zero-dependency **MCP** (`psefo mcp`) and **LSP** (`psefo lsp`) servers. |
 | `neural/` (`psefo-neural`) | **100% pure-Rust, zero-Python** 3-layer neuro-symbolic crate: claim detection (Layer 1), in-process RLVR reward oracle & autoformalizer (Layer 2), and prose↔claim alignment verifier & dataset exporter (Layer 3). |
 
 ---
@@ -245,9 +244,7 @@ See [`docs/neural-architecture.md`](docs/neural-architecture.md) for the archite
 
 ---
 
-## Library & WebAssembly
-
-### Rust crate
+## Rust Library
 
 ```toml
 [dependencies]
@@ -259,14 +256,6 @@ use psefo::{Evaluator, MemoryRows, Vocabulary, parse};
 ```
 
 The core library performs **no filesystem I/O and no network calls**; callers supply rows via the `Rows` trait.
-
-### WebAssembly (`wasm/`)
-
-```bash
-cargo install wasm-bindgen-cli --version 0.2.100 --locked
-cargo build --locked --release -p psefo-wasm --target wasm32-unknown-unknown
-wasm-bindgen target/wasm32-unknown-unknown/release/psefo_wasm.wasm --target nodejs --out-dir wasm/pkg
-```
 
 ---
 

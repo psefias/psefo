@@ -581,6 +581,20 @@
         {
           "type": "object",
           "properties": {
+            "and": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "and"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
             "or": {
               "type": "array",
               "items": {

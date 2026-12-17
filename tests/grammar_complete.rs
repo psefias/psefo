@@ -183,6 +183,13 @@ fn kleene_or_disjunction_is_three_valued_sound() {
     // Whereas with pop <= 300 on Epsilon: Epsilon is (T or U) = TRUE!
     // Alfa(T), Beta(T), Gama(T), Delta(T), Epsilon(T) => all 5 TRUE!
     assert_eq!(eval_one("claim t\n  all 5 cities\n  have pop <= 300 or books >= 200\n"), Verdict::True);
+    // Parenthesized (A and B) or (C and D):
+    // Alfa(1000,600): (T and T) = T; Beta(500,250): (F) or (F) = F; Gama(200,180): (F) or (T and T) = T;
+    // Delta(800,200): F; Epsilon(300,null): F or (F and U) = F! => exact count = 2 (Alfa, Gama)!
+    assert_eq!(
+        eval_one("claim t\n  2 of 5 cities\n  have (pop >= 900 and books >= 500) or (pop <= 250 and books >= 150)\n"),
+        Verdict::True
+    );
 }
 
 #[test]
