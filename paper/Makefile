@@ -1,17 +1,31 @@
-.PHONY: pdf arxiv clean
+TEX = psefo-arxiv
 
-MAIN = psefo-arxiv
+.PHONY: all pdf arxiv clean
 
-pdf: $(MAIN).pdf
+all: pdf
 
-$(MAIN).pdf: $(MAIN).tex references.bib figures/architecture.png
-	pdflatex -interaction=nonstopmode $(MAIN).tex
-	bibtex $(MAIN)
-	pdflatex -interaction=nonstopmode $(MAIN).tex
-	pdflatex -interaction=nonstopmode $(MAIN).tex
+pdf: $(TEX).pdf
 
-arxiv: $(MAIN).pdf
-	tar -czf $(MAIN)-arxiv.tar.gz $(MAIN).tex $(MAIN).bbl references.bib figures/architecture.png
+$(TEX).pdf: $(TEX).tex references.bib figures/architecture.png
+	xelatex -interaction=nonstopmode $(TEX).tex
+	bibtex $(TEX)
+	xelatex -interaction=nonstopmode $(TEX).tex
+	xelatex -interaction=nonstopmode $(TEX).tex
+
+# arXiv Submission System 1.5 bundle (flattened TTFs + 00README.json for XeLaTeX)
+arxiv: $(TEX).pdf
+	rm -rf .arxiv-stage $(TEX)-arxiv.tar.gz
+	mkdir -p .arxiv-stage/figures
+	cp $(TEX).tex $(TEX).bbl references.bib 00README.json .arxiv-stage/
+	cp figures/architecture.png .arxiv-stage/figures/
+	cp fonts/PsefiaSerif-Regular.ttf fonts/PsefiaSerif-SemiBold.ttf fonts/PsefiaSerif-Italic.ttf \
+	   fonts/PsefiaSans-Regular.ttf fonts/PsefiaSans-SemiBold.ttf fonts/PsefiaSans-Bold.ttf \
+	   fonts/PsefiaMono-Regular.ttf fonts/PsefiaMono-Bold.ttf fonts/PsefiaMono-Italic.ttf \
+	   fonts/OFL-*.txt .arxiv-stage/
+	# Rewrite Path=./fonts/ -> Path=./ inside staged .tex so arXiv root lookup succeeds without subdirs
+	sed -i.bak 's|Path=./fonts/|Path=./|g' .arxiv-stage/$(TEX).tex && rm -f .arxiv-stage/$(TEX).tex.bak
+	tar -czf $(TEX)-arxiv.tar.gz -C .arxiv-stage .
+	rm -rf .arxiv-stage
 
 clean:
-	rm -f $(MAIN).aux $(MAIN).bbl $(MAIN).blg $(MAIN).log $(MAIN).out $(MAIN).toc $(MAIN).pdf $(MAIN)-arxiv.tar.gz
+	rm -rf .arxiv-stage $(TEX).aux $(TEX).bbl $(TEX).blg $(TEX).log $(TEX).out $(TEX).toc $(TEX).pdf $(TEX)-arxiv.tar.gz

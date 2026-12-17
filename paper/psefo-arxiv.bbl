@@ -1,4 +1,4 @@
-\begin{thebibliography}{15}
+\begin{thebibliography}{18}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -12,6 +12,13 @@ Wenhu Chen, Hongmin Wang, Jianshu Chen, Yunkai Zhang, Hong Wang, Shiyang Li,
 \newblock {TabFact}: A large-scale dataset for table-based fact verification.
 \newblock In \emph{International Conference on Learning Representations
   (ICLR)}, 2020.
+
+\bibitem[Cheney et~al.(2009)Cheney, Chiticariu, and Tan]{cheney2009provenance}
+James Cheney, Laura Chiticariu, and Wang-Chiew Tan.
+\newblock Provenance in databases: Why, how, and where.
+\newblock \emph{Foundations and Trends in Databases}, 1\penalty0 (4):\penalty0
+  379--474, 2009.
+\newblock \doi{10.1561/1900000006}.
 
 \bibitem[de~Moura and Ullrich(2021)]{demoura2021lean4}
 Leonardo de~Moura and Sebastian Ullrich.
@@ -33,10 +40,23 @@ David Goldberg.
 \newblock \emph{ACM Computing Surveys}, 23\penalty0 (1):\penalty0 5--48, 1991.
 \newblock \doi{10.1145/103162.103163}.
 
+\bibitem[{IEEE}(2015)]{ieee1788_2015}
+{IEEE}.
+\newblock {IEEE} standard for interval arithmetic.
+\newblock IEEE Std 1788-2015, 2015.
+
 \bibitem[{IEEE}(2019)]{ieee754_2019}
 {IEEE}.
 \newblock {IEEE} standard for floating-point arithmetic.
 \newblock IEEE Std 754-2019, 2019.
+
+\bibitem[Kennedy(1994)]{kennedy1994dimension}
+Andrew Kennedy.
+\newblock Dimension types.
+\newblock In \emph{Programming Languages and Systems --- {ESOP} '94}, volume
+  788 of \emph{Lecture Notes in Computer Science}, pages 348--362. Springer,
+  1994.
+\newblock \doi{10.1007/3-540-57880-3_23}.
 
 \bibitem[Kleene(1952)]{kleene1952introduction}
 Stephen~Cole Kleene.
@@ -52,7 +72,8 @@ Donald~E. Knuth.
 \bibitem[Landin(1966)]{landin1966next700}
 Peter~J. Landin.
 \newblock The next 700 programming languages.
-\newblock In \emph{Communications of the ACM}, volume~9, pages 157--166, 1966.
+\newblock \emph{Communications of the ACM}, 9\penalty0 (3):\penalty0 157--166,
+  1966.
 \newblock \doi{10.1145/365230.365257}.
 
 \bibitem[{Microsoft Corporation}(2022)]{lsp_spec}
