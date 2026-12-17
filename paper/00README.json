@@ -1,0 +1,11 @@
+{
+  "process": {
+    "compiler": "xelatex"
+  },
+  "sources": [
+    {
+      "filename": "psefo-arxiv.tex",
+      "usage": "toplevel"
+    }
+  ]
+}
