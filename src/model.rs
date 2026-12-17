@@ -386,6 +386,9 @@ pub enum Condition {
     Not {
         not: Box<Condition>,
     },
+    And {
+        and: Vec<Condition>,
+    },
     Or {
         or: Vec<Condition>,
     },
