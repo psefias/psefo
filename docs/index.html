@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="en" data-ty-theme="psefia" data-ty-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Psefo - Verifiable Claims Against Frozen Data</title>
+<meta name="description" content="Psefo is a declarative language and pure-Rust Level-3 compiler that verifies factual claims in prose against frozen data snapshots using exact rational arithmetic.">
+<link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+<style>
+/* Self-hosted SIL OFL 1.1 typography matching psefia.ui (Archivo, Literata, Noto Sans Mono) */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('fonts/archivo-normal-latin-ext-400_500_600_700_800.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('fonts/archivo-normal-latin-400_500_600_700_800.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('fonts/literata-normal-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('fonts/literata-normal-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Literata';
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('fonts/literata-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Literata';
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('fonts/literata-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Noto Sans Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('fonts/notosansmono-normal-latin.woff2') format('woff2');
+}
+
+/* Official psefia.ui tokens (light paper + dark obsidian) */
+:root,
+[data-ty-mode='light'] {
+  --ty-bg: #f7f4ee;
+  --ty-surface: #fbfaf6;
+  --ty-surface-raised: #ffffff;
+  --ty-surface-sunken: #e9eef8;
+  --ty-paper-tint: #efebe3;
+  --ty-ink: #1c1a17;
+  --ty-ink-2: #3d3933;
+  --ty-ink-3: #5d574f;
+  --ty-brand: #1f3f8f;
+  --ty-brand-strong: #2d1a60;
+  --ty-brand-soft: rgb(169 191 230 / 0.35);
+  --ty-on-brand: #ffffff;
+  --ty-line: rgb(28 26 23 / 0.16);
+  --ty-line-strong: rgb(28 26 23 / 0.42);
+  --ty-tessera: #a57722;
+  --ty-tessera-soft: rgb(217 167 78 / 0.18);
+  --ty-ok: #155e38;
+  --ty-ok-soft: rgb(21 94 56 / 0.11);
+  --ty-warn: #8a560b;
+  --ty-warn-soft: rgb(138 86 11 / 0.12);
+  --ty-err: #9c2b21;
+  --ty-err-soft: rgb(156 43 33 / 0.11);
+  --ty-code-bg: #f1ede4;
+  --ty-shadow: 0 1px 2px rgb(28 26 23 / 0.05), 0 8px 24px rgb(28 26 23 / 0.04);
+  --ty-radius: 8px;
+  --ty-font-sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --ty-font-serif: 'Literata', Georgia, 'Times New Roman', serif;
+  --ty-font-mono: 'Noto Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+[data-ty-mode='dark'] {
+  --ty-bg: #111111;
+  --ty-surface: #1a1a1a;
+  --ty-surface-raised: #242424;
+  --ty-surface-sunken: #0a0a0a;
+  --ty-paper-tint: #161616;
+  --ty-ink: #f7f4ee;
+  --ty-ink-2: #d8d3ca;
+  --ty-ink-3: #aaa49a;
+  --ty-brand: #9fb6ea;
+  --ty-brand-strong: #c9d6f3;
+  --ty-brand-soft: rgb(169 191 230 / 0.16);
+  --ty-on-brand: #111111;
+  --ty-line: rgb(247 244 238 / 0.14);
+  --ty-line-strong: rgb(247 244 238 / 0.42);
+  --ty-tessera: #d9a74e;
+  --ty-tessera-soft: rgb(217 167 78 / 0.16);
+  --ty-ok: #6dd39b;
+  --ty-ok-soft: rgb(109 211 155 / 0.14);
+  --ty-warn: #e5b967;
+  --ty-warn-soft: rgb(229 185 103 / 0.14);
+  --ty-err: #f08b82;
+  --ty-err-soft: rgb(240 139 130 / 0.14);
+  --ty-code-bg: #141414;
+  --ty-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px rgb(0 0 0 / 0.3);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+  background-color: var(--ty-bg);
+}
+
+body {
+  margin: 0;
+  background-color: var(--ty-bg);
+  color: var(--ty-ink-2);
+  font-family: var(--ty-font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--ty-brand);
+  text-decoration: none;
+}
+a:hover {
+  color: var(--ty-brand-strong);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ty-brand);
+  outline-offset: 2px;
+}
+
+.container {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+/* Sticky single-line navigation (64px) */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 64px;
+  background-color: var(--ty-bg);
+  border-bottom: 1px solid var(--ty-line);
+}
+
+.topbar-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ty-ink);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  flex: none;
+}
+.brand:hover { color: var(--ty-ink); }
+.brand img {
+  width: 30px;
+  height: 30px;
+  display: block;
+  border-radius: 6px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.nav-links a {
+  color: var(--ty-ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+.nav-links a:hover {
+  color: var(--ty-ink);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--ty-radius);
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface);
+  color: var(--ty-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+.icon-btn:hover {
+  border-color: var(--ty-line-strong);
+  background: var(--ty-surface-raised);
+}
+.icon-btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--ty-radius);
+  border: 1px solid var(--ty-brand);
+  background: var(--ty-brand);
+  color: var(--ty-on-brand);
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.btn-primary:hover {
+  background: var(--ty-brand-strong);
+  border-color: var(--ty-brand-strong);
+  color: var(--ty-on-brand);
+}
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--ty-radius);
+  border: 1px solid var(--ty-line-strong);
+  background: var(--ty-surface);
+  color: var(--ty-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.btn-secondary:hover {
+  background: var(--ty-surface-raised);
+  border-color: var(--ty-ink);
+  color: var(--ty-ink);
+}
+.btn-secondary:active {
+  transform: translateY(1px);
+}
+
+.btn-sm {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+
+/* Split Hero: fits cleanly in initial viewport */
+.hero {
+  padding: 48px 0 56px;
+  border-bottom: 1px solid var(--ty-line);
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5.2fr) minmax(0, 6.8fr);
+  gap: 44px;
+  align-items: center;
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ty-brand);
+  margin-bottom: 14px;
+}
+
+.hero h1 {
+  margin: 0 0 18px;
+  font-family: var(--ty-font-sans);
+  font-size: clamp(32px, 3.6vw, 46px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: var(--ty-ink);
+}
+
+.hero-sub {
+  margin: 0 0 26px;
+  font-family: var(--ty-font-serif);
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--ty-ink-2);
+  max-width: 48ch;
+}
+
+.hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.install-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--ty-radius);
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface);
+  font-family: var(--ty-font-mono);
+  font-size: 13px;
+  color: var(--ty-ink);
+}
+.install-bar .prompt {
+  color: var(--ty-ink-3);
+  user-select: none;
+}
+.copy-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+  color: var(--ty-ink);
+  font-family: var(--ty-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.copy-btn:hover {
+  border-color: var(--ty-brand);
+  color: var(--ty-brand);
+}
+
+/* Interactive Claim Verifier Workbench (Hero Right) */
+.workbench {
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius);
+  background: var(--ty-surface);
+  box-shadow: var(--ty-shadow);
+  overflow: hidden;
+}
+
+.wb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ty-line);
+  background: var(--ty-paper-tint);
+}
+
+.wb-tab {
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ty-ink-3);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.wb-tab:hover {
+  color: var(--ty-ink);
+}
+.wb-tab[aria-selected='true'] {
+  background: var(--ty-surface-raised);
+  border-color: var(--ty-line);
+  color: var(--ty-ink);
+}
+
+.wb-body {
+  padding: 16px 18px 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.wb-sentence {
+  font-family: var(--ty-font-serif);
+  font-style: italic;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--ty-ink);
+  padding-left: 12px;
+  border-left: 2px solid var(--ty-brand);
+}
+
+.wb-code-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: 10px;
+}
+
+.wb-pane,
+.workbench,
+.wb-body,
+.paper-card,
+.cli-box,
+.flow-stage-frame,
+.hero-grid > *,
+.idea-grid > *,
+.bento-row-a > *,
+.bento-row-b > *,
+.spec-grid > * {
+  min-width: 0;
+}
+
+.wb-pane {
+  border: 1px solid var(--ty-line);
+  border-radius: 6px;
+  background: var(--ty-code-bg);
+  overflow: hidden;
+}
+
+.wb-pane-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ty-line);
+  font-family: var(--ty-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ty-ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.wb-pane pre {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ty-ink);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.wb-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+}
+
+.verdict-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.v-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  flex: none;
+}
+.v-badge.ok { background: var(--ty-ok-soft); color: var(--ty-ok); }
+.v-badge.warn { background: var(--ty-warn-soft); color: var(--ty-warn); }
+.v-badge.err { background: var(--ty-err-soft); color: var(--ty-err); }
+
+.v-detail {
+  font-size: 13px;
+  color: var(--ty-ink);
+  font-weight: 500;
+}
+
+.v-print {
+  font-family: var(--ty-font-mono);
+  font-size: 11.5px;
+  color: var(--ty-ink-3);
+}
+
+/* Section base */
+.section {
+  padding: 76px 0;
+  border-bottom: 1px solid var(--ty-line);
+}
+
+.section-hd {
+  max-width: 68ch;
+  margin-bottom: 38px;
+}
+
+.section-hd h2 {
+  margin: 0 0 12px;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  color: var(--ty-ink);
+}
+
+.section-hd p {
+  margin: 0;
+  font-size: 16.5px;
+  color: var(--ty-ink-2);
+  line-height: 1.6;
+}
+
+/* Section 2: Editorial Manifesto (Asymmetric 5fr / 7fr) */
+.idea-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  align-items: start;
+}
+
+.idea-statement {
+  font-family: var(--ty-font-serif);
+  font-size: clamp(22px, 2.2vw, 27px);
+  line-height: 1.42;
+  color: var(--ty-ink);
+  margin: 0 0 20px;
+  font-weight: 400;
+}
+
+.idea-note {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.68;
+  color: var(--ty-ink-2);
+}
+
+.contrast-list {
+  border-top: 1px solid var(--ty-line-strong);
+}
+
+.contrast-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.35fr);
+  gap: 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--ty-line);
+  align-items: baseline;
+}
+
+.contrast-k {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ty-ink);
+}
+
+.contrast-v {
+  font-size: 15px;
+  color: var(--ty-ink-2);
+  line-height: 1.58;
+}
+.contrast-v code {
+  font-family: var(--ty-font-mono);
+  font-size: 13px;
+  background: var(--ty-code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--ty-ink);
+}
+
+/* Section 3: Embedded Dynamic Architecture Flow */
+.flow-section {
+  background: var(--ty-paper-tint);
+}
+
+.flow-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.flow-header-row .section-hd {
+  margin-bottom: 0;
+}
+
+.flow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.flow-stage-frame {
+  border: 1px solid var(--ty-line-strong);
+  border-radius: var(--ty-radius);
+  background: var(--ty-surface-raised);
+  box-shadow: var(--ty-shadow);
+  overflow: hidden;
+}
+
+.flow-chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--ty-line);
+  background: var(--ty-surface);
+  font-size: 13px;
+  color: var(--ty-ink-3);
+}
+
+.flow-chrome strong {
+  color: var(--ty-ink);
+  font-weight: 600;
+}
+
+.flow-iframe {
+  width: 100%;
+  height: 850px;
+  border: 0;
+  display: block;
+  background: var(--ty-bg);
+}
+
+.flow-hint-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--ty-line);
+  background: var(--ty-surface);
+}
+
+.flow-hint {
+  padding: 14px 16px;
+  border-right: 1px solid var(--ty-line);
+}
+.flow-hint:last-child { border-right: 0; }
+.flow-hint-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ty-ink);
+  margin-bottom: 3px;
+}
+.flow-hint-desc {
+  font-size: 12.5px;
+  color: var(--ty-ink-3);
+  line-height: 1.45;
+}
+
+/* Section 4: Asymmetric 4-cell Bento (7fr/5fr then 5fr/7fr) */
+.bento-stack {
+  display: grid;
+  gap: 20px;
+}
+
+.bento-row-a {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px;
+}
+
+.bento-row-b {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 20px;
+}
+
+.paper-card {
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius);
+  background: var(--ty-surface);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.paper-card h3 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ty-ink);
+}
+
+.paper-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ty-ink-2);
+}
+
+.code-sample {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-code-bg);
+  font-family: var(--ty-font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ty-ink);
+  overflow-x: auto;
+}
+
+.diag-list {
+  display: grid;
+  gap: 8px;
+}
+
+.diag-item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+  align-items: baseline;
+}
+
+.diag-code {
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ty-err);
+}
+
+.diag-text {
+  font-size: 13px;
+  color: var(--ty-ink-2);
+  line-height: 1.45;
+}
+
+.kleene-trio {
+  display: grid;
+  gap: 10px;
+}
+
+.kleene-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+}
+
+.kleene-row span:last-child {
+  font-size: 13.5px;
+  color: var(--ty-ink-2);
+  line-height: 1.45;
+}
+
+.layers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.layer-chip {
+  padding: 12px 13px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+}
+
+.layer-chip strong {
+  display: block;
+  font-size: 13px;
+  color: var(--ty-brand);
+  margin-bottom: 4px;
+}
+
+.layer-chip span {
+  font-size: 12.5px;
+  color: var(--ty-ink-2);
+  line-height: 1.45;
+}
+
+/* Section 5: Verified Numbers Strip */
+.metrics-band {
+  padding: 46px 0;
+  border-bottom: 1px solid var(--ty-line);
+  background: var(--ty-surface);
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.metric-item {
+  padding-left: 18px;
+  border-left: 2px solid var(--ty-line-strong);
+}
+
+.metric-num {
+  font-family: var(--ty-font-mono);
+  font-size: clamp(26px, 2.6vw, 34px);
+  font-weight: 700;
+  color: var(--ty-ink);
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+
+.metric-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ty-ink);
+}
+
+.metric-sub {
+  font-size: 12.5px;
+  color: var(--ty-ink-3);
+  margin-top: 2px;
+}
+
+/* Section 6: Quickstart & Specification */
+.spec-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 6.5fr) minmax(0, 5.5fr);
+  gap: 44px;
+  align-items: start;
+}
+
+.cli-box {
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius);
+  background: var(--ty-surface);
+  overflow: hidden;
+}
+
+.cli-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ty-line);
+  background: var(--ty-paper-tint);
+  gap: 8px;
+}
+
+.cli-tab-group {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.cli-pre {
+  margin: 0;
+  padding: 18px 20px;
+  background: var(--ty-code-bg);
+  font-family: var(--ty-font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ty-ink);
+  overflow-x: auto;
+}
+
+.spec-links {
+  border-top: 1px solid var(--ty-line-strong);
+}
+
+.spec-link-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--ty-line);
+  color: var(--ty-ink);
+  transition: background-color 0.14s ease, padding-left 0.14s ease;
+}
+
+.spec-link-row:hover {
+  background: var(--ty-brand-soft);
+  padding-left: 10px;
+  color: var(--ty-ink);
+}
+
+.spec-path {
+  font-family: var(--ty-font-mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ty-brand);
+}
+
+.spec-desc {
+  font-size: 13.5px;
+  color: var(--ty-ink-3);
+  text-align: right;
+}
+
+/* Footer */
+.footer {
+  padding: 36px 0 44px;
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  font-size: 13.5px;
+  color: var(--ty-ink-3);
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.footer-left img {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.footer-links a {
+  color: var(--ty-ink-3);
+}
+.footer-links a:hover {
+  color: var(--ty-ink);
+}
+
+/* Subtle editorial scroll reveal (honors reduced motion) */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .reveal.in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive collapse */
+@media (max-width: 1024px) {
+  .hero-grid,
+  .idea-grid,
+  .bento-row-a,
+  .bento-row-b,
+  .spec-grid {
+    grid-template-columns: 1fr;
+  }
+  .flow-hint-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .flow-hint:nth-child(2) { border-right: 0; }
+  .flow-hint:nth-child(1),
+  .flow-hint:nth-child(2) { border-bottom: 1px solid var(--ty-line); }
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .container { padding: 0 18px; }
+  .nav-links { display: none; }
+  .hero { padding: 32px 0 40px; }
+  .section { padding: 52px 0; }
+  .wb-code-grid,
+  .contrast-row,
+  .layers-grid,
+  .flow-hint-bar {
+    grid-template-columns: 1fr;
+  }
+  .flow-hint { border-right: 0; border-bottom: 1px solid var(--ty-line); }
+  .flow-hint:last-child { border-bottom: 0; }
+  .flow-iframe { height: 640px; }
+  .spec-link-row { flex-direction: column; gap: 4px; }
+  .spec-desc { text-align: left; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="#">
+      <img src="logo-mark.svg" alt="Psefo mark" width="30" height="30">
+      <span>psefo</span>
+    </a>
+
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#idea" data-i18n="nav.idea">The idea</a>
+      <a href="#architecture" data-i18n="nav.arch">Architecture</a>
+      <a href="#language" data-i18n="nav.lang">Language</a>
+      <a href="#quickstart" data-i18n="nav.spec">Quickstart</a>
+    </nav>
+
+    <div class="nav-actions">
+      <button type="button" class="icon-btn" id="langToggle" aria-label="Switch language">PT</button>
+      <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle color mode">Dark</button>
+      <a class="btn-primary btn-sm" href="https://github.com/psefias/psefo" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Split Hero -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="eyebrow" data-i18n="hero.eyebrow">Open language and Rust compiler</span>
+        <h1 data-i18n="hero.title">Every number in prose, proven.</h1>
+        <p class="hero-sub" data-i18n="hero.sub">Psefo separates what a factual sentence states from the rows that back it, verifying claims with exact rational arithmetic.</p>
+        <div class="hero-ctas">
+          <a class="btn-primary" href="#architecture" data-i18n="hero.ctaPrimary">Explore interactive flow</a>
+          <a class="btn-secondary" href="https://github.com/psefias/psefo/blob/main/spec/STANDARD.md" target="_blank" rel="noopener" data-i18n="hero.ctaSecondary">Read the standard</a>
+        </div>
+        <div class="install-bar">
+          <span><span class="prompt">$ </span>cargo install psefo</span>
+          <button type="button" class="copy-btn" data-copy="cargo install psefo" data-i18n="ui.copy">Copy</button>
+        </div>
+      </div>
+
+      <!-- Real Interactive Claim Verifier -->
+      <div class="workbench" aria-label="Interactive Psefo claim verifier">
+        <div class="wb-tabs" role="tablist">
+          <button type="button" class="wb-tab" role="tab" aria-selected="true" data-case="rank" data-i18n="wb.tab1">Ranking</button>
+          <button type="button" class="wb-tab" role="tab" aria-selected="false" data-case="rounded" data-i18n="wb.tab2">Pre-rounded interval</button>
+          <button type="button" class="wb-tab" role="tab" aria-selected="false" data-case="error" data-i18n="wb.tab3">Static error E101</button>
+          <button type="button" class="wb-tab" role="tab" aria-selected="false" data-case="cents" data-i18n="wb.tab4">Exact trillion cents</button>
+        </div>
+        <div class="wb-body">
+          <div class="wb-sentence" id="wbSentence"></div>
+          <div class="wb-code-grid">
+            <div class="wb-pane">
+              <div class="wb-pane-hd"><span>claim.psefo</span><span>psefo/1</span></div>
+              <pre id="wbPsefo"></pre>
+            </div>
+            <div class="wb-pane">
+              <div class="wb-pane-hd"><span>snapshot.jsonl</span><span>SHA-256</span></div>
+              <pre id="wbData"></pre>
+            </div>
+          </div>
+          <div class="wb-verdict">
+            <div class="verdict-left">
+              <span class="v-badge ok" id="wbBadge">true</span>
+              <span class="v-detail" id="wbDetail"></span>
+            </div>
+            <span class="v-print" id="wbPrint"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: The Idea (Editorial Manifesto + Hairline Contrast) -->
+  <section class="section" id="idea">
+    <div class="container idea-grid reveal">
+      <div>
+        <span class="eyebrow" data-i18n="idea.eyebrow">What Psefo is</span>
+        <p class="idea-statement" data-i18n="idea.statement">Books, policy briefs, and AI-written reports cite rankings, shares, and yearly changes that silently drift the moment a table updates.</p>
+        <p class="idea-note" data-i18n="idea.note">Psefo is a small, readable specification language and a zero-dependency Rust compiler. Instead of hiding math inside notebooks or ad-hoc SQL, authors write each factual claim once in .psefo, pin the exact JSONL snapshot by SHA-256, and let a total symbolic kernel prove whether the prose still holds across every language.</p>
+      </div>
+
+      <div class="contrast-list">
+        <div class="contrast-row">
+          <div class="contrast-k" data-i18n="idea.c1k">No floating-point drift</div>
+          <div class="contrast-v" data-i18n="idea.c1v">Every sum, ratio, percentage, and movement runs on arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code>). Rounding happens once at comparison time, half away from zero.</div>
+        </div>
+        <div class="contrast-row">
+          <div class="contrast-k" data-i18n="idea.c2k">Honest about uncertainty</div>
+          <div class="contrast-v" data-i18n="idea.c2v">Pre-rounded columns carry exact intervals <code>+- 1/(2 * 10^N)</code>. If a claim falls inside rounding uncertainty or missing rows, Psefo answers <code>unproven</code> instead of guessing.</div>
+        </div>
+        <div class="contrast-row">
+          <div class="contrast-k" data-i18n="idea.c3k">One claim, many languages</div>
+          <div class="contrast-v" data-i18n="idea.c3v">A <code>psefo</code> passage pairs one verified claim with prose in English, Portuguese, Spanish, or any locale, flagging loose unbacked numbers statically via <code>E305</code>.</div>
+        </div>
+        <div class="contrast-row">
+          <div class="contrast-k" data-i18n="idea.c4k">Incremental Level-3 recheck</div>
+          <div class="contrast-v" data-i18n="idea.c4v">Four canonical SHA-256 prints (<code>claim</code>, <code>measures</code>, <code>data</code>, <code>text</code>) tell you exactly what changed, catch engine drift (<code>E501</code>), and mark which passages need revision.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: Interactive Architecture Flow -->
+  <section class="section flow-section" id="architecture">
+    <div class="container reveal">
+      <div class="flow-header-row">
+        <div class="section-hd">
+          <span class="eyebrow" data-i18n="arch.eyebrow">Interactive architecture</span>
+          <h2 data-i18n="arch.title">Walk through the Level-3 compiler and neuro-symbolic loop.</h2>
+          <p data-i18n="arch.sub">Use the arrow keys, Play, or step buttons inside the diagram to inspect each stage, view real Rust and .psefo snippets, and jump straight to the source files.</p>
+        </div>
+        <div class="flow-actions">
+          <a class="btn-primary btn-sm" href="architecture.html" target="_blank" rel="noopener" data-i18n="arch.fullscreen">Open fullscreen</a>
+          <a class="btn-secondary btn-sm" href="https://raw.githubusercontent.com/psefias/psefo/main/assets/architecture.png" target="_blank" rel="noopener" data-i18n="arch.png">View PNG</a>
+        </div>
+      </div>
+
+      <div class="flow-stage-frame">
+        <div class="flow-chrome">
+          <span><strong data-i18n="arch.chromeTitle">Dynamic dataflow player</strong> - <span data-i18n="arch.chromeHint">Press Next or arrow keys inside the canvas to step through 8 guided beats.</span></span>
+          <span>156/156 + 42/42 conformance</span>
+        </div>
+        <iframe
+          id="archIframe"
+          class="flow-iframe"
+          src="architecture.html"
+          title="Psefo Level-3 Compiler and Neuro-Symbolic Interactive Architecture Diagram"
+          loading="lazy"
+        ></iframe>
+        <div class="flow-hint-bar">
+          <div class="flow-hint">
+            <div class="flow-hint-title" data-i18n="arch.h1t">Declarative front-end</div>
+            <div class="flow-hint-desc" data-i18n="arch.h1d">Off-side parser, lossless canonical formatter, and psefo/1 JSON AST schema.</div>
+          </div>
+          <div class="flow-hint">
+            <div class="flow-hint-title" data-i18n="arch.h2t">Static gate before data</div>
+            <div class="flow-hint-desc" data-i18n="arch.h2d">28 stable codes E001 to E501 block ambiguous rankings, units, and ties early.</div>
+          </div>
+          <div class="flow-hint">
+            <div class="flow-hint-title" data-i18n="arch.h3t">Exact symbolic kernel</div>
+            <div class="flow-hint-desc" data-i18n="arch.h3d">BigUint/Rat arithmetic, exact intervals, Kleene logic, and 4 SHA-256 prints.</div>
+          </div>
+          <div class="flow-hint">
+            <div class="flow-hint-title" data-i18n="arch.h4t">Pure-Rust RLVR loop</div>
+            <div class="flow-hint-desc" data-i18n="arch.h4d">psefo-neural detects claims, scores candidates in microseconds, and checks alignment.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Asymmetric 4-cell Bento -->
+  <section class="section" id="language">
+    <div class="container reveal">
+      <div class="section-hd">
+        <span class="eyebrow" data-i18n="lang.eyebrow">Language and ecosystem</span>
+        <h2 data-i18n="lang.title">Built for human editors, CI pipelines, and AI agents.</h2>
+        <p data-i18n="lang.sub">Everything ships in one native Rust binary with built-in MCP and LSP servers, plus an optional zero-Python neuro-symbolic crate.</p>
+      </div>
+
+      <div class="bento-stack">
+        <div class="bento-row-a">
+          <article class="paper-card">
+            <div>
+              <h3 data-i18n="b1.title">Readable claims with multilingual passages</h3>
+              <p data-i18n="b1.desc">Write derived measures, year-over-year movements, exclusions, and rankings in plain syntax, then bind translated sentences to the same verified slot.</p>
+            </div>
+            <pre class="code-sample">psefo plateau
+  claim drop
+    fall in population from year 2024 to year 2025 is 5045
+  en
+    Between 2024 and 2025, population fell by {drop}.
+  pt
+    Entre 2024 e 2025, a população caiu em {drop}.</pre>
+          </article>
+
+          <article class="paper-card">
+            <div>
+              <h3 data-i18n="b2.title">28 static diagnostic codes</h3>
+              <p data-i18n="b2.desc">Ambiguous prose is rejected at compile time with actionable fixes before a single row is read.</p>
+            </div>
+            <div class="diag-list">
+              <div class="diag-item"><span class="diag-code">E101</span><span class="diag-text" data-i18n="b2.e101">Missing universe on a superlative or ranking claim.</span></div>
+              <div class="diag-item"><span class="diag-code">E102</span><span class="diag-text" data-i18n="b2.e102">Ranking does not state how ties are handled.</span></div>
+              <div class="diag-item"><span class="diag-code">E213</span><span class="diag-text" data-i18n="b2.e213">Pre-rounded column compared without declaring rounding.</span></div>
+              <div class="diag-item"><span class="diag-code">E305</span><span class="diag-text" data-i18n="b2.e305">Prose number outside a verified claim slot.</span></div>
+              <div class="diag-item"><span class="diag-code">E501</span><span class="diag-text" data-i18n="b2.e501">Engine drift when prints match but verdicts diverge.</span></div>
+            </div>
+          </article>
+        </div>
+
+        <div class="bento-row-b">
+          <article class="paper-card">
+            <div>
+              <h3 data-i18n="b3.title">Kleene three-valued logic</h3>
+              <p data-i18n="b3.desc">Missing rows, null cells, and zero denominators are never coerced to zero unless explicitly declared in the vocabulary.</p>
+            </div>
+            <div class="kleene-trio">
+              <div class="kleene-row">
+                <span class="v-badge ok">true</span>
+                <span data-i18n="b3.t">Proven across the entire exact rational interval.</span>
+              </div>
+              <div class="kleene-row">
+                <span class="v-badge err">false</span>
+                <span data-i18n="b3.f">Refuted by frozen rows; dominates unproven in conjunctions.</span>
+              </div>
+              <div class="kleene-row">
+                <span class="v-badge warn">unproven</span>
+                <span data-i18n="b3.u">Boundary falls inside pre-rounding uncertainty or missing data.</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="paper-card">
+            <div>
+              <h3 data-i18n="b4.title">Symbolic kernel + pure-Rust psefo-neural</h3>
+              <p data-i18n="b4.desc">Verification stays 100% deterministic and symbolic. Around it, the zero-Python psefo-neural crate trains and runs three neuro-symbolic layers in process.</p>
+            </div>
+            <div class="layers-grid">
+              <div class="layer-chip">
+                <strong>Layer 1</strong>
+                <span data-i18n="b4.l1">Multilingual claim-span detector (en, pt, es, fr, de) and prose coverage audit.</span>
+              </div>
+              <div class="layer-chip">
+                <strong>Layer 2</strong>
+                <span data-i18n="b4.l2">Microsecond in-process RLVR reward oracle (parse, type, eval, canonical) and autoformalizer.</span>
+              </div>
+              <div class="layer-chip">
+                <strong>Layer 3</strong>
+                <span data-i18n="b4.l3">Prose-to-claim alignment checker, hard-negative generator, and JSONL dataset export.</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: Verified Numbers Strip -->
+  <section class="metrics-band" aria-label="Conformance and implementation metrics">
+    <div class="container metrics-grid reveal">
+      <div class="metric-item">
+        <div class="metric-num">156 / 156</div>
+        <div class="metric-label" data-i18n="m.c1">Core conformance</div>
+        <div class="metric-sub">conformance/cases.json</div>
+      </div>
+      <div class="metric-item">
+        <div class="metric-num">42 / 42</div>
+        <div class="metric-label" data-i18n="m.c2">Level-3 recheck suite</div>
+        <div class="metric-sub">conformance/recheck.json</div>
+      </div>
+      <div class="metric-item">
+        <div class="metric-num">28</div>
+        <div class="metric-label" data-i18n="m.c3">Stable diagnostic codes</div>
+        <div class="metric-sub">E001 to E501</div>
+      </div>
+      <div class="metric-item">
+        <div class="metric-num">100% Rust</div>
+        <div class="metric-label" data-i18n="m.c4">Zero Python, Apache-2.0</div>
+        <div class="metric-sub">CLI, MCP, LSP, WASM</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Quickstart & Normative Spec -->
+  <section class="section" id="quickstart">
+    <div class="container spec-grid reveal">
+      <div>
+        <span class="eyebrow" data-i18n="qs.eyebrow">Quickstart</span>
+        <h2 style="margin:0 0 14px;font-size:clamp(24px,2.6vw,32px);color:var(--ty-ink);letter-spacing:-0.02em;" data-i18n="qs.title">One native binary for CI, editors, and agents.</h2>
+        <p style="margin:0 0 22px;color:var(--ty-ink-2);" data-i18n="qs.sub">Install from source or crates.io, verify frozen datasets locally, or attach Psefo directly to an IDE or coding agent over stdio.</p>
+
+        <div class="cli-box">
+          <div class="cli-tabs">
+            <div class="cli-tab-group" role="tablist">
+              <button type="button" class="wb-tab" role="tab" aria-selected="true" data-cli="cli">CLI</button>
+              <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="mcp">MCP</button>
+              <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="lsp">LSP</button>
+              <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="neural">psefo-neural</button>
+            </div>
+            <button type="button" class="copy-btn" id="cliCopy" data-i18n="ui.copy">Copy</button>
+          </div>
+          <pre class="cli-pre" id="cliPre"></pre>
+        </div>
+      </div>
+
+      <div>
+        <span class="eyebrow" data-i18n="spec.eyebrow">The standard</span>
+        <h2 style="margin:0 0 14px;font-size:clamp(24px,2.6vw,32px);color:var(--ty-ink);letter-spacing:-0.02em;" data-i18n="spec.title">Open specification and JSON Schemas.</h2>
+        <p style="margin:0 0 22px;color:var(--ty-ink-2);" data-i18n="spec.sub">Every rule, syntax production, AST node, and verdict shape is documented and machine-checked in the repository.</p>
+
+        <div class="spec-links">
+          <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/STANDARD.md" target="_blank" rel="noopener">
+            <span class="spec-path">spec/STANDARD.md</span>
+            <span class="spec-desc" data-i18n="spec.s1">Normative psefo/1 RFC and determinism rules</span>
+          </a>
+          <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/language.md" target="_blank" rel="noopener">
+            <span class="spec-path">spec/language.md</span>
+            <span class="spec-desc" data-i18n="spec.s2">Statement semantics and truth conditions</span>
+          </a>
+          <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/grammar.ebnf" target="_blank" rel="noopener">
+            <span class="spec-path">spec/grammar.ebnf</span>
+            <span class="spec-desc" data-i18n="spec.s3">Formal concrete syntax grammar</span>
+          </a>
+          <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/spec/psefo-1.schema.json" target="_blank" rel="noopener">
+            <span class="spec-path">spec/psefo-1.schema.json</span>
+            <span class="spec-desc" data-i18n="spec.s4">Generated JSON Schema for canonical AST</span>
+          </a>
+          <a class="spec-link-row" href="https://github.com/psefias/psefo/blob/main/docs/neural-architecture.md" target="_blank" rel="noopener">
+            <span class="spec-path">docs/neural-architecture.md</span>
+            <span class="spec-desc" data-i18n="spec.s5">Symbolic kernel and 3-layer RLVR architecture</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-left">
+      <img src="logo-mark.svg" alt="Psefo mark" width="24" height="24">
+      <span><strong>psefo</strong> - Apache-2.0 Open Standard</span>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/psefias/psefo" target="_blank" rel="noopener">GitHub</a>
+      <a href="architecture.html" data-i18n="footer.flow">Interactive diagram</a>
+      <a href="https://github.com/aws-samples/sample-architecture-diagram-mcp-server" target="_blank" rel="noopener" data-i18n="footer.mcp">Diagram engine</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  const I18N = {
+    en: {
+      'nav.idea': 'The idea',
+      'nav.arch': 'Architecture',
+      'nav.lang': 'Language',
+      'nav.spec': 'Quickstart',
+      'hero.eyebrow': 'Open language and Rust compiler',
+      'hero.title': 'Every number in prose, proven.',
+      'hero.sub': 'Psefo separates what a factual sentence states from the rows that back it, verifying claims with exact rational arithmetic.',
+      'hero.ctaPrimary': 'Explore interactive flow',
+      'hero.ctaSecondary': 'Read the standard',
+      'ui.copy': 'Copy',
+      'ui.copied': 'Copied',
+      'wb.tab1': 'Ranking',
+      'wb.tab2': 'Pre-rounded interval',
+      'wb.tab3': 'Static error E101',
+      'wb.tab4': 'Exact trillion cents',
+      'idea.eyebrow': 'What Psefo is',
+      'idea.statement': 'Books, policy briefs, and AI-written reports cite rankings, shares, and yearly changes that silently drift the moment a table updates.',
+      'idea.note': 'Psefo is a small, readable specification language and a zero-dependency Rust compiler. Instead of hiding math inside notebooks or ad-hoc SQL, authors write each factual claim once in .psefo, pin the exact JSONL snapshot by SHA-256, and let a total symbolic kernel prove whether the prose still holds across every language.',
+      'idea.c1k': 'No floating-point drift',
+      'idea.c1v': 'Every sum, ratio, percentage, and movement runs on arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code>). Rounding happens once at comparison time, half away from zero.',
+      'idea.c2k': 'Honest about uncertainty',
+      'idea.c2v': 'Pre-rounded columns carry exact intervals <code>+- 1/(2 * 10^N)</code>. If a claim falls inside rounding uncertainty or missing rows, Psefo answers <code>unproven</code> instead of guessing.',
+      'idea.c3k': 'One claim, many languages',
+      'idea.c3v': 'A <code>psefo</code> passage pairs one verified claim with prose in English, Portuguese, Spanish, or any locale, flagging loose unbacked numbers statically via <code>E305</code>.',
+      'idea.c4k': 'Incremental Level-3 recheck',
+      'idea.c4v': 'Four canonical SHA-256 prints (<code>claim</code>, <code>measures</code>, <code>data</code>, <code>text</code>) tell you exactly what changed, catch engine drift (<code>E501</code>), and mark which passages need revision.',
+      'arch.eyebrow': 'Interactive architecture',
+      'arch.title': 'Walk through the Level-3 compiler and neuro-symbolic loop.',
+      'arch.sub': 'Use the arrow keys, Play, or step buttons inside the diagram to inspect each stage, view real Rust and .psefo snippets, and jump straight to the source files.',
+      'arch.fullscreen': 'Open fullscreen',
+      'arch.png': 'View PNG',
+      'arch.chromeTitle': 'Dynamic dataflow player',
+      'arch.chromeHint': 'Press Next or arrow keys inside the canvas to step through 8 guided beats.',
+      'arch.h1t': 'Declarative front-end',
+      'arch.h1d': 'Off-side parser, lossless canonical formatter, and psefo/1 JSON AST schema.',
+      'arch.h2t': 'Static gate before data',
+      'arch.h2d': '28 stable codes E001 to E501 block ambiguous rankings, units, and ties early.',
+      'arch.h3t': 'Exact symbolic kernel',
+      'arch.h3d': 'BigUint/Rat arithmetic, exact intervals, Kleene logic, and 4 SHA-256 prints.',
+      'arch.h4t': 'Pure-Rust RLVR loop',
+      'arch.h4d': 'psefo-neural detects claims, scores candidates in microseconds, and checks alignment.',
+      'lang.eyebrow': 'Language and ecosystem',
+      'lang.title': 'Built for human editors, CI pipelines, and AI agents.',
+      'lang.sub': 'Everything ships in one native Rust binary with built-in MCP and LSP servers, plus an optional zero-Python neuro-symbolic crate.',
+      'b1.title': 'Readable claims with multilingual passages',
+      'b1.desc': 'Write derived measures, year-over-year movements, exclusions, and rankings in plain syntax, then bind translated sentences to the same verified slot.',
+      'b2.title': '28 static diagnostic codes',
+      'b2.desc': 'Ambiguous prose is rejected at compile time with actionable fixes before a single row is read.',
+      'b2.e101': 'Missing universe on a superlative or ranking claim.',
+      'b2.e102': 'Ranking does not state how ties are handled.',
+      'b2.e213': 'Pre-rounded column compared without declaring rounding.',
+      'b2.e305': 'Prose number outside a verified claim slot.',
+      'b2.e501': 'Engine drift when prints match but verdicts diverge.',
+      'b3.title': 'Kleene three-valued logic',
+      'b3.desc': 'Missing rows, null cells, and zero denominators are never coerced to zero unless explicitly declared in the vocabulary.',
+      'b3.t': 'Proven across the entire exact rational interval.',
+      'b3.f': 'Refuted by frozen rows; dominates unproven in conjunctions.',
+      'b3.u': 'Boundary falls inside pre-rounding uncertainty or missing data.',
+      'b4.title': 'Symbolic kernel + pure-Rust psefo-neural',
+      'b4.desc': 'Verification stays 100% deterministic and symbolic. Around it, the zero-Python psefo-neural crate trains and runs three neuro-symbolic layers in process.',
+      'b4.l1': 'Multilingual claim-span detector (en, pt, es, fr, de) and prose coverage audit.',
+      'b4.l2': 'Microsecond in-process RLVR reward oracle (parse, type, eval, canonical) and autoformalizer.',
+      'b4.l3': 'Prose-to-claim alignment checker, hard-negative generator, and JSONL dataset export.',
+      'm.c1': 'Core conformance',
+      'm.c2': 'Level-3 recheck suite',
+      'm.c3': 'Stable diagnostic codes',
+      'm.c4': 'Zero Python, Apache-2.0',
+      'qs.eyebrow': 'Quickstart',
+      'qs.title': 'One native binary for CI, editors, and agents.',
+      'qs.sub': 'Install from source or crates.io, verify frozen datasets locally, or attach Psefo directly to an IDE or coding agent over stdio.',
+      'spec.eyebrow': 'The standard',
+      'spec.title': 'Open specification and JSON Schemas.',
+      'spec.sub': 'Every rule, syntax production, AST node, and verdict shape is documented and machine-checked in the repository.',
+      'spec.s1': 'Normative psefo/1 RFC and determinism rules',
+      'spec.s2': 'Statement semantics and truth conditions',
+      'spec.s3': 'Formal concrete syntax grammar',
+      'spec.s4': 'Generated JSON Schema for canonical AST',
+      'spec.s5': 'Symbolic kernel and 3-layer RLVR architecture',
+      'footer.flow': 'Interactive diagram',
+      'footer.mcp': 'Diagram engine'
+    },
+    pt: {
+      'nav.idea': 'A ideia',
+      'nav.arch': 'Arquitetura',
+      'nav.lang': 'Linguagem',
+      'nav.spec': 'Comece agora',
+      'hero.eyebrow': 'Linguagem aberta e compilador em Rust',
+      'hero.title': 'Cada número na prosa, provado.',
+      'hero.sub': 'Psefo separa o que uma frase afirma das linhas que a sustentam, verificando alegações com aritmética racional exata.',
+      'hero.ctaPrimary': 'Explorar fluxo interativo',
+      'hero.ctaSecondary': 'Ler a especificação',
+      'ui.copy': 'Copiar',
+      'ui.copied': 'Copiado',
+      'wb.tab1': 'Ranking',
+      'wb.tab2': 'Intervalo arredondado',
+      'wb.tab3': 'Erro estático E101',
+      'wb.tab4': 'Centavos no trilhão',
+      'idea.eyebrow': 'O que é o Psefo',
+      'idea.statement': 'Livros, relatórios públicos e textos gerados por IA citam rankings, participações e variações anuais que ficam desatualizados no instante em que uma tabela muda.',
+      'idea.note': 'Psefo é uma linguagem declarativa legível e um compilador Rust sem dependências externas. Em vez de esconder cálculos em notebooks ou SQL avulso, você escreve cada afirmação uma vez em .psefo, fixa o snapshot JSONL com SHA-256 e deixa um núcleo simbólico total provar se a prosa continua verdadeira em todos os idiomas.',
+      'idea.c1k': 'Zero erro de ponto flutuante',
+      'idea.c1v': 'Somas, razões, percentuais e variações rodam em racionais exatos de precisão arbitrária (<code>BigUint</code>/<code>Rat</code>). O arredondamento ocorre uma única vez na comparação.',
+      'idea.c2k': 'Honestidade sobre incerteza',
+      'idea.c2v': 'Colunas pré-arredondadas propagam intervalos exatos <code>+- 1/(2 * 10^N)</code>. Se o limite cai na margem de incerteza ou faltam linhas, o Psefo responde <code>unproven</code> em vez de chutar.',
+      'idea.c3k': 'Uma afirmação, vários idiomas',
+      'idea.c3v': 'Um bloco <code>psefo</code> liga uma única afirmação verificada a frases em português, inglês, espanhol ou qualquer idioma, barrando números soltos na prosa com <code>E305</code>.',
+      'idea.c4k': 'Recheck incremental Nível 3',
+      'idea.c4v': 'Quatro impressões SHA-256 canônicas (<code>claim</code>, <code>measures</code>, <code>data</code>, <code>text</code>) apontam a causa exata de cada mudança, detectam desvio de motor (<code>E501</code>) e marcam passagens para revisão.',
+      'arch.eyebrow': 'Arquitetura interativa',
+      'arch.title': 'Explore o compilador Nível 3 e o ciclo neuro-simbólico.',
+      'arch.sub': 'Use as setas, Play ou os botões dentro do diagrama para percorrer cada etapa, ler trechos reais de Rust e .psefo e abrir os arquivos-fonte no GitHub.',
+      'arch.fullscreen': 'Abrir em tela cheia',
+      'arch.png': 'Ver PNG',
+      'arch.chromeTitle': 'Fluxo dinâmico interativo',
+      'arch.chromeHint': 'Clique em Avançar ou use as setas dentro do canvas para percorrer as 8 etapas guiadas.',
+      'arch.h1t': 'Front-end declarativo',
+      'arch.h1d': 'Parser off-side, formatador canônico sem perda e schema JSON psefo/1.',
+      'arch.h2t': 'Portão estático antes dos dados',
+      'arch.h2d': '28 códigos estáveis E001 a E501 barram rankings, unidades e empates ambíguos.',
+      'arch.h3t': 'Núcleo simbólico exato',
+      'arch.h3d': 'Aritmética BigUint/Rat, intervalos exatos, lógica de Kleene e 4 impressões SHA-256.',
+      'arch.h4t': 'Ciclo RLVR 100% Rust',
+      'arch.h4d': 'psefo-neural detecta alegações, calcula recompensa em microssegundos e checa alinhamento.',
+      'lang.eyebrow': 'Linguagem e ecossistema',
+      'lang.title': 'Feito para editores, pipelines de CI e agentes de IA.',
+      'lang.sub': 'Tudo embarcado em um único binário Rust nativo com servidores MCP e LSP integrados, além da crate neuro-simbólica sem Python.',
+      'b1.title': 'Afirmações legíveis com passagens multilíngues',
+      'b1.desc': 'Escreva medidas derivadas, variações anuais, exclusões e rankings em sintaxe limpa e conecte traduções ao mesmo valor verificado.',
+      'b2.title': '28 códigos de diagnóstico estático',
+      'b2.desc': 'Prosa ambígua é recusada na compilação com correção clara antes de ler uma única linha de dados.',
+      'b2.e101': 'Universo ausente em afirmação de superlativo ou ranking.',
+      'b2.e102': 'Ranking sem regra explícita para empates.',
+      'b2.e213': 'Coluna pré-arredondada comparada sem declarar precisão.',
+      'b2.e305': 'Número solto na prosa fora de um slot verificado.',
+      'b2.e501': 'Desvio de motor quando impressões batem mas veredito muda.',
+      'b3.title': 'Lógica trivalorada de Kleene',
+      'b3.desc': 'Linhas ausentes, células nulas e denominadores zero nunca viram zero silenciosamente sem declaração explícita no vocabulário.',
+      'b3.t': 'Provado em todo o intervalo racional exato.',
+      'b3.f': 'Refutado pelas linhas congeladas; domina unproven em conjunções.',
+      'b3.u': 'Limite cai dentro da incerteza de arredondamento ou de dados ausentes.',
+      'b4.title': 'Núcleo simbólico + psefo-neural 100% Rust',
+      'b4.desc': 'A verificação permanece 100% determinística e simbólica. Ao redor dela, a crate psefo-neural executa 3 camadas neuro-simbólicas sem Python.',
+      'b4.l1': 'Detector multilíngue de trechos factuais (en, pt, es, fr, de) e auditoria de cobertura.',
+      'b4.l2': 'Oráculo RLVR em microssegundos (parse, type, eval, canonical) e autoformalizador.',
+      'b4.l3': 'Verificador de alinhamento prosa-claim, gerador de hard-negatives e exportador JSONL.',
+      'm.c1': 'Conformidade central',
+      'm.c2': 'Suíte de recheck Nível 3',
+      'm.c3': 'Códigos de diagnóstico estáveis',
+      'm.c4': 'Zero Python, Apache-2.0',
+      'qs.eyebrow': 'Comece agora',
+      'qs.title': 'Um único binário nativo para CI, IDEs e agentes.',
+      'qs.sub': 'Instale localmente ou pelo crates.io, valide datasets congelados ou conecte o Psefo direto no seu editor ou agente via stdio.',
+      'spec.eyebrow': 'O padrão',
+      'spec.title': 'Especificação aberta e JSON Schemas.',
+      'spec.sub': 'Cada regra, produção gramatical, nó da AST e formato de veredito é documentado e testado automaticamente no repositório.',
+      'spec.s1': 'Especificação normativa psefo/1 e regras de determinismo',
+      'spec.s2': 'Semântica das afirmações e condições de verdade',
+      'spec.s3': 'Gramática formal em EBNF',
+      'spec.s4': 'JSON Schema gerado da AST canônica',
+      'spec.s5': 'Núcleo simbólico e arquitetura RLVR em 3 camadas',
+      'footer.flow': 'Diagrama interativo',
+      'footer.mcp': 'Motor do diagrama'
+    }
+  };
+
+  const CASES = {
+    rank: {
+      en: {
+        sentence: '"Beta had the highest reading score among the 4 cities, with no ties."',
+        detail: 'position 1 of 4, Beta with 62 (next: 58)',
+      },
+      pt: {
+        sentence: '"Beta teve a maior pontuação de leitura entre as 4 cidades, sem empates."',
+        detail: 'posição 1 de 4, Beta com 62 (próximo: 58)',
+      },
+      psefo: 'claim beta.first\n  "Beta" is 1st highest\n  of 4 cities\n  by reading\n  without_ties',
+      data: '{"name":"Alpha","reading":58}\n{"name":"Beta","reading":62}\n{"name":"Gamma","reading":49}\n{"name":"Delta","reading":55}',
+      badge: 'true',
+      cls: 'ok',
+      print: 'print data: sha256:c3d4...9f1a'
+    },
+    rounded: {
+      en: {
+        sentence: '"City A leads City B on a rate already rounded to 1 decimal place."',
+        detail: 'intervals [12.35, 12.45] and [12.35, 12.45] overlap',
+      },
+      pt: {
+        sentence: '"Cidade A lidera Cidade B em uma taxa já arredondada para 1 casa decimal."',
+        detail: 'intervalos [12.35, 12.45] e [12.35, 12.45] se sobrepõem',
+      },
+      psefo: 'measure rate\n  from "city" sum score\n  rounded 1\n\nclaim a.leads\n  "City A" > "City B" by rate',
+      data: '{"name":"City A","score":12.4}\n{"name":"City B","score":12.4}',
+      badge: 'unproven',
+      cls: 'warn',
+      print: 'interval: +- 1/(2 * 10^1)'
+    },
+    error: {
+      en: {
+        sentence: '"North has the lowest rate" (missing which set of places is being compared).',
+        detail: 'E101: "lowest" of which set? Write: of 40 districts',
+      },
+      pt: {
+        sentence: '"Norte tem a menor taxa" (sem declarar qual conjunto está sendo comparado).',
+        detail: 'E101: "lowest" de qual conjunto? Escreva: of 40 districts',
+      },
+      psefo: 'claim north.min\n  "North" is lowest\n  by reading',
+      data: '// Static type check runs\n// BEFORE reading any row.\n// Ambiguous claims fail fast.',
+      badge: 'E101',
+      cls: 'err',
+      print: 'exit code 2 (static check)'
+    },
+    cents: {
+      en: {
+        sentence: '"At trillion-scale cents, 999,999,999,999,999.01 + 0.02 equals .03 exactly."',
+        detail: 'exact BigUint/Rat equality (zero f64 rounding loss)',
+      },
+      pt: {
+        sentence: '"Na escala de trilhões em centavos, 999.999.999.999.999,01 + 0,02 soma ,03 exato."',
+        detail: 'igualdade exata BigUint/Rat (zero perda f64)',
+      },
+      psefo: 'claim budget.exact\n  total of budget across 2 ledgers\n  is 999999999999999.03',
+      data: '{"ledger":1,"usd":"999999999999999.01"}\n{"ledger":2,"usd":"0.02"}',
+      badge: 'true',
+      cls: 'ok',
+      print: 'exact rational: 99999999999999903/100'
+    }
+  };
+
+  const CLI_SNIPPETS = {
+    cli: 'cargo install psefo\n\npsefo check   book.psefo chapter.psefo --data data/\npsefo record  book.psefo chapter.psefo --data data/\npsefo recheck book.psefo chapter.psefo --data data/\npsefo fmt     chapter.psefo --write',
+    mcp: '# Start the built-in zero-dependency stdio MCP server\npsefo mcp\n\n# Tools exposed to coding agents:\n# psefo_check, psefo_recheck, psefo_fmt, psefo_tree, psefo_sql, psefo_schema',
+    lsp: '# Start the built-in zero-dependency LSP server for IDEs\npsefo lsp\n\n# Live diagnostics (E001-E501), hover docs,\n# go-to-definition, completion, and document formatting',
+    neural: 'cargo install --path neural\n\npsefo-neural detect prose.txt\npsefo-neural reward candidate.psefo --vocab book.psefo --data data/\npsefo-neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first'
+  };
+
+  let lang = (function () {
+    try {
+      const saved = localStorage.getItem('psefo-site-lang');
+      if (saved === 'pt' || saved === 'en') return saved;
+    } catch (_) {}
+    return (navigator.language || '').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+  })();
+
+  let mode = (function () {
+    try {
+      const saved = localStorage.getItem('psefo-site-mode');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch (_) {}
+    return 'light';
+  })();
+
+  let currentCase = 'rank';
+  let currentCli = 'cli';
+
+  const langBtn = document.getElementById('langToggle');
+  const themeBtn = document.getElementById('themeToggle');
+  const iframe = document.getElementById('archIframe');
+
+  function syncIframeTheme(m) {
+    try { localStorage.setItem('flowdiag-theme', m); } catch (_) {}
+    try {
+      if (iframe && iframe.contentDocument && iframe.contentDocument.documentElement) {
+        iframe.contentDocument.documentElement.setAttribute('data-theme', m);
+        const btn = iframe.contentDocument.getElementById('theme');
+        if (btn) btn.innerHTML = m === 'dark' ? '&#9788;' : '&#9789;';
+      }
+    } catch (_) {}
+  }
+
+  function applyMode(m) {
+    mode = m;
+    document.documentElement.setAttribute('data-ty-mode', m);
+    try { localStorage.setItem('psefo-site-mode', m); } catch (_) {}
+    themeBtn.textContent = m === 'dark' ? (lang === 'pt' ? 'Claro' : 'Light') : (lang === 'pt' ? 'Escuro' : 'Dark');
+    syncIframeTheme(m);
+  }
+
+  function renderCase(id) {
+    currentCase = id;
+    const c = CASES[id];
+    const t = c[lang];
+    document.getElementById('wbSentence').textContent = t.sentence;
+    document.getElementById('wbPsefo').textContent = c.psefo;
+    document.getElementById('wbData').textContent = c.data;
+    const badge = document.getElementById('wbBadge');
+    badge.textContent = c.badge;
+    badge.className = 'v-badge ' + c.cls;
+    document.getElementById('wbDetail').textContent = t.detail;
+    document.getElementById('wbPrint').textContent = c.print;
+    document.querySelectorAll('[data-case]').forEach(function (el) {
+      el.setAttribute('aria-selected', el.getAttribute('data-case') === id ? 'true' : 'false');
+    });
+  }
+
+  function renderCli(id) {
+    currentCli = id;
+    document.getElementById('cliPre').textContent = CLI_SNIPPETS[id];
+    document.querySelectorAll('[data-cli]').forEach(function (el) {
+      el.setAttribute('aria-selected', el.getAttribute('data-cli') === id ? 'true' : 'false');
+    });
+  }
+
+  function applyLang(l) {
+    lang = l;
+    document.documentElement.setAttribute('lang', l === 'pt' ? 'pt-BR' : 'en');
+    try { localStorage.setItem('psefo-site-lang', l); } catch (_) {}
+    langBtn.textContent = l === 'pt' ? 'EN' : 'PT';
+    const dict = I18N[l];
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      const k = el.getAttribute('data-i18n');
+      if (dict[k]) el.innerHTML = dict[k];
+    });
+    applyMode(mode);
+    renderCase(currentCase);
+  }
+
+  langBtn.addEventListener('click', function () {
+    applyLang(lang === 'en' ? 'pt' : 'en');
+  });
+
+  themeBtn.addEventListener('click', function () {
+    applyMode(mode === 'light' ? 'dark' : 'light');
+  });
+
+  if (iframe) {
+    iframe.addEventListener('load', function () {
+      syncIframeTheme(mode);
+    });
+  }
+
+  document.querySelectorAll('[data-case]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      renderCase(el.getAttribute('data-case'));
+    });
+  });
+
+  document.querySelectorAll('[data-cli]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      renderCli(el.getAttribute('data-cli'));
+    });
+  });
+
+  function copyText(text, btn) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () {});
+    }
+    const prev = btn.textContent;
+    btn.textContent = I18N[lang]['ui.copied'];
+    setTimeout(function () { btn.textContent = prev; }, 1400);
+  }
+
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      copyText(btn.getAttribute('data-copy'), btn);
+    });
+  });
+
+  document.getElementById('cliCopy').addEventListener('click', function (e) {
+    copyText(CLI_SNIPPETS[currentCli], e.currentTarget);
+  });
+
+  // Editorial IntersectionObserver reveal (never window.scroll listener)
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) {
+          en.target.classList.add('in');
+          io.unobserve(en.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+  } else {
+    document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+  }
+
+  // Initialize before iframe settles so flowdiag-theme matches immediately
+  try { localStorage.setItem('flowdiag-theme', mode); } catch (_) {}
+  applyLang(lang);
+  renderCli(currentCli);
+})();
+</script>
+</body>
+</html>
