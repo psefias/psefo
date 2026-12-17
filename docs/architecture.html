@@ -5,12 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flow diagram</title>
 <style>
+  @font-face{font-family:'Psefia Sans';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/psefia-sans-normal-400.woff2') format('woff2')}
+  @font-face{font-family:'Psefia Sans';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/psefia-sans-normal-600.woff2') format('woff2')}
+  @font-face{font-family:'Psefia Sans';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/psefia-sans-normal-700.woff2') format('woff2')}
+  @font-face{font-family:'Psefia Mono';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/psefia-mono-normal-400.woff2') format('woff2')}
+  @font-face{font-family:'Psefia Mono';font-style:italic;font-weight:400;font-display:swap;src:url('fonts/psefia-mono-italic-400.woff2') format('woff2')}
+  @font-face{font-family:'Psefia Mono';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/psefia-mono-normal-600.woff2') format('woff2')}
+  @font-face{font-family:'Psefia Mono';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/psefia-mono-normal-700.woff2') format('woff2')}
   /* Shared chrome with the sequence player (StandaloneApp tokens): one dark/light
      switch driving --card-bg / --txt / --txt-muted / --border, plus the SVG
      palette (--navy/--orange/--msg/…). This player renders a LAYERED directed
      graph (workflow / data-flow / lifecycle) instead of lifelines. */
-  :root,[data-theme="light"]{--bg:#f4f6f9;--grid:rgba(0,0,0,.035);--txt:#1e293b;--txt-muted:#64748b;--border:#e2e8f0;--card-bg:rgba(255,255,255,.94);--pill-bg:rgba(255,255,255,.95);--dot:rgba(15,23,42,.1);--chip-bg:rgba(100,116,139,.1);--navy:#232f3e;--orange:#FF9900;--msg:#2f4a63;--ret:#8a94a3;--accent:#FF9900;--info:#2f6fed;--success:#1a7f37;--warn:#b7791f;--danger:#d13212;--neutral:#5f6b7a;--nodebg:#ffffff}
-[data-theme="dark"]{--bg:#0f1420;--grid:rgba(255,255,255,.04);--txt:#e2e8f0;--txt-muted:#94a3b8;--border:rgba(255,255,255,.14);--card-bg:rgba(24,28,40,.92);--pill-bg:rgba(26,29,39,.95);--dot:rgba(255,255,255,.12);--chip-bg:rgba(148,163,184,.14);--navy:#2b3a4d;--orange:#FF9900;--msg:#8fb2da;--ret:#6b7684;--accent:#FF9900;--info:#5b8def;--success:#3fb950;--warn:#d29922;--danger:#f85149;--neutral:#93a1b0;--nodebg:#141a26}
+  :root,[data-theme="light"]{--bg:#f7f4ee;--grid:rgba(28,26,23,.045);--txt:#1c1a17;--txt-muted:#5d574f;--border:rgba(28,26,23,.16);--card-bg:rgba(251,250,246,.96);--pill-bg:rgba(251,250,246,.96);--dot:rgba(28,26,23,.12);--chip-bg:rgba(93,87,79,.12);--navy:#1f3f8f;--orange:#c98a1e;--msg:#2f4a63;--ret:#7a746a;--accent:#c98a1e;--info:#1f3f8f;--success:#155e38;--warn:#985a0b;--danger:#9c2b21;--neutral:#5d574f;--nodebg:#ffffff;--codebg:#f1ede4;--syn-kw:#1f3f8f;--syn-str:#15623b;--syn-num:#985a0b;--syn-key:#3a2373;--syn-slot:#9c3318;--syn-cmd:#1f3f8f;--syn-sub:#0f626a;--syn-cmt:#6c655b;--syn-op:#5a5248}
+[data-theme="dark"]{--bg:#111111;--grid:rgba(247,244,238,.04);--txt:#f7f4ee;--txt-muted:#aaa49a;--border:rgba(247,244,238,.14);--card-bg:rgba(26,26,26,.94);--pill-bg:rgba(26,26,26,.96);--dot:rgba(247,244,238,.14);--chip-bg:rgba(170,164,154,.14);--navy:#2b3a4d;--orange:#d9a74e;--msg:#8fb2da;--ret:#8a857c;--accent:#d9a74e;--info:#9fb6ea;--success:#6dd39b;--warn:#e5b967;--danger:#f08b82;--neutral:#9c968c;--nodebg:#1a1a1a;--codebg:#141414;--syn-kw:#9fb6ea;--syn-str:#74d69f;--syn-num:#e6b863;--syn-key:#c9b8f5;--syn-slot:#f2998e;--syn-cmd:#9fb6ea;--syn-sub:#6fd2d6;--syn-cmt:#8b857b;--syn-op:#9c958b}
   *{box-sizing:border-box}
   /* Accessibility: honor the OS "reduce motion" setting (JS transforms check
      PREFERS_REDUCED too). */
@@ -18,7 +25,7 @@
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
   }
   html,body{margin:0;height:100%}
-  body{background:var(--bg);color:var(--txt);font-family:'Amazon Ember','Helvetica Neue',Helvetica,Arial,sans-serif;overflow:hidden}
+  body{background:var(--bg);color:var(--txt);font-family:'Psefia Sans',system-ui,-apple-system,sans-serif;overflow:hidden}
   .stage{position:fixed;inset:0;overflow:hidden;cursor:grab;user-select:none;touch-action:none;background:
     linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/40px 40px,
     linear-gradient(0deg,var(--grid) 1px,transparent 1px) 0 0/40px 40px}
@@ -34,7 +41,7 @@
   .rail i{height:5px;flex:1;border-radius:4px;background:var(--dot);transition:background .3s}
   .rail i.on{background:var(--orange)}
   .cardhead{display:flex;align-items:center;gap:8px;margin-bottom:11px;min-height:22px}
-  .counter{margin-left:auto;font-size:11px;font-family:'SF Mono',Menlo,Consolas,monospace;color:var(--txt-muted)}
+  .counter{margin-left:auto;font-size:11px;font-family:'Psefia Mono',ui-monospace,Menlo,Consolas,monospace;color:var(--txt-muted)}
   .card .title{font-size:19px;font-weight:700;line-height:1.25;margin-bottom:6px}
   .card .flow{font-size:12.5px;color:var(--txt-muted);margin-bottom:11px}
   .card .parties{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:11px}
@@ -48,10 +55,20 @@
   .card .proof{background:color-mix(in srgb,var(--txt) 6%,transparent);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.5;color:var(--txt)}
   .card .proof a{color:var(--info);text-decoration:none}
   .card .proof a:hover{text-decoration:underline}
-  .card .codeblk{margin-top:10px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
-  .card .codeblk .hd{background:color-mix(in srgb,var(--txt) 6%,transparent);color:var(--txt-muted);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;padding:5px 10px}
-  .card .codeblk pre{margin:0;padding:10px 12px;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11.5px;line-height:1.5;overflow:auto;white-space:pre;color:var(--txt)}
-  code{background:color-mix(in srgb,var(--txt) 8%,transparent);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11.5px}
+  .card .codeblk{margin-top:10px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--codebg)}
+  .card .codeblk .hd{background:color-mix(in srgb,var(--txt) 6%,transparent);color:var(--txt-muted);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;padding:5px 10px;border-bottom:1px solid var(--border)}
+  .card .codeblk pre{margin:0;padding:10px 12px;font-family:'Psefia Mono',ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.55;overflow:auto;white-space:pre;color:var(--txt)}
+  .tok-kw{color:var(--syn-kw);font-weight:600}
+  .tok-str{color:var(--syn-str)}
+  .tok-num{color:var(--syn-num);font-weight:500}
+  .tok-key{color:var(--syn-key);font-weight:500}
+  .tok-slot{color:var(--syn-slot);font-weight:600}
+  .tok-cmd{color:var(--syn-cmd);font-weight:700}
+  .tok-sub{color:var(--syn-sub);font-weight:600}
+  .tok-cmt{color:var(--syn-cmt);font-style:italic}
+  .tok-op{color:var(--syn-op)}
+  .tok-prompt{color:var(--syn-cmt);user-select:none}
+  code{background:color-mix(in srgb,var(--txt) 8%,transparent);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-family:'Psefia Mono',ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
   .badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px}
   .b-gate{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
   .b-async,.b-sync,.b-phase{color:var(--info);background:color-mix(in srgb,var(--info) 15%,transparent)}
@@ -611,6 +628,80 @@ function partiesHtml(step, set){
   return ids.slice(0,8).map(id=>'<span class="pchip on">'+ico(id)+esc(nodeById[id].label||id)+'</span>').join('');
 }
 
+function highlightCode(src, label){
+  const lbl = String(label||'').toLowerCase();
+  const isCli = lbl.includes('cli') || lbl.includes('psefo 0.1') || lbl === 'psefo-neural';
+  const isDiag = lbl.includes('diagnostic');
+  const isRust = lbl.endsWith('.rs');
+  return String(src||'').split('\n').map(line => {
+    if(!line.trim()) return '';
+    if(/^\s*(\/\/|#)/.test(line)) return '<span class="tok-cmt">'+esc(line)+'</span>';
+    if(isCli){
+      const hi = line.indexOf(' #');
+      const cp = hi >= 0 ? line.slice(0, hi) : line;
+      const cm = hi >= 0 ? line.slice(hi) : '';
+      const rx = /("(?:[^"\\]|\\.)*")|(--[a-zA-Z0-9_-]+)|(\b(?:cargo|psefo-neural|psefo)\b)|(\b(?:install|check|record|recheck|fmt|tree|sql|schema|mcp|lsp|detect|reward|align)\b)|(\b[a-zA-Z0-9_./-]+\.(?:psefo|txt|jsonl)\b|\bdata\/)|(\|)/g;
+      let out = '<span class="tok-prompt">$ </span>', last = 0, m;
+      while((m = rx.exec(cp)) !== null){
+        if(m.index > last) out += esc(cp.slice(last, m.index));
+        if(m[1]) out += '<span class="tok-str">'+esc(m[1])+'</span>';
+        else if(m[2]) out += '<span class="tok-key">'+esc(m[2])+'</span>';
+        else if(m[3]) out += '<span class="tok-cmd">'+esc(m[3])+'</span>';
+        else if(m[4]) out += '<span class="tok-sub">'+esc(m[4])+'</span>';
+        else if(m[5]) out += '<span class="tok-num">'+esc(m[5])+'</span>';
+        else if(m[6]) out += '<span class="tok-op">'+esc(m[6])+'</span>';
+        last = rx.lastIndex;
+      }
+      if(last < cp.length) out += esc(cp.slice(last));
+      if(cm) out += '<span class="tok-cmt">'+esc(cm)+'</span>';
+      return out;
+    }
+    if(isRust){
+      const ci = line.indexOf('//');
+      const cp = ci >= 0 ? line.slice(0, ci) : line;
+      const cm = ci >= 0 ? line.slice(ci) : '';
+      const rx = /(\b\d[\d_]*(?:\.\d+)?(?:e\d+)?%?\b)|(==|<=|>=|[+\-/<>])/g;
+      let out = '', last = 0, m;
+      while((m = rx.exec(cp)) !== null){
+        if(m.index > last) out += esc(cp.slice(last, m.index));
+        if(m[1]) out += '<span class="tok-num">'+esc(m[1])+'</span>';
+        else if(m[2]) out += '<span class="tok-op">'+esc(m[2])+'</span>';
+        last = rx.lastIndex;
+      }
+      if(last < cp.length) out += esc(cp.slice(last));
+      if(cm) out += '<span class="tok-cmt">'+esc(cm)+'</span>';
+      return out;
+    }
+    if(isDiag){
+      const rx = /(\b[a-zA-Z0-9_./-]+\.psefo:\d+\b)|(\bE\d{3}\b)|("(?:[^"\\]|\\.)*")|(\b(?:Write|of|in)\b)|(\b\d+\b)/g;
+      let out = '', last = 0, m;
+      while((m = rx.exec(line)) !== null){
+        if(m.index > last) out += esc(line.slice(last, m.index));
+        if(m[1]) out += '<span class="tok-key">'+esc(m[1])+'</span>';
+        else if(m[2]) out += '<span class="tok-slot">'+esc(m[2])+'</span>';
+        else if(m[3]) out += '<span class="tok-str">'+esc(m[3])+'</span>';
+        else if(m[4]) out += '<span class="tok-kw">'+esc(m[4])+'</span>';
+        else if(m[5]) out += '<span class="tok-num">'+esc(m[5])+'</span>';
+        last = rx.lastIndex;
+      }
+      if(last < line.length) out += esc(line.slice(last));
+      return out;
+    }
+    const rx = /("(?:[^"\\]|\\.)*")|(\{[a-zA-Z0-9_.-]+\})|(\b\d{4}-\d{2}-\d{2}T[\d:]+Z\b|\b\d+(?:\.\d+)?(?:st|nd|rd|th|%)?\b)|(\b(?:psefo|claim|measure|record|from|to|is|of|by|fall|rise|in|year|without_ties|highest|lowest|en|pt|at|engine|result|print|true|false|unproven)\b)/g;
+    let out = '', last = 0, m;
+    while((m = rx.exec(line)) !== null){
+      if(m.index > last) out += esc(line.slice(last, m.index));
+      if(m[1]) out += '<span class="tok-str">'+esc(m[1])+'</span>';
+      else if(m[2]) out += '<span class="tok-slot">'+esc(m[2])+'</span>';
+      else if(m[3]) out += '<span class="tok-num">'+esc(m[3])+'</span>';
+      else if(m[4]) out += '<span class="tok-kw">'+esc(m[4])+'</span>';
+      last = rx.lastIndex;
+    }
+    if(last < line.length) out += esc(line.slice(last));
+    return out.replace(/(<span class="tok-kw">(?:claim|measure|psefo|record)<\/span>\s+)([a-zA-Z_][a-zA-Z0-9_.-]*)/g, '$1<span class="tok-key">$2</span>');
+  }).join('\n');
+}
+
 function render(){
   const step=HAS_STEPS?STEPS[cur]:null;
   const set=activeSet(step);
@@ -638,7 +729,7 @@ function render(){
     pflow.textContent=step.flow||''; pflow.style.display=step.flow?'':'none';
     pdesc.innerHTML=step.desc?md(step.desc):''; pdesc.style.display=step.desc?'':'none';
     if(step.proof){ pproof.innerHTML=proofHtml(step.proof); pproof.style.display=''; } else pproof.style.display='none';
-    if(step.code){ pcodepre.textContent=step.code; pcodehd.textContent=step.codeLabel||'code'; pcode.style.display=''; } else pcode.style.display='none';
+    if(step.code){ pcodepre.innerHTML=highlightCode(step.code, step.codeLabel); pcodehd.textContent=step.codeLabel||'code'; pcode.style.display=''; } else pcode.style.display='none';
   } else {
     // static diagram (no walkthrough): show the title/subtitle, hide step chrome
     badge.innerHTML=''; stepno.style.display='none';
