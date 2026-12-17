@@ -5,12 +5,16 @@ use crate::model::*;
 use crate::rows::{Rows, keys_of, name_of};
 use serde_json::Value;
 
-const KEYWORDS: &str = " defaults period universe measure each term claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
+const KEYWORDS: &str = " defaults period universe measure each term claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
 fn quote(s: &str) -> String {
     Value::from(s).to_string()
+}
+/// The day of an entry, claimed or cited.
+fn day(e: &Entry) -> Option<&str> {
+    e.value.as_ref().and_then(Value::as_str)
 }
 fn quotes(list: &[String]) -> String {
     list.iter().map(|s| quote(s)).collect::<Vec<_>>().join(", ")
@@ -147,7 +151,11 @@ impl Writer<'_> {
             return format!("{how}{} of {which} {}{}{by}", scalar(&q.scalar), word(o), scope(q.scope.as_ref()));
         }
         let at = q.at.clone().unwrap_or_default();
-        for (id, u) in &self.v.universes {
+        // two universes may have keys with one name: the one the measure reads gives the name, not the first in the vocabulary
+        let data = self.v.measures.get(&q.scalar.measure).map(|m| m.data.as_str());
+        let mut universes: Vec<_> = self.v.universes.iter().collect();
+        universes.sort_by_key(|(_, u)| !data.is_some_and(|d| u.data == d || u.key_in.contains_key(d)));
+        for (id, u) in universes {
             let Some(key) = at.get(&u.key).filter(|k| !k.is_array()) else { continue };
             let mut rest = at.clone();
             rest.shift_remove(&u.key);
@@ -252,6 +260,9 @@ impl Writer<'_> {
     fn statement(&self, e: &Entry, claim: &Claim) -> (Vec<String>, bool) {
         let have = |c: &[Condition]| self.lines_of("have", c);
         match claim {
+            Claim::Value { of, .. } if e.kind == Kind::Date => {
+                (vec![self.quantity(of), format!("is {}", day(e).unwrap_or_default())], true)
+            }
             Claim::Value { of, text: Some(t), .. } => (
                 vec![
                     self.quantity(of),
@@ -347,6 +358,10 @@ impl Writer<'_> {
             Claim::Times { left, right, is } => {
                 (vec![self.quantity(left), format!("is {} times", self.stated(e, is.as_ref(), "")), self.quantity(right)], true)
             }
+            Claim::Difference { left, right, is } => (
+                vec![self.quantity(left), format!("is {} more_than", self.stated(e, is.as_ref(), "")), self.quantity(right)],
+                true,
+            ),
             Claim::Share { part, whole, is } => (
                 vec![self.quantity(part), format!("is {} share_of", self.stated(e, is.as_ref(), "%")), self.quantity(whole)],
                 true,
@@ -496,7 +511,9 @@ impl Writer<'_> {
                 if !shown {
                     out.extend(Self::printed(e, "").map(|p| format!("printed {p}")))
                 }
-                out.extend(e.value.as_ref().and_then(Value::as_str).map(|s| format!("prints {}", quote(s))));
+                if e.kind != Kind::Date {
+                    out.extend(e.value.as_ref().and_then(Value::as_str).map(|s| format!("prints {}", quote(s))))
+                }
                 out.extend(origin(&e.origin));
                 out.extend(given("written_by", &e.by));
                 out.extend(notes(&e.notes));
@@ -539,6 +556,9 @@ impl Writer<'_> {
                 ),
                 Body::Entry(e) if e.kind == Kind::Gap => {
                     format!("{kind} {} {}", word(&b.id), quote(e.reason.as_deref().unwrap_or_default()))
+                }
+                Body::Entry(e) if e.kind == Kind::Cited => {
+                    format!("{kind} {}{}", word(&b.id), day(e).map(|d| format!(" {d}")).unwrap_or_default())
                 }
                 _ => format!("{kind} {}", word(&b.id)),
             }

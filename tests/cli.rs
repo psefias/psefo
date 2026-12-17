@@ -306,5 +306,5 @@ fn the_example_of_the_readme_is_true() {
         .current_dir(dir)
         .output()
         .unwrap();
-    assert_eq!(String::from_utf8(o.stdout).unwrap(), "3 true, 0 false, 0 unproven, 0 cited or unchecked\n");
+    assert_eq!(String::from_utf8(o.stdout).unwrap(), "5 true, 0 false, 0 unproven\nnot checked against the data: 1 cited date\n");
 }

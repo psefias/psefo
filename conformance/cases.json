@@ -1,6 +1,6 @@
 {
   "comment": "Conformance cases of Psefo, for any engine. kind: verdict (text to answer; `oracle` is SQL over `data`, independent of any engine, and its answer must be `result`), format (text to `canonical`, to the same tree and back), refused (the first problem has this `error` code, at `at` line:column, and its message holds every piece of `says`). `by` rules: the reference engine only refuses it; its code and position are for the Rust engine to give. `needs`: waits for a later change of the language. `vocabulary` is Psefo text, read before every case; names of entities come from the rows.",
-  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n",
+  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n\nuniverse candidates\n  from \"senate\"\n  key id\n  label name\n  size 6\n  name en \"candidates\"\n\nmeasure votes_for\n  from \"senate\"\n  value votes\n  unit \"votes\"\n  during p\n  name en \"votes\"\n\nmeasure votes_before\n  from \"senate\"\n  value votes\n  unit \"votes\"\n  during before\n  name en \"votes\"\n\nmeasure count_day\n  from \"counts\"\n  value day\n  unit \"date\"\n  during p\n  name en \"day of the count\"\n",
   "data": {
     "city": [
       {
@@ -100,6 +100,56 @@
         "year": 2022,
         "enrolled": null,
         "children": 100
+      }
+    ],
+    "senate": [
+      {
+        "id": 1,
+        "name": "Carvalho",
+        "votes": 511142
+      },
+      {
+        "id": 2,
+        "name": "Alessandro",
+        "votes": 399775
+      },
+      {
+        "id": 3,
+        "name": "David",
+        "votes": 378710
+      },
+      {
+        "id": 4,
+        "name": "Moura",
+        "votes": 377669
+      },
+      {
+        "id": 5,
+        "name": "Nobody",
+        "votes": null
+      },
+      {
+        "id": 6,
+        "name": "Twin",
+        "votes": 377669
+      }
+    ],
+    "counts": [
+      {
+        "state": "RS",
+        "day": "2026-11-13"
+      },
+      {
+        "state": "AC",
+        "day": "04/10/2026"
+      },
+      {
+        "state": "AP",
+        "day": "2026-02-30"
+      },
+      {
+        "state": "MG",
+        "day": null
       }
     ]
   },
@@ -1303,6 +1353,247 @@
       "error": "E202",
       "by": "rules",
       "why": "from the later year to the earlier one"
+    },
+    {
+      "id": "difference.exact",
+      "kind": "verdict",
+      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 1_041 more_than\n  votes_for of \"Moura\" in candidates",
+      "verdict": "true",
+      "oracle": "select (select votes from senate where name='David')-(select votes from senate where name='Moura')",
+      "result": 1041,
+      "why": "Sergipe, Senate, 2026: third and fourth places"
+    },
+    {
+      "id": "difference.wrong",
+      "kind": "verdict",
+      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 1_040 more_than\n  votes_for of \"Moura\" in candidates",
+      "verdict": "false",
+      "oracle": "select (select votes from senate where name='David')-(select votes from senate where name='Moura')",
+      "result": 1041,
+      "why": "one vote less than the data give"
+    },
+    {
+      "id": "difference.swapped",
+      "kind": "verdict",
+      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is 1_041 more_than\n  votes_for of \"David\" in candidates",
+      "verdict": "false",
+      "oracle": "select (select votes from senate where name='Moura')-(select votes from senate where name='David')",
+      "result": -1041,
+      "why": "the sides say who has more; the size alone is not enough"
+    },
+    {
+      "id": "difference.tie",
+      "kind": "verdict",
+      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is 1 more_than\n  votes_for of \"Twin\" in candidates",
+      "verdict": "false",
+      "oracle": "select (select votes from senate where name='Moura')-(select votes from senate where name='Twin')",
+      "result": 0,
+      "why": "equal sides have no difference to state"
+    },
+    {
+      "id": "difference.missing",
+      "kind": "verdict",
+      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 1_041 more_than\n  votes_for of \"Nobody\" in candidates",
+      "verdict": "unproven",
+      "oracle": "select (select votes from senate where name='David')-(select votes from senate where name='Nobody')",
+      "result": null,
+      "why": "an empty cell is unknown, never zero"
+    },
+    {
+      "id": "difference.limit",
+      "kind": "verdict",
+      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is > 1_000 more_than\n  votes_for of \"Moura\" in candidates",
+      "verdict": "true",
+      "oracle": "select (select votes from senate where name='David')-(select votes from senate where name='Moura')",
+      "result": 1041,
+      "why": "over a thousand"
+    },
+    {
+      "id": "difference.limit_swapped",
+      "kind": "verdict",
+      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is < 2_000 more_than\n  votes_for of \"David\" in candidates",
+      "verdict": "false",
+      "oracle": "select (select votes from senate where name='Moura')-(select votes from senate where name='David')",
+      "result": -1041,
+      "why": "\"fewer than 2,000 more\" still says that the first has more"
+    },
+    {
+      "id": "format.difference",
+      "kind": "format",
+      "claim": "claim t\n  votes_for of \"David\" in candidates is 1041 more_than\n  votes_for of \"Moura\" in candidates",
+      "canonical": "claim t\n  votes_for of \"David\" in candidates\n  is 1041 more_than\n  votes_for of \"Moura\" in candidates\n",
+      "why": ""
+    },
+    {
+      "id": "refused.difference_zero",
+      "kind": "refused",
+      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is 0 more_than\n  votes_for of \"Twin\" in candidates",
+      "error": "E003",
+      "at": "3:6",
+      "says": [
+        "equal_to"
+      ],
+      "why": "a tie has its own words"
+    },
+    {
+      "id": "refused.difference_negative",
+      "kind": "refused",
+      "claim": "claim t\n  votes_for of \"Moura\" in candidates\n  is -1_041 more_than\n  votes_for of \"David\" in candidates",
+      "error": "E003",
+      "at": "3:6",
+      "says": [
+        "-1041",
+        "larger side first"
+      ],
+      "why": "one way to say it: the larger side first"
+    },
+    {
+      "id": "refused.difference_shares",
+      "kind": "refused",
+      "claim": "claim t\n  share of \"Delta\" in cities\n  is 10 more_than\n  share of \"Beta\" in cities",
+      "error": "E201",
+      "at": "3:6",
+      "says": [
+        "amounts"
+      ],
+      "why": "shares are compared in points"
+    },
+    {
+      "id": "type.difference_units",
+      "kind": "refused",
+      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 10 more_than\n  population of \"Beta\" in cities",
+      "error": "E201",
+      "by": "rules",
+      "why": "votes and people"
+    },
+    {
+      "id": "type.difference_period",
+      "kind": "refused",
+      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 10 more_than\n  votes_before of \"Moura\" in candidates",
+      "error": "E202",
+      "by": "rules",
+      "why": "two years are a change, not a difference"
+    },
+    {
+      "id": "date.exact",
+      "kind": "verdict",
+      "claim": "claim t\n  count_day of state \"RS\"\n  is 2026-11-13",
+      "verdict": "true",
+      "oracle": "select day from counts where state='RS'",
+      "result": "2026-11-13",
+      "why": ""
+    },
+    {
+      "id": "date.wrong",
+      "kind": "verdict",
+      "claim": "claim t\n  count_day of state \"RS\"\n  is 2026-11-14",
+      "verdict": "false",
+      "oracle": "select day from counts where state='RS'",
+      "result": "2026-11-13",
+      "why": ""
+    },
+    {
+      "id": "date.other_form",
+      "kind": "verdict",
+      "claim": "claim t\n  count_day of state \"AC\"\n  is 2026-10-04",
+      "verdict": "unproven",
+      "oracle": "select day from counts where state='AC'",
+      "result": "04/10/2026",
+      "why": "April or October: the data have to say year-month-day, nothing is guessed"
+    },
+    {
+      "id": "date.impossible_in_data",
+      "kind": "verdict",
+      "claim": "claim t\n  count_day of state \"AP\"\n  is 2026-03-02",
+      "verdict": "unproven",
+      "oracle": "select day from counts where state='AP'",
+      "result": "2026-02-30",
+      "why": "the data have a day that does not exist"
+    },
+    {
+      "id": "date.missing",
+      "kind": "verdict",
+      "claim": "claim t\n  count_day of state \"MG\"\n  is 2026-11-13",
+      "verdict": "unproven",
+      "oracle": "select day from counts where state='MG'",
+      "result": null,
+      "why": ""
+    },
+    {
+      "id": "format.date",
+      "kind": "format",
+      "claim": "claim t\n  count_day of state \"RS\" is 2026-11-13",
+      "canonical": "claim t\n  count_day of state \"RS\"\n  is 2026-11-13\n",
+      "why": ""
+    },
+    {
+      "id": "format.cited_date",
+      "kind": "format",
+      "claim": "cited t 2026-10-29 source \"TSE\"",
+      "canonical": "cited t 2026-10-29\n  source \"TSE\"\n",
+      "why": ""
+    },
+    {
+      "id": "refused.impossible_day",
+      "kind": "refused",
+      "claim": "claim t\n  count_day of state \"RS\"\n  is 2026-02-30",
+      "error": "E003",
+      "at": "3:6",
+      "says": [
+        "2026-02-30",
+        "no day"
+      ],
+      "why": "February has no 30th"
+    },
+    {
+      "id": "refused.impossible_cited_day",
+      "kind": "refused",
+      "claim": "cited t 2026-02-29\n  source \"TSE\"",
+      "error": "E003",
+      "at": "1:9",
+      "says": [
+        "2026-02-29"
+      ],
+      "why": "2026 is not a leap year"
+    },
+    {
+      "id": "refused.cited_day_form",
+      "kind": "refused",
+      "claim": "cited t \"29/10/2026\"\n  source \"TSE\"",
+      "error": "E002",
+      "at": "1:9",
+      "says": [
+        "29/10/2026",
+        "2026-11-18"
+      ],
+      "why": "the form is shown, the day is not guessed"
+    },
+    {
+      "id": "refused.impossible_month",
+      "kind": "refused",
+      "claim": "period q\n  covers 2026-13",
+      "error": "E003",
+      "at": "2:10",
+      "says": [
+        "2026-13"
+      ],
+      "why": ""
+    },
+    {
+      "id": "type.date_as_number",
+      "kind": "refused",
+      "claim": "claim t\n  count_day of state \"RS\"\n  is 2026",
+      "error": "E201",
+      "by": "rules",
+      "why": "a date is not a number"
+    },
+    {
+      "id": "type.number_as_date",
+      "kind": "refused",
+      "claim": "claim t\n  votes_for of \"David\" in candidates\n  is 2026-11-13",
+      "error": "E201",
+      "by": "rules",
+      "why": ""
     }
   ]
 }

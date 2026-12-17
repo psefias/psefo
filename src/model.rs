@@ -465,6 +465,13 @@ pub enum Claim {
         #[serde(skip_serializing_if = "Option::is_none")]
         is: Option<Bounds>,
     },
+    /// How much the left has more than the right, in their unit.
+    Difference {
+        left: Quantity,
+        right: Quantity,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is: Option<Bounds>,
+    },
     Share {
         part: Quantity,
         whole: Quantity,
@@ -486,6 +493,7 @@ impl Claim {
             Self::Compare { .. } => "compare",
             Self::Change { .. } => "change",
             Self::Times { .. } => "times",
+            Self::Difference { .. } => "difference",
             Self::Share { .. } => "share",
         }
     }
@@ -515,7 +523,9 @@ impl Claim {
     pub fn quantities(&self) -> Vec<&Quantity> {
         match self {
             Self::Value { of, .. } => vec![of],
-            Self::Compare { left, right, .. } | Self::Times { left, right, .. } => vec![left, right],
+            Self::Compare { left, right, .. } | Self::Times { left, right, .. } | Self::Difference { left, right, .. } => {
+                vec![left, right]
+            }
             Self::Share { part, whole, .. } => vec![part, whole],
             Self::Change { from, to, .. } => vec![from, to],
             _ => vec![],
@@ -527,6 +537,7 @@ impl Claim {
             | Self::Count { is, .. }
             | Self::Change { is, .. }
             | Self::Times { is, .. }
+            | Self::Difference { is, .. }
             | Self::Share { is, .. } => is.as_ref(),
             _ => None,
         }
@@ -610,6 +621,8 @@ pub enum Kind {
     Number,
     Fact,
     Label,
+    /// A day, 2026-11-18, that the data give. A day that is only cited has the kind "cited".
+    Date,
     Cited,
     Unchecked,
     Gap,
