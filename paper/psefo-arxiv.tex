@@ -65,8 +65,8 @@
   Natalia Mesquita\thanks{Independent researcher and creator of Psefo (\url{https://github.com/psefias/psefo}).} \\
   \texttt{psefias}
   \and
-  Guilherme Baufaker R\^{e}go\thanks{Co-author (\texttt{baufaker@protonmail.com}).} \\
-  \texttt{baufaker@protonmail.com}
+  Guilherme Baufaker R\^{e}go\thanks{Co-author. ORCID: \href{https://orcid.org/0009-0001-3687-4653}{0009-0001-3687-4653}.} \\
+  \small ORCID: \href{https://orcid.org/0009-0001-3687-4653}{\texttt{0009-0001-3687-4653}}
 }
 
 \date{December 2026}
@@ -321,9 +321,9 @@ During incremental maintenance, \texttt{psefo recheck} compares each archived \t
 
 Figure~\ref{fig:architecture} illustrates the complete end-to-end architecture of Psefo, encompassing the declarative front-end, static gate, exact symbolic kernel, cryptographic Level-3 provenance store, single-binary delivery interfaces, and the pure-Rust neuro-symbolic RLVR loop.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
-  \includegraphics[width=0.9\textwidth]{figures/architecture.png}
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}\fcolorbox{psefoRule}{white}{\includegraphics[width=0.82\textwidth,height=0.58\textheight,keepaspectratio]{figures/architecture.png}}}
   \caption{End-to-end architecture of Psefo (\texttt{psefo/1}) and the pure-Rust \texttt{psefo-neural} RLVR loop. Declarative \texttt{.psefo} claims and frozen JSONL snapshots converge inside a deterministic exact-rational (\texttt{BigUint}/\texttt{Rat}) and Kleene three-valued kernel, emitting four SHA-256 prints and serving CLI, MCP, and LSP from one native Rust binary. Diagram rendered via the interactive Architecture Diagram MCP Server~\cite{arch_mcp_2025}; an explorable HTML walkthrough is hosted at \url{https://psefias.github.io/psefo/architecture.html}.}
   \label{fig:architecture}
 \end{figure}
