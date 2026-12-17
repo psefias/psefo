@@ -61,27 +61,19 @@ If a claim omits required context (*highest of which set?*, *percentage of what 
 
 ## Compiler & Workspace Architecture
 
-```text
-  .psefo source
-       │
-       ▼
-  ┌──────────┐   ┌──────────┐   ┌────────────────┐   ┌────────────────────┐
-  │  Lexer   │──▶│  Parser  │──▶│ Canonical AST  │──▶│ Static Type Checker│
-  │ off-side │   │  LL(1/2) │   │ psefo/1 schema │   │    E001 – E501     │
-  └──────────┘   └──────────┘   └───────┬────────┘   └─────────┬──────────┘
-                                        │                      │
-                          ┌─────────────┴─────────────┐        ▼
-                          ▼                           ▼   ┌────────────────┐
-                 ┌─────────────────┐       ┌────────────┐ │   Evaluator    │
-                 │ Canonical Fmt   │       │  4 Prints  │ │ Interval/Kleene│
-                 │  (round-trip)   │       │  SHA-256   │ └───────┬────────┘
-                 └─────────────────┘       └─────┬──────┘         │
-                                                 └────────┬───────┘
-                                                          ▼
-                       ┌────────────────────────────────────────────────────┐
-                       │    CLI · MCP Server · LSP Server · psefo-neural    │
-                       └────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <a href="https://psefias.github.io/psefo/architecture.html">
+    <img src="assets/architecture.png" alt="Psefo Level-3 Compiler and Neuro-Symbolic Architecture" width="760">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://psefias.github.io/psefo/architecture.html"><strong>Interactive Architecture Walkthrough (HTML)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="docs/architecture.html">Offline HTML</a>
+  &nbsp;·&nbsp;
+  Generated with <a href="https://github.com/aws-samples/sample-architecture-diagram-mcp-server">sample-architecture-diagram-mcp-server</a>
+</p>
 
 | Crate / Component | Purpose |
 |---|---|
