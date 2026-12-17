@@ -6,9 +6,12 @@ rust-version = "1.88"
 description = "Psefo, a language for verifiable claims: what a sentence states, checked against frozen data"
 license = "Apache-2.0"
 readme = "README.md"
+repository = "https://github.com/psefias/psefo"
+homepage = "https://github.com/psefias/psefo"
+documentation = "https://docs.rs/psefo"
 keywords = ["fact-checking", "language", "data", "parser", "verification"]
 categories = ["parser-implementations", "command-line-utilities", "text-processing"]
-include = ["src", "tests", "conformance", "spec", "examples", "LICENSE", "NOTICE", "README.md"]
+include = ["src", "tests", "conformance", "spec", "examples", "LICENSE", "NOTICE", "README.md", "CHANGELOG.md"]
 
 [features]
 # makes spec/psefo-1.schema.json again: cargo test --features schema
