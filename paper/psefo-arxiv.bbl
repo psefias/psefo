@@ -1,0 +1,104 @@
+\begin{thebibliography}{15}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Chen et~al.(2020)Chen, Wang, Chen, Zhang, Wang, Li, Zhou, and
+  Wang]{chen2020tabfact}
+Wenhu Chen, Hongmin Wang, Jianshu Chen, Yunkai Zhang, Hong Wang, Shiyang Li,
+  Xiyou Zhou, and William~Yang Wang.
+\newblock {TabFact}: A large-scale dataset for table-based fact verification.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2020.
+
+\bibitem[de~Moura and Ullrich(2021)]{demoura2021lean4}
+Leonardo de~Moura and Sebastian Ullrich.
+\newblock The {Lean 4} theorem prover and programming language.
+\newblock In \emph{Automated Deduction -- CADE 28}, volume 12699 of
+  \emph{Lecture Notes in Computer Science}, pages 625--635. Springer, 2021.
+\newblock \doi{10.1007/978-3-030-79876-5_37}.
+
+\bibitem[{DeepSeek-AI}(2025)]{deepseek2025r1}
+{DeepSeek-AI}.
+\newblock {DeepSeek-R1}: Incentivizing reasoning capability in {LLMs} via
+  reinforcement learning.
+\newblock \emph{arXiv preprint arXiv:2501.12948}, 2025.
+
+\bibitem[Goldberg(1991)]{goldberg1991floating}
+David Goldberg.
+\newblock What every computer scientist should know about floating-point
+  arithmetic.
+\newblock \emph{ACM Computing Surveys}, 23\penalty0 (1):\penalty0 5--48, 1991.
+\newblock \doi{10.1145/103162.103163}.
+
+\bibitem[{IEEE}(2019)]{ieee754_2019}
+{IEEE}.
+\newblock {IEEE} standard for floating-point arithmetic.
+\newblock IEEE Std 754-2019, 2019.
+
+\bibitem[Kleene(1952)]{kleene1952introduction}
+Stephen~Cole Kleene.
+\newblock \emph{Introduction to Metamathematics}.
+\newblock North-Holland Publishing Company, Amsterdam, 1952.
+
+\bibitem[Knuth(1984)]{knuth1984literate}
+Donald~E. Knuth.
+\newblock Literate programming.
+\newblock \emph{The Computer Journal}, 27\penalty0 (2):\penalty0 97--111, 1984.
+\newblock \doi{10.1093/comjnl/27.2.97}.
+
+\bibitem[Landin(1966)]{landin1966next700}
+Peter~J. Landin.
+\newblock The next 700 programming languages.
+\newblock In \emph{Communications of the ACM}, volume~9, pages 157--166, 1966.
+\newblock \doi{10.1145/365230.365257}.
+
+\bibitem[{Microsoft Corporation}(2022)]{lsp_spec}
+{Microsoft Corporation}.
+\newblock Language server protocol specification (version 3.17).
+\newblock \url{https://microsoft.github.io/language-server-protocol/}, 2022.
+
+\bibitem[{Model Context Protocol}(2024)]{mcp_spec}
+{Model Context Protocol}.
+\newblock Model context protocol specification.
+\newblock \url{https://modelcontextprotocol.io/}, 2024.
+
+\bibitem[Moore(1966)]{moore1966interval}
+Ramon~E. Moore.
+\newblock \emph{Interval Analysis}.
+\newblock Prentice-Hall, Englewood Cliffs, NJ, 1966.
+
+\bibitem[{National Institute of Standards and Technology}(2015)]{fips180_4}
+{National Institute of Standards and Technology}.
+\newblock Secure hash standard ({SHS}).
+\newblock FIPS PUB 180-4, 2015.
+
+\bibitem[R{\^e}go and {AWS Samples Contributors}(2025)]{arch_mcp_2025}
+Guilherme~Baufaker R{\^e}go and {AWS Samples Contributors}.
+\newblock Architecture diagram {MCP} server: Interactive self-contained
+  architecture and dataflow diagrams.
+\newblock
+  \url{https://github.com/aws-samples/sample-architecture-diagram-mcp-server},
+  2025.
+
+\bibitem[Thorne et~al.(2018)Thorne, Vlachos, Christodoulopoulos, and
+  Mittal]{thorne2018fever}
+James Thorne, Andreas Vlachos, Christos Christodoulopoulos, and Arpit Mittal.
+\newblock {FEVER}: A large-scale dataset for fact extraction and
+  {VERification}.
+\newblock In \emph{Proceedings of the 2018 Conference of the North American
+  Chapter of the Association for Computational Linguistics: Human Language
+  Technologies (NAACL-HLT)}, pages 809--819, 2018.
+\newblock \doi{10.18653/v1/N18-1074}.
+
+\bibitem[Wu et~al.(2022)Wu, Jiang, Li, Rabe, Staats, Jamnik, and
+  Szegedy]{wu2022autoformalization}
+Yuhuai Wu, Albert~Q. Jiang, Wenda Li, Markus~N. Rabe, Charles Staats, Mateja
+  Jamnik, and Christian Szegedy.
+\newblock Autoformalization with large language models.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~35, pages 32353--32368, 2022.
+
+\end{thebibliography}
