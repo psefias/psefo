@@ -228,6 +228,41 @@ impl<'a> Evaluator<'a> {
         }
     }
 
+    /// Exact unrounded value + evidence signature for `recheck` (detects changes hidden by display rounding).
+    pub fn exact_signature(&self, entry: &Entry, eval: &Evaluation) -> String {
+        let exact = match &entry.claim {
+            Some(Claim::Value { of, .. }) => self.quantity(of).range().map(|i| format!("{:.12}..{:.12}", i.lo, i.hi)),
+            Some(Claim::Difference { left, right, .. }) => match (self.quantity(left).range(), self.quantity(right).range()) {
+                (Some(x), Some(y)) => {
+                    let d = x.minus(y);
+                    Some(format!("{:.12}..{:.12}", d.lo, d.hi))
+                }
+                _ => None,
+            },
+            Some(Claim::Times { left, right, .. }) => match (self.quantity(left).range(), self.quantity(right).range()) {
+                (Some(x), Some(y)) => x.over(y).map(|r| format!("{:.12}..{:.12}", r.lo, r.hi)),
+                _ => None,
+            },
+            Some(Claim::Share { part, whole, .. }) => match (self.quantity(part).range(), self.quantity(whole).range()) {
+                (Some(x), Some(y)) => x.over(y).map(|r| format!("{:.12}..{:.12}", r.lo * 100.0, r.hi * 100.0)),
+                _ => None,
+            },
+            Some(Claim::Change { from, to, unit, .. }) => match (self.quantity(from).range(), self.quantity(to).range()) {
+                (Some(x), Some(y)) => match unit {
+                    ChangeAs::Points => {
+                        let d = y.minus(x);
+                        Some(format!("{:.12}..{:.12}", d.lo, d.hi))
+                    }
+                    ChangeAs::Percent => y.over(x).map(|r| format!("{:.12}..{:.12}", (r.lo - 1.0) * 100.0, (r.hi - 1.0) * 100.0)),
+                    ChangeAs::Times => y.over(x).map(|r| format!("{:.12}..{:.12}", r.lo, r.hi)),
+                },
+                _ => None,
+            },
+            _ => None,
+        };
+        format!("{:?}|{}|{}|{}", eval.verdict, exact.unwrap_or_else(|| eval.result.clone()), eval.result, eval.evidence.join(";"))
+    }
+
     fn of(&self, s: &Scalar) -> &'a Measure {
         &self.v.measures[&s.measure]
     }

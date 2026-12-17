@@ -9,6 +9,7 @@ pub mod lexer;
 pub mod model;
 pub mod parse;
 pub mod prints;
+pub mod recheck;
 pub mod rounding;
 pub mod rows;
 pub mod rules;
