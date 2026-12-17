@@ -795,10 +795,28 @@ button {
   margin-bottom: 0;
 }
 
-.flow-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.chrome-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: var(--ty-ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.chrome-link:hover {
+  background: var(--ty-surface-raised);
+  border-color: var(--ty-line);
+  color: var(--ty-ink);
+}
+.chrome-link svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
 }
 
 .flow-stage-frame {
@@ -829,7 +847,7 @@ button {
 
 .flow-iframe {
   width: 100%;
-  height: 850px;
+  height: 780px;
   border: 0;
   display: block;
   background: var(--ty-bg);
@@ -1391,22 +1409,24 @@ button {
           <h2 data-i18n="arch.title">Walk through the Level-3 compiler and neuro-symbolic loop.</h2>
           <p data-i18n="arch.sub">Use the arrow keys, Play, or step buttons inside the diagram to inspect each stage, view real Rust and .psefo snippets, and jump straight to the source files.</p>
         </div>
-        <div class="flow-actions">
-          <a class="btn-primary btn-sm" href="architecture.html" target="_blank" rel="noopener" data-i18n="arch.fullscreen">Open fullscreen</a>
-          <a class="btn-secondary btn-sm" href="https://raw.githubusercontent.com/psefias/psefo/main/assets/architecture.png" target="_blank" rel="noopener" data-i18n="arch.png">View PNG</a>
-        </div>
       </div>
 
       <div class="flow-stage-frame">
         <div class="flow-chrome">
           <span><strong data-i18n="arch.chromeTitle">Dynamic dataflow player</strong> - <span data-i18n="arch.chromeHint">Press Next or arrow keys inside the canvas to step through 8 guided beats.</span></span>
-          <span>156/156 + 42/42 conformance</span>
+          <a class="chrome-link" id="openFlowWindow" href="architecture.html" target="_blank" rel="noopener" title="Open in new tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/>
+            </svg>
+            <span data-i18n="arch.fullscreen">Open fullscreen</span>
+          </a>
         </div>
         <iframe
           id="archIframe"
           class="flow-iframe"
           src="architecture.html"
           title="Psefo Level-3 Compiler and Neuro-Symbolic Interactive Architecture Diagram"
+          allowfullscreen
           loading="lazy"
         ></iframe>
         <div class="flow-hint-bar">
@@ -1874,7 +1894,7 @@ button {
 
   let mode = (function () {
     try {
-      const saved = localStorage.getItem('psefo-site-mode');
+      const saved = localStorage.getItem('psefo-theme') || localStorage.getItem('psefo-site-mode') || localStorage.getItem('flowdiag-theme');
       if (saved === 'dark' || saved === 'light') return saved;
     } catch (_) {}
     return 'light';
@@ -1889,6 +1909,7 @@ button {
   const themeBtn = document.getElementById('themeToggle');
   const themeIcon = document.getElementById('themeIcon');
   const iframe = document.getElementById('archIframe');
+  const openFlowWindow = document.getElementById('openFlowWindow');
 
   const ICON_MOON = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
   const ICON_SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
@@ -1899,26 +1920,43 @@ button {
   }
 
   function syncIframeTheme(m) {
-    try { localStorage.setItem('flowdiag-theme', m); } catch (_) {}
     try {
-      if (iframe && iframe.contentDocument && iframe.contentDocument.documentElement) {
-        iframe.contentDocument.documentElement.setAttribute('data-theme', m);
-        const btn = iframe.contentDocument.getElementById('theme');
-        if (btn) btn.innerHTML = m === 'dark' ? '&#9788;' : '&#9789;';
+      localStorage.setItem('psefo-theme', m);
+      localStorage.setItem('flowdiag-theme', m);
+      localStorage.setItem('psefo-site-mode', m);
+    } catch (_) {}
+    if (openFlowWindow) {
+      openFlowWindow.setAttribute('href', 'architecture.html?theme=' + m);
+    }
+    try {
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage({ type: 'psefo-theme', mode: m }, '*');
       }
     } catch (_) {}
   }
 
-  function applyMode(m) {
-    mode = m;
-    document.documentElement.setAttribute('data-ty-mode', m);
-    try { localStorage.setItem('psefo-site-mode', m); } catch (_) {}
-    const label = m === 'dark' ? I18N[lang]['ui.toLight'] : I18N[lang]['ui.toDark'];
+  function applyMode(m, syncChild) {
+    mode = m === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-ty-mode', mode);
+    const label = mode === 'dark' ? I18N[lang]['ui.toLight'] : I18N[lang]['ui.toDark'];
     themeBtn.setAttribute('aria-label', label);
     themeBtn.setAttribute('title', label);
-    themeIcon.innerHTML = m === 'dark' ? ICON_SUN : ICON_MOON;
-    syncIframeTheme(m);
+    themeIcon.innerHTML = mode === 'dark' ? ICON_SUN : ICON_MOON;
+    if (syncChild !== false) syncIframeTheme(mode);
   }
+
+  window.addEventListener('message', function (e) {
+    if (e && e.data && e.data.type === 'psefo-theme' && (e.data.mode === 'dark' || e.data.mode === 'light')) {
+      applyMode(e.data.mode, false);
+      if (openFlowWindow) openFlowWindow.setAttribute('href', 'architecture.html?theme=' + e.data.mode);
+    }
+  });
+
+  window.addEventListener('storage', function (e) {
+    if (e && (e.key === 'psefo-theme' || e.key === 'flowdiag-theme' || e.key === 'psefo-site-mode') && (e.newValue === 'dark' || e.newValue === 'light')) {
+      applyMode(e.newValue, true);
+    }
+  });
 
   function escHtml(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
