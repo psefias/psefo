@@ -1,6 +1,8 @@
-//! psefo: the language from the command line.
+//! psefo: the language from the command line and over MCP (stdio JSON-RPC 2.0).
+mod mcp;
+
 use psefo::{
-    Row, Rows, Verdict,
+    CHECK_SCHEMA, Row, Rows, SCHEMA, Verdict,
     book::{self, Frozen},
     prints,
 };
@@ -24,16 +26,19 @@ const HELP: &str = "psefo: claims checked against frozen data
   psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
   psefo sql NAME FILE... [--set REGION=NORTH]... the query of a dataset, ready to run; --setup: what the database runs before it
   psefo fmt FILE... [--data DIR] [--write]   the canonical text
+  psefo schema [--check]                     print the psefo/1 tree JSON Schema (or --check for evaluation output)
+  psefo mcp                                  start the Model Context Protocol (MCP) validation server over stdio
+  psefo --version                            print the version
 
 The definitions of all the files are read together. Exit code: 0 all true, 1 something is not, 2 the text or the data cannot be read.";
 /// The frozen extracts of a folder, each read once and only when a claim needs it.
-struct Folder {
+pub(crate) struct Folder {
     dir: PathBuf,
     files: HashMap<String, (OnceCell<Vec<Row>>, OnceCell<String>)>,
     broken: Mutex<Vec<String>>,
 }
 impl Folder {
-    fn open(dir: &Path) -> std::io::Result<Self> {
+    pub(crate) fn open(dir: &Path) -> std::io::Result<Self> {
         let files = fs::read_dir(dir)?
             .flatten()
             .filter_map(|e| e.file_name().to_str()?.strip_suffix(".jsonl").map(str::to_owned))
@@ -56,7 +61,7 @@ impl Folder {
             .collect()
     }
     /// What could not be read, if anything: an answer over missing rows is not an answer.
-    fn whole(&self) -> Result<(), String> {
+    pub(crate) fn whole(&self) -> Result<(), String> {
         let b = self.broken.lock().unwrap();
         if b.is_empty() { Ok(()) } else { Err(b.join("\n")) }
     }
@@ -116,7 +121,7 @@ fn run(args: &[String]) -> Result<bool, String> {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--set needs NAME=value")?;
                 set.push((k.to_owned(), v.to_owned()))
             }
-            "--published" | "--json" | "--write" | "--batch" | "--setup" => flags.push(a.as_str()),
+            "--published" | "--json" | "--write" | "--batch" | "--setup" | "--check" => flags.push(a.as_str()),
             f if f.starts_with("--") => return Err(format!("unknown option {f}")),
             f => files.push(f.to_owned()),
         }
@@ -126,6 +131,14 @@ fn run(args: &[String]) -> Result<bool, String> {
         let mut s = String::new();
         std::io::stdin().read_to_string(&mut s).map(|_| s).map_err(|e| e.to_string())
     };
+    if command == "mcp" {
+        mcp::serve()?;
+        return Ok(true);
+    }
+    if command == "schema" {
+        print!("{}", if flag("--check") { CHECK_SCHEMA } else { SCHEMA });
+        return Ok(true);
+    }
     if command == "tree" && flag("--batch") {
         let books: indexmap::IndexMap<String, indexmap::IndexMap<String, String>> =
             serde_json::from_str(&stdin()?).map_err(|e| format!("--batch reads {{\"book\": {{\"file\": \"text\"}}}}: {e}"))?;
@@ -218,7 +231,11 @@ fn run(args: &[String]) -> Result<bool, String> {
 }
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "help") {
+    if args.iter().any(|a| a == "--version" || a == "-V" || a == "version") {
+        println!("psefo {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
+    if args.iter().any(|a| a == "--help" || a == "-h" || a == "help") {
         println!("{HELP}");
         return ExitCode::SUCCESS;
     }

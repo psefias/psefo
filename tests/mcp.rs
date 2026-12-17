@@ -1,0 +1,182 @@
+//! End-to-end integration tests for the `psefo mcp` stdio JSON-RPC 2.0 server.
+use serde_json::{Value, json};
+use std::{
+    io::Write,
+    process::{Command, Stdio},
+};
+
+fn call_mcp(requests: &[Value]) -> Vec<Value> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_psefo"))
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    {
+        let stdin = child.stdin.as_mut().unwrap();
+        for req in requests {
+            writeln!(stdin, "{req}").unwrap();
+        }
+    }
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+
+#[test]
+fn handshake_tools_and_resources() {
+    let replies = call_mcp(&[
+        json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": { "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } }
+        }),
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+        json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" }),
+        json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/list" }),
+        json!({ "jsonrpc": "2.0", "id": 4, "method": "resources/list" }),
+        json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/read", "params": { "uri": "psefo://spec/standard" } }),
+    ]);
+    // notification produces no reply -> 5 replies total
+    assert_eq!(replies.len(), 5);
+    assert_eq!(replies[0]["result"]["protocolVersion"], "2025-03-26");
+    assert_eq!(replies[0]["result"]["serverInfo"]["name"], "psefo");
+    assert_eq!(replies[1]["id"], 2);
+    let tool_names: Vec<&str> =
+        replies[2]["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(tool_names.contains(&"psefo_check"));
+    assert!(tool_names.contains(&"psefo_tree"));
+    assert!(tool_names.contains(&"psefo_fmt"));
+    assert!(tool_names.contains(&"psefo_day"));
+    assert!(tool_names.contains(&"psefo_codes"));
+    assert!(tool_names.contains(&"psefo_standard"));
+    let res_uris: Vec<&str> =
+        replies[3]["result"]["resources"].as_array().unwrap().iter().map(|r| r["uri"].as_str().unwrap()).collect();
+    assert!(res_uris.contains(&"psefo://spec/standard"));
+    assert!(res_uris.contains(&"psefo://spec/schema"));
+    assert!(res_uris.contains(&"psefo://spec/check-schema"));
+    assert!(replies[4]["result"]["contents"][0]["text"].as_str().unwrap().contains("Psefo/1 Standard"));
+}
+
+#[test]
+fn check_inline_datasets_true_false_and_unproven() {
+    let vocab = r#"period y2026
+  covers 2026
+
+universe cities
+  from "loans"
+  key id
+  label city
+  size 3
+
+measure reading
+  from "loans"
+  ratio readers / people
+  unit "%"
+  base "people"
+  during y2026
+"#;
+    let claims = r#"claim c.true
+  reading of "Beta" in cities
+  is 60.0%
+
+claim c.false
+  reading of "Alfa" in cities
+  is 90.0%
+
+claim c.unproven
+  reading of "Gamma" in cities
+  is 50.0%
+"#;
+    let replies = call_mcp(&[json!({
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+            "name": "psefo_check",
+            "arguments": {
+                "files": { "book.psefo": vocab, "chapter.psefo": claims },
+                "datasets": {
+                    "loans": [
+                        { "id": 1, "city": "Alfa", "people": 100, "readers": 50 },
+                        { "id": 2, "city": "Beta", "people": 100, "readers": 60 },
+                        { "id": 3, "city": "Gamma", "people": 100, "readers": null }
+                    ]
+                }
+            }
+        }
+    })]);
+    let res = &replies[0]["result"];
+    assert_eq!(res["isError"], false);
+    let sc = &res["structuredContent"];
+    assert_eq!(sc["ok"], false);
+    assert_eq!(sc["summary"], json!({ "total": 3, "true": 1, "false": 1, "unproven": 1 }));
+    assert_eq!(sc["verdicts"]["c.true"]["verdict"], "true");
+    assert_eq!(sc["verdicts"]["c.false"]["verdict"], "false");
+    assert_eq!(sc["verdicts"]["c.unproven"]["verdict"], "unproven");
+}
+
+#[test]
+fn check_on_disk_example_library_and_other_tools() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/library");
+    let replies = call_mcp(&[
+        json!({
+            "jsonrpc": "2.0",
+            "id": 20,
+            "method": "tools/call",
+            "params": {
+                "name": "psefo_check",
+                "arguments": {
+                    "paths": [format!("{dir}/book.psefo"), format!("{dir}/chapter.psefo")],
+                    "data_dir": format!("{dir}/data")
+                }
+            }
+        }),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "tools/call",
+            "params": {
+                "name": "psefo_tree",
+                "arguments": {
+                    "paths": [format!("{dir}/book.psefo"), format!("{dir}/chapter.psefo")],
+                    "published": true
+                }
+            }
+        }),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 22,
+            "method": "tools/call",
+            "params": {
+                "name": "psefo_day",
+                "arguments": { "date": "2026-11-13", "language": "en" }
+            }
+        }),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 23,
+            "method": "tools/call",
+            "params": { "name": "psefo_codes", "arguments": {} }
+        }),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 24,
+            "method": "tools/call",
+            "params": { "name": "psefo_standard", "arguments": { "artifact": "check_schema" } }
+        }),
+    ]);
+    assert_eq!(replies[0]["result"]["structuredContent"]["ok"], true);
+    assert_eq!(replies[0]["result"]["structuredContent"]["summary"]["true"], 5);
+    assert_eq!(replies[1]["result"]["structuredContent"]["version"], "psefo/1");
+    assert_eq!(replies[2]["result"]["structuredContent"]["formatted"], "Nov. 13, 2026");
+    assert!(replies[3]["result"]["structuredContent"].as_object().unwrap().contains_key("E101"));
+    assert!(replies[4]["result"]["structuredContent"]["content"].as_str().unwrap().contains("Evaluation"));
+}
