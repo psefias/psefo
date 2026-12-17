@@ -50,7 +50,7 @@ fits a CI.
 | `database`, `dataset` | where the rows come from: the version, the whole query, how many rows and their sha256 |
 | `period`, `universe`, `measure`, `term` | the words of the book: of when, of which closed set, by which formula, with which unit |
 | `claim` | what one sentence states |
-| `cited`, `unchecked` | what no data can prove, and the source or the reason |
+| `cited`, `unchecked` | what no data can prove, and the source or the reason; a cited day can be printed |
 | `queried`, `editorial` | a value with a query of its own; a number that is a choice of the text |
 | `record` | the answer, when it was given and over which rows. Only the engine writes it |
 
@@ -69,7 +69,7 @@ use psefo::{Evaluator, MemoryRows, parse};
 ```
 
 The library reads no file and no network; the caller brings the rows (`Rows`). `wasm/` builds the same engine for
-JavaScript, with `tree`, `check`, `put`, `schema` and `codes`. `put` writes entries and checks back into the texts.
+JavaScript, with `tree`, `check`, `put`, `day`, `schema` and `codes`. `put` writes entries and checks back into the texts.
 
 ## Pin a version
 

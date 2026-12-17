@@ -13,3 +13,16 @@ claim beta.first
 claim low.half
   2 of 4 cities
   have reading < 40%
+
+# Alfa lent 9,100 books more than Beta. Beta sent its numbers on Nov. 10, 2026; the report came out on Nov. 18, 2026.
+claim alfa.margin
+  loans of "Alfa" in cities
+  is 9100 more_than
+  loans of "Beta" in cities
+
+claim beta.day
+  closed_on of "Beta" in cities
+  is 2026-11-10
+
+cited report.day 2026-11-18
+  source "City libraries, yearly report, cover"

@@ -38,6 +38,9 @@ pub fn invalid(body: &Body) -> Option<String> {
             if m.leader.is_some() && m.base.is_none() {
                 return Some("who leads is counted in some votes: say which, base \"valid votes\"".into());
             }
+            if m.unit == "date" && (m.column.is_none() || m.rounded.is_some()) {
+                return Some("a date is a column, as it is: value COLUMN unit \"date\"".into());
+            }
             if m.rounded.is_some() && m.column.is_none() {
                 return Some("\"rounded\" is for a column".into());
             }
@@ -232,8 +235,10 @@ impl<'a> Check<'a> {
         }
     }
     fn numeric(&mut self, s: &Scalar, what: &str) {
-        if self.measure(s).unit == "text" {
-            self.bad(format!("{what}: {} is a name, not a number", s.measure))
+        match self.measure(s).unit.as_str() {
+            "text" => self.bad(format!("{what}: {} is a name, not a number", s.measure)),
+            "date" => self.bad(format!("{what}: {} is a date, not a number", s.measure)),
+            _ => {}
         }
     }
     fn scoped(&mut self, over: &str, scope: Option<&Filter>) {
@@ -388,7 +393,7 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
                 v.universes[&set.over].expected(set.scope.as_ref()).map(|n| n as f64)
             }),
             Claim::Share { .. } => Some(Some(100.0)),
-            Claim::Times { .. } => Some(None),
+            Claim::Times { .. } | Claim::Difference { .. } => Some(None),
             _ => None,
         };
         if top.is_some_and(|t| vacuous(b, t)) {
@@ -404,7 +409,12 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
 
     let gives = matches!(
         claim,
-        Claim::Value { .. } | Claim::Count { .. } | Claim::Change { .. } | Claim::Times { .. } | Claim::Share { .. }
+        Claim::Value { .. }
+            | Claim::Count { .. }
+            | Claim::Change { .. }
+            | Claim::Times { .. }
+            | Claim::Difference { .. }
+            | Claim::Share { .. }
     );
     let named = matches!(claim, Claim::Value { text: Some(_), .. });
     if entry.kind == Kind::Number && !gives {
@@ -432,7 +442,20 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             if (entry.kind == Kind::Label || named) != is_text {
                 k.bad(format!("value: {} {}", of.scalar.measure, if is_text { "is a name" } else { "is not a name" }))
             }
-            if !is_text {
+            let is_date = k.measure(&of.scalar).unit == "date";
+            if (entry.kind == Kind::Date) != is_date {
+                k.bad(format!(
+                    "value: {} {}",
+                    of.scalar.measure,
+                    if is_date { "is a date: is 2026-11-18" } else { "is not a date: its unit is not \"date\"" }
+                ))
+            } else if is_date {
+                if of.over.is_some() {
+                    k.bad("a date is read at one place, not over a set".into())
+                } else {
+                    k.timed(Site::of(of))
+                }
+            } else if !is_text {
                 k.quantity(of, "value")
             } else if let (None, Err(why)) = (&of.over, k.time(Site::of(of))) {
                 k.bad(why)
@@ -477,6 +500,22 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             k.pair(Site::of(left), Site::of(right), "times", true);
             if let Some(b) = is {
                 k.bounds(b, None, "times")
+            }
+        }
+        Claim::Difference { left, right, is } => {
+            k.quantity(left, "more_than");
+            k.quantity(right, "more_than");
+            k.pair(Site::of(left), Site::of(right), "more_than", true);
+            if k.measure(&left.scalar).unit == "%" {
+                k.bad("more_than: it is for amounts, not for shares".into())
+            }
+            // the tree may come from a program, not from a text
+            let low = |o: &Operand| matches!(o, Operand::Number(n) if n.0 <= 0.0);
+            if entry.number().is_some_and(|n| n <= 0.0) || is.iter().flat_map(Bounds::given).any(|(_, o)| low(o)) {
+                k.bad("more_than: the larger side comes first, with a number above 0".into())
+            }
+            if let Some(b) = is {
+                k.bounds(b, None, "more_than")
             }
         }
         Claim::Change { from, to, is, .. } => {

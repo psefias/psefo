@@ -2,6 +2,7 @@
 //! The language is defined by spec and conformance (grammar, spec, cases.json); this crate reads no file and no network.
 pub mod book;
 pub mod codes;
+pub mod day;
 pub mod eval;
 pub mod format;
 pub mod lexer;

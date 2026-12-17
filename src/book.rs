@@ -1,7 +1,7 @@
 //! A book: many texts read together, checked, recorded and shown as one tree. No file and no network here either.
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Rows, Verdict, Vocabulary,
-    model::{Block, Body, Document, Entry, Filter, Names, Record},
+    model::{Block, Body, Document, Entry, Filter, Kind, Names, Record},
     parse, parse_without_rows, prints,
 };
 use indexmap::IndexMap;
@@ -206,6 +206,26 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
     Ok((entries.iter().filter(|(_, e)| e.claim.is_some()).map(|(id, e)| (id.clone(), evaluator.evaluate(e))).collect(), warnings))
+}
+
+/// What has an entry and no verdict, kind by kind: none of it was checked against the data, and a cited day is said apart.
+pub fn not_checked(b: &Book) -> Option<String> {
+    let entries = b.all.entries();
+    let of = |yes: &dyn Fn(&Entry) -> bool| entries.values().filter(|e| e.claim.is_none() && yes(e)).count();
+    let dates = of(&|e| e.kind == Kind::Cited && e.value.is_some());
+    let out: Vec<String> = [
+        (of(&|e| e.kind == Kind::Cited && e.value.is_none()), "cited"),
+        (dates, if dates == 1 { "cited date" } else { "cited dates" }),
+        (of(&|e| e.kind == Kind::Unchecked), "unchecked"),
+        (of(&|e| e.query.is_some()), "with a query of their own"),
+        (of(&|e| e.editorial), "editorial"),
+        (of(&|e| e.kind == Kind::Gap), "missing"),
+    ]
+    .into_iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, what)| format!("{n} {what}"))
+    .collect();
+    (!out.is_empty()).then(|| format!("not checked against the data: {}", out.join(", ")))
 }
 
 /// The files to write again, what to say, and what looks rounded.

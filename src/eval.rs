@@ -62,6 +62,7 @@ struct Stored {
 enum Found {
     Number(Interval, Option<Stored>),
     Names(Vec<String>),
+    Day(String),
     Nothing(String),
 }
 impl Found {
@@ -172,6 +173,13 @@ fn value_of(m: &Measure, rows: &[&Row]) -> Found {
         let Some(v) = own[0].get(c).filter(|v| !v.is_null()) else { return Found::Nothing(format!("{c} is empty")) };
         if m.unit == "text" {
             return Found::Names(vec![text(v)]);
+        }
+        if m.unit == "date" {
+            let day = text(v);
+            return match crate::day::problem(&day) {
+                Some(why) => Found::Nothing(format!("{c}: {why}")),
+                None => Found::Day(day),
+            };
         }
         let Some(x) = number(v) else { return Found::Nothing(format!("{c} is not a number")) };
         return match m.rounded {
@@ -549,6 +557,9 @@ impl<'a> Evaluator<'a> {
                         vec![],
                     )
                 }
+                Found::Day(day) => {
+                    Evaluation::new(Some(entry.value.as_ref().and_then(Json::as_str) == Some(&day)), day, vec![], vec![])
+                }
                 Found::Number(x, stored) => self.answer(entry, x, &self.of(&of.scalar).unit, is.as_ref(), stored, vec![]),
                 v => need(of, &v),
             },
@@ -567,6 +578,31 @@ impl<'a> Evaluator<'a> {
                     vec![],
                     if t.is_none() { vec!["the two ranges overlap".into()] } else { vec![] },
                 )
+            }
+            Claim::Difference { left, right, is } => {
+                let (a, b) = (self.quantity(left), self.quantity(right));
+                let Some(x) = a.range() else { return need(left, &a) };
+                let Some(y) = b.range() else { return need(right, &b) };
+                let mut evidence = vec![format!("{} against {}", span(x, None), span(y, None))];
+                let larger = x.greater(y);
+                if larger == Some(false) {
+                    evidence
+                        .push(if x.equal(y) == Some(true) { "the two are equal" } else { "the second side is the larger" }.into())
+                }
+                let mut e = self.answer(entry, x.minus(y), &self.of(&left.scalar).unit, is.as_ref(), None, evidence);
+                // "fewer than 1 000 more" still says that there is more
+                match larger {
+                    Some(false) => {
+                        e.verdict = Verdict::False;
+                        e.reasons.clear()
+                    }
+                    None if e.verdict == Verdict::True => {
+                        e.verdict = Verdict::Unproven;
+                        e.reasons.push("the data give a range that does not decide it".into())
+                    }
+                    _ => {}
+                }
+                e
             }
             Claim::Change { from: p, to: q, is, .. }
             | Claim::Times { right: p, left: q, is }

@@ -89,7 +89,9 @@ pr.psefo:3 E101: "lowest" of which set? Write: of 399 municipalities in state "P
 | `A is kth lowest … by m` | k = 1 + how many are strictly lower, and the ties are those declared |
 | `A, B are top n … by m` | the first n by m are exactly those, in that order |
 | `q is bound` | the quantity is inside the bound |
-| `q is bound times / more_than / less_than q2` | the ratio or the difference is inside the bound |
+| `q is bound times q2` | the ratio is inside the bound |
+| `q is bound more_than q2` | q has more than q2, and q − q2 is inside the bound |
+| `q is 2026-11-18` | the cell of the datum is that day |
 | `q is bound share_of q2` | q ÷ q2, in percent, is inside the bound |
 | `m of p changes_by d from t1 to t2` | the difference, in the basis declared, is inside the bound |
 | `chart "x" shows m of all N …` | every printed cell equals the datum at the printed decimals, and no entity is left out |
@@ -121,6 +123,40 @@ text leaves it out.
 There is no loop, recursion, user function, date of today, random number or network. Nesting has a fixed depth, so every
 evaluation ends and the same data always give the same answer.
 
+
+### A difference between two amounts
+
+```
+claim third.margin
+  votes_for of "David" in candidates
+  is 1_041 more_than
+  votes_for of "Moura" in candidates
+```
+
+The side that has more comes first, so the number is always above 0 and there is one way to write it. With the sides the other
+way round the claim is false, and the answer shows the difference with its sign. Equal sides are `equal_to`, and a difference
+with no size is `higher_than`. Both sides have the same unit, base and period (E201, E202); it is not for shares.
+
+A sentence may still say it from the other side: "Moura had 1,041 fewer than David" has this same claim and prints the same
+number. The engine does not read the sentence: that it gives the number to the right side is what a person reads and signs, and
+the canonical reading names both sides. Turning the sides makes another claim, and the signature falls.
+
+### Days
+
+A day is written year-month-day in the text and in the data. A measure with `unit "date"` reads one from a column, and a claim
+states it: `count_day of state "RS" is 2026-11-13`. A cell written in another way is `unproven`, and the reason shows the cell
+and the form expected: 04/10/2026 is two days, and none is guessed. A day that is not in the calendar is refused (E003).
+
+`cited file.day 2026-10-29` with its `source` is a day that only the source says. It has no verdict, and `check` counts the cited
+days apart, as not checked against the data.
+
+The tree holds the day as it is written. Printing gives it the form of each language (`psefo::day::print`, `day` in WebAssembly):
+
+| language | 2026-11-13 |
+|---|---|
+| pt, es, fr | 13/11/2026 |
+| de | 13.11.2026 |
+| en | Nov. 13, 2026 |
 
 ## 5. Where the data come from, and the answers
 
