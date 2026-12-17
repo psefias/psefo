@@ -29,7 +29,7 @@ unicode-normalization = "0.1"
 jsonschema = { version = "0.33", default-features = false }
 
 [workspace]
-members = ["wasm"]
+members = ["wasm", "neural"]
 
 [profile.release]
 lto = true
