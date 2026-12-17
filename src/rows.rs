@@ -1,5 +1,6 @@
 //! The frozen rows a claim is checked against. The caller brings them.
 use crate::model::{Filter, Universe};
+use crate::value::Rat;
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -36,13 +37,21 @@ pub fn number(v: &Value) -> Option<f64> {
         _ => None,
     }
 }
+/// Exact arbitrary-precision rational value of a JSON cell without intermediate floating-point rounding.
+pub fn exact(v: &Value) -> Option<Rat> {
+    match v {
+        Value::Number(n) => Rat::parse_decimal(&n.to_string()),
+        Value::String(s) => Rat::parse_decimal(s),
+        _ => None,
+    }
+}
 pub fn cell_is(v: Option<&Value>, want: &Value) -> bool {
     let Some(v) = v.filter(|v| !v.is_null()) else { return false };
     match want {
         Value::Array(ws) => ws.iter().any(|w| cell_is(Some(v), w)),
         Value::Object(o) if o.contains_key("from") && o.contains_key("to") => {
             let (lo, hi) = (&o["from"], &o["to"]);
-            if let (Some(x), Some(a), Some(b)) = (number(v), number(lo), number(hi)) {
+            if let (Some(x), Some(a), Some(b)) = (exact(v), exact(lo), exact(hi)) {
                 x >= a && x <= b
             } else {
                 let (x, a, b) = (text(v), text(lo), text(hi));

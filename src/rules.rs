@@ -338,10 +338,16 @@ impl<'a> Check<'a> {
                 }
             }
         }
-        let n = |o: &Option<Operand>| if let Some(Operand::Number(n)) = o { Some(n.0) } else { None };
-        let low = [n(&b.gt), n(&b.gte)].into_iter().flatten().fold(f64::NEG_INFINITY, f64::max);
-        let high = [n(&b.lt), n(&b.lte)].into_iter().flatten().fold(f64::INFINITY, f64::min);
-        if low > high {
+        let n = |o: &Option<Operand>| match o {
+            Some(Operand::Number(n)) => crate::value::Rat::from_f64(n.0),
+            Some(Operand::Exact { exact }) => crate::value::Rat::parse_decimal(exact),
+            _ => None,
+        };
+        let low = [n(&b.gt), n(&b.gte)].into_iter().flatten().max();
+        let high = [n(&b.lt), n(&b.lte)].into_iter().flatten().min();
+        if let (Some(l), Some(h)) = (low, high)
+            && l > h
+        {
             self.bad("E205", format!("{what}: the bounds are empty"))
         }
     }
