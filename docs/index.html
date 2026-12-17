@@ -866,25 +866,27 @@ button {
 .flow-hint-bar {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid var(--ty-line);
-  background: var(--ty-surface);
+  gap: 16px;
+  margin-top: 22px;
 }
 
 .flow-hint {
-  padding: 14px 16px;
-  border-right: 1px solid var(--ty-line);
+  padding: 18px 20px;
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius);
+  background: var(--ty-surface);
+  box-shadow: var(--ty-shadow-sm, 0 1px 2px rgba(28, 26, 23, 0.04));
 }
-.flow-hint:last-child { border-right: 0; }
 .flow-hint-title {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--ty-ink);
-  margin-bottom: 3px;
+  margin-bottom: 5px;
 }
 .flow-hint-desc {
-  font-size: 12.5px;
-  color: var(--ty-ink-3);
-  line-height: 1.45;
+  font-size: 12.8px;
+  color: var(--ty-ink-2);
+  line-height: 1.5;
 }
 
 /* Section 4: Asymmetric 4-cell Bento (7fr/5fr then 5fr/7fr) */
@@ -1478,9 +1480,6 @@ button {
   .flow-hint-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .flow-hint:nth-child(2) { border-right: 0; }
-  .flow-hint:nth-child(1),
-  .flow-hint:nth-child(2) { border-bottom: 1px solid var(--ty-line); }
   .metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1498,8 +1497,6 @@ button {
   .flow-hint-bar {
     grid-template-columns: 1fr;
   }
-  .flow-hint { border-right: 0; border-bottom: 1px solid var(--ty-line); }
-  .flow-hint:last-child { border-bottom: 0; }
   .flow-iframe { height: 640px; }
   .spec-link-row { flex-direction: column; gap: 4px; }
   .spec-desc { text-align: left; }
@@ -1667,23 +1664,24 @@ button {
           allowfullscreen
           loading="lazy"
         ></iframe>
-        <div class="flow-hint-bar">
-          <div class="flow-hint">
-            <div class="flow-hint-title" data-i18n="arch.h1t">Declarative front-end</div>
-            <div class="flow-hint-desc" data-i18n="arch.h1d">Off-side parser, lossless canonical formatter, and psefo/1 JSON AST schema.</div>
-          </div>
-          <div class="flow-hint">
-            <div class="flow-hint-title" data-i18n="arch.h2t">Static gate before data</div>
-            <div class="flow-hint-desc" data-i18n="arch.h2d">28 stable codes E001 to E501 block ambiguous rankings, units, and ties early.</div>
-          </div>
-          <div class="flow-hint">
-            <div class="flow-hint-title" data-i18n="arch.h3t">Exact symbolic kernel</div>
-            <div class="flow-hint-desc" data-i18n="arch.h3d">BigUint/Rat arithmetic, exact intervals, Kleene logic, and 4 SHA-256 prints.</div>
-          </div>
-          <div class="flow-hint">
-            <div class="flow-hint-title" data-i18n="arch.h4t">Pure-Rust RLVR loop</div>
-            <div class="flow-hint-desc" data-i18n="arch.h4d">psefo-neural detects claims, scores candidates in microseconds, and checks alignment.</div>
-          </div>
+      </div>
+
+      <div class="flow-hint-bar">
+        <div class="flow-hint">
+          <div class="flow-hint-title" data-i18n="arch.h1t">Declarative front-end</div>
+          <div class="flow-hint-desc" data-i18n="arch.h1d">Off-side parser, lossless canonical formatter, and psefo/1 JSON AST schema.</div>
+        </div>
+        <div class="flow-hint">
+          <div class="flow-hint-title" data-i18n="arch.h2t">Static gate before data</div>
+          <div class="flow-hint-desc" data-i18n="arch.h2d">28 stable codes E001 to E501 block ambiguous rankings, units, and ties early.</div>
+        </div>
+        <div class="flow-hint">
+          <div class="flow-hint-title" data-i18n="arch.h3t">Exact symbolic kernel</div>
+          <div class="flow-hint-desc" data-i18n="arch.h3d">BigUint/Rat arithmetic, exact intervals, Kleene logic, and 4 SHA-256 prints.</div>
+        </div>
+        <div class="flow-hint">
+          <div class="flow-hint-title" data-i18n="arch.h4t">Pure-Rust RLVR loop</div>
+          <div class="flow-hint-desc" data-i18n="arch.h4d">psefo-neural detects claims, scores candidates in microseconds, and checks alignment.</div>
         </div>
       </div>
     </div>
