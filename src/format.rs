@@ -3,9 +3,10 @@ use crate::eval::Verdict;
 use crate::lexer::is_plain_name;
 use crate::model::*;
 use crate::rows::{Rows, keys_of, name_of};
+use indexmap::IndexMap;
 use serde_json::Value;
 
-const KEYWORDS: &str = " defaults period universe measure each term claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top ";
+const KEYWORDS: &str = " defaults import section contains psefo figure shows over period universe measure each term claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and or not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change rise fall previous the lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top bottom except where ";
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
@@ -53,12 +54,22 @@ fn filter(f: &Filter) -> String {
                 word(k),
                 match v {
                     Value::Array(vs) => format!("one_of {}", vs.iter().map(cell).collect::<Vec<_>>().join(", ")),
+                    Value::Object(o) if o.contains_key("from") && o.contains_key("to") => {
+                        format!("{} to {}", cell(&o["from"]), cell(&o["to"]))
+                    }
                     v => cell(v),
                 }
             )
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+fn direction(d: Direction) -> &'static str {
+    match d {
+        Direction::Rise => "rise",
+        Direction::Fall => "fall",
+        Direction::Change => "change",
+    }
 }
 fn scope(f: Option<&Filter>) -> String {
     f.map(|f| format!(" in {}", filter(f))).unwrap_or_default()
@@ -120,20 +131,47 @@ impl Writer<'_> {
         (keys_of(rows, u, &name, within) == [key.clone()]).then(|| quote(&name))
     }
     fn entity(&self, set: &Set, key: &Value) -> String {
-        if self.v.universes.get(&set.over).is_none_or(|u| u.label.is_none()) {
-            return cell(key);
+        if let Some(u) = self.v.universes.get(&set.over) {
+            if u.label.is_none() {
+                return if key.is_number() { format!("{} {}", column(&u.key), cell(key)) } else { cell(key) };
+            }
+            return self.named(&set.over, key, set.scope.as_ref()).unwrap_or_else(|| format!("key {}", cell(key)));
         }
-        self.named(&set.over, key, set.scope.as_ref()).unwrap_or_else(|| format!("key {}", cell(key)))
+        cell(key)
     }
     fn entities(&self, set: &Set, keys: &[Value]) -> String {
         keys.iter().map(|k| self.entity(set, k)).collect::<Vec<_>>().join(", ")
     }
-    fn plain_set(set: &Set) -> String {
-        format!("{}{}", word(&set.over), scope(set.scope.as_ref()))
+    fn qualifiers(&self, over: &str, scope_f: Option<&Filter>, except: &[Value], subset: &[Condition]) -> String {
+        let mut out = String::new();
+        if !except.is_empty() {
+            let tmp = Set { over: over.to_owned(), scope: scope_f.cloned(), except: vec![], subset: vec![] };
+            out += &format!(" except {}", self.entities(&tmp, except));
+        }
+        if !subset.is_empty() {
+            out += &format!(" where {}", subset.iter().map(|c| self.condition(c)).collect::<Vec<_>>().join(" and "));
+        }
+        out
+    }
+    fn plain_set(&self, set: &Set) -> String {
+        format!(
+            "{}{}{}",
+            word(&set.over),
+            scope(set.scope.as_ref()),
+            self.qualifiers(&set.over, set.scope.as_ref(), &set.except, &set.subset)
+        )
     }
     fn set(&self, set: &Set) -> String {
-        let size = self.v.universes.get(&set.over).and_then(|u| u.expected(set.scope.as_ref()));
-        format!("{}{}", size.map(|n| format!("{n} ")).unwrap_or_default(), Self::plain_set(set))
+        let size = if set.subset.is_empty() {
+            self.v
+                .universes
+                .get(&set.over)
+                .and_then(|u| u.expected(set.scope.as_ref()))
+                .map(|n| n.saturating_sub(set.except.len() as u64))
+        } else {
+            None
+        };
+        format!("{}{}", size.map(|n| format!("{n} ")).unwrap_or_default(), self.plain_set(set))
     }
     fn quantity(&self, q: &Quantity) -> String {
         if let Some(o) = &q.over {
@@ -143,12 +181,14 @@ impl Writer<'_> {
                 Some(Summary::Median) => "median ".into(),
                 Some(Summary::Percentile(p)) => format!("percentile {p} "),
                 Some(Summary::WeightedMean(w)) => format!("mean weighted_by {} of ", scalar(w)),
+                Some(Summary::Highest) => "highest ".into(),
+                Some(Summary::Lowest) => "lowest ".into(),
             };
-            let (which, by) = q
-                .top
-                .as_ref()
-                .map_or(("all".into(), String::new()), |t| (format!("top {}", t.n), format!(" by {}", scalar(&t.by))));
-            return format!("{how}{} of {which} {}{}{by}", scalar(&q.scalar), word(o), scope(q.scope.as_ref()));
+            let (which, by) = q.top.as_ref().map_or(("all".into(), String::new()), |t| {
+                (format!("{} {}", if t.bottom { "bottom" } else { "top" }, t.n), format!(" by {}", scalar(&t.by)))
+            });
+            let quals = self.qualifiers(o, q.scope.as_ref(), &q.except, &q.subset);
+            return format!("{how}{} of {which} {}{}{quals}{by}", scalar(&q.scalar), word(o), scope(q.scope.as_ref()));
         }
         let at = q.at.clone().unwrap_or_default();
         // two universes may have keys with one name: the one the measure reads gives the name, not the first in the vocabulary
@@ -221,9 +261,20 @@ impl Writer<'_> {
     fn condition(&self, c: &Condition) -> String {
         match c {
             Condition::Not { not } => format!("not {}", self.condition(not)),
+            Condition::Or { or } => or.iter().map(|c| self.condition(c)).collect::<Vec<_>>().join(" or "),
             Condition::Term { term } => format!("meets {}", word(term)),
             Condition::Row { row } => {
                 format!("some row ({})", row.iter().map(|m| self.measured(m)).collect::<Vec<_>>().join(" and "))
+            }
+            Condition::Previous { direction: dir, scalar: s, previous, bounds, decimals: d } => {
+                format!(
+                    "{} in {} from the previous {} {}{}",
+                    direction(*dir),
+                    scalar(s),
+                    column(previous),
+                    self.signed(bounds, ""),
+                    decimals(*d)
+                )
             }
             Condition::Change { from, to, bounds, decimals: d } => {
                 format!("change from {} to {} {}{}", scalar(from), scalar(to), self.signed(bounds, ""), decimals(*d))
@@ -280,7 +331,7 @@ impl Writer<'_> {
                 let part = *unit == Some(CountAs::Percent);
                 let sign = if part { "%" } else { "" };
                 let mut out = vec![match Self::printed(e, sign) {
-                    Some(p) if conditions.is_empty() && !part => format!("{p} {}", Self::plain_set(set)),
+                    Some(p) if conditions.is_empty() && !part => format!("{p} {}", self.plain_set(set)),
                     Some(p) => format!("{p} of {}", self.set(set)),
                     None => format!("{} of {}", if part { "percent" } else { "number" }, self.set(set)),
                 }];
@@ -295,11 +346,11 @@ impl Writer<'_> {
             }
             Claim::Every { set, conditions } => ([vec![format!("all {}", self.set(set))], have(conditions)].concat(), false),
             Claim::Some { set, conditions } => {
-                ([vec![format!("some {}", Self::plain_set(set))], have(conditions)].concat(), false)
+                ([vec![format!("some {}", self.plain_set(set))], have(conditions)].concat(), false)
             }
-            Claim::None { set, conditions } => ([vec![format!("no {}", Self::plain_set(set))], have(conditions)].concat(), false),
+            Claim::None { set, conditions } => ([vec![format!("no {}", self.plain_set(set))], have(conditions)].concat(), false),
             Claim::Most { set, conditions } => {
-                ([vec![format!("most {}", Self::plain_set(set))], have(conditions)].concat(), false)
+                ([vec![format!("most {}", self.plain_set(set))], have(conditions)].concat(), false)
             }
             Claim::Only { set, conditions, who } => (
                 [vec![format!("only {}", self.entities(set, who)), format!("of {}", self.set(set))], have(conditions)].concat(),
@@ -366,6 +417,41 @@ impl Writer<'_> {
                 vec![self.quantity(part), format!("is {} share_of", self.stated(e, is.as_ref(), "%")), self.quantity(whole)],
                 true,
             ),
+            Claim::Movement { movement: m, unit, is } => {
+                let (sign, tail) = match unit {
+                    MoveUnit::Percent => ("%", ""),
+                    MoveUnit::Points => ("", " points"),
+                    MoveUnit::Units => ("", ""),
+                };
+                (
+                    vec![
+                        format!("{} in {}", direction(m.direction), scalar(&m.scalar)),
+                        format!("from {} to {}", filter(&m.from), filter(&m.to)),
+                        format!("is {}{tail}", self.stated(e, is.as_ref(), sign)),
+                    ],
+                    true,
+                )
+            }
+            Claim::CompareMovements { left, right, is, decimals: d } => {
+                let relation = match is {
+                    Relation::Greater => "higher_than",
+                    Relation::Less => "lower_than",
+                    Relation::Equal => "equal_to",
+                };
+                (
+                    vec![
+                        format!("{} in {}", direction(left.direction), scalar(&left.scalar)),
+                        format!("from {} to {}", filter(&left.from), filter(&left.to)),
+                        format!("is {relation}"),
+                        format!("{} in {}", direction(right.direction), scalar(&right.scalar)),
+                        format!("from {} to {}", filter(&right.from), filter(&right.to)),
+                    ]
+                    .into_iter()
+                    .chain(d.map(|d| format!("decimals {d}")))
+                    .collect(),
+                    false,
+                )
+            }
         }
     }
 
@@ -378,6 +464,14 @@ impl Writer<'_> {
         };
         match body {
             Body::Defaults { source, by } => given("source", source).into_iter().chain(given("written_by", by)).collect(),
+            Body::Import { .. } => vec![],
+            Body::Section(s) => s
+                .titles
+                .iter()
+                .map(|(l, t)| format!("{} {}", word(l), quote(t)))
+                .chain(std::iter::once(format!("contains {}", s.contains.iter().map(|n| word(n)).collect::<Vec<_>>().join(", "))))
+                .collect(),
+            Body::Psefo(_) => vec![],
             Body::Period(p) => std::iter::once(format!("covers {}", p.covers.replace('/', " to ")))
                 .chain(p.data_as_of.as_ref().map(|d| format!("data_as_of {d}")))
                 .chain(labels(&p.name))
@@ -402,6 +496,22 @@ impl Writer<'_> {
                 out
             }
             Body::Measure(m) => {
+                if let Some(d) = &m.derived {
+                    let part = |p: &DerivedPart| {
+                        let over = p.over.as_ref().map(|(n, c)| format!(" over {n} {}", column(c))).unwrap_or_default();
+                        format!("{}{over}", scalar(&p.scalar))
+                    };
+                    let op = match d.op {
+                        DerivedOp::ShareOf => "share_of",
+                        DerivedOp::Ratio => "/",
+                        DerivedOp::Minus => "-",
+                    };
+                    let mut out =
+                        vec![format!("is {} {op} {}", part(&d.left), part(&d.right)), format!("unit {}", quote(&m.unit))];
+                    out.extend(given("base", &m.base));
+                    out.extend(labels(&m.name));
+                    return out;
+                }
                 let columns = |c: &Columns| match c {
                     Columns::One(c) => column(c),
                     Columns::Sum(cs) => format!("({})", cs.iter().map(|c| column(c)).collect::<Vec<_>>().join(" + ")),
@@ -522,8 +632,58 @@ impl Writer<'_> {
         }
     }
     fn block(&self, b: &Block) -> String {
+        if let Body::Psefo(p) = &b.body {
+            let mut parts = vec![format!("psefo {}", word(&b.id))];
+            for (id, e) in &p.entries {
+                let mut sub = Block {
+                    id: id.clone(),
+                    body: Body::Entry(e.clone()),
+                    comments: vec![],
+                    line: 0,
+                    written: None,
+                    entities: IndexMap::new(),
+                };
+                // Keep concise movement claims inside passages on one clean indented line.
+                let rendered = if let Some(Claim::Movement { .. }) = &e.claim
+                    && e.origin.source.is_none()
+                    && e.by.is_none()
+                    && e.notes.is_empty()
+                {
+                    let (lines, _) = self.statement(e, e.claim.as_ref().unwrap());
+                    format!("  claim {}\n    {}", word(id), lines.join(" "))
+                } else {
+                    sub.comments.clear();
+                    self.block(&sub)
+                        .lines()
+                        .map(|l| if l.is_empty() { String::new() } else { format!("  {l}") })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                parts.push(rendered);
+            }
+            for f in &p.figures {
+                let over = f.over.as_ref().map(|o| format!(" over {}", column(o))).unwrap_or_default();
+                let range = match (&f.from, &f.to) {
+                    (Some(a), Some(b)) => format!(" from {} to {}", cell(a), cell(b)),
+                    _ => String::new(),
+                };
+                parts.push(format!("  figure shows {} by {}{over}{range}", scalar(&f.scalar), column(&f.by)));
+            }
+            for (lang, text) in &p.texts {
+                let body = text
+                    .lines()
+                    .map(|l| if l.is_empty() { String::new() } else { format!("    {l}") })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                parts.push(format!("  {lang}\n{body}"));
+            }
+            return comments(&b.comments).chain(std::iter::once(parts.join("\n\n"))).collect::<Vec<_>>().join("\n");
+        }
         let kind = match &b.body {
             Body::Defaults { .. } => "defaults",
+            Body::Import { .. } => "import",
+            Body::Section(_) => "section",
+            Body::Psefo(_) => "psefo",
             Body::Period(_) => "period",
             Body::Universe(_) => "universe",
             Body::Measure(_) => "measure",
@@ -544,7 +704,7 @@ impl Writer<'_> {
         };
         let head = if b.id.is_empty() {
             kind.to_owned()
-        } else if matches!(b.body, Body::Database(_) | Body::Dataset(_) | Body::Prelude { .. }) {
+        } else if matches!(b.body, Body::Database(_) | Body::Dataset(_) | Body::Prelude { .. } | Body::Import { .. }) {
             format!("{kind} {}", quote(&b.id))
         } else {
             match &b.body {

@@ -148,7 +148,7 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
             (Kind::Quoted, n + 2, rest[1..=n].iter().collect())
         } else {
             let two: String = rest.iter().take(2).collect();
-            let mark = if two == "<=" || two == ">=" { 2 } else { usize::from("<>=%/+(),".contains(c)) };
+            let mark = if two == "<=" || two == ">=" { 2 } else { usize::from("<>=%/+-(),".contains(c)) };
             if digits(rest) == 4 && rest.get(4) == Some(&'-') && rest.get(10) == Some(&'T') && moment_length(rest) == 0 {
                 return Err(fail("a moment is written 2026-12-16T13:58:19Z, in UTC".into()));
             }
@@ -166,7 +166,7 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
             (kind, n, rest[..n].iter().collect())
         };
         let opens = kind == Kind::Name
-            && (text == "sql" || text == "rows")
+            && matches!(text.as_str(), "sql" | "rows" | "pt" | "en" | "es" | "fr" | "de")
             && column == 3
             && rest[n..].iter().take_while(|c| **c != '\n').all(|c| c.is_whitespace());
         let opener: String = text.clone();

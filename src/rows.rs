@@ -40,6 +40,15 @@ pub fn cell_is(v: Option<&Value>, want: &Value) -> bool {
     let Some(v) = v.filter(|v| !v.is_null()) else { return false };
     match want {
         Value::Array(ws) => ws.iter().any(|w| cell_is(Some(v), w)),
+        Value::Object(o) if o.contains_key("from") && o.contains_key("to") => {
+            let (lo, hi) = (&o["from"], &o["to"]);
+            if let (Some(x), Some(a), Some(b)) = (number(v), number(lo), number(hi)) {
+                x >= a && x <= b
+            } else {
+                let (x, a, b) = (text(v), text(lo), text(hi));
+                x >= a && x <= b
+            }
+        }
         w => v == w || text(v) == text(w),
     }
 }

@@ -1,10 +1,31 @@
-(* Psefo. One block per definition; a block starts at column 1 and its other lines are indented. Inside a block a line
-   break is white space; the formatter writes the canonical breaks. A comment runs from # to the end of the line.
-   A name equal to a keyword goes between backquotes. Digits may be grouped: 157_646_356.
-   A rule marked [R] is for the Rust engine: the TypeScript reference does not read it. The others are run by cases.json. *)
+(* Psefo/1 Formal Grammar (EBNF, ISO/IEC 14977 style).
+
+   LAYOUT / OFF-SIDE RULE:
+   - Top-level blocks start at column 1 (INDENT level 0).
+   - Lines belonging to a block are indented by 2 ASCII spaces (column 3, INDENT level 1).
+   - Inside a block, line breaks are insignificant whitespace except after raw-text openers.
+   - Raw-text openers (`sql`, `rows`, and passage language tags `pt`, `en`, `es`, `fr`, `de`) standing alone on a line at
+     column 3 capture all subsequent lines indented by at least 4 ASCII spaces (column 5, INDENT level 2) verbatim until
+     the next non-blank line at column <= 4 (DEDENT). Trailing blank lines are trimmed.
+   - Comments run from `#` to end of line outside strings and raw-text blocks.
+
+   KEYWORDS:
+   - Reserved keywords (require backquotes when used as ordinary identifiers):
+     defaults, import, section, contains, psefo, figure, shows, over, period, universe, measure, each, term, claim, cited,
+     unchecked, gap, issue, ran_at, columns, fills, prelude, covers, data_as_of, name, from, key, label, only, size, sizes,
+     key_in, lacks, because, value, ratio, sum, count_rows, leader_of, by, unit, base, during, rounded, absent, partial,
+     top_by, means, wording, computed_in, source, written_by, of, in, for, have, and, or, not, is, to, all, some, no, most,
+     number, percent, points, times, more_than, share_of, higher_than, lower_than, equal_to, change, rise, fall, previous,
+     the, lowest, highest, without_ties, tied_with, tied, among, one_of, row, meets, decimals, exact, printed, prints,
+     value_of, as, true, false, link, accessed, note, database, frozen_on, table, snapshot, dataset, rows, sha256, sql,
+     record, at, engine, result, print, signed, pair, unproven, queried, editorial, book, written_in, after, entity, simple,
+     mean, median, percentile, weighted_by, total, top, bottom, except, where.
+   - Contextual identifiers: in `COLUMN` positions, any plain name (including keywords) is accepted without backquotes.
+   - Digits may be grouped with underscores (`157_646_356`); canonical form groups integers with 5+ digits. *)
 file        = { block } ;
-block       = period | universe | measure | derived | term | defaults | claim | cited | unchecked | section | psefo
+block       = import | period | universe | measure | derived | term | defaults | claim | cited | unchecked | section | psefo
             | database | dataset | record | book | queried | editorial | gap | prelude ;
+import      = "import" STRING ;
 
 (* [R] A book: sections list psefos in order; a psefo is a passage, one file each. Its statements are indented by two
    spaces and its texts follow them. *)
@@ -21,7 +42,7 @@ measure     = "measure" NAME "from" STRING [ "only" filter ]
               ( "value" COLUMN | "ratio" columns "/" columns | "sum" COLUMN | "count_rows" | "leader_of" COLUMN "by" COLUMN )
               "unit" STRING [ "base" STRING ] "during" [ "each" ] NAME [ "rounded" INTEGER ] [ "absent" "is" "0" "because" STRING ]
               [ "partial" "because" STRING [ "top_by" COLUMN ] ] { label } ;
-term        = "term" NAME "means" condition { "and" condition } { label }
+term        = "term" NAME "means" cond_expr { "and" cond_expr } { label }
               { "wording" LANGUAGE STRING { "," STRING } } [ "computed_in" STRING ] ;
 derived     = "measure" NAME "is" part ( "share_of" | "/" | "-" ) part "unit" STRING [ "base" STRING ] { label } ;  (* [R] *)
 part        = scalar [ "over" INTEGER NAME ] ;               (* over 4 ano: the year and the three before it *)
@@ -70,20 +91,26 @@ about       = quantity "is" ( stated
                             | DAY                        (* a measure whose unit is "date" *)
                             | STRING | "tied" STRING { "," STRING } ) ;
 
-set         = [ INTEGER ] NAME [ scope ] ;                   (* INTEGER: the size, checked against the vocabulary *)
+set         = [ INTEGER ] NAME [ scope ] [ qualifiers ] ;     (* INTEGER: the size, checked against the vocabulary *)
+qualifiers  = [ "except" entity { "," entity } ] [ "where" cond_expr { "and" cond_expr } ] ;
 scope       = "in" filter ;
 filter      = column { "," column } ;
-column      = NAME ( cell | "one_of" cell { "," cell } | cell "to" cell ) ;  (* [R] cell to cell: a range, ends included *)
+column      = NAME ( cell | "one_of" cell { "," cell } | cell "to" cell ) ;  (* cell to cell: inclusive range *)
 cell        = STRING | NUMBER | "true" | "false" ;
-entity      = STRING | "key" cell | NAME cell ;              (* [R] NAME cell: ano 2021 *)
+entity      = STRING | "key" cell | NAME cell ;              (* NAME cell: year 2021 *)
 scalar      = NAME [ "for" filter ] ;
-summary     = "total" | "simple" "mean" | "mean" "weighted_by" scalar "of" | "median" | "percentile" NUMBER ;
-quantity    = [ summary ] scalar "of" ( "all" NAME [ scope ] | "top" INTEGER NAME [ scope ] "by" scalar | entity "in" NAME [ "," filter ] | filter ) ;
+summary     = "total" | "simple" "mean" | "mean" "weighted_by" scalar "of" | "median" | "percentile" NUMBER
+            | "highest" | "lowest" ;
+quantity    = [ summary ] scalar "of" ( "all" NAME [ scope ] [ qualifiers ]
+                                      | ( "top" | "bottom" ) INTEGER NAME [ scope ] [ qualifiers ] "by" scalar
+                                      | entity "in" NAME [ "," filter ] | filter ) ;
 
-have        = "have" condition { "and" condition } ;
-condition   = [ "not" ] ( measured | "meets" NAME | "some" "row" "(" measured { "and" measured } ")"
+have        = "have" cond_expr { "and" cond_expr } ;
+cond_expr   = condition { "or" condition } ;
+condition   = "(" cond_expr ")"
+            | [ "not" ] ( measured | "meets" NAME | "some" "row" "(" measured { "and" measured } ")"
                         | "change" "from" scalar "to" scalar signed [ decimals ]
-                        | ( "rise" | "fall" | "change" ) "in" scalar "from" "the" "previous" NAME signed ) ;  (* [R] *)
+                        | ( "rise" | "fall" | "change" ) "in" scalar "from" "the" "previous" NAME signed [ decimals ] ) ;
 measured    = scalar [ signed ] [ "is" ( STRING | "one_of" STRING { "," STRING } ) ] [ "among" STRING ] [ "tied" ]
               [ decimals ] ;                                 (* at least one of them *)
 stated      = limits | printed [ "and" limits ] ;

@@ -71,6 +71,9 @@ impl Use {
         let mut u = Self::default();
         if let Some(s) = claim.set() {
             u.universes.insert(s.over.clone());
+            for c in &s.subset {
+                u.condition(c, terms);
+            }
         }
         for c in claim.conditions() {
             u.condition(c, terms)
@@ -79,7 +82,7 @@ impl Use {
             u.bounds(b)
         }
         for q in claim.quantities() {
-            u.quantity(q)
+            u.quantity(q, terms)
         }
         match claim {
             Claim::Rank { by: By::Value(s), .. } => u.scalar(s),
@@ -87,17 +90,38 @@ impl Use {
                 u.scalar(from);
                 u.scalar(to)
             }
+            Claim::Movement { movement, .. } => u.scalar(&movement.scalar),
+            Claim::CompareMovements { left, right, .. } => {
+                u.scalar(&left.scalar);
+                u.scalar(&right.scalar);
+            }
             _ => {}
         }
         u
     }
+    /// Expand derived measure references transitively.
+    pub fn expand_derived(&mut self, measures: &IndexMap<String, Measure>) {
+        let mut queue: Vec<String> = self.measures.iter().cloned().collect();
+        while let Some(name) = queue.pop() {
+            if let Some(d) = measures.get(&name).and_then(|m| m.derived.as_ref()) {
+                for dep in [&d.left.scalar.measure, &d.right.scalar.measure] {
+                    if self.measures.insert(dep.clone()) {
+                        queue.push(dep.clone());
+                    }
+                }
+            }
+        }
+    }
     fn scalar(&mut self, s: &Scalar) {
         self.measures.insert(s.measure.clone());
     }
-    fn quantity(&mut self, q: &Quantity) {
+    fn quantity(&mut self, q: &Quantity, terms: &IndexMap<String, Term>) {
         self.scalar(&q.scalar);
         if let Some(o) = &q.over {
             self.universes.insert(o.clone());
+        }
+        for c in &q.subset {
+            self.condition(c, terms);
         }
         if let Some(Summary::WeightedMean(w)) = &q.summary {
             self.scalar(w)
@@ -109,7 +133,7 @@ impl Use {
     fn bounds(&mut self, b: &Bounds) {
         for (_, o) in b.given() {
             match o {
-                Operand::Quantity(q) => self.quantity(q),
+                Operand::Quantity(q) => self.quantity(q, &IndexMap::new()),
                 Operand::ValueOf { number } => {
                     self.numbers.insert(number.clone());
                 }
@@ -120,6 +144,11 @@ impl Use {
     fn condition(&mut self, c: &Condition, terms: &IndexMap<String, Term>) {
         match c {
             Condition::Not { not } => self.condition(not, terms),
+            Condition::Or { or } => {
+                for b in or {
+                    self.condition(b, terms);
+                }
+            }
             Condition::Term { term } => {
                 if self.terms.insert(term.clone()) {
                     for c in terms.get(term).map_or(&[][..], |t| &t.conditions) {
@@ -132,6 +161,10 @@ impl Use {
                     self.scalar(&m.scalar);
                     self.bounds(&m.bounds)
                 }
+            }
+            Condition::Previous { scalar, bounds, .. } => {
+                self.scalar(scalar);
+                self.bounds(bounds);
             }
             Condition::Change { from, to, bounds, .. } => {
                 self.scalar(from);
@@ -288,6 +321,11 @@ impl<'a> Check<'a> {
     fn condition(&mut self, c: &Condition) {
         match c {
             Condition::Not { not } => self.condition(not),
+            Condition::Or { or } => {
+                for b in or {
+                    self.condition(b);
+                }
+            }
             Condition::Term { term } => {
                 for c in &self.v.terms[term].conditions {
                     self.condition(c)
@@ -303,6 +341,10 @@ impl<'a> Check<'a> {
                     }
                     self.measured(r)
                 }
+            }
+            Condition::Previous { scalar, bounds, .. } => {
+                self.numeric(scalar, "movement");
+                self.bounds(bounds, None, "movement");
             }
             Condition::Change { from, to, bounds, .. } => {
                 let (a, b) = (Site::each(from, self.set), Site::each(to, self.set));
@@ -350,16 +392,24 @@ fn vacuous(b: &Bounds, top: Option<f64>) -> bool {
 pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry) -> Vec<String> {
     let Some(claim) = &entry.claim else { return vec!["no claim".into()] };
     let mut k = Check { set: claim.set().map(|s| s.over.as_str()), v, out: IndexSet::new() };
-    let used = Use::of(claim, &v.terms);
+    let mut used = Use::of(claim, &v.terms);
+    used.expand_derived(&v.measures);
     for m in &used.measures {
         match v.measures.get(m) {
             None => k.bad(format!("unknown measure \"{m}\"")),
             Some(x) => {
-                if let Some(p) = x.period.named().filter(|p| !v.periods.contains_key(*p)) {
+                if x.derived.is_none()
+                    && let Some(p) = x.period.named().filter(|p| !v.periods.contains_key(*p))
+                {
                     k.bad(format!("measure \"{m}\": unknown period \"{p}\""))
                 }
                 if x.unit == "%" && x.base.is_none() {
                     k.bad(format!("measure \"{m}\": a percentage needs its base"))
+                }
+                if let Some(d) = &x.derived
+                    && (d.left.scalar.measure == *m || d.right.scalar.measure == *m)
+                {
+                    k.bad(format!("measure \"{m}\": derived measure cannot reference itself"))
                 }
             }
         }
@@ -401,7 +451,10 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         }
     }
     if let Some(s) = claim.set() {
-        k.scoped(&s.over, s.scope.as_ref())
+        k.scoped(&s.over, s.scope.as_ref());
+        for c in &s.subset {
+            k.condition(c);
+        }
     }
     for c in claim.conditions() {
         k.condition(c)
@@ -415,6 +468,7 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             | Claim::Times { .. }
             | Claim::Difference { .. }
             | Claim::Share { .. }
+            | Claim::Movement { .. }
     );
     let named = matches!(claim, Claim::Value { text: Some(_), .. });
     if entry.kind == Kind::Number && !gives {
@@ -541,6 +595,28 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             if let Some(b) = is {
                 k.bounds(b, None, "share")
             }
+        }
+        Claim::Movement { movement, unit, is } => {
+            k.numeric(&movement.scalar, "movement");
+            if *unit == MoveUnit::Percent && k.measure(&movement.scalar).unit == "%" {
+                k.bad(format!("movement: {} is in \"%\": use \"points\"", movement.scalar.measure));
+            }
+            if let (Some((_, fv)), Some((_, tv))) = (movement.from.first(), movement.to.first()) {
+                let (a, b) = (crate::rows::text(fv), crate::rows::text(tv));
+                if a >= b {
+                    k.bad(format!("movement: \"from\" ({a}) must come before \"to\" ({b})"));
+                }
+            }
+            if let Some(b) = is {
+                k.bounds(b, None, "movement");
+            }
+        }
+        Claim::CompareMovements { left, right, .. } => {
+            k.numeric(&left.scalar, "movement");
+            k.numeric(&right.scalar, "movement");
+            let ls = Site::each(&left.scalar, None);
+            let rs = Site::each(&right.scalar, None);
+            k.pair(ls, rs, "movement", false);
         }
         _ => {}
     }
