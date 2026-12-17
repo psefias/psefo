@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "additionalProperties": {
+    "$ref": "#/$defs/Evaluation"
+  },
+  "title": "Map_of_Evaluation",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Evaluation": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "result": {
+          "type": "string",
+          "description": "What the data give: \"24\", \"position 9 of 217\"."
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What decides it: the entities counted, the counterexamples, the ones near the cut."
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Why a claim is refused or unproven."
+        }
+      },
+      "required": [
+        "verdict",
+        "result",
+        "evidence",
+        "reasons"
+      ]
+    },
+    "Verdict": {
+      "type": "string",
+      "enum": [
+        "true",
+        "false",
+        "unproven"
+      ]
+    }
+  }
+}
