@@ -8,21 +8,21 @@ use std::{
 };
 
 const WORDS: &str = r#"book small
-  written_in pt
+  written_in en
 
 database "v1"
   frozen_on 2026-11-18
   sql
-    create view votes as select 1;
+    create view records as select 1;
 
 dataset "city"
-  source "TSE"
+  source "Public Registry"
   database "v1"
   rows 2
   sha256 "SHA"
   sql
     select *
-    from votes where uf = '{{UF}}'
+    from records where region = '{{REGION}}'
 
 period now
   covers 2026
@@ -86,7 +86,7 @@ impl Book {
     fn sign(&self) {
         let t = self.read("a.psefo").replacen(
             "\n\nrecord a.two",
-            &format!("\n  signed pt by \"checker\" at 2026-12-16T13:58:19Z pair \"{}\"\n\nrecord a.two", "b".repeat(64)),
+            &format!("\n  signed en by \"checker\" at 2026-12-16T13:58:19Z pair \"{}\"\n\nrecord a.two", "b".repeat(64)),
             1,
         );
         assert!(t.contains("signed"));
@@ -138,7 +138,7 @@ fn a_claim_changed_after_its_record_is_stale() {
     assert_eq!((&t["numbers"]["a.one"]["record"], &t["numbers"]["a.two"]["record"]), (&json!("stale"), &json!("recorded")));
     assert!(t["numbers"]["a.one"].get("evaluation").is_none());
     // layout, a source or a note is not the claim; the formula of a measure is
-    b.write("a.psefo", &text.replace("is 10\n", "is    10\n  source \"IBGE\"\n  note \"estimate\"\n"));
+    b.write("a.psefo", &text.replace("is 10\n", "is    10\n  source \"Statistics Bureau\"\n  note \"estimate\"\n"));
     assert_eq!(b.tree("words.psefo a.psefo")["numbers"]["a.one"]["record"], "recorded");
     b.write("words.psefo", &words.replace("value people", "sum people"));
     assert_eq!(b.tree("words.psefo a.psefo")["numbers"]["a.one"]["record"], "stale");
@@ -149,11 +149,11 @@ fn a_signature_follows_the_claim_and_not_the_file() {
     b.record("2026-12-16T13:58:19Z");
     b.sign();
     b.record("2026-12-17T13:58:19Z");
-    assert!(b.read("a.psefo").contains("signed pt by \"checker\""));
+    assert!(b.read("a.psefo").contains("signed en by \"checker\""));
     // the same claim in another file
     fs::rename(b.0.join("a.psefo"), b.0.join("b.psefo")).unwrap();
     assert_eq!(b.run("record words.psefo b.psefo --data data", "").0, 0);
-    assert!(b.read("b.psefo").contains("signed pt by \"checker\""));
+    assert!(b.read("b.psefo").contains("signed en by \"checker\""));
     // another claim, true as well: what was signed is not this
     b.write("b.psefo", &b.read("b.psefo").replace("is 10\n", "is >= 10\n"));
     let (_, out, _) = b.run("record words.psefo b.psefo --data data", "");
@@ -171,45 +171,48 @@ fn rows_that_are_not_the_frozen_ones_stop_the_record() {
 #[test]
 fn a_query_runs_alone_and_says_where_it_is_written() {
     let b = Book::new("sql");
-    let (code, out, _) = b.run("sql city words.psefo --set UF=AC", "");
+    let (code, out, _) = b.run("sql city words.psefo --set REGION=NORTH", "");
     assert_eq!(
         (code, out.as_str()),
-        (0, "-- words.psefo:15: line n of this query is line 15 + n - 2 of the file\nselect *\nfrom votes where uf = 'AC'\n")
+        (
+            0,
+            "-- words.psefo:15: line n of this query is line 15 + n - 2 of the file\nselect *\nfrom records where region = 'NORTH'\n"
+        )
     );
     let (code, _, err) = b.run("sql city words.psefo", "");
-    assert_eq!((code, err.as_str()), (2, "words.psefo:16: {{UF}} has no value: --set UF=…\n"));
-    assert!(b.run("sql city words.psefo --setup", "").1.ends_with("create view votes as select 1;\n"));
+    assert_eq!((code, err.as_str()), (2, "words.psefo:16: {{REGION}} has no value: --set REGION=…\n"));
+    assert!(b.run("sql city words.psefo --setup", "").1.ends_with("create view records as select 1;\n"));
     assert!(b.run("sql town words.psefo", "").2.contains("there are city"));
 }
 #[test]
 fn a_name_of_two_places_needs_to_say_which() {
     let b = Book::new("homonym");
-    let rows = "{\"id\":1,\"name\":\"Santana\",\"uf\":\"AP\",\"people\":10}\n{\"id\":2,\"name\":\"Santana\",\"uf\":\"BA\",\"people\":30}\n";
+    let rows = "{\"id\":1,\"name\":\"Springfield\",\"region\":\"North\",\"people\":10}\n{\"id\":2,\"name\":\"Springfield\",\"region\":\"South\",\"people\":30}\n";
     b.write("data/city.jsonl", rows);
     b.write("words.psefo", &WORDS.replace("SHA", &psefo::prints::sha256(rows.as_bytes())));
-    b.write("a.psefo", "claim a.one\n  people of \"Santana\" in cities\n  is 10\n");
+    b.write("a.psefo", "claim a.one\n  people of \"Springfield\" in cities\n  is 10\n");
     let (code, _, err) = b.run("record words.psefo a.psefo --data data", "");
-    assert!(code == 2 && err.contains("a.psefo:2:13 E211: \"Santana\" is the name of 2 cities"), "{err}");
-    b.write("a.psefo", "claim a.one\n  people of \"Santana\" in cities, uf \"AP\"\n  is 10\n");
+    assert!(code == 2 && err.contains("a.psefo:2:13 E211: \"Springfield\" is the name of 2 cities"), "{err}");
+    b.write("a.psefo", "claim a.one\n  people of \"Springfield\" in cities, region \"North\"\n  is 10\n");
     b.record("2026-12-16T13:58:19Z");
     assert!(
-        b.read("a.psefo").contains("of \"Santana\" in cities, uf \"AP\"")
-            && b.read("a.psefo").contains("entity \"Santana\" in cities key 1"),
+        b.read("a.psefo").contains("of \"Springfield\" in cities, region \"North\"")
+            && b.read("a.psefo").contains("entity \"Springfield\" in cities key 1"),
         "{}",
         b.read("a.psefo")
     );
-    assert_eq!(b.tree("words.psefo a.psefo")["numbers"]["a.one"]["claim"]["of"]["at"], json!({ "id": 1, "uf": "AP" }));
+    assert_eq!(b.tree("words.psefo a.psefo")["numbers"]["a.one"]["claim"]["of"]["at"], json!({ "id": 1, "region": "North" }));
 }
 #[test]
 fn a_number_without_a_claim_keeps_its_query_and_its_answer() {
     let b = Book::new("queried");
-    b.write("a.psefo", "prelude \"atlas\"\n  sql\n    create view a as select 1\n\nqueried a.one 1.5 as \"one and a half\"\n  unit \"%\"\n  source \"TSE\"\n  after \"atlas\"\n  sql\n    select 1.5\n\neditorial a.two 2022\n  source \"the election before\"\n\nrecord a.one\n  true at 2026-11-18T13:58:19Z engine \"checker\"\n  result \"1.4983\"\n");
+    b.write("a.psefo", "prelude \"summary\"\n  sql\n    create view a as select 1\n\nqueried a.one 1.5 as \"one and a half\"\n  unit \"%\"\n  source \"Public Registry\"\n  after \"summary\"\n  sql\n    select 1.5\n\neditorial a.two 2022\n  source \"the prior edition\"\n\nrecord a.one\n  true at 2026-11-18T13:58:19Z engine \"checker\"\n  result \"1.4983\"\n");
     let e = psefo::Entry {
         value: Some(json!(1.5)),
         decimals: Some(1),
         printed: Some("one and a half".into()),
         query: Some("select 1.5".into()),
-        prelude: Some("atlas".into()),
+        prelude: Some("summary".into()),
         ..Default::default()
     };
     b.write(
@@ -243,7 +246,7 @@ fn an_answer_falls_when_the_rows_it_read_are_frozen_again() {
     let tables = psefo::prints::tables_of_query(query, ["city", "cit", "state"].into_iter());
     assert_eq!(tables, ["city"]);
     let data = psefo::prints::data(&tables, |_| Some(sha.clone())).unwrap();
-    b.write("q.psefo", &format!("queried q.one 10\n  source \"TSE\"\n  sql\n    {query}\n\nrecord q.one\n  true at 2026-11-18T13:58:19.026Z engine \"checker\"\n  print written \"{}\"\n  print data \"{data}\"\n", psefo::prints::queried(&e, None)));
+    b.write("q.psefo", &format!("queried q.one 10\n  source \"Public Registry\"\n  sql\n    {query}\n\nrecord q.one\n  true at 2026-11-18T13:58:19.026Z engine \"checker\"\n  print written \"{}\"\n  print data \"{data}\"\n", psefo::prints::queried(&e, None)));
     b.record("2026-12-16T13:58:19Z");
     let files = "words.psefo a.psefo q.psefo";
     let state = |t: &Value| ["a.one", "q.one"].map(|id| t["numbers"][id]["record"].as_str().unwrap().to_owned());
@@ -262,7 +265,7 @@ fn a_query_may_answer_a_name() {
     let b = Book::new("name");
     let e = psefo::Entry { value: Some(json!("Beta")), query: Some("select 'Beta'".into()), ..Default::default() };
     let text = format!(
-        "queried a.one \"Beta\"\n  source \"TSE\"\n  sql\n    select 'Beta'\n\nrecord a.one\n  true at 2026-11-18T13:58:19Z engine \"checker\"\n  note \"by hand\"\n  print written \"{}\"\n",
+        "queried a.one \"Beta\"\n  source \"Public Registry\"\n  sql\n    select 'Beta'\n\nrecord a.one\n  true at 2026-11-18T13:58:19Z engine \"checker\"\n  note \"by hand\"\n  print written \"{}\"\n",
         psefo::prints::queried(&e, None)
     );
     b.write("a.psefo", &text);

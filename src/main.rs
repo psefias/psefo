@@ -22,7 +22,7 @@ const HELP: &str = "psefo: claims checked against frozen data
   psefo tree FILE... [--data DIR]            the tree, as JSON; without --data, values and verdicts come from the records
   psefo tree FILE... --published             the same without who wrote and who checked: what a reader of the package gets
   psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
-  psefo sql NAME FILE... [--set UF=AC]...    the query of a dataset, ready to run; --setup: what the database runs before it
+  psefo sql NAME FILE... [--set REGION=NORTH]... the query of a dataset, ready to run; --setup: what the database runs before it
   psefo fmt FILE... [--data DIR] [--write]   the canonical text
 
 The definitions of all the files are read together. Exit code: 0 all true, 1 something is not, 2 the text or the data cannot be read.";
