@@ -1,0 +1,36 @@
+{
+  "beta.share": {
+    "verdict": "true",
+    "result": "62.0%",
+    "evidence": [],
+    "reasons": []
+  },
+  "beta.first": {
+    "verdict": "true",
+    "result": "position 1 of 4, Beta with 62",
+    "evidence": [],
+    "reasons": []
+  },
+  "low.half": {
+    "verdict": "true",
+    "result": "2",
+    "evidence": [
+      "they are Gama, Delta"
+    ],
+    "reasons": []
+  },
+  "alfa.margin": {
+    "verdict": "true",
+    "result": "9100",
+    "evidence": [
+      "18200 against 9100"
+    ],
+    "reasons": []
+  },
+  "beta.day": {
+    "verdict": "true",
+    "result": "2026-11-10",
+    "evidence": [],
+    "reasons": []
+  }
+}

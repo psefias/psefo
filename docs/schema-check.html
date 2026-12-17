@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Psefo — JavaScript Schema Checker (Draft 2020-12)</title>
+<meta name="description" content="Validate psefo/1 AST documents and psefo check --json verdicts live in your browser using pure client-side JavaScript against the official Draft 2020-12 JSON Schemas.">
+<link rel="icon" type="image/svg+xml" href="logo-mark.svg">
+<style>
+@font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/psefia-sans-normal-400.woff2') format('woff2'); }
+@font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/psefia-sans-normal-600.woff2') format('woff2'); }
+@font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/psefia-sans-normal-700.woff2') format('woff2'); }
+@font-face { font-family: 'Psefia Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/psefia-serif-normal-400.woff2') format('woff2'); }
+@font-face { font-family: 'Psefia Serif'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/psefia-serif-normal-600.woff2') format('woff2'); }
+@font-face { font-family: 'Psefia Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/psefia-mono-normal-400.woff2') format('woff2'); }
+@font-face { font-family: 'Psefia Mono'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/psefia-mono-normal-600.woff2') format('woff2'); }
+
+:root, [data-mode="light"] {
+  --bg: #f7f4ee;
+  --surface: #fbfaf6;
+  --surface-2: #f1ede4;
+  --ink: #1c1a17;
+  --ink-2: #5d574f;
+  --ink-3: #837b70;
+  --line: rgba(28, 26, 23, 0.14);
+  --line-strong: rgba(28, 26, 23, 0.28);
+  --accent: #1f3f8f;
+  --accent-soft: rgba(31, 63, 143, 0.09);
+  --ok: #155e38;
+  --ok-bg: rgba(21, 94, 56, 0.1);
+  --err: #9c2b21;
+  --err-bg: rgba(156, 43, 33, 0.1);
+  --warn: #985a0b;
+  --warn-bg: rgba(152, 90, 11, 0.1);
+  --shadow: 0 10px 30px rgba(28, 26, 23, 0.08);
+  --code-bg: #f1ede4;
+}
+[data-mode="dark"] {
+  --bg: #111111;
+  --surface: #1a1a1a;
+  --surface-2: #141414;
+  --ink: #f7f4ee;
+  --ink-2: #aaa49a;
+  --ink-3: #7f7970;
+  --line: rgba(247, 244, 238, 0.14);
+  --line-strong: rgba(247, 244, 238, 0.30);
+  --accent: #9fb6ea;
+  --accent-soft: rgba(159, 182, 234, 0.12);
+  --ok: #6dd39b;
+  --ok-bg: rgba(109, 211, 155, 0.14);
+  --err: #f08b82;
+  --err-bg: rgba(240, 139, 130, 0.14);
+  --warn: #e5b967;
+  --warn-bg: rgba(229, 185, 103, 0.14);
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  --code-bg: #141414;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: 'Psefia Sans', system-ui, -apple-system, sans-serif; line-height: 1.55; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.nav {
+  position: sticky; top: 0; z-index: 40;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.nav-inner {
+  max-width: 1200px; margin: 0 auto; padding: 14px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; color: var(--ink); text-decoration: none; }
+.brand:hover { text-decoration: none; }
+.nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; }
+.nav-links a { color: var(--ink-2); font-weight: 600; }
+.nav-links a:hover, .nav-links a.active { color: var(--ink); text-decoration: none; }
+.nav-actions { display: flex; align-items: center; gap: 10px; position: relative; }
+
+.icon-btn, .lang-btn {
+  height: 36px; border: 1px solid var(--line-strong); border-radius: 999px;
+  background: var(--surface); color: var(--ink); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: inherit; font-size: 13px; font-weight: 600; padding: 0 12px;
+  transition: border-color .15s, background .15s;
+}
+.icon-btn { width: 36px; padding: 0; }
+.icon-btn:hover, .lang-btn:hover { border-color: var(--ink); }
+.icon-btn svg, .lang-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+.lang-popover {
+  position: absolute; top: 44px; right: 44px; z-index: 60; width: 320px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px;
+  box-shadow: var(--shadow); padding: 10px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+}
+.lang-popover[hidden] { display: none; }
+.lang-opt {
+  text-align: left; padding: 8px 10px; border-radius: 9px; border: 1px solid transparent;
+  background: transparent; color: var(--ink); cursor: pointer; font-family: inherit;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.lang-opt:hover { background: var(--surface-2); }
+.lang-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.lang-opt strong { font-size: 13px; }
+.lang-opt span { font-size: 11px; color: var(--ink-2); font-family: 'Psefia Mono', monospace; }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 34px 24px 72px; }
+.eyebrow {
+  display: inline-block; font-family: 'Psefia Mono', monospace; font-size: 11.5px;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 600;
+  margin-bottom: 10px;
+}
+h1 { margin: 0 0 10px; font-size: clamp(28px, 3.6vw, 42px); line-height: 1.12; letter-spacing: -0.025em; }
+.lead { margin: 0 0 24px; max-width: 780px; color: var(--ink-2); font-size: 16px; }
+
+.url-strip {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;
+  margin-bottom: 24px;
+}
+.url-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.url-card-meta { min-width: 0; }
+.url-card-meta small { display: block; font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+.url-card-meta code {
+  display: block; font-family: 'Psefia Mono', monospace; font-size: 12px; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;
+}
+.url-card-actions { display: flex; gap: 6px; flex: none; }
+
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 16px;
+}
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab-btn, .btn {
+  height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .15s;
+}
+.tab-btn[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+[data-mode="dark"] .btn.primary { color: #111; }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 12px; }
+.btn:hover { filter: brightness(0.96); }
+.btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.workspace {
+  display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start;
+}
+@media (max-width: 920px) { .workspace { grid-template-columns: 1fr; } }
+
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.panel-hd {
+  padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.panel-hd strong { font-size: 13.5px; }
+.panel-hd .hint { font-size: 12px; color: var(--ink-2); font-family: 'Psefia Mono', monospace; }
+
+textarea.code-editor {
+  width: 100%; min-height: 460px; padding: 16px; border: 0; outline: none; resize: vertical;
+  background: var(--surface); color: var(--ink);
+  font-family: 'Psefia Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55;
+  tab-size: 2;
+}
+.custom-schema-wrap { border-top: 1px solid var(--line); display: none; }
+.custom-schema-wrap.on { display: block; }
+.custom-schema-wrap textarea { min-height: 220px; background: var(--code-bg); }
+
+.result-body { padding: 18px; }
+.verdict-banner {
+  padding: 14px 16px; border-radius: 11px; border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;
+}
+.verdict-banner.ok { background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 40%, transparent); color: var(--ok); }
+.verdict-banner.err { background: var(--err-bg); border-color: color-mix(in srgb, var(--err) 40%, transparent); color: var(--err); }
+.verdict-title { font-weight: 700; font-size: 15px; }
+.verdict-meta { font-family: 'Psefia Mono', monospace; font-size: 12px; opacity: 0.9; }
+
+.err-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.err-item {
+  border: 1px solid color-mix(in srgb, var(--err) 30%, var(--line));
+  background: var(--surface-2); border-radius: 10px; padding: 10px 12px;
+}
+.err-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.err-path { font-family: 'Psefia Mono', monospace; font-size: 12px; font-weight: 600; color: var(--err); word-break: break-all; }
+.err-kw { font-family: 'Psefia Mono', monospace; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--err-bg); color: var(--err); }
+.err-msg { font-size: 13px; color: var(--ink); }
+
+.ok-note {
+  border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--line));
+  background: var(--surface-2); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; color: var(--ink-2);
+  margin-bottom: 18px;
+}
+
+.js-snippet {
+  border: 1px solid var(--line); border-radius: 11px; overflow: hidden; margin-top: 14px;
+}
+.js-snippet-hd {
+  padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600;
+}
+.js-snippet pre {
+  margin: 0; padding: 12px; overflow: auto; background: var(--code-bg);
+  font-family: 'Psefia Mono', monospace; font-size: 11.5px; line-height: 1.5; color: var(--ink);
+}
+
+.schema-drawer { margin-top: 22px; }
+.schema-drawer summary {
+  cursor: pointer; font-weight: 600; font-size: 14px; padding: 12px 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+}
+.schema-drawer pre {
+  margin: 8px 0 0; max-height: 440px; overflow: auto; padding: 16px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--code-bg);
+  font-family: 'Psefia Mono', monospace; font-size: 12px; line-height: 1.5; color: var(--ink);
+}
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html">
+      <img src="logo-mark.svg" alt="Psefo" width="24" height="24">
+      <span>psefo</span>
+    </a>
+    <nav class="nav-links" aria-label="Navigation">
+      <a href="index.html" data-t="navHome">Home</a>
+      <a href="index.html#standard" data-t="navSpec">Specification</a>
+      <a href="architecture.html" data-t="navDiagram">Diagram</a>
+      <a href="schema-check.html" class="active" data-t="navChecker">Schema Checker</a>
+      <a href="paper/psefo-arxiv.pdf" data-t="navPaper">Paper (PDF)</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="lang-btn" id="langTrigger" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        <span id="langCode">en</span>
+      </button>
+      <div class="lang-popover" id="langPopover" hidden>
+        <button type="button" class="lang-opt" data-lang="en"><strong>English</strong><span>en</span></button>
+        <button type="button" class="lang-opt" data-lang="pt"><strong>Português</strong><span>pt-BR</span></button>
+        <button type="button" class="lang-opt" data-lang="es"><strong>Español</strong><span>es</span></button>
+        <button type="button" class="lang-opt" data-lang="fr"><strong>Français</strong><span>fr</span></button>
+        <button type="button" class="lang-opt" data-lang="de"><strong>Deutsch</strong><span>de</span></button>
+        <button type="button" class="lang-opt" data-lang="ja"><strong>日本語</strong><span>ja</span></button>
+        <button type="button" class="lang-opt" data-lang="zh"><strong>简体中文</strong><span>zh-CN</span></button>
+      </div>
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Toggle theme"></button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <span class="eyebrow" data-t="eyebrow">Client-Side JavaScript Validator · Draft 2020-12</span>
+  <h1 data-t="title">Live Psefo Schema Checker</h1>
+  <p class="lead" data-t="lead">Validate canonical <code>psefo/1</code> AST documents and <code>psefo check --json</code> verdicts directly in your browser with pure JavaScript — zero server round-trips, zero external dependencies.</p>
+
+  <div class="url-strip">
+    <div class="url-card">
+      <div class="url-card-meta">
+        <small data-t="astSchemaUrl">Canonical AST Schema URL</small>
+        <code id="astUrlCode">https://psefo.psefia.com/spec/psefo-1.schema.json</code>
+      </div>
+      <div class="url-card-actions">
+        <a class="btn sm" href="spec/psefo-1.schema.json" target="_blank" rel="noopener" data-t="openRaw">Open</a>
+        <button type="button" class="btn sm" data-copy-el="astUrlCode" data-t="copy">Copy</button>
+      </div>
+    </div>
+    <div class="url-card">
+      <div class="url-card-meta">
+        <small data-t="checkSchemaUrl">Check Verdict Schema URL</small>
+        <code id="checkUrlCode">https://psefo.psefia.com/spec/psefo-check-1.schema.json</code>
+      </div>
+      <div class="url-card-actions">
+        <a class="btn sm" href="spec/psefo-check-1.schema.json" target="_blank" rel="noopener" data-t="openRaw">Open</a>
+        <button type="button" class="btn sm" data-copy-el="checkUrlCode" data-t="copy">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn" role="tab" aria-selected="true" data-schema="ast" data-t="tabAst">psefo/1 AST Schema</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-schema="check" data-t="tabCheck">Check Verdict Schema</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-schema="custom" data-t="tabCustom">Custom Schema</button>
+    </div>
+    <div class="btn-group">
+      <button type="button" class="btn sm" id="loadValidBtn" data-t="loadValid">Load valid sample</button>
+      <button type="button" class="btn sm" id="loadInvalidBtn" data-t="loadInvalid">Load invalid sample</button>
+      <button type="button" class="btn sm" id="formatBtn" data-t="format">Format JSON</button>
+      <button type="button" class="btn sm" id="shareBtn" data-t="share">Copy permalink</button>
+      <button type="button" class="btn primary sm" id="runBtn" data-t="validate">Validate</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <section class="panel">
+      <div class="panel-hd">
+        <strong data-t="payloadTitle">JSON Payload to Validate</strong>
+        <span class="hint" id="activeSchemaLabel">spec/psefo-1.schema.json</span>
+      </div>
+      <textarea id="jsonInput" class="code-editor" spellcheck="false" aria-label="JSON payload"></textarea>
+      <div class="custom-schema-wrap" id="customSchemaWrap">
+        <div class="panel-hd">
+          <strong data-t="customSchemaTitle">Custom Draft 2020-12 JSON Schema</strong>
+          <span class="hint">JSON Schema</span>
+        </div>
+        <textarea id="customSchemaInput" class="code-editor" spellcheck="false" aria-label="Custom JSON Schema"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-hd">
+        <strong data-t="resultTitle">Validation Result</strong>
+        <span class="hint" id="timingLabel">—</span>
+      </div>
+      <div class="result-body">
+        <div class="verdict-banner ok" id="verdictBanner">
+          <div class="verdict-title" id="verdictTitle">Ready</div>
+          <div class="verdict-meta" id="verdictMeta">0 errors</div>
+        </div>
+        <div id="resultDetails"></div>
+
+        <div class="js-snippet">
+          <div class="js-snippet-hd">
+            <span data-t="jsUsageTitle">JavaScript execution snippet</span>
+            <button type="button" class="btn sm" id="copyJsBtn" data-t="copy">Copy</button>
+          </div>
+          <pre id="jsSnippetCode"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <details class="schema-drawer">
+    <summary data-t="inspectSchema">Inspect active JSON Schema source</summary>
+    <pre id="schemaPreview"></pre>
+  </details>
+</main>
+
+<script src="schema-validator.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const STRINGS = {
+    en: {
+      navHome: 'Home', navSpec: 'Specification', navDiagram: 'Diagram', navChecker: 'Schema Checker', navPaper: 'Paper (PDF)',
+      eyebrow: 'Client-Side JavaScript Validator · Draft 2020-12',
+      title: 'Live Psefo Schema Checker',
+      lead: 'Validate canonical <code>psefo/1</code> AST documents and <code>psefo check --json</code> verdicts directly in your browser with pure JavaScript — zero server round-trips, zero external dependencies.',
+      astSchemaUrl: 'Canonical AST Schema URL', checkSchemaUrl: 'Check Verdict Schema URL',
+      openRaw: 'Open', copy: 'Copy', copied: 'Copied',
+      tabAst: 'psefo/1 AST Schema', tabCheck: 'Check Verdict Schema', tabCustom: 'Custom Schema',
+      loadValid: 'Load valid sample', loadInvalid: 'Load invalid sample', format: 'Format JSON', share: 'Copy permalink', validate: 'Validate',
+      payloadTitle: 'JSON Payload to Validate', customSchemaTitle: 'Custom Draft 2020-12 JSON Schema',
+      resultTitle: 'Validation Result', jsUsageTitle: 'JavaScript execution snippet',
+      inspectSchema: 'Inspect active JSON Schema source',
+      validTitle: 'Valid against schema', invalidTitle: 'Schema validation failed', parseErrTitle: 'JSON syntax error',
+      validNote: 'Every field, type, required property, enum, and nested $ref conforms to the active Draft 2020-12 JSON Schema.',
+      errCount: n => n === 1 ? '1 error' : n + ' errors',
+      noErrs: '0 errors'
+    },
+    pt: {
+      navHome: 'Início', navSpec: 'Especificação', navDiagram: 'Diagrama', navChecker: 'Validador de Schema', navPaper: 'Artigo (PDF)',
+      eyebrow: 'Validador JavaScript no Navegador · Draft 2020-12',
+      title: 'Validador de Schema do Psefo',
+      lead: 'Valide documentos AST <code>psefo/1</code> e veredictos <code>psefo check --json</code> diretamente no navegador com JavaScript puro — sem servidor e sem dependências externas.',
+      astSchemaUrl: 'URL do Schema AST Canônico', checkSchemaUrl: 'URL do Schema de Veredicto',
+      openRaw: 'Abrir', copy: 'Copiar', copied: 'Copiado',
+      tabAst: 'Schema AST psefo/1', tabCheck: 'Schema Check Verdict', tabCustom: 'Schema Personalizado',
+      loadValid: 'Exemplo válido', loadInvalid: 'Exemplo inválido', format: 'Formatar JSON', share: 'Copiar link', validate: 'Validar',
+      payloadTitle: 'JSON para Validar', customSchemaTitle: 'JSON Schema Personalizado (Draft 2020-12)',
+      resultTitle: 'Resultado da Validação', jsUsageTitle: 'Execução via JavaScript',
+      inspectSchema: 'Inspecionar JSON Schema ativo',
+      validTitle: 'Válido conforme o schema', invalidTitle: 'Falha na validação do schema', parseErrTitle: 'Erro de sintaxe JSON',
+      validNote: 'Todos os campos, tipos, propriedades obrigatórias, enums e $refs aninhados estão conformes ao JSON Schema Draft 2020-12.',
+      errCount: n => n === 1 ? '1 erro' : n + ' erros',
+      noErrs: '0 erros'
+    },
+    es: {
+      navHome: 'Inicio', navSpec: 'Especificación', navDiagram: 'Diagrama', navChecker: 'Validador de Schema', navPaper: 'Artículo (PDF)',
+      eyebrow: 'Validador JavaScript en el Navegador · Draft 2020-12',
+      title: 'Validador de Schema de Psefo',
+      lead: 'Valida documentos AST <code>psefo/1</code> y veredictos <code>psefo check --json</code> directamente en tu navegador con JavaScript puro.',
+      astSchemaUrl: 'URL del Schema AST Canónico', checkSchemaUrl: 'URL del Schema de Veredicto',
+      openRaw: 'Abrir', copy: 'Copiar', copied: 'Copiado',
+      tabAst: 'Schema AST psefo/1', tabCheck: 'Schema de Veredicto', tabCustom: 'Schema Personalizado',
+      loadValid: 'Ejemplo válido', loadInvalid: 'Ejemplo inválido', format: 'Formatear JSON', share: 'Copiar enlace', validate: 'Validar',
+      payloadTitle: 'JSON a Validar', customSchemaTitle: 'JSON Schema Personalizado (Draft 2020-12)',
+      resultTitle: 'Resultado de la Validación', jsUsageTitle: 'Ejecución en JavaScript',
+      inspectSchema: 'Inspeccionar JSON Schema activo',
+      validTitle: 'Válido según el schema', invalidTitle: 'Error de validación del schema', parseErrTitle: 'Error de sintaxis JSON',
+      validNote: 'Todos los campos, tipos, propiedades requeridas, enums y $ref anidados cumplen con el JSON Schema Draft 2020-12.',
+      errCount: n => n === 1 ? '1 error' : n + ' errores',
+      noErrs: '0 errores'
+    },
+    fr: {
+      navHome: 'Accueil', navSpec: 'Spécification', navDiagram: 'Diagramme', navChecker: 'Validateur de Schéma', navPaper: 'Article (PDF)',
+      eyebrow: 'Validateur JavaScript Client · Draft 2020-12',
+      title: 'Validateur de Schéma Psefo',
+      lead: 'Validez les documents AST <code>psefo/1</code> et les verdicts <code>psefo check --json</code> directement dans le navigateur en JavaScript pur.',
+      astSchemaUrl: 'URL du Schéma AST Canonique', checkSchemaUrl: 'URL du Schéma de Verdict',
+      openRaw: 'Ouvrir', copy: 'Copier', copied: 'Copié',
+      tabAst: 'Schéma AST psefo/1', tabCheck: 'Schéma de Verdict', tabCustom: 'Schéma Personnalisé',
+      loadValid: 'Exemple valide', loadInvalid: 'Exemple invalide', format: 'Formater JSON', share: 'Copier le lien', validate: 'Valider',
+      payloadTitle: 'JSON à Valider', customSchemaTitle: 'JSON Schema Personnalisé (Draft 2020-12)',
+      resultTitle: 'Résultat de Validation', jsUsageTitle: 'Exécution en JavaScript',
+      inspectSchema: 'Inspecter le JSON Schema actif',
+      validTitle: 'Valide selon le schéma', invalidTitle: 'Échec de validation du schéma', parseErrTitle: 'Erreur de syntaxe JSON',
+      validNote: 'Tous les champs, types, propriétés requises, énumérations et $ref imbriqués respectent le JSON Schema Draft 2020-12.',
+      errCount: n => n === 1 ? '1 erreur' : n + ' erreurs',
+      noErrs: '0 erreur'
+    },
+    de: {
+      navHome: 'Start', navSpec: 'Spezifikation', navDiagram: 'Diagramm', navChecker: 'Schema-Prüfer', navPaper: 'Paper (PDF)',
+      eyebrow: 'Clientseitiger JavaScript-Validator · Draft 2020-12',
+      title: 'Live Psefo Schema-Prüfer',
+      lead: 'Validieren Sie kanonische <code>psefo/1</code> AST-Dokumente und <code>psefo check --json</code>-Urteile direkt im Browser mit reinem JavaScript.',
+      astSchemaUrl: 'Kanonische AST-Schema-URL', checkSchemaUrl: 'Prüfurteil-Schema-URL',
+      openRaw: 'Öffnen', copy: 'Kopieren', copied: 'Kopiert',
+      tabAst: 'psefo/1 AST-Schema', tabCheck: 'Prüfurteil-Schema', tabCustom: 'Eigenes Schema',
+      loadValid: 'Gültiges Beispiel', loadInvalid: 'Ungültiges Beispiel', format: 'JSON formatieren', share: 'Link kopieren', validate: 'Prüfen',
+      payloadTitle: 'Zu prüfendes JSON', customSchemaTitle: 'Eigenes Draft 2020-12 JSON Schema',
+      resultTitle: 'Prüfergebnis', jsUsageTitle: 'JavaScript-Ausführung',
+      inspectSchema: 'Aktives JSON Schema anzeigen',
+      validTitle: 'Gültig gemäß Schema', invalidTitle: 'Schema-Prüfung fehlgeschlagen', parseErrTitle: 'JSON-Syntaxfehler',
+      validNote: 'Alle Felder, Typen, Pflichtfelder, Enums und verschachtelten $ref entsprechen dem Draft 2020-12 JSON Schema.',
+      errCount: n => n + ' Fehler',
+      noErrs: '0 Fehler'
+    },
+    ja: {
+      navHome: 'ホーム', navSpec: '仕様', navDiagram: 'アーキテクチャ図', navChecker: 'スキーマ検証', navPaper: '論文 (PDF)',
+      eyebrow: 'クライアントサイド JavaScript 検証器 · Draft 2020-12',
+      title: 'Psefo ライブスキーマ検証',
+      lead: '純粋な JavaScript でブラウザ上から直接 <code>psefo/1</code> AST と <code>psefo check --json</code> の出力を検証します。',
+      astSchemaUrl: 'AST スキーマ URL', checkSchemaUrl: '検証結果スキーマ URL',
+      openRaw: '開く', copy: 'コピー', copied: 'コピー完了',
+      tabAst: 'psefo/1 AST スキーマ', tabCheck: '検証結果スキーマ', tabCustom: 'カスタムスキーマ',
+      loadValid: '有効な例', loadInvalid: '無効な例', format: 'JSON 整形', share: 'リンクをコピー', validate: '検証する',
+      payloadTitle: '検証する JSON', customSchemaTitle: 'カスタム Draft 2020-12 JSON Schema',
+      resultTitle: '検証結果', jsUsageTitle: 'JavaScript 実行例',
+      inspectSchema: 'アクティブな JSON Schema を表示',
+      validTitle: 'スキーマに適合しています', invalidTitle: 'スキーマ検証エラー', parseErrTitle: 'JSON 構文エラー',
+      validNote: 'すべてのフィールド・型・必須プロパティ・enum・ネストされた $ref が Draft 2020-12 スキーマに準拠しています。',
+      errCount: n => n + ' 件のエラー',
+      noErrs: 'エラーなし'
+    },
+    zh: {
+      navHome: '首页', navSpec: '规范', navDiagram: '架构图', navChecker: 'Schema 校验器', navPaper: '论文 (PDF)',
+      eyebrow: '纯前端 JavaScript 校验器 · Draft 2020-12',
+      title: 'Psefo 在线 Schema 校验器',
+      lead: '在浏览器中使用纯 JavaScript 实时校验规范 <code>psefo/1</code> AST 文档与 <code>psefo check --json</code> 输出，零外部依赖。',
+      astSchemaUrl: 'AST Schema 链接', checkSchemaUrl: '校验结论 Schema 链接',
+      openRaw: '打开', copy: '复制', copied: '已复制',
+      tabAst: 'psefo/1 AST Schema', tabCheck: '校验结论 Schema', tabCustom: '自定义 Schema',
+      loadValid: '有效示例', loadInvalid: '无效示例', format: '格式化 JSON', share: '复制链接', validate: '校验',
+      payloadTitle: '待校验的 JSON', customSchemaTitle: '自定义 Draft 2020-12 JSON Schema',
+      resultTitle: '校验结果', jsUsageTitle: 'JavaScript 调用示例',
+      inspectSchema: '查看当前 JSON Schema 源码',
+      validTitle: 'Schema 校验通过', invalidTitle: 'Schema 校验失败', parseErrTitle: 'JSON 语法错误',
+      validNote: '所有字段、类型、必填项、枚举值及嵌套 $ref 均符合 Draft 2020-12 JSON Schema。',
+      errCount: n => n + ' 个错误',
+      noErrs: '0 个错误'
+    }
+  };
+
+  const LANG_TAGS = { en: 'en', pt: 'pt-BR', es: 'es', fr: 'fr', de: 'de', ja: 'ja', zh: 'zh-CN' };
+  const SVG_MOON = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+  const SVG_SUN = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+
+  let lang = (function () {
+    const q = new URLSearchParams(location.search).get('lang');
+    const saved = (function () { try { return localStorage.getItem('psefo-site-lang'); } catch (_) { return null; } })();
+    const raw = (q || saved || navigator.language || 'en').toLowerCase().split('-')[0];
+    return STRINGS[raw] ? raw : 'en';
+  })();
+
+  let mode = (function () {
+    const q = new URLSearchParams(location.search).get('theme');
+    if (q === 'dark' || q === 'light') return q;
+    try { return localStorage.getItem('psefo-theme') || localStorage.getItem('psefo-site-mode') || 'light'; } catch (_) { return 'light'; }
+  })();
+
+  const schemas = { ast: null, check: null };
+  const samples = {
+    astValid: null,
+    checkValid: null,
+    astInvalid: {
+      version: 'psefo/99',
+      datasets: { loans: { source: 'Library report', database: 'loans@2026', sha256: 'abc' } },
+      claims: {}
+    },
+    checkInvalid: {
+      'beta.first': {
+        verdict: 'maybe',
+        result: 'position 1 of 4'
+      }
+    }
+  };
+
+  let activeMode = (new URLSearchParams(location.search).get('schema') === 'check') ? 'check' : 'ast';
+
+  const jsonInput = document.getElementById('jsonInput');
+  const customSchemaWrap = document.getElementById('customSchemaWrap');
+  const customSchemaInput = document.getElementById('customSchemaInput');
+  const verdictBanner = document.getElementById('verdictBanner');
+  const verdictTitle = document.getElementById('verdictTitle');
+  const verdictMeta = document.getElementById('verdictMeta');
+  const resultDetails = document.getElementById('resultDetails');
+  const timingLabel = document.getElementById('timingLabel');
+  const schemaPreview = document.getElementById('schemaPreview');
+  const activeSchemaLabel = document.getElementById('activeSchemaLabel');
+  const jsSnippetCode = document.getElementById('jsSnippetCode');
+
+  const originBase = (location.protocol === 'http:' || location.protocol === 'https:')
+    ? (location.origin + location.pathname.replace(/\/[^/]*$/, ''))
+    : 'https://psefo.psefia.com';
+  document.getElementById('astUrlCode').textContent = originBase + '/spec/psefo-1.schema.json';
+  document.getElementById('checkUrlCode').textContent = originBase + '/spec/psefo-check-1.schema.json';
+
+  function applyTheme(m) {
+    mode = m === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-mode', mode);
+    const btn = document.getElementById('themeBtn');
+    btn.innerHTML = mode === 'dark' ? SVG_SUN : SVG_MOON;
+    try { localStorage.setItem('psefo-theme', mode); localStorage.setItem('psefo-site-mode', mode); } catch (_) {}
+  }
+
+  function applyLang(l) {
+    lang = STRINGS[l] ? l : 'en';
+    const d = STRINGS[lang];
+    document.documentElement.setAttribute('lang', LANG_TAGS[lang] || lang);
+    document.getElementById('langCode').textContent = LANG_TAGS[lang] || lang;
+    try { localStorage.setItem('psefo-site-lang', lang); } catch (_) {}
+    document.querySelectorAll('[data-t]').forEach(function (el) {
+      const k = el.getAttribute('data-t');
+      if (typeof d[k] === 'string') el.innerHTML = d[k];
+    });
+    document.querySelectorAll('[data-lang]').forEach(function (el) {
+      el.setAttribute('aria-pressed', el.getAttribute('data-lang') === lang ? 'true' : 'false');
+    });
+    runValidation();
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function updateSnippet() {
+    const file = activeMode === 'check' ? 'spec/psefo-check-1.schema.json' : 'spec/psefo-1.schema.json';
+    const url = originBase + '/' + file;
+    jsSnippetCode.textContent = [
+      "import './schema-validator.js'; // or <script src=\"" + originBase + "/schema-validator.js\">",
+      "const schema = await fetch('" + url + "').then(r => r.json());",
+      "const res = PsefoSchemaValidator.validate(payload, schema);",
+      "console.log(res.valid, res.errors, res.durationMs + 'ms');"
+    ].join('\n');
+  }
+
+  function getActiveSchema() {
+    if (activeMode === 'custom') {
+      return JSON.parse(customSchemaInput.value);
+    }
+    return schemas[activeMode];
+  }
+
+  function runValidation() {
+    const d = STRINGS[lang];
+    let schemaObj;
+    try {
+      schemaObj = getActiveSchema();
+    } catch (err) {
+      verdictBanner.className = 'verdict-banner err';
+      verdictTitle.textContent = d.parseErrTitle + ' (Schema)';
+      verdictMeta.textContent = '1';
+      resultDetails.innerHTML = '<div class="err-list"><div class="err-item"><div class="err-head"><span class="err-path">$schema</span><span class="err-kw">JSON.parse</span></div><div class="err-msg">' + esc(err.message) + '</div></div></div>';
+      return;
+    }
+    if (!schemaObj) return;
+
+    let payload;
+    try {
+      payload = JSON.parse(jsonInput.value);
+    } catch (err) {
+      verdictBanner.className = 'verdict-banner err';
+      verdictTitle.textContent = d.parseErrTitle;
+      verdictMeta.textContent = d.errCount(1);
+      timingLabel.textContent = '0.00 ms';
+      resultDetails.innerHTML = '<div class="err-list"><div class="err-item"><div class="err-head"><span class="err-path">#</span><span class="err-kw">JSON.parse</span></div><div class="err-msg">' + esc(err.message) + '</div></div></div>';
+      return;
+    }
+
+    const res = window.PsefoSchemaValidator.validate(payload, schemaObj);
+    timingLabel.textContent = res.durationMs.toFixed(2) + ' ms · JS';
+    if (res.valid) {
+      verdictBanner.className = 'verdict-banner ok';
+      verdictTitle.textContent = d.validTitle;
+      verdictMeta.textContent = d.noErrs;
+      resultDetails.innerHTML = '<div class="ok-note">' + esc(d.validNote) + '</div>';
+    } else {
+      verdictBanner.className = 'verdict-banner err';
+      verdictTitle.textContent = d.invalidTitle;
+      verdictMeta.textContent = d.errCount(res.errors.length);
+      resultDetails.innerHTML = '<div class="err-list">' + res.errors.slice(0, 40).map(function (e) {
+        return '<div class="err-item"><div class="err-head"><span class="err-path">' + esc(e.path) + '</span><span class="err-kw">' + esc(e.keyword) + '</span></div><div class="err-msg">' + esc(e.message) + '</div></div>';
+      }).join('') + '</div>';
+    }
+  }
+
+  function setSchemaTab(m, loadDefaultSample) {
+    activeMode = m;
+    document.querySelectorAll('[data-schema]').forEach(function (b) {
+      b.setAttribute('aria-selected', b.getAttribute('data-schema') === m ? 'true' : 'false');
+    });
+    customSchemaWrap.classList.toggle('on', m === 'custom');
+    activeSchemaLabel.textContent = m === 'ast' ? 'spec/psefo-1.schema.json' : (m === 'check' ? 'spec/psefo-check-1.schema.json' : 'custom.schema.json');
+    if (m === 'custom' && !customSchemaInput.value.trim() && schemas.check) {
+      customSchemaInput.value = JSON.stringify(schemas.check, null, 2);
+    }
+    if (schemas[m]) {
+      schemaPreview.textContent = JSON.stringify(schemas[m], null, 2);
+    } else if (m === 'custom') {
+      schemaPreview.textContent = customSchemaInput.value;
+    }
+    if (loadDefaultSample) {
+      const sample = m === 'check' ? samples.checkValid : samples.astValid;
+      if (sample) jsonInput.value = JSON.stringify(sample, null, 2);
+    }
+    updateSnippet();
+    runValidation();
+  }
+
+  function copyWithFeedback(text, btn) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () {});
+    }
+    const prev = btn.textContent;
+    btn.textContent = STRINGS[lang].copied;
+    setTimeout(function () { btn.textContent = prev; }, 1300);
+  }
+
+  document.querySelectorAll('[data-schema]').forEach(function (b) {
+    b.addEventListener('click', function () { setSchemaTab(b.getAttribute('data-schema'), true); });
+  });
+
+  document.getElementById('loadValidBtn').addEventListener('click', function () {
+    const s = activeMode === 'check' ? samples.checkValid : samples.astValid;
+    if (s) { jsonInput.value = JSON.stringify(s, null, 2); runValidation(); }
+  });
+  document.getElementById('loadInvalidBtn').addEventListener('click', function () {
+    const s = activeMode === 'check' ? samples.checkInvalid : samples.astInvalid;
+    jsonInput.value = JSON.stringify(s, null, 2);
+    runValidation();
+  });
+  document.getElementById('formatBtn').addEventListener('click', function () {
+    try { jsonInput.value = JSON.stringify(JSON.parse(jsonInput.value), null, 2); runValidation(); } catch (_) {}
+  });
+  document.getElementById('runBtn').addEventListener('click', runValidation);
+  document.getElementById('shareBtn').addEventListener('click', function (e) {
+    const encoded = btoa(unescape(encodeURIComponent(jsonInput.value)));
+    const url = location.origin + location.pathname + '?schema=' + encodeURIComponent(activeMode) + '#data=' + encoded;
+    copyWithFeedback(url, e.currentTarget);
+  });
+  document.getElementById('copyJsBtn').addEventListener('click', function (e) {
+    copyWithFeedback(jsSnippetCode.textContent, e.currentTarget);
+  });
+  document.querySelectorAll('[data-copy-el]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const el = document.getElementById(btn.getAttribute('data-copy-el'));
+      if (el) copyWithFeedback(el.textContent, btn);
+    });
+  });
+
+  let debounceTimer;
+  jsonInput.addEventListener('input', function () {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(runValidation, 180);
+  });
+  customSchemaInput.addEventListener('input', function () {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(function () {
+      schemaPreview.textContent = customSchemaInput.value;
+      runValidation();
+    }, 220);
+  });
+
+  const langTrigger = document.getElementById('langTrigger');
+  const langPopover = document.getElementById('langPopover');
+  langTrigger.addEventListener('click', function (e) {
+    e.stopPropagation();
+    const next = langPopover.hidden;
+    langPopover.hidden = !next;
+    langTrigger.setAttribute('aria-expanded', next ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-lang]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      applyLang(b.getAttribute('data-lang'));
+      langPopover.hidden = true;
+      langTrigger.setAttribute('aria-expanded', 'false');
+    });
+  });
+  document.addEventListener('click', function (e) {
+    if (!langPopover.hidden && !langPopover.contains(e.target) && !langTrigger.contains(e.target)) {
+      langPopover.hidden = true;
+      langTrigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    applyTheme(mode === 'light' ? 'dark' : 'light');
+  });
+
+  applyTheme(mode);
+  applyLang(lang);
+
+  Promise.all([
+    fetch('spec/psefo-1.schema.json').then(r => r.json()),
+    fetch('spec/psefo-check-1.schema.json').then(r => r.json()),
+    fetch('spec/sample-ast.json').then(r => r.json()),
+    fetch('spec/sample-check.json').then(r => r.json())
+  ]).then(function (arr) {
+    schemas.ast = arr[0];
+    schemas.check = arr[1];
+    samples.astValid = arr[2];
+    samples.checkValid = arr[3];
+
+    let restored = false;
+    if (location.hash && location.hash.startsWith('#data=')) {
+      try {
+        jsonInput.value = decodeURIComponent(escape(atob(location.hash.slice(6))));
+        restored = true;
+      } catch (_) {}
+    }
+    setSchemaTab(activeMode, !restored);
+  }).catch(function (err) {
+    verdictBanner.className = 'verdict-banner err';
+    verdictTitle.textContent = 'Could not fetch schemas';
+    verdictMeta.textContent = 'HTTP';
+    resultDetails.innerHTML = '<div class="ok-note">' + esc(err.message) + '</div>';
+  });
+})();
+</script>
+</body>
+</html>
