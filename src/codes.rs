@@ -1,5 +1,5 @@
 //! The codes of the problems of a text. A code keeps its meaning for ever: programs may rely on it, never on the message.
-pub const CODES: [(&str, &str); 20] = [
+pub const CODES: [(&str, &str); 28] = [
     ("E001", "the text cannot be split into words: a stray character, an open string, wrong indentation"),
     ("E002", "something else was expected here"),
     ("E003", "the word is right and its value is not possible: a position 0, a sha256 of another length"),
@@ -9,8 +9,15 @@ pub const CODES: [(&str, &str); 20] = [
     ("E104", "a change does not say points, percent or times"),
     ("E105", "a mean does not say simple or weighted_by"),
     ("E201", "two things that cannot be compared or divided"),
+    ("E202", "both sides do not share the same period, or a change does not go forward in time"),
     ("E203", "a name that is not defined; the message has the nearest one"),
     ("E204", "a name or a limit given twice"),
+    ("E205", "the limit is vacuous or the bounds are empty"),
+    ("E206", "share_of requires compatible non-ratio quantities of the same measure"),
+    ("E207", "percent cannot be applied to a change between two percentages without saying points"),
+    ("E208", "a measure or universe is used without its required scope size or series point"),
+    ("E209", "incompatible value type or invalid derived/row measure composition"),
+    ("E210", "the claim entry shape does not match its statement kind or printed value"),
     ("E211", "no entity with that name, or more than one"),
     ("E212", "the size written is not the size of the set"),
     ("E213", "a claim compares a measure over values that were rounded before, and it does not say rounded"),
@@ -20,4 +27,5 @@ pub const CODES: [(&str, &str); 20] = [
     ("E304", "a statement in a passage is never used in its text"),
     ("E305", "a number appears in a passage without a statement backing it"),
     ("E401", "a number out of its range: percentile 101, the top 0"),
+    ("E501", "engine drift: identical inputs and prints produced a different verdict"),
 ];

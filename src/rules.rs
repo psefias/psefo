@@ -1,7 +1,15 @@
 //! The rules a claim is refused by before anything is computed, as a type checker refuses a program: an unknown name, a
 //! universe of unknown size, two sides in different units, bases or periods, a change that does not go forward in time.
+use crate::lexer::Problem;
 use crate::model::*;
 use indexmap::{IndexMap, IndexSet};
+
+/// One static semantic diagnostic with its stable error code and human-readable message.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+pub struct Diagnostic {
+    pub code: &'static str,
+    pub message: String,
+}
 
 /// Why a definition is not valid by itself; none when it is.
 pub fn invalid(body: &Body) -> Option<String> {
@@ -204,11 +212,11 @@ enum Time {
 struct Check<'a> {
     set: Option<&'a str>,
     v: &'a Vocabulary,
-    out: IndexSet<String>,
+    out: IndexSet<Diagnostic>,
 }
 impl<'a> Check<'a> {
-    fn bad(&mut self, message: String) {
-        self.out.insert(message);
+    fn bad(&mut self, code: &'static str, message: String) {
+        self.out.insert(Diagnostic { code, message });
     }
     fn measure(&self, s: &Scalar) -> &Measure {
         &self.v.measures[&s.measure]
@@ -231,24 +239,21 @@ impl<'a> Check<'a> {
     }
     fn timed(&mut self, s: Site) {
         if let Err(why) = self.time(s) {
-            self.bad(why)
+            self.bad("E208", why)
         }
     }
     fn pair(&mut self, left: Site, right: Site, what: &str, period_too: bool) {
         let (a, b) = (left.scalar, right.scalar);
         let (x, y) = (self.measure(a).clone(), self.measure(b).clone());
         if x.unit != y.unit {
-            self.bad(format!("{what}: different units, {} in {} and {} in {}", a.measure, x.unit, b.measure, y.unit))
+            self.bad("E201", format!("{what}: different units, {} in {} and {} in {}", a.measure, x.unit, b.measure, y.unit))
         }
         let base = |m: &Measure| m.base.clone().unwrap_or_else(|| "none".into());
         if x.base != y.base {
-            self.bad(format!(
-                "{what}: different bases, {} over \"{}\" and {} over \"{}\"",
-                a.measure,
-                base(&x),
-                b.measure,
-                base(&y)
-            ))
+            self.bad(
+                "E201",
+                format!("{what}: different bases, {} over \"{}\" and {} over \"{}\"", a.measure, base(&x), b.measure, base(&y)),
+            )
         }
         let (Ok(p), Ok(q)) = (self.time(left), self.time(right)) else { return };
         if period_too && p != q {
@@ -257,29 +262,35 @@ impl<'a> Check<'a> {
                 (_, Time::Fixed { covers, .. }) => covers.clone(),
                 (_, Time::Each(c)) => format!("each {c}"),
             };
-            self.bad(format!("{what}: different periods, {} in {} and {} in {}", a.measure, say(&x, &p), b.measure, say(&y, &q)))
+            self.bad(
+                "E202",
+                format!("{what}: different periods, {} in {} and {} in {}", a.measure, say(&x, &p), b.measure, say(&y, &q)),
+            )
         }
     }
     fn forward(&mut self, a: Site, b: Site, what: &str) {
         self.pair(a, b, what, false);
         let (Ok(Time::Fixed { covers: x, .. }), Ok(Time::Fixed { covers: y, .. })) = (self.time(a), self.time(b)) else { return };
         if x >= y {
-            self.bad(format!("{what}: \"from\" ({x}) must come before \"to\" ({y})"))
+            self.bad("E202", format!("{what}: \"from\" ({x}) must come before \"to\" ({y})"))
         }
     }
     fn numeric(&mut self, s: &Scalar, what: &str) {
         match self.measure(s).unit.as_str() {
-            "text" => self.bad(format!("{what}: {} is a name, not a number", s.measure)),
-            "date" => self.bad(format!("{what}: {} is a date, not a number", s.measure)),
+            "text" => self.bad("E209", format!("{what}: {} is a name, not a number", s.measure)),
+            "date" => self.bad("E209", format!("{what}: {} is a date, not a number", s.measure)),
             _ => {}
         }
     }
     fn scoped(&mut self, over: &str, scope: Option<&Filter>) {
         if self.v.universes[over].expected(scope).is_none() {
-            self.bad(format!(
-                "universe \"{over}\"{}: its expected size is not declared (sizes)",
-                scope.map(|f| format!(" in {}", serde_json::to_string(f).unwrap_or_default())).unwrap_or_default()
-            ))
+            self.bad(
+                "E208",
+                format!(
+                    "universe \"{over}\"{}: its expected size is not declared (sizes)",
+                    scope.map(|f| format!(" in {}", serde_json::to_string(f).unwrap_or_default())).unwrap_or_default()
+                ),
+            )
         }
     }
     fn quantity(&mut self, q: &Quantity, what: &str) {
@@ -288,7 +299,7 @@ impl<'a> Check<'a> {
             if let (Some(t), Some(size)) = (&q.top, self.v.universes[o].expected(q.scope.as_ref()))
                 && t.n >= size
             {
-                self.bad(format!("{what}: the top {} of {size} {o} is all of them", t.n))
+                self.bad("E208", format!("{what}: the top {} of {size} {o} is all of them", t.n))
             }
         }
         if let Some(Summary::WeightedMean(w)) = &q.summary {
@@ -315,7 +326,7 @@ impl<'a> Check<'a> {
         let low = [n(&b.gt), n(&b.gte)].into_iter().flatten().fold(f64::NEG_INFINITY, f64::max);
         let high = [n(&b.lt), n(&b.lte)].into_iter().flatten().fold(f64::INFINITY, f64::min);
         if low > high {
-            self.bad(format!("{what}: the bounds are empty"))
+            self.bad("E205", format!("{what}: the bounds are empty"))
         }
     }
     fn condition(&mut self, c: &Condition) {
@@ -333,11 +344,11 @@ impl<'a> Check<'a> {
             }
             Condition::Row { row } => {
                 if row.iter().map(|r| &self.measure(&r.scalar).data).collect::<IndexSet<_>>().len() > 1 {
-                    self.bad("row: every condition of one row reads the same data".into())
+                    self.bad("E209", "row: every condition of one row reads the same data".into())
                 }
                 for r in row {
                     if self.measure(&r.scalar).column.is_none() {
-                        self.bad(format!("row: {} must be a column", r.scalar.measure))
+                        self.bad("E209", format!("row: {} must be a column", r.scalar.measure))
                     }
                     self.measured(r)
                 }
@@ -361,12 +372,12 @@ impl<'a> Check<'a> {
         let here = Site::each(&m.scalar, self.set);
         self.timed(here);
         if m.bounds.is_empty() != m.named() {
-            self.bad(format!("{}: a condition has bounds or a name", m.scalar.measure));
+            self.bad("E210", format!("{}: a condition has bounds or a name", m.scalar.measure));
             return;
         }
         if m.named() {
             if self.measure(&m.scalar).unit != "text" {
-                self.bad(format!("{}: is, among and tied are for names", m.scalar.measure))
+                self.bad("E209", format!("{}: is, among and tied are for names", m.scalar.measure))
             }
         } else {
             self.numeric(&m.scalar, "condition");
@@ -388,45 +399,45 @@ fn vacuous(b: &Bounds, top: Option<f64>) -> bool {
     })
 }
 
-/// Why a claim is refused, one line each; empty when it may be evaluated.
-pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry) -> Vec<String> {
-    let Some(claim) = &entry.claim else { return vec!["no claim".into()] };
+/// Why a claim is refused as structured diagnostics (`code` + `message`); empty when it may be evaluated.
+pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry) -> Vec<Diagnostic> {
+    let Some(claim) = &entry.claim else { return vec![Diagnostic { code: "E210", message: "no claim".into() }] };
     let mut k = Check { set: claim.set().map(|s| s.over.as_str()), v, out: IndexSet::new() };
     let mut used = Use::of(claim, &v.terms);
     used.expand_derived(&v.measures);
     for m in &used.measures {
         match v.measures.get(m) {
-            None => k.bad(format!("unknown measure \"{m}\"")),
+            None => k.bad("E203", format!("unknown measure \"{m}\"")),
             Some(x) => {
                 if x.derived.is_none()
                     && let Some(p) = x.period.named().filter(|p| !v.periods.contains_key(*p))
                 {
-                    k.bad(format!("measure \"{m}\": unknown period \"{p}\""))
+                    k.bad("E203", format!("measure \"{m}\": unknown period \"{p}\""))
                 }
                 if x.unit == "%" && x.base.is_none() {
-                    k.bad(format!("measure \"{m}\": a percentage needs its base"))
+                    k.bad("E201", format!("measure \"{m}\": a percentage needs its base"))
                 }
                 if let Some(d) = &x.derived
                     && (d.left.scalar.measure == *m || d.right.scalar.measure == *m)
                 {
-                    k.bad(format!("measure \"{m}\": derived measure cannot reference itself"))
+                    k.bad("E209", format!("measure \"{m}\": derived measure cannot reference itself"))
                 }
             }
         }
     }
     for u in &used.universes {
         if !v.universes.contains_key(u) {
-            k.bad(format!("unknown universe \"{u}\""))
+            k.bad("E203", format!("unknown universe \"{u}\""))
         }
     }
     for t in &used.terms {
         if !v.terms.contains_key(t) {
-            k.bad(format!("unknown term \"{t}\""))
+            k.bad("E203", format!("unknown term \"{t}\""))
         }
     }
     for n in &used.numbers {
         if entries.get(n).and_then(Entry::number).is_none() {
-            k.bad(format!("\"{n}\" is not a number of the text"))
+            k.bad("E203", format!("\"{n}\" is not a number of the text"))
         }
     }
     if !k.out.is_empty() {
@@ -447,7 +458,7 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             _ => None,
         };
         if top.is_some_and(|t| vacuous(b, t)) {
-            k.bad(format!("{}: no possible value would make the limit false", claim.op()))
+            k.bad("E205", format!("{}: no possible value would make the limit false", claim.op()))
         }
     }
     if let Some(s) = claim.set() {
@@ -472,52 +483,55 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
     );
     let named = matches!(claim, Claim::Value { text: Some(_), .. });
     if entry.kind == Kind::Number && !gives {
-        k.bad(format!("\"{}\" states a fact, not a number", claim.op()))
+        k.bad("E210", format!("\"{}\" states a fact, not a number", claim.op()))
     }
     if entry.kind == Kind::Number && entry.number().is_none() {
-        k.bad("a number needs its printed value".into())
+        k.bad("E210", "a number needs its printed value".into())
     }
     if entry.kind == Kind::Label && !matches!(claim, Claim::Value { .. }) {
-        k.bad("\"prints\" goes with the value of one measure".into())
+        k.bad("E210", "\"prints\" goes with the value of one measure".into())
     }
     if entry.kind == Kind::Label && entry.value.as_ref().and_then(|v| v.as_str()).is_none_or(|s| s.chars().any(char::is_numeric))
     {
-        k.bad("a printed name is a text without digits".into())
+        k.bad("E210", "a printed name is a text without digits".into())
     }
     if entry.kind == Kind::Fact && gives && claim.limits().is_none() && !named {
-        k.bad(format!("incomplete claim: \"{}\" in a fact needs the limits it states", claim.op()))
+        k.bad("E210", format!("incomplete claim: \"{}\" in a fact needs the limits it states", claim.op()))
     }
     if entry.kind != Kind::Fact && named {
-        k.bad("a name after \"is\" states a fact: it has no printed number".into())
+        k.bad("E210", "a name after \"is\" states a fact: it has no printed number".into())
     }
     match claim {
         Claim::Value { of, is, .. } => {
             let is_text = k.measure(&of.scalar).unit == "text";
             if (entry.kind == Kind::Label || named) != is_text {
-                k.bad(format!("value: {} {}", of.scalar.measure, if is_text { "is a name" } else { "is not a name" }))
+                k.bad("E209", format!("value: {} {}", of.scalar.measure, if is_text { "is a name" } else { "is not a name" }))
             }
             let is_date = k.measure(&of.scalar).unit == "date";
             if (entry.kind == Kind::Date) != is_date {
-                k.bad(format!(
-                    "value: {} {}",
-                    of.scalar.measure,
-                    if is_date { "is a date: is 2026-11-18" } else { "is not a date: its unit is not \"date\"" }
-                ))
+                k.bad(
+                    "E209",
+                    format!(
+                        "value: {} {}",
+                        of.scalar.measure,
+                        if is_date { "is a date: is 2026-11-18" } else { "is not a date: its unit is not \"date\"" }
+                    ),
+                )
             } else if is_date {
                 if of.over.is_some() {
-                    k.bad("a date is read at one place, not over a set".into())
+                    k.bad("E209", "a date is read at one place, not over a set".into())
                 } else {
                     k.timed(Site::of(of))
                 }
             } else if !is_text {
                 k.quantity(of, "value")
             } else if let (None, Err(why)) = (&of.over, k.time(Site::of(of))) {
-                k.bad(why)
+                k.bad("E208", why)
             } else if let Some(o) = &of.over {
                 k.scoped(o, of.scope.as_ref());
                 k.timed(Site::of(of));
                 if of.summary.is_some() {
-                    k.bad("a name has no mean nor median".into())
+                    k.bad("E209", "a name has no mean nor median".into())
                 }
             }
             if let Some(b) = is {
@@ -540,7 +554,7 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
                 }
             }
             if ties.contains(who) {
-                k.bad("rank: \"tied_with\" lists the others, not the one ranked".into())
+                k.bad("E210", "rank: \"tied_with\" lists the others, not the one ranked".into())
             }
         }
         Claim::Compare { left, right, .. } => {
@@ -561,12 +575,12 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             k.quantity(right, "more_than");
             k.pair(Site::of(left), Site::of(right), "more_than", true);
             if k.measure(&left.scalar).unit == "%" {
-                k.bad("more_than: it is for amounts, not for shares".into())
+                k.bad("E207", "more_than: it is for amounts, not for shares".into())
             }
             // the tree may come from a program, not from a text
             let low = |o: &Operand| matches!(o, Operand::Number(n) if n.0 <= 0.0);
             if entry.number().is_some_and(|n| n <= 0.0) || is.iter().flat_map(Bounds::given).any(|(_, o)| low(o)) {
-                k.bad("more_than: the larger side comes first, with a number above 0".into())
+                k.bad("E205", "more_than: the larger side comes first, with a number above 0".into())
             }
             if let Some(b) = is {
                 k.bounds(b, None, "more_than")
@@ -584,13 +598,13 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             k.quantity(part, "share");
             k.quantity(whole, "share");
             if part.summary.is_some() || whole.summary.is_some() {
-                k.bad("share: a mean or a median is not a part of anything".into())
+                k.bad("E206", "share: a mean or a median is not a part of anything".into())
             }
             let m = k.measure(&part.scalar).clone();
             if part.scalar.measure != whole.scalar.measure {
-                k.bad("share: the part and the whole are the same measure".into())
+                k.bad("E206", "share: the part and the whole are the same measure".into())
             } else if m.ratio.is_some() || (m.column.is_some() && m.unit == "%") {
-                k.bad(format!("share: {} is already a ratio", part.scalar.measure))
+                k.bad("E206", format!("share: {} is already a ratio", part.scalar.measure))
             }
             if let Some(b) = is {
                 k.bounds(b, None, "share")
@@ -599,12 +613,12 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         Claim::Movement { movement, unit, is } => {
             k.numeric(&movement.scalar, "movement");
             if *unit == MoveUnit::Percent && k.measure(&movement.scalar).unit == "%" {
-                k.bad(format!("movement: {} is in \"%\": use \"points\"", movement.scalar.measure));
+                k.bad("E207", format!("movement: {} is in \"%\": use \"points\"", movement.scalar.measure));
             }
             if let (Some((_, fv)), Some((_, tv))) = (movement.from.first(), movement.to.first()) {
                 let (a, b) = (crate::rows::text(fv), crate::rows::text(tv));
                 if a >= b {
-                    k.bad(format!("movement: \"from\" ({a}) must come before \"to\" ({b})"));
+                    k.bad("E202", format!("movement: \"from\" ({a}) must come before \"to\" ({b})"));
                 }
             }
             if let Some(b) = is {
@@ -621,4 +635,35 @@ pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         _ => {}
     }
     k.out.into_iter().collect()
+}
+
+/// Why a claim is refused, one line each (`CODE: message`); empty when it may be evaluated.
+pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry) -> Vec<String> {
+    diagnose(v, entries, entry).into_iter().map(|d| format!("{}: {}", d.code, d.message)).collect()
+}
+
+/// Run static type checking across every claim block in a parsed document, returning positioned `Problem`s.
+pub fn check_document(doc: &Document, outer: &Vocabulary) -> Vec<Problem> {
+    let mut v = outer.clone();
+    v.extend(&doc.vocabulary());
+    let entries = doc.entries();
+    let mut out = vec![];
+    for b in &doc.blocks {
+        match &b.body {
+            Body::Entry(e) if e.claim.is_some() => {
+                for d in diagnose(&v, &entries, e) {
+                    out.push(Problem { code: d.code, line: b.line, column: 1, message: d.message });
+                }
+            }
+            Body::Psefo(p) => {
+                for e in p.entries.values().filter(|e| e.claim.is_some()) {
+                    for d in diagnose(&v, &entries, e) {
+                        out.push(Problem { code: d.code, line: b.line, column: 1, message: d.message });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }

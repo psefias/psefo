@@ -47,7 +47,7 @@ A conforming evaluator:
 
 1. Static validation MUST run before any row is read.
 2. A conforming parser/checker MUST reject any claim that omits required context (universe, ranking tie policy, change unit basis, mean weighting, or series point).
-3. Diagnostic codes (`E001`–`E401`) are stable identifiers. Once assigned, a code's meaning MUST NOT change within `psefo/1`.
+3. Diagnostic codes (`E001`–`E501`) are stable identifiers covering lexical/syntax (`E001`–`E003`), statement completeness (`E101`–`E105`), static type/domain/rounding rules (`E201`–`E213`), multilingual passage prose integrity (`E301`–`E305`), numeric bounds (`E401`), and engine-drift detection (`E501`). Once assigned, a code's meaning MUST NOT change within `psefo/1`.
 
 ---
 
@@ -88,5 +88,5 @@ Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 An implementation may claim conformance at one of three levels:
 
 - **Level 1 — Syntax & Tree:** passes all `format` and parser `refused` cases in `conformance/cases.json` and produces trees valid under `spec/psefo-1.schema.json`.
-- **Level 2 — Verifier:** satisfies Level 1 and passes all `verdict` and type-rule `refused` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
-- **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 verification, `record` generation, staleness detection, and `conformance/recheck.json` semantics.
+- **Level 2 — Verifier:** satisfies Level 1 and passes all `verdict` and type-rule `refused` cases in `conformance/cases.json` (156/156), matching `spec/psefo-check-1.schema.json`.
+- **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 verification, `record` generation, staleness detection, and all 42 `recheck`, `prints`, and `revise` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust engine in this repository conforms at **Level 3**.
