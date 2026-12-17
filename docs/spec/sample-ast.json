@@ -1,0 +1,172 @@
+{
+  "version": "psefo/1",
+  "original": "en",
+  "databases": {
+    "loans@2026-11-18": {
+      "frozenOn": "2026-11-18"
+    }
+  },
+  "datasets": {
+    "loans": {
+      "source": "City libraries, yearly report",
+      "database": "loans@2026-11-18",
+      "rows": 4,
+      "sha256": "21ec694eb0e00a7e5004e07353693b5066e9fd16800b3fb71831ad312e0b6f46",
+      "sql": "select id, city, people, readers, loans, closed_on\nfrom library_report\nwhere year = 2026"
+    }
+  },
+  "preludes": {},
+  "periods": {
+    "y2026": {
+      "covers": "2026",
+      "name": {
+        "en": "2026"
+      }
+    }
+  },
+  "universes": {
+    "cities": {
+      "data": "loans",
+      "key": "id",
+      "label": "city",
+      "size": 4,
+      "name": {
+        "en": "cities"
+      }
+    }
+  },
+  "measures": {
+    "reading": {
+      "data": "loans",
+      "ratio": [
+        "readers",
+        "people"
+      ],
+      "unit": "%",
+      "base": "people of the city",
+      "period": "y2026",
+      "name": {
+        "en": "people who borrowed a book"
+      }
+    },
+    "loans": {
+      "data": "loans",
+      "column": "loans",
+      "unit": "loans",
+      "period": "y2026",
+      "name": {
+        "en": "books lent"
+      }
+    },
+    "closed_on": {
+      "data": "loans",
+      "column": "closed_on",
+      "unit": "date",
+      "period": "y2026",
+      "name": {
+        "en": "the day the library sent its numbers"
+      }
+    }
+  },
+  "terms": {},
+  "numbers": {
+    "beta.share": {
+      "value": 62,
+      "decimals": 1,
+      "claim": {
+        "op": "value",
+        "of": {
+          "measure": "reading",
+          "at": {
+            "id": {
+              "name": "Beta",
+              "in": "cities"
+            }
+          }
+        }
+      },
+      "record": "new"
+    },
+    "beta.first": {
+      "kind": "fact",
+      "claim": {
+        "op": "rank",
+        "over": "cities",
+        "by": {
+          "measure": "reading"
+        },
+        "order": "highest",
+        "who": {
+          "name": "Beta",
+          "in": "cities"
+        },
+        "position": 1,
+        "ties": []
+      },
+      "record": "new"
+    },
+    "low.half": {
+      "value": 2,
+      "decimals": 0,
+      "claim": {
+        "op": "count",
+        "over": "cities",
+        "where": [
+          {
+            "measure": "reading",
+            "lt": 40
+          }
+        ]
+      },
+      "record": "new"
+    },
+    "alfa.margin": {
+      "value": 9100,
+      "decimals": 0,
+      "claim": {
+        "op": "difference",
+        "left": {
+          "measure": "loans",
+          "at": {
+            "id": {
+              "name": "Alfa",
+              "in": "cities"
+            }
+          }
+        },
+        "right": {
+          "measure": "loans",
+          "at": {
+            "id": {
+              "name": "Beta",
+              "in": "cities"
+            }
+          }
+        }
+      },
+      "record": "new"
+    },
+    "beta.day": {
+      "kind": "date",
+      "value": "2026-11-10",
+      "claim": {
+        "op": "value",
+        "of": {
+          "measure": "closed_on",
+          "at": {
+            "id": {
+              "name": "Beta",
+              "in": "cities"
+            }
+          }
+        }
+      },
+      "record": "new"
+    },
+    "report.day": {
+      "kind": "cited",
+      "value": "2026-11-18",
+      "source": "City libraries, yearly report, cover"
+    }
+  }
+}

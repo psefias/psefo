@@ -1,0 +1,2174 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "psefo/1"
+    },
+    "original": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The language the book was written in."
+    },
+    "databases": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Database"
+      }
+    },
+    "datasets": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Dataset"
+      }
+    },
+    "preludes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "What runs before the queries that name it."
+    },
+    "periods": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Period"
+      }
+    },
+    "universes": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Universe"
+      }
+    },
+    "measures": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Measure"
+      }
+    },
+    "terms": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Term"
+      }
+    },
+    "numbers": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Statement"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "databases",
+    "datasets",
+    "preludes",
+    "periods",
+    "universes",
+    "measures",
+    "terms",
+    "numbers"
+  ],
+  "description": "The tree of a Psefo book.",
+  "title": "Tree",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Database": {
+      "type": "object",
+      "properties": {
+        "frozenOn": {
+          "type": "string"
+        },
+        "tables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "sql": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frozenOn"
+      ],
+      "description": "The database the data were frozen from: its version, the snapshot of each table, and what is prepared before the queries."
+    },
+    "Dataset": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accessed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "database": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rows": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sql": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "description": "A frozen table: where it comes from, the query that made it, and the sha256 of its rows.",
+      "required": [
+        "rows",
+        "sha256"
+      ]
+    },
+    "Period": {
+      "type": "object",
+      "properties": {
+        "covers": {
+          "type": "string"
+        },
+        "dataAsOf": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "covers",
+        "name"
+      ]
+    },
+    "Universe": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "sizes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            }
+          }
+        },
+        "keyIn": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "lacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Lack"
+          }
+        },
+        "name": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "data",
+        "key",
+        "size",
+        "name"
+      ]
+    },
+    "Lack": {
+      "type": "object",
+      "properties": {
+        "key": true,
+        "name": {
+          "type": "string"
+        },
+        "in": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "because": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "because"
+      ]
+    },
+    "Measure": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "column": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ratio": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Columns"
+            },
+            {
+              "$ref": "#/$defs/Columns"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "sum": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rows": {
+          "type": "boolean"
+        },
+        "leader": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Leader"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "derived": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Derived"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "type": "string"
+        },
+        "base": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period": {
+          "$ref": "#/$defs/When"
+        },
+        "rounded": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "absent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Absent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "partial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Partial"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "unit",
+        "period",
+        "name"
+      ]
+    },
+    "Columns": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "Leader": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "of": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "of"
+      ]
+    },
+    "Derived": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/DerivedPart"
+        },
+        "op": {
+          "$ref": "#/$defs/DerivedOp"
+        },
+        "right": {
+          "$ref": "#/$defs/DerivedPart"
+        }
+      },
+      "required": [
+        "left",
+        "op",
+        "right"
+      ]
+    },
+    "DerivedPart": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "over": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "prefixItems": [
+            {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
+    "DerivedOp": {
+      "type": "string",
+      "enum": [
+        "share_of",
+        "ratio",
+        "minus"
+      ]
+    },
+    "When": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "each": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "each"
+          ]
+        }
+      ],
+      "description": "The time of a measure: a period by name, or a column of the data with one value for each year, month…"
+    },
+    "Absent": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "because": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "because"
+      ]
+    },
+    "Partial": {
+      "type": "object",
+      "properties": {
+        "because": {
+          "type": "string"
+        },
+        "topBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "because"
+      ]
+    },
+    "Term": {
+      "type": "object",
+      "properties": {
+        "where": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        },
+        "name": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "wording": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "computedIn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "where",
+        "name"
+      ]
+    },
+    "Condition": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/Condition"
+            }
+          },
+          "required": [
+            "not"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "and": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "and"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "or": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "or"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "term": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "term"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Measured"
+              }
+            }
+          },
+          "required": [
+            "row"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/Direction"
+            },
+            "measure": {
+              "type": "string"
+            },
+            "for": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "previous": {
+              "type": "string"
+            },
+            "gt": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gte": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lt": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lte": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "equals": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decimals": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "direction",
+            "measure",
+            "previous"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Scalar"
+            },
+            "to": {
+              "$ref": "#/$defs/Scalar"
+            },
+            "gt": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gte": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lt": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lte": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "equals": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decimals": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Measured"
+        }
+      ]
+    },
+    "Measured": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "gt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gte": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lte": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "equals": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OneOrMore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "among": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tied": {
+          "type": "boolean"
+        },
+        "decimals": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
+    "Operand": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Num"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "exact": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "exact"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ratio": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Num"
+                },
+                {
+                  "$ref": "#/$defs/Num"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "ratio"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "number"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Quantity"
+        }
+      ]
+    },
+    "Num": {
+      "type": "number",
+      "format": "double",
+      "description": "A number written as JSON writes it: 5, not 5.0."
+    },
+    "Quantity": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Summary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "at": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "over": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "in": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "except": {
+          "type": "array",
+          "items": true
+        },
+        "subset": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        },
+        "top": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Top"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
+    "Summary": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "mean",
+            "median",
+            "highest",
+            "lowest"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "weightedMean": {
+              "$ref": "#/$defs/Scalar"
+            }
+          },
+          "required": [
+            "weightedMean"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "percentile": {
+              "$ref": "#/$defs/Num"
+            }
+          },
+          "required": [
+            "percentile"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "One number for many entities, each with its own value. Without it, the value of them all together."
+    },
+    "Scalar": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
+    "Top": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "by": {
+          "$ref": "#/$defs/Scalar"
+        },
+        "bottom": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "n",
+        "by"
+      ],
+      "description": "The first (or last) n entities of a universe by a measure."
+    },
+    "OneOrMore": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "One name or several."
+    },
+    "Direction": {
+      "type": "string",
+      "enum": [
+        "rise",
+        "fall",
+        "change"
+      ]
+    },
+    "Statement": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "value": true,
+        "exact": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Exact decimal string when a numeric literal exceeds IEEE-754 f64 exactness (e.g. 20-digit accounting amounts)."
+        },
+        "decimals": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "claim": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accessed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "printed": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the text shows when it is not the value: a name in the place of its code, a year without grouping."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the number is, in a few words: \"% das cadeiras\". A limit of its reading is a note."
+        },
+        "query": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A number that still has a query of its own instead of a claim."
+        },
+        "ranAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When who wrote the entry ran its query. The checker's moment is in the record."
+        },
+        "rows": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": true
+          },
+          "description": "The table the query answers, when the book prints it whole; the value is then how many rows it has."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tables of the book these rows go to."
+        },
+        "prelude": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What a share or a rate is counted in: \"valid votes\". A claim has it in its measure."
+        },
+        "period": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "editorial": {
+          "type": "boolean",
+          "description": "A number of the text that no data gives: the year of the election before."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why a sentence is unchecked, or what is missing in a gap."
+        },
+        "issue": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where a gap is being solved, for the people who make the book."
+        },
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/State"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evaluation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Answer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Check"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signatures": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/Signed"
+          }
+        }
+      },
+      "description": "An entry, with what the engine recorded of it. A stale record has no check, evaluation nor signatures."
+    },
+    "Kind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "number",
+            "fact",
+            "label",
+            "cited",
+            "unchecked",
+            "gap"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "date",
+          "description": "A day, 2026-11-18, that the data give. A day that is only cited has the kind \"cited\"."
+        }
+      ]
+    },
+    "Claim": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "value"
+            },
+            "of": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OneOrMore"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "of"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "count"
+            },
+            "over": {
+              "type": "string"
+            },
+            "in": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "where": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "as": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CountAs"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "over",
+            "where"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "every"
+            },
+            "over": {
+              "type": "string"
+            },
+            "in": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "where": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "over",
+            "where"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "some"
+            },
+            "over": {
+              "type": "string"
+            },
+            "in": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "where": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "over",
+            "where"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "none"
+            },
+            "over": {
+              "type": "string"
+            },
+            "in": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "where": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "over",
+            "where"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "most"
+            },
+            "over": {
+              "type": "string"
+            },
+            "in": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "where": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "over",
+            "where"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "only"
+            },
+            "over": {
+              "type": "string"
+            },
+            "in": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "where": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "who": {
+              "type": "array",
+              "items": true
+            }
+          },
+          "required": [
+            "op",
+            "over",
+            "where",
+            "who"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "rank"
+            },
+            "over": {
+              "type": "string"
+            },
+            "in": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "except": {
+              "type": "array",
+              "items": true
+            },
+            "subset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "by": {
+              "$ref": "#/$defs/By"
+            },
+            "order": {
+              "$ref": "#/$defs/Order"
+            },
+            "who": true,
+            "position": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "ties": {
+              "type": "array",
+              "items": true
+            },
+            "decimals": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "op",
+            "over",
+            "by",
+            "order",
+            "who",
+            "position",
+            "ties"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "compare"
+            },
+            "left": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "right": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "is": {
+              "$ref": "#/$defs/Relation"
+            },
+            "decimals": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right",
+            "is"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "change"
+            },
+            "from": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "to": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "as": {
+              "$ref": "#/$defs/ChangeAs"
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to",
+            "as"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "times"
+            },
+            "left": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "right": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "difference"
+            },
+            "left": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "right": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "description": "How much the left has more than the right, in their unit."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "share"
+            },
+            "part": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "whole": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "part",
+            "whole"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "movement"
+            },
+            "direction": {
+              "$ref": "#/$defs/Direction"
+            },
+            "measure": {
+              "type": "string"
+            },
+            "for": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
+            "from": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "to": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "as": {
+              "$ref": "#/$defs/MoveUnit"
+            },
+            "is": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Bounds"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "direction",
+            "measure",
+            "from",
+            "to",
+            "as"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "compare_movements"
+            },
+            "left": {
+              "$ref": "#/$defs/Movement"
+            },
+            "right": {
+              "$ref": "#/$defs/Movement"
+            },
+            "is": {
+              "$ref": "#/$defs/Relation"
+            },
+            "decimals": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right",
+            "is"
+          ]
+        }
+      ]
+    },
+    "Bounds": {
+      "type": "object",
+      "properties": {
+        "gt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gte": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lte": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "equals": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "CountAs": {
+      "type": "string",
+      "enum": [
+        "number",
+        "percent"
+      ]
+    },
+    "By": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Scalar"
+            },
+            "to": {
+              "$ref": "#/$defs/Scalar"
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Scalar"
+        }
+      ]
+    },
+    "Order": {
+      "type": "string",
+      "enum": [
+        "highest",
+        "lowest"
+      ]
+    },
+    "Relation": {
+      "type": "string",
+      "enum": [
+        "greater",
+        "less",
+        "equal"
+      ]
+    },
+    "ChangeAs": {
+      "type": "string",
+      "enum": [
+        "points",
+        "percent",
+        "times"
+      ]
+    },
+    "MoveUnit": {
+      "type": "string",
+      "enum": [
+        "units",
+        "percent",
+        "points"
+      ]
+    },
+    "Movement": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "$ref": "#/$defs/Direction"
+        },
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "from": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "to": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "direction",
+        "measure",
+        "from",
+        "to"
+      ]
+    },
+    "State": {
+      "type": "string",
+      "enum": [
+        "new",
+        "recorded",
+        "stale"
+      ]
+    },
+    "Answer": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "result": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "verdict"
+      ]
+    },
+    "Verdict": {
+      "type": "string",
+      "enum": [
+        "true",
+        "false",
+        "unproven"
+      ]
+    },
+    "Check": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": "string"
+        },
+        "value": true,
+        "ok": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "value",
+        "ok"
+      ],
+      "description": "`by` and `note` are not in a published tree."
+    },
+    "Signed": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": "string"
+        },
+        "pair": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "pair"
+      ]
+    }
+  }
+}

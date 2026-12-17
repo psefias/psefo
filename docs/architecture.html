@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flow diagram</title>
+<link rel="icon" type="image/svg+xml" href="logo-mark.svg">
 <style>
   @font-face{font-family:'Psefia Sans';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/psefia-sans-normal-400.woff2') format('woff2')}
   @font-face{font-family:'Psefia Sans';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/psefia-sans-normal-600.woff2') format('woff2')}
@@ -97,6 +98,15 @@
   .pbtn.play.on{border-color:var(--orange);color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,transparent)}
   .pbtn.theme-btn{width:32px;height:32px;padding:0;border-radius:9999px;border-color:color-mix(in srgb,var(--txt) 34%,transparent)}
   .pbtn.theme-btn:hover{border-color:var(--txt)}
+  .pbtn.lang-btn{height:32px;padding:0 9px;border-radius:9999px;font-family:'Psefia Mono',ui-monospace,monospace;font-size:11.5px;border-color:color-mix(in srgb,var(--txt) 34%,transparent)}
+  .langwrap{position:relative;display:inline-flex;align-items:center}
+  .langpop{position:absolute;bottom:42px;right:0;z-index:50;width:250px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--pill-bg);backdrop-filter:blur(12px);box-shadow:0 12px 30px rgba(0,0,0,.24);display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .langpop[hidden]{display:none}
+  .langopt{border:1px solid transparent;border-radius:8px;background:transparent;color:var(--txt);padding:6px 8px;text-align:left;cursor:pointer;font-family:'Psefia Sans',system-ui,sans-serif;display:flex;flex-direction:column;gap:1px}
+  .langopt:hover{background:color-mix(in srgb,var(--txt) 8%,transparent)}
+  .langopt[aria-pressed="true"]{border-color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,transparent)}
+  .langopt strong{font-size:12px;font-weight:700}
+  .langopt span{font-size:10px;color:var(--txt-muted);font-family:'Psefia Mono',ui-monospace,monospace}
   .pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9}
   .spdwrap{display:flex;align-items:center;gap:5px;font-family:'Psefia Mono',ui-monospace,monospace;font-size:11px;color:var(--txt-muted)}
   .spdwrap input[type=range]{width:62px;accent-color:var(--orange)}
@@ -173,6 +183,18 @@
   <span class="sep"></span>
   <span class="spdwrap"><input type="range" id="speed" min="400" max="2600" value="1500" step="100"><span id="spd">1.5s</span></span>
   <span class="sep"></span>
+  <span class="langwrap">
+    <button class="pbtn lang-btn" id="langbtn" title="Language" aria-haspopup="true" aria-expanded="false"><span id="langcode">en</span></button>
+    <div class="langpop" id="langpop" hidden>
+      <button type="button" class="langopt" data-lang="en"><strong>English</strong><span>en</span></button>
+      <button type="button" class="langopt" data-lang="pt"><strong>Português</strong><span>pt-BR</span></button>
+      <button type="button" class="langopt" data-lang="es"><strong>Español</strong><span>es</span></button>
+      <button type="button" class="langopt" data-lang="fr"><strong>Français</strong><span>fr</span></button>
+      <button type="button" class="langopt" data-lang="de"><strong>Deutsch</strong><span>de</span></button>
+      <button type="button" class="langopt" data-lang="ja"><strong>日本語</strong><span>ja</span></button>
+      <button type="button" class="langopt" data-lang="zh"><strong>简体中文</strong><span>zh-CN</span></button>
+    </div>
+  </span>
   <button class="pbtn theme-btn" id="theme" title="Toggle theme" aria-label="Toggle theme"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
   <button class="pbtn" id="fs" title="Fullscreen"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/></svg></button>
   <button class="pbtn" id="dlsvg" title="Download SVG">SVG</button>
@@ -184,6 +206,7 @@
 
 <script id="flow-data" type="application/json">{"type":"dataflow","title":"Psefo — Level-3 Compiler & Neuro-Symbolic Architecture","subtitle":"Deterministic exact-rational claim verification · 156/156 + 42/42 conformance · 100% Rust · CLI / MCP / LSP","direction":"TB","nodes":[{"id":"neural","label":"psefo-neural (Rust)","sub":"L1 Detect · L2 RLVR · L3 Align","kind":"process","tone":"info"},{"id":"source","label":".psefo Source","sub":"Vocab · Claims · Passages","kind":"external","tone":"accent"},{"id":"prose","label":"Prose & Books","sub":"en · pt · es · fr · de","kind":"external","tone":"neutral"},{"id":"jsonl","label":"Frozen JSONL","sub":"Tabular Snapshots · Zero SQL","kind":"datastore","tone":"neutral"},{"id":"parser","label":"Parser & psefo/1 AST","sub":"Off-Side · Round-Trip · Schema","kind":"process","tone":"info"},{"id":"decimals","label":"SHA-256 Pin & Intervals","sub":"Data Print · Exact ±1/(2·10^N)","kind":"process","tone":"neutral"},{"id":"typecheck","label":"Type Checker","sub":"E001–E501 (28)","kind":"decision","tone":"warn"},{"id":"evaluator","label":"Exact Rational Engine","sub":"BigUint/Rat · Kleene 3-Valued","kind":"process","tone":"success"},{"id":"verdict","label":"4 Prints · Recheck · Verdict","sub":"SHA-256 · E501 · true / false / unproven","kind":"datastore","tone":"success"},{"id":"interfaces","label":"CLI · MCP · LSP","sub":"Single Native Rust Binary","kind":"end","tone":"accent"}],"edges":[{"id":"e_src_jsonl","from":"source","to":"jsonl","label":"from \"table\"","kind":"flow","tone":"neutral"},{"id":"e_src_parse","from":"source","to":"parser","label":".psefo text","kind":"flow","tone":"accent"},{"id":"e_prose_neural","from":"prose","to":"neural","label":"raw prose","kind":"flow","tone":"info"},{"id":"e_jsonl_dec","from":"jsonl","to":"decimals","label":"frozen rows","kind":"flow","tone":"neutral"},{"id":"e_parse_type","from":"parser","to":"typecheck","label":"canonical AST","kind":"flow","tone":"warn"},{"id":"e_neural_type","from":"neural","to":"typecheck","label":"parsed candidate","kind":"branch","tone":"info"},{"id":"e_dec_eval","from":"decimals","to":"evaluator","label":"exact values","kind":"flow","tone":"neutral"},{"id":"e_type_eval","from":"typecheck","to":"evaluator","label":"[valid] AST","kind":"branch","tone":"success"},{"id":"e_eval_verdict","from":"evaluator","to":"verdict","label":"exact rational","kind":"flow","tone":"success"},{"id":"e_verdict_iface","from":"verdict","to":"interfaces","label":"JSON / stdio","kind":"async","tone":"accent"},{"id":"e_rlvr_back","from":"verdict","to":"neural","label":"RLVR reward (+0.2/+0.3/+0.5)","kind":"back","tone":"warn"}],"steps":[{"id":"s0","nodes":["neural","source","prose","jsonl","parser","decimals","typecheck","evaluator","verdict","interfaces"],"edges":["e_src_jsonl","e_src_parse","e_prose_neural","e_jsonl_dec","e_parse_type","e_neural_type","e_dec_eval","e_type_eval","e_eval_verdict","e_verdict_iface","e_rlvr_back"],"title":"Overview: Symbolic Verification + RLVR","flow":"Level-3 Compiler & Pure-Rust Neuro-Symbolic Pipeline","desc":"Psefo compiles declarative claims (`.psefo`) against **frozen JSONL snapshots** through an **exact rational kernel** (`BigUint`/`Rat`) with **zero `f64` drift**, **28 static diagnostic codes (`E001`–`E501`)**, **4 SHA-256 prints**, and a **pure-Rust `psefo-neural` RLVR loop**. Press **Next** (`→`) to walk through each stage.","proof":{"repo":"https://github.com/psefias/psefo","path":"spec/STANDARD.md","ref":"main","lines":"1-45","text":"spec/STANDARD.md"},"code":"psefo check   book.psefo --data data/\npsefo recheck book.psefo --data data/\npsefo mcp | psefo lsp","codeLabel":"psefo 0.1.0 (100% Rust · Apache-2.0)","tone":"accent","badge":"start"},{"id":"s1","nodes":["source","jsonl","parser"],"edges":["e_src_jsonl","e_src_parse"],"title":"1. Declarative Claims & Frozen Data","flow":".psefo Source → Parser + Frozen JSONL","desc":"Psefo separates **what a sentence states** (`.psefo`) from **frozen tabular snapshots** (`*.jsonl` pinned by SHA-256). The engine opens no database, executes no SQL, and never reads wall-clock time during evaluation.","proof":{"repo":"https://github.com/psefias/psefo","path":"spec/STANDARD.md","ref":"main","lines":"1-45","text":"spec/STANDARD.md:1-45"},"code":"claim beta.first\n  \"Beta\" is 1st highest\n  of 4 cities\n  by reading\n  without_ties","codeLabel":"chapter.psefo","tone":"accent","badge":"phase"},{"id":"s2","nodes":["source","parser","typecheck"],"edges":["e_src_parse","e_parse_type"],"title":"2. Off-Side Parser & Canonical AST","flow":".psefo Source → Parser & psefo/1 AST → Type Checker","desc":"Parses indentation-delimited blocks, derived measures (`share_of`, `/`, `-`, rolling `over N`), series movements (`rise`/`fall`/`change`), Kleene `or`, `except`/`where`, and multilingual `psefo` passages (`E301`–`E305`). Guarantees **lossless round-trip**: `parse(format(parse(D))) == parse(D)`.","proof":{"repo":"https://github.com/psefias/psefo","path":"src/parse.rs","ref":"main","lines":"1-60","text":"src/parse.rs"},"code":"psefo plateau\n  claim drop\n    fall in population\n      from year 2024 to year 2025\n      is 5045\n  en\n    In 2025, {drop} fewer.","codeLabel":"passage.psefo","tone":"info","badge":"phase"},{"id":"s3","nodes":["parser","typecheck","evaluator"],"edges":["e_parse_type","e_type_eval"],"title":"3. Static Type Checker (E001–E501)","flow":"Parser & AST → Type Checker → [valid] AST","desc":"Before touching any row, **28 stable diagnostic codes** reject missing universes (`E101`), undeclared ties (`E102`), unit/base/period mismatches (`E201`–`E202`), vacuous limits (`E205`), undeclared pre-rounding (`E213`), and unbacked prose numbers (`E305`).","proof":{"repo":"https://github.com/psefias/psefo","path":"src/rules.rs","ref":"main","lines":"1-45","text":"src/rules.rs + src/codes.rs"},"code":"north.psefo:3 E101:\n  \"lowest\" of which set?\n  Write: of 40 districts\n         in region \"North\"","codeLabel":"diagnostic","tone":"warn","badge":"gate"},{"id":"s4","nodes":["jsonl","decimals","evaluator"],"edges":["e_jsonl_dec","e_dec_eval"],"title":"4. Exact Rational & Kleene Engine","flow":"Frozen JSONL → SHA-256 Pin & Intervals → Exact Engine","desc":"Zero IEEE-754 `f64` drift. Every aggregation, ratio, percentage, and movement uses **reduced arbitrary-precision rationals (`BigUint`/`Rat`)**, exact half-away-from-zero decimal rounding, exact pre-rounded intervals `± 1/(2·10^N)`, and **Kleene three-valued logic** (`true`, `false`, `unproven`).","proof":{"repo":"https://github.com/psefias/psefo","path":"src/value.rs","ref":"main","lines":"1-35","text":"src/value.rs (BigUint + Rat)"},"code":"// Exact at 17-digit trillion cents:\n999_999_999_999_999.01 + 0.02\n  == 999_999_999_999_999.03 // true\n499_999_999_999 / 1e12 \u003c 50% // true","codeLabel":"tests/exact_arithmetic.rs","tone":"success","badge":"sync"},{"id":"s5","nodes":["evaluator","verdict"],"edges":["e_eval_verdict"],"title":"5. 4 SHA-256 Prints & Level-3 Recheck","flow":"Exact Rational Engine → 4 Prints · Recheck · Verdict","desc":"Four canonical SHA-256 prints (`claim`, `measures`, `data`, `text`) drive **Level-3 incremental `recheck`** (42/42 conformance): classifies `same`, `moved`, `broken`, `unsettled`, detects engine drift (`E501`), and flags which multilingual passages require revision.","proof":{"repo":"https://github.com/psefias/psefo","path":"src/recheck.rs","ref":"main","lines":"1-70","text":"src/recheck.rs (42/42)"},"code":"record beta.first\n  true at 2026-12-17T00:00:00Z\n  engine \"psefo 0.1.0\"\n  result \"position 1 of 4\"\n  print claim \"a1b2...\"","codeLabel":"record block","tone":"success","badge":"phase"},{"id":"s6","nodes":["verdict","interfaces"],"edges":["e_verdict_iface"],"title":"6. Single Native Binary: CLI, MCP & LSP","flow":"4 Prints · Verdict → CLI · MCP · LSP","desc":"One zero-dependency Rust executable powers CI (`psefo check`, `record`, `recheck`, `fmt`, `tree`, `schema`), coding agents via **Model Context Protocol** (`psefo mcp`), and IDEs via **Language Server Protocol** (`psefo lsp`).","proof":{"repo":"https://github.com/psefias/psefo","path":"src/lsp.rs","ref":"main","lines":"1-45","text":"src/mcp.rs + src/lsp.rs"},"code":"psefo check   book.psefo --data data/\npsefo recheck book.psefo --data data/\npsefo mcp  # stdio JSON-RPC 2.0\npsefo lsp  # diagnostics, hover, fmt","codeLabel":"cli","tone":"accent","badge":"async"},{"id":"s7","nodes":["prose","neural","typecheck","verdict"],"edges":["e_prose_neural","e_neural_type","e_rlvr_back"],"title":"7. Pure-Rust Neuro-Symbolic RLVR","flow":"Prose → psefo-neural → Kernel → RLVR Reward","desc":"The verification kernel stays 100% symbolic, while **`psefo-neural`** (100% Rust, zero Python) adds 3 layers: **L1** multilingual claim-span detector, **L2** microsecond in-process RLVR oracle (`parse +0.2`, `type +0.3`, `eval +0.5`, `canonical +0.1`), and **L3** prose↔claim alignment verifier.","proof":{"repo":"https://github.com/psefias/psefo","path":"neural/src/reward.rs","ref":"main","lines":"1-50","text":"neural/src/reward.rs"},"code":"psefo-neural detect prose.txt\npsefo-neural reward cand.psefo\npsefo-neural align --claim c.psefo","codeLabel":"psefo-neural","tone":"warn","badge":"end"}],"autoplay":false,"stepMs":2600}</script>
 <script id="icon-data" type="application/json">{}</script>
+<script src="architecture-i18n.js"></script>
 <script>
 const FLOW = JSON.parse(document.getElementById('flow-data').textContent);
 const ICONS = JSON.parse(document.getElementById('icon-data').textContent);
@@ -835,6 +858,151 @@ const initTheme = (()=>{
 })() || 'light';
 applyTheme(initTheme, false);
 
+// ── multilingual sync (7 languages) ──────────────────────────────────────────
+const ARCH_I18N = window.PSEFO_ARCH_I18N || {};
+const LANG_KEY = 'psefo-site-lang';
+const langBtn = document.getElementById('langbtn');
+const langCodeEl = document.getElementById('langcode');
+const langPop = document.getElementById('langpop');
+let curLang = 'en';
+
+function normLang(raw){
+  if(!raw) return null;
+  const s = String(raw).toLowerCase();
+  if(ARCH_I18N[s]) return s;
+  const p = s.split('-')[0];
+  return ARCH_I18N[p] ? p : null;
+}
+
+function applyArchLang(raw, broadcast){
+  const l = normLang(raw) || 'en';
+  const dict = ARCH_I18N[l];
+  if(!dict) return;
+  curLang = l;
+  root.setAttribute('lang', dict.tag || l);
+  langCodeEl.textContent = dict.tag || l;
+  langPop.querySelectorAll('[data-lang]').forEach(b => {
+    b.setAttribute('aria-pressed', b.getAttribute('data-lang') === l ? 'true' : 'false');
+  });
+  FLOW.title = dict.title;
+  FLOW.subtitle = dict.subtitle;
+  document.getElementById('h-title').textContent = dict.title;
+  document.getElementById('h-sub').textContent = dict.subtitle;
+  document.title = dict.title;
+
+  // Update nodes & SVG text
+  NODES.forEach(n => {
+    const tr = dict.nodes && dict.nodes[n.id];
+    if(!tr) return;
+    n.label = tr[0];
+    n.sub = tr[1];
+    const g = nodeEls[n.id];
+    if(!g) return;
+    const nl = g.querySelector('.nlabel'); if(nl) nl.textContent = tr[0];
+    const ns = g.querySelector('.nsub'); if(ns) ns.textContent = tr[1];
+  });
+
+  // Update edges & dynamically refit pill width so translated edge labels never clip
+  EDGES.forEach(e => {
+    const tr = dict.edges && dict.edges[e.id];
+    if(!tr) return;
+    e.label = tr;
+    const g = edgeEls[e.id];
+    if(!g) return;
+    const txt = g.querySelector('.elbl');
+    const bg = g.querySelector('.elblbg');
+    if(txt){
+      txt.textContent = tr;
+      if(bg){
+        try{
+          const bb = txt.getBBox();
+          const cx = parseFloat(txt.getAttribute('x')) || (bb.x + bb.width/2);
+          const w = Math.max(44, bb.width + 12);
+          bg.setAttribute('x', (cx - w/2).toFixed(1));
+          bg.setAttribute('width', w.toFixed(1));
+        }catch(_){}
+      }
+    }
+  });
+
+  // Update walkthrough steps
+  STEPS.forEach(s => {
+    const tr = dict.steps && dict.steps[s.id];
+    if(!tr) return;
+    s.title = tr[0];
+    s.flow = tr[1];
+    s.desc = tr[2];
+  });
+
+  // Update badges, legend, tooltips, search placeholder
+  if(dict.badges){
+    Object.keys(dict.badges).forEach(k => { BADGE_TXT[k] = dict.badges[k]; });
+  }
+  if(dict.legend){
+    const lg = [
+      sw('var(--neutral)')+' '+dict.legend.external,
+      sw('var(--accent)')+' '+dict.legend.process,
+      cyl('var(--info)')+' '+dict.legend.datastore,
+      LG_ARROW+' '+dict.legend.dataflow
+    ];
+    document.getElementById('legend').innerHTML = lg.map(s => '<span>'+s+'</span>').join('');
+  }
+  if(dict.ui){
+    const map = { zout:'zout', zfit:'zfit', zin:'zin', prev:'prev', play:'play', next:'next', restart:'restart', fs:'fs', dlsvg:'dlsvg', dlpng:'dlpng', collapse:'collapse', expand:'expand', langbtn:'lang' };
+    Object.keys(map).forEach(id => {
+      const btn = document.getElementById(id);
+      if(btn && dict.ui[map[id]]) btn.setAttribute('title', dict.ui[map[id]]);
+    });
+    const isDark = root.getAttribute('data-theme') === 'dark';
+    themeBtn.setAttribute('title', isDark ? dict.ui.themeLight : dict.ui.themeDark);
+    themeBtn.setAttribute('aria-label', isDark ? dict.ui.themeLight : dict.ui.themeDark);
+    searchInput.setAttribute('placeholder', dict.ui.search || 'search nodes…');
+  }
+
+  try{ localStorage.setItem(LANG_KEY, l); }catch(_){}
+  if(broadcast && window.parent && window.parent !== window){
+    try{ window.parent.postMessage({ type: 'psefo-lang', lang: l }, '*'); }catch(_){}
+  }
+  render();
+}
+
+langBtn.onclick = e => {
+  e.stopPropagation();
+  const open = langPop.hidden;
+  langPop.hidden = !open;
+  langBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+langPop.querySelectorAll('[data-lang]').forEach(b => {
+  b.onclick = () => {
+    applyArchLang(b.getAttribute('data-lang'), true);
+    langPop.hidden = true;
+    langBtn.setAttribute('aria-expanded', 'false');
+  };
+});
+document.addEventListener('click', e => {
+  if(!langPop.hidden && !langPop.contains(e.target) && !langBtn.contains(e.target)){
+    langPop.hidden = true;
+    langBtn.setAttribute('aria-expanded', 'false');
+  }
+});
+window.addEventListener('message', e => {
+  if(e && e.data && e.data.type === 'psefo-lang' && e.data.lang){
+    applyArchLang(e.data.lang, false);
+  }
+});
+window.addEventListener('storage', e => {
+  if(e && e.key === LANG_KEY && e.newValue){
+    applyArchLang(e.newValue, false);
+  }
+});
+const initLang = (()=>{
+  try{
+    const q = new URLSearchParams(location.search).get('lang');
+    if(q && normLang(q)) return normLang(q);
+    return normLang(localStorage.getItem(LANG_KEY)) || normLang(navigator.language) || 'en';
+  }catch(_){ return 'en'; }
+})();
+
 const GUTTER=396;
 const PREFERS_REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let zoom=1, tx=GUTTER, ty=12;
@@ -929,7 +1097,7 @@ document.getElementById('dlpng').onclick=()=>{
     c.toBlob(b=>b&&download(FNAME+'.png',b),'image/png'); };
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(serializeSvg());
 };
-render();
+applyArchLang(initLang, false);
 if(HAS_STEPS && FLOW.autoplay) playToggle();
 </script>
 </body>
