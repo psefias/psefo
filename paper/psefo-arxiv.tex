@@ -8,12 +8,19 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{caption}
 \usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{listings}
 \usepackage{enumitem}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[colorlinks=true,linkcolor=psefoBlue,citecolor=psefoBlue,urlcolor=psefoBlue]{hyperref}
+
+\captionsetup[table]{position=top,skip=7pt,font=small,labelfont=bf}
+\captionsetup[figure]{position=bottom,skip=8pt,font=small,labelfont=bf}
+\renewcommand{\arraystretch}{1.15}
 
 % Editorial palette harmonised with Psefia UI
 \definecolor{psefoBlue}{HTML}{1F3F8F}
@@ -180,12 +187,12 @@ This idempotence invariant makes \texttt{.psefo} text and \texttt{psefo/1} JSON 
 
 A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a compile-time error, not a runtime guess}. Before opening a single \texttt{.jsonl} file, the compiler executes a unified static pass $\Gamma \vdash D : \mathsf{ok}$ against the declared vocabulary environment $\Gamma$ and emits structured diagnostics drawn from a fixed registry of \textbf{28 stable error codes} (\texttt{E001}--\texttt{E501}), summarized in Table~\ref{tab:diagnostics}.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Taxonomy of the 28 stable diagnostic codes enforced by the Psefo/1 compiler (\texttt{src/codes.rs}, \texttt{src/rules.rs}). All static classes (\texttt{E001}--\texttt{E305}) execute strictly before inspecting data rows.}
 \label{tab:diagnostics}
 \small
-\begin{tabular}{@{}llp{8.3cm}@{}}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{8.3cm}@{}}
 \toprule
 \textbf{Range} & \textbf{Class} & \textbf{Normative Conditions Enforced} \\
 \midrule
@@ -248,25 +255,37 @@ Given two rational intervals $X = [x_-, x_+]$ and $Y = [y_-, y_+]$, atomic compa
 \]
 Compound statements combine verdicts under strong Kleene connectives (Table~\ref{tab:kleene}): $\mathsf{false}$ dominates $\mathsf{unproven}$ in conjunction (\texttt{and}), and $\mathsf{true}$ dominates $\mathsf{unproven}$ in disjunction (\texttt{or}).
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Strong Kleene $\mathbb{K}_3$ truth tables implemented in Psefo (\texttt{src/eval.rs}). Abbreviations: $\mathsf{T} = \mathsf{true}$, $\mathsf{F} = \mathsf{false}$, $\mathsf{U} = \mathsf{unproven}$.}
 \label{tab:kleene}
 \small
-\begin{tabular}{@{}c|ccc@{\qquad}c|ccc@{\qquad}c|c@{}}
+\begin{tabular}{@{}lccc@{}}
 \toprule
-$\wedge$ (\texttt{and}) & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ &
-$\vee$ (\texttt{or}) & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ &
+$\wedge$ (\texttt{and}) & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ \\
+\midrule
+$\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ \\
+$\mathsf{U}$ & $\mathsf{U}$ & $\mathsf{U}$ & $\mathsf{F}$ \\
+$\mathsf{F}$ & $\mathsf{F}$ & $\mathsf{F}$ & $\mathsf{F}$ \\
+\bottomrule
+\end{tabular}
+\hspace{2em}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+$\vee$ (\texttt{or}) & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ \\
+\midrule
+$\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{T}$ \\
+$\mathsf{U}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{U}$ \\
+$\mathsf{F}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ \\
+\bottomrule
+\end{tabular}
+\hspace{2em}
+\begin{tabular}{@{}cc@{}}
+\toprule
 $x$ & $\neg x$ (\texttt{not}) \\
 \midrule
-$\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ &
-$\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{T}$ &
 $\mathsf{T}$ & $\mathsf{F}$ \\
-$\mathsf{U}$ & $\mathsf{U}$ & $\mathsf{U}$ & $\mathsf{F}$ &
-$\mathsf{U}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{U}$ &
 $\mathsf{U}$ & $\mathsf{U}$ \\
-$\mathsf{F}$ & $\mathsf{F}$ & $\mathsf{F}$ & $\mathsf{F}$ &
-$\mathsf{F}$ & $\mathsf{T}$ & $\mathsf{U}$ & $\mathsf{F}$ &
 $\mathsf{F}$ & $\mathsf{T}$ \\
 \bottomrule
 \end{tabular}
@@ -298,12 +317,12 @@ When \texttt{psefo record} verifies a claim $c$, it writes a structured \texttt{
 
 During incremental maintenance, \texttt{psefo recheck} compares each archived \texttt{record} against a fresh evaluation and classifies every claim into an exhaustive causal lattice (Table~\ref{tab:recheck}). In particular, if all prints (\texttt{claim}, \texttt{measures}, \texttt{data}) remain identical to the archived record yet the fresh verdict or result changes, Psefo raises diagnostic \texttt{E501} (\emph{engine drift}), flagging a regression in the compiler itself rather than blaming the author or dataset. When a claim moves or breaks, Psefo automatically identifies which multilingual \texttt{psefo} passages and language branches depend on that claim and require editorial revision.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Level-3 \texttt{recheck} classification lattice (\texttt{src/recheck.rs}, verified by 42/42 cases in \texttt{conformance/recheck.json}).}
 \label{tab:recheck}
 \small
-\begin{tabular}{@{}lp{4.2cm}p{7.4cm}@{}}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{7.3cm}@{}}
 \toprule
 \textbf{Status} & \textbf{Print Diff} & \textbf{Operational Meaning} \\
 \midrule
@@ -361,12 +380,12 @@ We evaluate the reference Rust implementation (\texttt{psefo 0.1.0}, Rust editio
 
 Table~\ref{tab:conformance} summarizes the automated test suite executed continuously in CI across native Rust and WebAssembly targets (\texttt{cargo test --workspace --all-features}). Every normative case in the language specification passes with zero skipped or waiting cases.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Verification coverage of the reference \texttt{psefo 0.1.0} workspace (all suites run deterministically via \texttt{cargo test --workspace --all-features}).}
 \label{tab:conformance}
 \small
-\begin{tabular}{@{}p{4.5cm}p{7.8cm}r@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}p{7.4cm}r@{}}
 \toprule
 \textbf{Suite} & \textbf{Scope Verified} & \textbf{Pass Rate} \\
 \midrule
@@ -385,12 +404,12 @@ Table~\ref{tab:conformance} summarizes the automated test suite executed continu
 
 Table~\ref{tab:exactness} records four concrete boundary cases from \texttt{tests/exact\_arithmetic.rs} where naive \texttt{f64} arithmetic produces silent errors while Psefo's \texttt{BigUint}/\texttt{Rat} kernel computes the exact mathematical result.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Representative numerical boundary cases where IEEE-754 \texttt{f64} drifts and Psefo's exact rational kernel remains exact (\texttt{tests/exact\_arithmetic.rs}).}
 \label{tab:exactness}
 \small
-\begin{tabular}{@{}p{5.2cm}p{4.3cm}p{4.5cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.5cm}@{}}
 \toprule
 \textbf{Boundary Expression} & \textbf{IEEE-754 \texttt{f64}} & \textbf{Psefo (\texttt{BigUint}/\texttt{Rat})} \\
 \midrule
