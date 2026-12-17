@@ -279,27 +279,128 @@ button {
   flex: none;
 }
 
-.icon-btn {
+/* Official psefia.ui LanguageMenu (quiet trigger + popover) & compact circular ThemeSwitcher */
+.lang-wrap {
+  position: relative;
+}
+
+.lang-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--ty-radius);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ty-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.lang-trigger:hover,
+.lang-trigger[aria-expanded='true'] {
+  background: var(--ty-surface);
+  border-color: var(--ty-line);
+  color: var(--ty-ink);
+}
+.lang-trigger svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.lang-trigger__code {
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ty-ink);
+}
+
+.lang-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 236px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ty-line-strong);
+  background: var(--ty-surface-raised);
+  box-shadow: var(--ty-shadow);
+}
+.lang-popover[hidden] {
+  display: none;
+}
+.lang-popover__hd {
+  padding: 4px 10px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ty-ink-3);
+  border-bottom: 1px solid var(--ty-line);
+  margin-bottom: 6px;
+}
+.lang-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lang-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ty-ink);
+  font-size: 14px;
+  text-align: left;
+  transition: background-color 0.14s ease;
+}
+.lang-item:hover {
+  background: var(--ty-surface-sunken);
+}
+.lang-item[aria-pressed='true'] {
+  background: var(--ty-brand-soft);
+  font-weight: 600;
+}
+.lang-item code {
+  font-family: var(--ty-font-mono);
+  font-size: 11px;
+  color: var(--ty-ink-3);
+}
+
+.theme-compact {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 34px;
-  padding: 0 11px;
-  border-radius: var(--ty-radius);
-  border: 1px solid var(--ty-line);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--ty-line-strong);
   background: var(--ty-surface);
   color: var(--ty-ink);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
   transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
 }
-.icon-btn:hover {
-  border-color: var(--ty-line-strong);
+.theme-compact:hover {
+  border-color: var(--ty-ink);
   background: var(--ty-surface-raised);
 }
-.icon-btn:active {
+.theme-compact:active {
   transform: translateY(1px);
+}
+.theme-compact svg {
+  width: 17px;
+  height: 17px;
+  display: block;
 }
 
 .btn-primary {
@@ -783,8 +884,59 @@ button {
   padding: 26px 28px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 18px;
+  justify-content: flex-start;
+  gap: 16px;
+}
+
+.slot-strip {
+  display: grid;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.slot-out {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+  font-size: 13.5px;
+  color: var(--ty-ink-2);
+}
+
+.slot-lang {
+  font-family: var(--ty-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ty-brand);
+  flex: none;
+  width: 24px;
+}
+
+.slot-val {
+  font-family: var(--ty-font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ty-ok);
+  background: var(--ty-ok-soft);
+  padding: 0 5px;
+  border-radius: 4px;
+}
+
+.neural-cmd {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-code-bg);
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ty-ink);
+  overflow-x: auto;
 }
 
 .paper-card h3 {
@@ -1114,8 +1266,37 @@ button {
     </nav>
 
     <div class="nav-actions">
-      <button type="button" class="icon-btn" id="langToggle" aria-label="Switch language">PT</button>
-      <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle color mode">Dark</button>
+      <div class="lang-wrap">
+        <button type="button" class="lang-trigger" id="langTrigger" aria-haspopup="true" aria-expanded="false" aria-controls="langPopover" aria-label="Language">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/>
+            <path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>
+          </svg>
+          <span class="lang-trigger__code" id="langCode">en</span>
+        </button>
+        <div class="lang-popover" id="langPopover" role="dialog" aria-label="Language" hidden>
+          <div class="lang-popover__hd" data-i18n="ui.language">Language</div>
+          <ul class="lang-list">
+            <li>
+              <button type="button" class="lang-item" data-set-lang="en" lang="en" aria-pressed="true">
+                <span>English</span><code>en</code>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="lang-item" data-set-lang="pt" lang="pt-BR" aria-pressed="false">
+                <span>Português</span><code>pt-BR</code>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <button type="button" class="theme-compact" id="themeToggle" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
+
       <a class="btn-primary btn-sm" href="https://github.com/psefias/psefo" target="_blank" rel="noopener">GitHub</a>
     </div>
   </div>
@@ -1272,7 +1453,13 @@ button {
   en
     Between 2024 and 2025, population fell by {drop}.
   pt
-    Entre 2024 e 2025, a população caiu em {drop}.</pre>
+    Entre 2024 e 2025, a população caiu em {drop}.
+  es
+    Entre 2024 y 2025, la población cayó en {drop}.</pre>
+            <div class="slot-strip" aria-label="Verified multilingual output">
+              <div class="slot-out"><span class="slot-lang">en</span><span>Between 2024 and 2025, population fell by <span class="slot-val">5,045</span>.</span></div>
+              <div class="slot-out"><span class="slot-lang">pt</span><span>Entre 2024 e 2025, a população caiu em <span class="slot-val">5.045</span>.</span></div>
+            </div>
           </article>
 
           <article class="paper-card">
@@ -1331,6 +1518,7 @@ button {
                 <span data-i18n="b4.l3">Prose-to-claim alignment checker, hard-negative generator, and JSONL dataset export.</span>
               </div>
             </div>
+            <pre class="neural-cmd" id="bentoNeural">psefo-neural reward cand.psefo --vocab book.psefo --data data/ # parse +0.2, type +0.3, eval +0.5</pre>
           </article>
         </div>
       </div>
@@ -1446,6 +1634,9 @@ button {
       'hero.ctaSecondary': 'Read the standard',
       'ui.copy': 'Copy',
       'ui.copied': 'Copied',
+      'ui.language': 'Language',
+      'ui.toDark': 'Switch to dark mode',
+      'ui.toLight': 'Switch to light mode',
       'wb.tab1': 'Ranking',
       'wb.tab2': 'Pre-rounded interval',
       'wb.tab3': 'Static error E101',
@@ -1528,6 +1719,9 @@ button {
       'hero.ctaSecondary': 'Ler a especificação',
       'ui.copy': 'Copiar',
       'ui.copied': 'Copiado',
+      'ui.language': 'Idioma',
+      'ui.toDark': 'Mudar para modo escuro',
+      'ui.toLight': 'Mudar para modo claro',
       'wb.tab1': 'Ranking',
       'wb.tab2': 'Intervalo arredondado',
       'wb.tab3': 'Erro estático E101',
@@ -1689,9 +1883,20 @@ button {
   let currentCase = 'rank';
   let currentCli = 'cli';
 
-  const langBtn = document.getElementById('langToggle');
+  const langTrigger = document.getElementById('langTrigger');
+  const langPopover = document.getElementById('langPopover');
+  const langCodeEl = document.getElementById('langCode');
   const themeBtn = document.getElementById('themeToggle');
+  const themeIcon = document.getElementById('themeIcon');
   const iframe = document.getElementById('archIframe');
+
+  const ICON_MOON = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+  const ICON_SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
+
+  function setLangMenuOpen(open) {
+    langPopover.hidden = !open;
+    langTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
 
   function syncIframeTheme(m) {
     try { localStorage.setItem('flowdiag-theme', m); } catch (_) {}
@@ -1708,7 +1913,10 @@ button {
     mode = m;
     document.documentElement.setAttribute('data-ty-mode', m);
     try { localStorage.setItem('psefo-site-mode', m); } catch (_) {}
-    themeBtn.textContent = m === 'dark' ? (lang === 'pt' ? 'Claro' : 'Light') : (lang === 'pt' ? 'Escuro' : 'Dark');
+    const label = m === 'dark' ? I18N[lang]['ui.toLight'] : I18N[lang]['ui.toDark'];
+    themeBtn.setAttribute('aria-label', label);
+    themeBtn.setAttribute('title', label);
+    themeIcon.innerHTML = m === 'dark' ? ICON_SUN : ICON_MOON;
     syncIframeTheme(m);
   }
 
@@ -1815,7 +2023,10 @@ button {
     lang = l;
     document.documentElement.setAttribute('lang', l === 'pt' ? 'pt-BR' : 'en');
     try { localStorage.setItem('psefo-site-lang', l); } catch (_) {}
-    langBtn.textContent = l === 'pt' ? 'EN' : 'PT';
+    langCodeEl.textContent = l === 'pt' ? 'pt-BR' : 'en';
+    document.querySelectorAll('[data-set-lang]').forEach(function (el) {
+      el.setAttribute('aria-pressed', el.getAttribute('data-set-lang') === l ? 'true' : 'false');
+    });
     const dict = I18N[l];
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       const k = el.getAttribute('data-i18n');
@@ -1825,8 +2036,29 @@ button {
     renderCase(currentCase);
   }
 
-  langBtn.addEventListener('click', function () {
-    applyLang(lang === 'en' ? 'pt' : 'en');
+  langTrigger.addEventListener('click', function (e) {
+    e.stopPropagation();
+    setLangMenuOpen(langPopover.hidden);
+  });
+
+  document.querySelectorAll('[data-set-lang]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      applyLang(el.getAttribute('data-set-lang'));
+      setLangMenuOpen(false);
+    });
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!langPopover.hidden && !langPopover.contains(e.target) && !langTrigger.contains(e.target)) {
+      setLangMenuOpen(false);
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !langPopover.hidden) {
+      setLangMenuOpen(false);
+      langTrigger.focus();
+    }
   });
 
   themeBtn.addEventListener('click', function () {
@@ -1888,6 +2120,8 @@ button {
   // Initialize before iframe settles so flowdiag-theme matches immediately
   const bentoCode = document.getElementById('bentoPsefo');
   if (bentoCode) bentoCode.innerHTML = highlightPsefo(bentoCode.textContent);
+  const bentoNeural = document.getElementById('bentoNeural');
+  if (bentoNeural) bentoNeural.innerHTML = highlightCli(bentoNeural.textContent);
   try { localStorage.setItem('flowdiag-theme', mode); } catch (_) {}
   applyLang(lang);
   renderCli(currentCli);
