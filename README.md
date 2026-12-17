@@ -125,6 +125,14 @@ The same Rust binary includes a zero-dependency stdio [Model Context Protocol (M
 Exposed tools: `psefo_check`, `psefo_tree`, `psefo_fmt`, `psefo_day`, `psefo_codes`, `psefo_standard`.  
 Exposed resources: `psefo://spec/standard`, `psefo://spec/language`, `psefo://spec/grammar`, `psefo://spec/schema`, `psefo://spec/check-schema`.
 
+## Pure-Rust Neuro-Symbolic Crate (`psefo-neural`)
+
+The workspace includes [`neural/`](neural/), a **100% pure-Rust, zero-Python** crate (`psefo-neural`) implementing all three layers around the in-process `psefo` engine:
+
+- **Layer 1 (`psefo_neural::detector`):** multilingual claim-span detector (`en`, `pt`, `es`, `fr`, `de`), prose coverage audit, and trainable pure-Rust neural classifier (`psefo-neural train-detector` / `detect`).
+- **Layer 2 (`psefo_neural::reward`, `psefo_neural::formalizer`):** microsecond in-process RLVR reward oracle (`parse + type + eval + canonical`) and closed-loop autoformalizer with pluggable `GenerationBackend` trait.
+- **Layer 3 (`psefo_neural::alignment`, `psefo_neural::dataset`):** canonical reading synthesizer, semantic-drift hard-negative generator, structural + trainable pure-Rust neural pair alignment checker (`psefo-neural train-align` / `align`), and JSONL dataset exporter (`psefo-neural export`).
+
 ## The standard
 
 - `spec/STANDARD.md`: normative RFC-style specification (`psefo/1`), determinism rules, prints, and conformance levels.

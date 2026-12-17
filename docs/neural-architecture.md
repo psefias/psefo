@@ -72,8 +72,12 @@ Every repository that uses Psefo naturally accumulates high-signal, verified tra
 
 ---
 
-## 4. Recommended Roadmap
+## 4. Pure-Rust Implementation (`psefo-neural`) & Roadmap
 
-1. **Phase 1 (Available now):** Use `psefo mcp` (`psefo_tree`, `psefo_check`, `psefo_fmt`) as the deterministic tool backend for general-purpose LLMs writing and verifying `.psefo` files.
-2. **Phase 2 (Dataset):** Export `(sentence, vocabulary, .psefo, verdict)` pairs from verified books/reports into a neutral Apache-2.0 benchmark dataset.
-3. **Phase 3 (Specialized Models):** Fine-tune a small open-weight autoformalizer (3B–8B, SFT + RLVR against `psefo check`) and a lightweight claim-detection / alignment classifier (ModernBERT/DeBERTa).
+All three layers are implemented in **100% pure Rust (zero Python)** in the workspace crate [`neural/`](../neural/) (`psefo-neural`), linking directly to `psefo` in-process for microsecond RLVR evaluation:
+
+1. **Layer 1 (`psefo-neural detect` / `train-detector`):** Multilingual claim-span detector + coverage audit + zero-dependency pure-Rust neural MLP classifier (`nn::BinaryMlp` with sparse hashed n-gram embeddings, analytic backpropagation, and Adam).
+2. **Layer 2 (`psefo-neural reward` / `Autoformalizer`):** In-process `PsefoOracle` computing exact RLVR rewards (`parse +0.20`, `type +0.30`, `eval +0.50/-0.20`, `canonical +0.10`) and a closed-loop repair engine with a pluggable `GenerationBackend` trait (compatible with pure-Rust Candle/Burn local weights, llama.cpp, or any OpenAI-compatible server).
+3. **Layer 3 (`psefo-neural align` / `train-align` / `export`):** Canonical reading synthesizer from `psefo/1` ASTs, 5-way hard-negative mutation generator, structural + pure-Rust neural pair alignment checker, and one-command corpus JSONL dataset exporter (`autoformalization.jsonl`, `alignment.jsonl`, `detection.jsonl`).
+
+For scaling Layer 2 to 3B–8B parameter open-weight autoformalizers in pure Rust without Python, plug [Candle](https://github.com/huggingface/candle) (Metal/CUDA/CPU SafeTensors/GGUF) or [Burn](https://burn.dev) directly into `psefo_neural::formalizer::GenerationBackend` and call `PsefoOracle::score_batch` inside the GRPO/RLVR reward loop.
