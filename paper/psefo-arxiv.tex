@@ -5,6 +5,7 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{tabularx}
@@ -63,7 +64,16 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
 \newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
 \newtheorem{proposition}{Proposition}
+
+% Helper macro for formal typing & operational semantics inference rules
+\newcommand{\infrule}[3]{%
+  \begin{array}{@{}c@{}}
+    \textsc{\scriptsize #1}\\[2pt]
+    \dfrac{\displaystyle #2}{\displaystyle #3}
+  \end{array}%
+}
 
 \lstdefinelanguage{psefo}{
   morekeywords={psefo,claim,measure,period,universe,record,section,figure,import,
@@ -142,14 +152,22 @@ Literate programming~\cite{knuth1984literate} and computational notebooks couple
   \item \textbf{Single-binary tooling, benchmarks, and pure-Rust neuro-symbolic RLVR (Sections~\ref{sec:arch}--\ref{sec:eval}).} One self-contained native Rust executable with zero external runtime dependencies serving CLI workflows, Model Context Protocol (\texttt{psefo mcp})~\cite{mcp_spec}, and Language Server Protocol (\texttt{psefo lsp})~\cite{lsp_spec}, complemented by \texttt{psefo-neural}, a pure-Rust companion crate providing a measured 144\,$\mu$s in-process RLVR oracle~\cite{deepseek2025r1}.
 \end{itemize}
 
-\section{The Psefo/1 Language and Dual-Notation Grammar}
+\section{The Psefo/1 Language, Lexical Structure, and Formal Grammar}
 \label{sec:lang}
 
-Psefo separates a verification project into two strictly isolated artefacts: (i)~one or more \texttt{.psefo} source files defining the analytical vocabulary, claims, multilingual passages, and archived records; and (ii)~a directory of frozen tabular snapshots in JSON Lines (\texttt{*.jsonl}) format. The Psefo compiler opens no network socket, executes no SQL, invokes no external interpreter, and never reads wall-clock time during evaluation.
+Psefo separates a verification project into two strictly isolated artefacts: (i)~one or more \texttt{.psefo} source files defining the analytical vocabulary, claims, multilingual passages, and archived records; and (ii)~a directory of frozen tabular snapshots in JSON Lines (\texttt{*.jsonl}) format. The compiler follows a classic multi-phase architecture tailored to a total declarative DSL: \emph{lexical analysis} (\texttt{src/lexer.rs}) $\to$ \emph{LL(1/2) recursive-descent parsing} (\texttt{src/parse.rs}) $\to$ \emph{canonical AST/IR} (\texttt{src/model.rs}, governed by \texttt{psefo-1.schema.json}) $\to$ \emph{static type, dimension, and completeness checking} (\texttt{src/rules.rs}) $\to$ \emph{exact rational/interval evaluation and SHA-256 provenance} (\texttt{src/value.rs}, \texttt{src/eval.rs}, \texttt{src/prints.rs}) $\to$ \emph{multi-target back-ends} (CLI/JSON, canonical formatter, MCP, LSP, and WebAssembly). Because Psefo is intentionally non-Turing-complete, the canonical AST itself serves as the compiler's intermediate representation rather than an SSA/register-allocated machine IR.
 
-\subsection{Concrete Syntax and Block Structure}
+\subsection{Lexical Structure and Off-Side Indentation}
 
-Inspired by Landin's off-side rule~\cite{landin1966next700}, Psefo uses indentation-delimited top-level blocks. Listing~\ref{lst:example} shows a complete, self-contained Psefo document---directly verified with \texttt{psefo check} against frozen \texttt{city.jsonl} and \texttt{series.jsonl} snapshots---declaring a period, a universe, base and derived measures, an explicit-tie ranking claim, and a multilingual passage bound to a verified movement claim.
+The lexer (\texttt{src/lexer.rs}) maps UTF-8 source text into a deterministic stream drawn from nine token classes:
+\[
+  \mathcal{T} \;=\; \{\mathsf{Name},\; \mathsf{Quoted},\; \mathsf{String},\; \mathsf{Number},\; \mathsf{Ordinal},\; \mathsf{Date},\; \mathsf{Moment},\; \mathsf{Mark},\; \mathsf{End}\}.
+\]
+Identifiers ($\mathsf{Name}$) accept Unicode letters, digits, underscores, hyphens, and dotted segments (\texttt{beta.first}); backquoted identifiers ($\mathsf{Quoted}$) escape reserved keywords; $\mathsf{Date}$ recognizes ISO-8601 \texttt{YYYY-MM} and \texttt{YYYY-MM-DD} literals (validated against the Gregorian calendar in \texttt{src/day.rs}); and $\mathsf{Moment}$ recognizes UTC RFC-3339 timestamps. Following Landin's off-side rule~\cite{landin1966next700}, top-level blocks begin strictly at column~1, indented continuation lines collapse internal line breaks into whitespace, \texttt{\#} introduces line comments, and a bare \texttt{sql} line opens a raw four-space-indented literal block. Any stray character, unclosed string, or indentation violation emits static error \texttt{E001} with exact line and column coordinates.
+
+\subsection{Concrete Syntax and Core Abstract Grammar}
+
+Listing~\ref{lst:example} shows a complete, self-contained Psefo document---directly verified with \texttt{psefo check} against frozen \texttt{city.jsonl} and \texttt{series.jsonl} snapshots---declaring a period, a universe, base and derived measures, an explicit-tie ranking claim, and a multilingual passage bound to a verified movement claim.
 
 \begin{lstlisting}[language=psefo,caption={A complete, compiler-verified Psefo/1 excerpt declaring vocabulary, a derived ratio measure, an explicit-tie ranking claim (\texttt{beta.first}), and a multilingual \texttt{psefo} passage (\texttt{plateau}) whose \texttt{\{drop\}} slot is checked against frozen snapshots.},label={lst:example}]
 period y2026
@@ -207,12 +225,31 @@ psefo plateau
     Entre 2024 e 2025, a população caiu em {drop}.
 \end{lstlisting}
 
-The concrete grammar (\texttt{spec/grammar.ebnf}) is LL(1/2) with deterministic tokenization and supports:
-\begin{itemize}[leftmargin=1.6em,itemsep=2pt]
-  \item \textbf{Vocabularies:} \texttt{period}, \texttt{universe} (with explicit cardinality \texttt{size}), \texttt{measure} (base extractions and aggregations, explicit pre-rounding \texttt{rounded N}, explicit absence semantics \texttt{absent is 0 because "..."}), and derived measures combining existing measures via \texttt{share\_of}, binary division (\texttt{/}), subtraction (\texttt{-}), and rolling windows (\texttt{over N col}).
-  \item \textbf{Statements:} entity value comparisons, superlatives (\texttt{highest}/\texttt{lowest}), ordinal rankings with mandatory tie policy (\texttt{without\_ties} or \texttt{tied\_with}), subset exclusions (\texttt{except}, \texttt{where}), \texttt{top N}/\texttt{bottom N} slices, inclusive series ranges (\texttt{cell to cell}), temporal movements (\texttt{rise}/\texttt{fall}/\texttt{change} and \texttt{from the previous}), and Boolean combinations via \texttt{and}, \texttt{or}, and \texttt{not}.
-  \item \textbf{Passages and documents:} \texttt{section}, \texttt{figure}, relative \texttt{import}, and \texttt{psefo} passages binding one or more verified claims to prose slots (\texttt{\{id\}}) across arbitrary BCP-47 language tags.
-\end{itemize}
+The concrete grammar (\texttt{spec/grammar.ebnf}) is LL(1/2) with deterministic tokenization. Figure~\ref{fig:bnf} specifies the core abstract syntax of \texttt{psefo/1}, covering vocabularies, derived measures, claims, multilingual passages, and dimensional types.
+
+\begin{figure}[H]
+\centering
+\fcolorbox{psefoRule}{psefoCodeBg}{%
+\begin{minipage}{0.95\textwidth}
+\small
+\[\begin{array}{@{}r@{\;\;}c@{\;\;}l@{}}
+  D &\Coloneqq& \overline{\mathit{decl}} \qquad\text{(document)} \\[2pt]
+  \mathit{decl} &\Coloneqq& \mathsf{period}\; p\;\mathit{span} \;\mid\; \mathsf{universe}\; u\;(t, k, n) \;\mid\; \mathsf{measure}\; m = e : \tau \\
+  &\mid& \mathsf{claim}\; c : \phi \;\mid\; \mathsf{psefo}\; g\,(\overline{c},\; \overline{\ell \mapsto w}) \;\mid\; \mathsf{record}\; c\;(v, \mathit{ts}, \mathit{eng}, \overline{\pi}) \\[3pt]
+  e &\Coloneqq& \mathsf{val}(t, k) \;\mid\; \mathsf{sum}(t, k) \;\mid\; \mathsf{ratio}(t, k_1, k_2) \;\mid\; \mathsf{count}(t) \\
+  &\mid& e_1 \mathbin{\mathsf{share\_of}} e_2 \;\mid\; e_1 / e_2 \;\mid\; e_1 - e_2 \;\mid\; \mathsf{over}(N, k, e) \\[3pt]
+  \phi &\Coloneqq& \mathsf{cmp}(e_1, \bowtie, e_2, d) \;\mid\; \mathsf{rank}(x, r, \mathsf{dir}, S, m, \mathsf{tie}) \;\mid\; \mathsf{moved}(\delta, m, x, t_1, t_2, \bowtie, q) \\
+  &\mid& \mathsf{quant}(Q, S, \phi) \;\mid\; \phi_1 \wedge \phi_2 \;\mid\; \phi_1 \vee \phi_2 \;\mid\; \neg \phi \\[3pt]
+  S &\Coloneqq& (u, n) \;\mid\; S \mathbin{\mathsf{except}} \overline{x} \;\mid\; S \mathbin{\mathsf{where}} \psi \;\mid\; \mathsf{top}(N, m, S) \;\mid\; \mathsf{bottom}(N, m, S) \\[2pt]
+  \mathsf{tie} &\Coloneqq& \mathsf{without\_ties} \;\mid\; \mathsf{tied\_with}(\overline{x}), \qquad
+  \delta \Coloneqq \mathsf{rise} \mid \mathsf{fall} \mid \mathsf{change}, \qquad
+  \bowtie \;\in\; \{=, <, \le, >, \ge\} \\[2pt]
+  \tau &\Coloneqq& \langle \mathsf{unit}\; \mu,\; \mathsf{base}\; \beta,\; \mathsf{period}\; p,\; \mathsf{rounded}\; N_\bot \rangle \qquad (N_\bot \in \mathbb{Z}_{\ge 0} \cup \{\bot\})
+\end{array}\]
+\end{minipage}}
+\caption{Core abstract syntax and dimensional type language of \texttt{psefo/1} (\texttt{spec/grammar.ebnf}, \texttt{src/model.rs}).}
+\label{fig:bnf}
+\end{figure}
 
 \subsection{Canonical AST and Lossless Round-Trip Property}
 
@@ -230,10 +267,64 @@ For every syntactically valid \texttt{psefo/1} document $D$ accepted under vocab
 Each AST node constructor in \texttt{src/model.rs} has a unique, non-overlapping keyword prefix in \texttt{src/format.rs}, canonical field ordering, NFC-normalized string escaping, and explicit block indentation. Parsing the formatted output deterministically recovers the identical AST constructor and normalized fields; the second equality follows immediately by applying $\mathrm{format}_{\Gamma,\mathcal{R}}$ to both sides of the first. The invariant is additionally asserted across all 156 normative cases in \texttt{conformance/cases.json}.
 \end{proof}
 
-\section{Static Type and Completeness System (\texttt{E001}--\texttt{E501})}
+\section{Formal Static Semantics: Types, Dimensions, and Completeness (\texttt{E001}--\texttt{E501})}
 \label{sec:static}
 
-A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a compile-time error, not a runtime guess}. Before evaluating any claim against a \texttt{.jsonl} snapshot, the compiler executes a unified static pass $\Gamma \vdash D : \mathsf{ok}$ against the declared vocabulary environment $\Gamma$ and emits structured diagnostics drawn from a fixed registry of \textbf{28 stable error codes} (\texttt{E001}--\texttt{E501}), summarized in Table~\ref{tab:diagnostics} directly from \texttt{src/codes.rs}.
+A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a compile-time error, not a runtime guess}. Before evaluating any claim against a \texttt{.jsonl} snapshot, the compiler builds a symbol environment $\Gamma$ mapping declared periods, universes, terms, and measures to their dimensional types $\tau = \langle \mu, \beta, p, N_\bot \rangle$, and checks $\Gamma \vdash D : \mathsf{ok}$. Figure~\ref{fig:typing} presents representative static typing, dimensional, and completeness inference rules from \texttt{src/rules.rs}; violations map directly to the 28 stable diagnostic codes summarized in Table~\ref{tab:diagnostics}.
+
+\begin{figure}[H]
+\centering
+\fcolorbox{psefoRule}{psefoCodeBg}{%
+\begin{minipage}{0.95\textwidth}
+\footnotesize
+\[
+\infrule{T-Sub / E201, E202}{
+  \Gamma \vdash e_1 : \langle \mu, \beta, p, N_1 \rangle \;\;
+  \Gamma \vdash e_2 : \langle \mu, \beta, p, N_2 \rangle
+}{
+  \Gamma \vdash e_1 - e_2 : \langle \mu, \beta, p, \max(N_1, N_2) \rangle
+}
+\quad
+\infrule{T-ShareOf / E206, E202}{
+  \Gamma \vdash e_1 : \langle \mu, \beta, p, N_1 \rangle \;\;
+  \Gamma \vdash e_2 : \langle \mu, \beta, p, N_2 \rangle \;\;
+  \mu \neq \text{``\%''}
+}{
+  \Gamma \vdash e_1 \mathbin{\mathsf{share\_of}} e_2 : \langle \text{``\%''}, \beta, p, \max(N_1, N_2) \rangle
+}
+\]
+\[
+\infrule{T-Rank / E101, E102, E212}{
+  \Gamma(u) = (t, k, n) \quad
+  |S| = n \quad
+  \Gamma \vdash m : \tau \quad
+  \mathsf{tie} \in \{\mathsf{without\_ties}, \mathsf{tied\_with}(\overline{y})\} \quad
+  x \notin \overline{y}
+}{
+  \Gamma \vdash \mathsf{rank}(x, r, \mathsf{dir}, S, m, \mathsf{tie}) : \mathsf{ok}
+}
+\]
+\[
+\infrule{T-PreRound / E213}{
+  \Gamma \vdash e : \langle \mu, \beta, p, N \rangle \quad
+  N \neq \bot \implies \text{claim declares \texttt{rounded} } d
+}{
+  \Gamma \vdash \mathsf{cmp}(e, \bowtie, q, d) : \mathsf{ok}
+}
+\]
+\[
+\infrule{T-Passage / E301--E305}{
+  \forall \ell.\; \mathrm{slots}(w_\ell) = \mathrm{dom}(\overline{c}) \quad
+  \mathrm{bareNums}(w_\ell) = \emptyset \quad
+  |\mathrm{paras}(w_\ell)| = k
+}{
+  \Gamma \vdash \mathsf{psefo}\; g\,(\overline{c}, \overline{\ell \mapsto w_\ell}) : \mathsf{ok}
+}
+\]
+\end{minipage}}
+\caption{Selected static typing, dimensional, completeness, and passage-safety inference rules enforced before reading tabular data (\texttt{src/rules.rs}, \texttt{src/codes.rs}). Here $\max(N_1, N_2)$ preserves $\bot$ iff $N_1 = N_2 = \bot$.}
+\label{fig:typing}
+\end{figure}
 
 \begin{table}[H]
 \centering
@@ -339,6 +430,59 @@ $\mathsf{F}$ & $\mathsf{T}$ \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Big-Step Operational Semantics and Type Soundness}
+
+Let $\mathbb{I}_{\mathbb{Q}} = \{[a,b] \mid a,b \in \mathbb{Q},\, a \le b\}$ denote closed rational intervals and $\iota \in \mathbb{I}_{\mathbb{Q}} \cup \{\bot\}$ an interval outcome ($\bot$ denoting missing rows without an \texttt{absent is} rule or an out-of-domain divisor). Figure~\ref{fig:opsem} gives the core big-step operational evaluation judgments $\mathcal{S}, \Gamma \vdash e \Downarrow \iota$ and $\mathcal{S}, \Gamma \vdash \phi \Downarrow v \in \mathbb{K}_3$ implemented in \texttt{src/eval.rs}.
+
+\begin{figure}[H]
+\centering
+\fcolorbox{psefoRule}{psefoCodeBg}{%
+\begin{minipage}{0.95\textwidth}
+\small
+\[
+\infrule{E-Base}{
+  \mathcal{S}(t, x, k) = v \in \mathbb{Q} \quad
+  \Gamma(m).\mathsf{rounded} = N_\bot
+}{
+  \mathcal{S}, \Gamma \vdash \mathsf{val}(t, k) \Downarrow I(v, N_\bot)
+}
+\qquad
+\infrule{E-Div}{
+  \mathcal{S}, \Gamma \vdash e_1 \Downarrow [a,b] \quad
+  \mathcal{S}, \Gamma \vdash e_2 \Downarrow [c,d] \quad
+  a \ge 0,\; c > 0
+}{
+  \mathcal{S}, \Gamma \vdash e_1 / e_2 \Downarrow [a/d,\, b/c]
+}
+\]
+\[
+\infrule{E-Cmp}{
+  \mathcal{S}, \Gamma \vdash e_1 \Downarrow X \quad
+  \mathcal{S}, \Gamma \vdash e_2 \Downarrow Y \quad
+  X, Y \in \mathbb{I}_{\mathbb{Q}}
+}{
+  \mathcal{S}, \Gamma \vdash \mathsf{cmp}(e_1, \bowtie, e_2, d) \Downarrow [\![ \mathrm{round}_d(X) \bowtie \mathrm{round}_d(Y) ]\!]
+}
+\qquad
+\infrule{E-Undef}{
+  \mathcal{S}, \Gamma \vdash e_1 \Downarrow \bot \;\lor\; \mathcal{S}, \Gamma \vdash e_2 \Downarrow \bot
+}{
+  \mathcal{S}, \Gamma \vdash \mathsf{cmp}(e_1, \bowtie, e_2, d) \Downarrow \mathsf{unproven}
+}
+\]
+\end{minipage}}
+\caption{Core big-step operational semantics of \texttt{psefo/1} (\texttt{src/value.rs}, \texttt{src/eval.rs}), where $I(v, \bot) = [v, v]$ and $\mathrm{round}_\bot$ is the identity.}
+\label{fig:opsem}
+\end{figure}
+
+\begin{theorem}[Type Soundness: Totality and Absence of Uncaught Ambiguity]
+\label{thm:soundness}
+If a document $D$ satisfies the static semantics $\Gamma \vdash D : \mathsf{ok}$ and $\mathcal{S}$ is any finite frozen JSONL snapshot binding the tables referenced by $\Gamma$, then evaluation of every claim $\phi \in D$ terminates in a unique deterministic verdict $v \in \{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$ without runtime dimensional mismatches, undeclared tie ambiguity, division-by-zero traps, or unbacked prose numbers.
+\end{theorem}
+\begin{proof}
+By structural induction on the finite AST of $\phi$ (no loops or recursion exist in Figure~\ref{fig:bnf}). Static well-typedness ($\Gamma \vdash D : \mathsf{ok}$) discharges every dimensional compatibility obligation (\textsc{T-Sub}, \textsc{T-ShareOf}), universe cardinality and tie specification (\textsc{T-Rank}), pre-rounding declaration (\textsc{T-PreRound}), and passage slot invariant (\textsc{T-Passage}) prior to execution. During evaluation, every partial data condition (absent row without \texttt{absent is}, or non-positive divisor in \textsc{E-Div}) reduces deterministically to $\bot$, which \textsc{E-Undef} lifts to $\mathsf{unproven} \in \mathbb{K}_3$; Kleene connectives are total on $\mathbb{K}_3$.
+\end{proof}
 
 \begin{proposition}[Interval Soundness]
 \label{prop:soundness}
