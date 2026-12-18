@@ -35,12 +35,29 @@ jobs:
           cargo package --locked
           cargo package --locked --list -p psefo-neural
           cargo package --locked --list -p psefo-ledger
-      - name: Verify spec and paper parity
+      - name: Verify spec, paper, and site integrity
         run: |
           for f in grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do
             diff -u "spec/$f" "docs/spec/$f"
           done
           cmp -s paper/psefo-arxiv.pdf docs/paper/psefo-arxiv.pdf
+          for asset in index.html docs.html architecture.html schema-check.html wasm/psefo_wasm.js wasm/psefo_wasm_bg.wasm; do
+            test -f "docs/$asset"
+          done
+          python3 - <<'PY'
+          import re, subprocess, tempfile, sys
+          for fn in ("docs/index.html", "docs/docs.html", "docs/architecture.html", "docs/schema-check.html"):
+              html = open(fn, encoding="utf-8").read()
+              for idx, s in enumerate(re.findall(r"<script>(.*?)</script>", html, re.S)):
+                  with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+                      f.write(s)
+                      p = f.name
+                  r = subprocess.run(["node", "--check", p], capture_output=True, text=True)
+                  if r.returncode != 0:
+                      print(f"{fn} script {idx} failed:\n{r.stderr}", file=sys.stderr)
+                      sys.exit(r.returncode)
+          print("All site inline scripts passed node --check")
+          PY
 
   msrv:
     name: MSRV 1.88 check
