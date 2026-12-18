@@ -13,6 +13,12 @@ window.PSEFO_ARCH_I18N = {
       lang: 'Language'
     },
     legend: { external: 'external', process: 'process', datastore: 'data store', dataflow: 'data flow' },
+    pillars: [
+      { id: 'frontend', step: 2, label: 'Declarative front-end', tip: 'Off-side parser, lossless canonical formatter, and psefo/1 JSON AST schema.' },
+      { id: 'static',   step: 3, label: 'Static gate',           tip: '28 stable codes E001–E501 block ambiguous rankings, units, and ties early.' },
+      { id: 'kernel',   step: 4, label: 'Exact kernel',          tip: 'BigUint/Rat arithmetic, exact intervals, Kleene logic, and 4 SHA-256 prints.' },
+      { id: 'rlvr',     step: 7, label: 'Pure-Rust RLVR',        tip: 'psefo-neural detects claims, scores candidates in microseconds, and checks alignment.' }
+    ],
     badges: { gate: '◆ GATE', async: 'async', sync: 'sync', phase: 'PHASE', fail: '✕ fail', start: '▶ start', end: '■ end' },
     nodes: {
       neural:     ['psefo-neural (Rust)', 'L1 Detect · L2 RLVR · L3 Align'],
@@ -63,6 +69,12 @@ window.PSEFO_ARCH_I18N = {
       lang: 'Idioma'
     },
     legend: { external: 'externo', process: 'processo', datastore: 'armazenamento', dataflow: 'fluxo de dados' },
+    pillars: [
+      { id: 'frontend', step: 2, label: 'Front-end declarativo', tip: 'Parser por indentação, formatador canônico sem perdas e schema JSON AST psefo/1.' },
+      { id: 'static',   step: 3, label: 'Portão estático',       tip: '28 códigos estáveis E001–E501 bloqueiam rankings, unidades e empates ambíguos antes dos dados.' },
+      { id: 'kernel',   step: 4, label: 'Núcleo exato',          tip: 'Aritmética BigUint/Rat, intervalos exatos, lógica de Kleene e 4 prints SHA-256.' },
+      { id: 'rlvr',     step: 7, label: 'Loop RLVR (Rust)',      tip: 'psefo-neural detecta claims, pontua candidatos em microssegundos e valida alinhamento.' }
+    ],
     badges: { gate: '◆ PORTÃO', async: 'assíncrono', sync: 'síncrono', phase: 'ETAPA', fail: '✕ erro', start: '▶ início', end: '■ fim' },
     nodes: {
       neural:     ['psefo-neural (Rust)', 'C1 Detectar · C2 RLVR · C3 Alinhar'],
@@ -113,6 +125,12 @@ window.PSEFO_ARCH_I18N = {
       lang: 'Idioma'
     },
     legend: { external: 'externo', process: 'proceso', datastore: 'almacén', dataflow: 'flujo de datos' },
+    pillars: [
+      { id: 'frontend', step: 2, label: 'Front-end declarativo', tip: 'Parser por sangría, formateador canónico sin pérdidas y schema JSON AST psefo/1.' },
+      { id: 'static',   step: 3, label: 'Puerta estática',       tip: '28 códigos estables E001–E501 bloquean rankings, unidades y empates ambiguos.' },
+      { id: 'kernel',   step: 4, label: 'Núcleo exacto',         tip: 'Aritmética BigUint/Rat, intervalos exactos, lógica de Kleene y 4 huellas SHA-256.' },
+      { id: 'rlvr',     step: 7, label: 'Bucle RLVR (Rust)',     tip: 'psefo-neural detecta afirmaciones, evalúa en microsegundos y verifica alineación.' }
+    ],
     badges: { gate: '◆ PUERTA', async: 'asíncrono', sync: 'síncrono', phase: 'FASE', fail: '✕ fallo', start: '▶ inicio', end: '■ fin' },
     nodes: {
       neural:     ['psefo-neural (Rust)', 'C1 Detectar · C2 RLVR · C3 Alinear'],
@@ -163,6 +181,12 @@ window.PSEFO_ARCH_I18N = {
       lang: 'Langue'
     },
     legend: { external: 'externe', process: 'processus', datastore: 'stockage', dataflow: 'flux de données' },
+    pillars: [
+      { id: 'frontend', step: 2, label: 'Frontal déclaratif',  tip: 'Analyseur off-side, formateur canonique sans perte et schéma JSON psefo/1.' },
+      { id: 'static',   step: 3, label: 'Filtre statique',     tip: '28 codes stables E001–E501 rejettent classements, unités et égalités ambigus.' },
+      { id: 'kernel',   step: 4, label: 'Noyau exact',         tip: 'Arithmétique BigUint/Rat, intervalles exacts, logique de Kleene et 4 empreintes SHA-256.' },
+      { id: 'rlvr',     step: 7, label: 'Boucle RLVR (Rust)',  tip: 'psefo-neural détecte les assertions, évalue en microsecondes et vérifie l’alignement.' }
+    ],
     badges: { gate: '◆ PORTE', async: 'async', sync: 'sync', phase: 'PHASE', fail: '✕ échec', start: '▶ début', end: '■ fin' },
     nodes: {
       neural:     ['psefo-neural (Rust)', 'C1 Détecter · C2 RLVR · C3 Aligner'],
@@ -213,6 +237,12 @@ window.PSEFO_ARCH_I18N = {
       lang: 'Sprache'
     },
     legend: { external: 'extern', process: 'Prozess', datastore: 'Datenspeicher', dataflow: 'Datenfluss' },
+    pillars: [
+      { id: 'frontend', step: 2, label: 'Deklaratives Front-end', tip: 'Einrückungs-Parser, verlustfreier Formatierer und psefo/1-JSON-AST-Schema.' },
+      { id: 'static',   step: 3, label: 'Statisches Gate',        tip: '28 stabile Codes E001–E501 blockieren mehrdeutige Rangfolgen, Einheiten und Gleichstände.' },
+      { id: 'kernel',   step: 4, label: 'Exakter Kern',           tip: 'BigUint/Rat-Arithmetik, exakte Intervalle, Kleene-Logik und 4 SHA-256-Prints.' },
+      { id: 'rlvr',     step: 7, label: 'Pure-Rust RLVR',         tip: 'psefo-neural erkennt Aussagen, bewertet Kandidaten in Mikrosekunden und prüft Abgleich.' }
+    ],
     badges: { gate: '◆ GATE', async: 'async', sync: 'sync', phase: 'PHASE', fail: '✕ Fehler', start: '▶ Start', end: '■ Ende' },
     nodes: {
       neural:     ['psefo-neural (Rust)', 'S1 Erkennen · S2 RLVR · S3 Abgleich'],
@@ -263,6 +293,12 @@ window.PSEFO_ARCH_I18N = {
       lang: '言語'
     },
     legend: { external: '外部', process: '処理', datastore: 'データストア', dataflow: 'データフロー' },
+    pillars: [
+      { id: 'frontend', step: 2, label: '宣言的フロントエンド', tip: 'インデント解析器、可逆正規フォーマッタ、psefo/1 JSON AST スキーマ。' },
+      { id: 'static',   step: 3, label: '静的ゲート',           tip: '28種のコード E001–E501 が曖昧な順位・単位・同率規則を事前に拒否。' },
+      { id: 'kernel',   step: 4, label: '厳密カーネル',         tip: 'BigUint/Rat 厳密計算、区間演算、Kleene 3値論理、4つの SHA-256 印。' },
+      { id: 'rlvr',     step: 7, label: '純Rust RLVR',          tip: 'psefo-neural が主張を検出し、マイクロ秒で評価・整合検証を実行。' }
+    ],
     badges: { gate: '◆ ゲート', async: '非同期', sync: '同期', phase: 'フェーズ', fail: '✕ 失敗', start: '▶ 開始', end: '■ 終了' },
     nodes: {
       neural:     ['psefo-neural (Rust)', 'L1 検出 · L2 RLVR · L3 整合'],
@@ -313,6 +349,12 @@ window.PSEFO_ARCH_I18N = {
       lang: '语言'
     },
     legend: { external: '外部', process: '处理', datastore: '数据存储', dataflow: '数据流' },
+    pillars: [
+      { id: 'frontend', step: 2, label: '声明式前端',   tip: '缩进解析器、无损规范格式化器与 psefo/1 JSON AST Schema。' },
+      { id: 'static',   step: 3, label: '静态闸门',     tip: '28 个稳定诊断码 E001–E501 在读取数据前拦截歧义排名、单位与并列规则。' },
+      { id: 'kernel',   step: 4, label: '精确符号内核', tip: 'BigUint/Rat 精确有理数、精确区间、Kleene 三值逻辑与 4 项 SHA-256 印记。' },
+      { id: 'rlvr',     step: 7, label: '纯 Rust RLVR', tip: 'psefo-neural 检测断言、微秒级评分候选并校验语义对齐。' }
+    ],
     badges: { gate: '◆ 闸门', async: '异步', sync: '同步', phase: '阶段', fail: '✕ 失败', start: '▶ 开始', end: '■ 结束' },
     nodes: {
       neural:     ['psefo-neural (Rust)', 'L1 检测 · L2 RLVR · L3 对齐'],
