@@ -72,6 +72,14 @@ fn run(c: &Case, v: &Vocabulary, rows: &MemoryRows) -> Result<(), String> {
     let evaluator = Evaluator::new(v, &entries, rows);
     let answers: Vec<_> = entries.values().map(|e| evaluator.evaluate(e)).collect();
     if c.kind == "refused" {
+        let diags: Vec<_> = entries.values().flat_map(|e| psefo::rules::diagnose(v, &entries, e)).collect();
+        let d = diags.first().ok_or_else(|| format!("not refused by rules: {answers:?}"))?;
+        if let Some(want_code) = c.error.as_deref() {
+            same("code", d.code, want_code)?;
+        }
+        if let Some(s) = c.says.iter().find(|s| !d.message.contains(*s)) {
+            return Err(format!("{:?} does not say {s:?}", d.message));
+        }
         return if answers.iter().any(|a| a.result == "refused") { Ok(()) } else { Err(format!("not refused: {answers:?}")) };
     }
     let want = match c.verdict.as_deref() {

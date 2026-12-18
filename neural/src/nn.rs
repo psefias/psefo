@@ -75,6 +75,9 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 }
 
 fn push_hashed(feats: &mut Vec<(usize, f64)>, buckets: usize, prefix: &[u8], token: &str, weight: f64) {
+    if buckets == 0 {
+        return;
+    }
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     for &b in prefix.iter().chain(b":").chain(token.as_bytes()) {
         h ^= u64::from(b);
@@ -103,6 +106,9 @@ fn normalize_tokens(text: &str) -> Vec<String> {
 
 /// Extract L2-normalized sparse hashed features (unigrams, bigrams, char trigrams, numeric shape).
 pub fn featurize_text(text: &str, buckets: usize) -> Vec<(usize, f64)> {
+    if buckets == 0 {
+        return Vec::new();
+    }
     let mut raw = Vec::new();
     let tokens = normalize_tokens(text);
     for tok in &tokens {
@@ -130,6 +136,9 @@ pub fn featurize_text(text: &str, buckets: usize) -> Vec<(usize, f64)> {
 
 /// Extract L2-normalized sparse hashed features for a `(sentence, formal_claim)` pair.
 pub fn featurize_pair(left: &str, right: &str, buckets: usize) -> Vec<(usize, f64)> {
+    if buckets == 0 {
+        return Vec::new();
+    }
     let mut raw = Vec::new();
     let lt = normalize_tokens(left);
     let rt = normalize_tokens(right);
@@ -192,19 +201,52 @@ fn sigmoid(x: f64) -> f64 {
 
 impl BinaryMlp {
     pub fn init(cfg: &TrainConfig) -> Self {
+        let buckets = cfg.buckets.max(1);
+        let hidden_dim = cfg.hidden_dim.max(1);
         let mut rng = Rng::new(cfg.seed);
-        let scale1 = (2.0 / (cfg.buckets as f64).max(1.0)).sqrt();
-        let scale2 = (2.0 / (cfg.hidden_dim as f64).max(1.0)).sqrt();
-        let w1 = (0..cfg.buckets * cfg.hidden_dim).map(|_| rng.uniform_signed() * scale1).collect();
-        let b1 = vec![0.0; cfg.hidden_dim];
-        let w2 = (0..cfg.hidden_dim).map(|_| rng.uniform_signed() * scale2).collect();
-        Self { buckets: cfg.buckets, hidden_dim: cfg.hidden_dim, w1, b1, w2, b2: 0.0 }
+        let scale1 = (2.0 / (buckets as f64)).sqrt();
+        let scale2 = (2.0 / (hidden_dim as f64)).sqrt();
+        let w1 = (0..buckets * hidden_dim).map(|_| rng.uniform_signed() * scale1).collect();
+        let b1 = vec![0.0; hidden_dim];
+        let w2 = (0..hidden_dim).map(|_| rng.uniform_signed() * scale2).collect();
+        Self { buckets, hidden_dim, w1, b1, w2, b2: 0.0 }
+    }
+
+    /// Validate structural integrity and weight dimensions of a model.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.buckets == 0 || self.hidden_dim == 0 {
+            return Err(format!("invalid model dimensions: buckets={}, hidden_dim={}", self.buckets, self.hidden_dim));
+        }
+        let expected_w1 = self.buckets.checked_mul(self.hidden_dim).ok_or_else(|| "w1 dimension overflow".to_owned())?;
+        if self.w1.len() != expected_w1 {
+            return Err(format!("w1 length mismatch: got {}, expected {expected_w1}", self.w1.len()));
+        }
+        if self.b1.len() != self.hidden_dim {
+            return Err(format!("b1 length mismatch: got {}, expected {}", self.b1.len(), self.hidden_dim));
+        }
+        if self.w2.len() != self.hidden_dim {
+            return Err(format!("w2 length mismatch: got {}, expected {}", self.w2.len(), self.hidden_dim));
+        }
+        if !self.b2.is_finite()
+            || self.w1.iter().any(|x| !x.is_finite())
+            || self.b1.iter().any(|x| !x.is_finite())
+            || self.w2.iter().any(|x| !x.is_finite())
+        {
+            return Err("model contains non-finite weights".into());
+        }
+        Ok(())
     }
 
     fn forward_hidden(&self, feats: &[(usize, f64)]) -> (Vec<f64>, f64) {
         let mut h = self.b1.clone();
         for &(idx, val) in feats {
+            if idx >= self.buckets {
+                continue;
+            }
             let row = idx * self.hidden_dim;
+            if row + self.hidden_dim > self.w1.len() {
+                continue;
+            }
             for (hj, &w) in h.iter_mut().zip(&self.w1[row..row + self.hidden_dim]) {
                 *hj += w * val;
             }
@@ -326,6 +368,8 @@ impl BinaryMlp {
 
     pub fn load(path: &Path) -> Result<Self, String> {
         let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+        let model: Self = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        model.validate().map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(model)
     }
 }

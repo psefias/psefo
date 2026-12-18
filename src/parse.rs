@@ -597,10 +597,13 @@ impl<'a> Parser<'a> {
             self.need("previous")?;
             let previous = self.name("a column")?;
             let (bounds, percent) = self.bounds()?;
-            if percent && self.unit(&scalar.measure) != "%" {
-                // percentage movement is allowed
+            if percent && self.unit(&scalar.measure) == "%" {
+                return self.fail(
+                    "E207",
+                    format!("{} is in \"%\": a change between two percentages says \"points\", not \"%\"", scalar.measure),
+                );
             }
-            return Ok(Condition::Previous { direction, scalar, previous, bounds, decimals: self.decimals()? });
+            return Ok(Condition::Previous { direction, scalar, previous, bounds, percent, decimals: self.decimals()? });
         }
         if self.word("change") {
             self.need("from")?;
@@ -842,7 +845,7 @@ impl<'a> Parser<'a> {
         let m_unit = self.unit(&movement.scalar.measure);
         if m_unit == "%" && s.percent {
             return Self::fail_at(
-                "E104",
+                "E207",
                 format!("{} is in \"%\": a change between two percentages says \"points\", not \"%\"", movement.scalar.measure),
                 &s.at,
             );

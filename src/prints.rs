@@ -14,16 +14,16 @@ fn canonical(v: &Value, out: &mut String) {
     let text = |s: &str, out: &mut String| out.push_str(&Value::from(s.nfc().collect::<String>()).to_string());
     match v {
         Value::Object(o) => {
-            let mut keys: Vec<&String> = o.keys().collect();
-            keys.sort();
+            let mut entries: Vec<(String, &Value)> = o.iter().map(|(k, v)| (k.nfc().collect::<String>(), v)).collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
             out.push('{');
-            for (i, k) in keys.into_iter().enumerate() {
+            for (i, (k, val)) in entries.into_iter().enumerate() {
                 if i > 0 {
                     out.push(',')
                 }
-                text(k, out);
+                out.push_str(&Value::from(k).to_string());
                 out.push(':');
-                canonical(&o[k], out)
+                canonical(val, out)
             }
             out.push('}');
         }
@@ -49,7 +49,11 @@ fn print(v: &Value) -> String {
 
 /// What is stated: the tree of the claim with what it prints. Not its id, nor who wrote it.
 pub fn claim(e: &Entry) -> String {
-    print(&json!({ "kind": e.kind, "value": e.value, "decimals": e.decimals, "claim": e.claim }))
+    let mut v = json!({ "kind": e.kind, "value": e.value, "decimals": e.decimals, "claim": e.claim });
+    if let Some(ex) = &e.exact {
+        v["exact"] = json!(ex);
+    }
+    print(&v)
 }
 
 /// A number with a query of its own: what it says and what is run, with the text of its prelude and not its name.

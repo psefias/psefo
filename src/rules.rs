@@ -87,7 +87,7 @@ impl Use {
             u.condition(c, terms)
         }
         if let Some(b) = claim.limits() {
-            u.bounds(b)
+            u.bounds(b, terms)
         }
         for q in claim.quantities() {
             u.quantity(q, terms)
@@ -138,10 +138,10 @@ impl Use {
             self.scalar(&t.by)
         }
     }
-    fn bounds(&mut self, b: &Bounds) {
+    fn bounds(&mut self, b: &Bounds, terms: &IndexMap<String, Term>) {
         for (_, o) in b.given() {
             match o {
-                Operand::Quantity(q) => self.quantity(q, &IndexMap::new()),
+                Operand::Quantity(q) => self.quantity(q, terms),
                 Operand::ValueOf { number } => {
                     self.numbers.insert(number.clone());
                 }
@@ -172,21 +172,21 @@ impl Use {
             Condition::Row { row } => {
                 for m in row {
                     self.scalar(&m.scalar);
-                    self.bounds(&m.bounds)
+                    self.bounds(&m.bounds, terms)
                 }
             }
             Condition::Previous { scalar, bounds, .. } => {
                 self.scalar(scalar);
-                self.bounds(bounds);
+                self.bounds(bounds, terms);
             }
             Condition::Change { from, to, bounds, .. } => {
                 self.scalar(from);
                 self.scalar(to);
-                self.bounds(bounds)
+                self.bounds(bounds, terms)
             }
             Condition::Measured(m) => {
                 self.scalar(&m.scalar);
-                self.bounds(&m.bounds)
+                self.bounds(&m.bounds, terms)
             }
         }
     }
@@ -323,6 +323,9 @@ impl<'a> Check<'a> {
             self.timed(Site::each(w, q.over.as_deref()))
         }
         if let Some(t) = &q.top {
+            if t.n == 0 {
+                self.bad("E401", format!("{what}: the {} 0 is nobody", if t.bottom { "bottom" } else { "top" }));
+            }
             self.numeric(&t.by, "the top");
             self.timed(Site::each(&t.by, q.over.as_deref()))
         }
@@ -370,6 +373,10 @@ impl<'a> Check<'a> {
                 }
             }
             Condition::Row { row } => {
+                if row.is_empty() {
+                    self.bad("E210", "row: a row condition needs at least one measure".into());
+                    return;
+                }
                 if row.iter().map(|r| &self.measure(&r.scalar).data).collect::<IndexSet<_>>().len() > 1 {
                     self.bad("E209", "row: every condition of one row reads the same data".into())
                 }
@@ -380,8 +387,11 @@ impl<'a> Check<'a> {
                     self.measured(r)
                 }
             }
-            Condition::Previous { scalar, bounds, .. } => {
+            Condition::Previous { scalar, bounds, percent, .. } => {
                 self.numeric(scalar, "movement");
+                if *percent && self.measure(scalar).unit == "%" {
+                    self.bad("E207", format!("movement: {} is in \"%\": use \"points\"", scalar.measure));
+                }
                 self.bounds(bounds, None, "movement");
             }
             Condition::Change { from, to, bounds, .. } => {
@@ -444,10 +454,30 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
                 if x.unit == "%" && x.base.is_none() {
                     k.bad("E201", format!("measure \"{m}\": a percentage needs its base"))
                 }
-                if let Some(d) = &x.derived
-                    && (d.left.scalar.measure == *m || d.right.scalar.measure == *m)
-                {
-                    k.bad("E209", format!("measure \"{m}\": derived measure cannot reference itself"))
+                if let Some(d) = &x.derived {
+                    fn has_cycle<'m>(
+                        start: &'m str,
+                        cur: &'m str,
+                        measures: &'m IndexMap<String, Measure>,
+                        stack: &mut IndexSet<&'m str>,
+                    ) -> bool {
+                        let Some(d) = measures.get(cur).and_then(|m| m.derived.as_ref()) else {
+                            return false;
+                        };
+                        for dep in [d.left.scalar.measure.as_str(), d.right.scalar.measure.as_str()] {
+                            if dep == start {
+                                return true;
+                            }
+                            if stack.insert(dep) && has_cycle(start, dep, measures, stack) {
+                                return true;
+                            }
+                        }
+                        false
+                    }
+                    let mut stack = IndexSet::new();
+                    if d.left.scalar.measure == *m || d.right.scalar.measure == *m || has_cycle(m, m, &v.measures, &mut stack) {
+                        k.bad("E209", format!("measure \"{m}\": derived measure cycle cannot reference itself"))
+                    }
                 }
             }
         }
@@ -602,7 +632,7 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             k.quantity(right, "more_than");
             k.pair(Site::of(left), Site::of(right), "more_than", true);
             if k.measure(&left.scalar).unit == "%" {
-                k.bad("E207", "more_than: it is for amounts, not for shares".into())
+                k.bad("E201", "more_than: it is for amounts, not for shares".into())
             }
             // the tree may come from a program, not from a text
             let low = |o: &Operand| matches!(o, Operand::Number(n) if n.0 <= 0.0);

@@ -357,9 +357,16 @@ impl<'a> Evaluator<'a> {
     }
     /// A measure at one entity.
     fn at(&self, s: &Scalar, universe: &str, key: &str) -> Found {
+        self.at_depth(s, universe, key, 0)
+    }
+    fn at_depth(&self, s: &Scalar, universe: &str, key: &str, depth: usize) -> Found {
+        const MAX_DERIVED_DEPTH: usize = 32;
+        if depth > MAX_DERIVED_DEPTH {
+            return Found::Nothing(format!("derived measure \"{}\" exceeded recursion limit", s.measure));
+        }
         let (u, m) = (self.universe(universe), self.of(s));
         if let Some(d) = &m.derived {
-            return self.eval_derived_at(m, d, s.only.as_ref(), universe, key);
+            return self.eval_derived_at(m, d, s.only.as_ref(), universe, key, depth + 1);
         }
         if let Some(why) = self.outside(s, None) {
             return Found::Nothing(why);
@@ -378,19 +385,25 @@ impl<'a> Evaluator<'a> {
                 _ => Found::Nothing("derived measure needs numeric inputs".into()),
             };
         };
+        let zero = Exact::Fin(Rat::zero());
         match op {
             DerivedOp::Minus => Found::Number(a.minus(&b), None),
-            DerivedOp::ShareOf => match a.over(&b) {
-                Some(r) => Found::Number(r.scale(&Rat::from_u64(100)), None),
-                None => Found::Nothing("the denominator is not positive".into()),
-            },
+            DerivedOp::ShareOf => {
+                if a.lo < zero || b.lo <= zero {
+                    return Found::Nothing("the denominator is not positive".into());
+                }
+                match a.over(&b) {
+                    Some(r) => Found::Number(r.scale(&Rat::from_u64(100)), None),
+                    None => Found::Nothing("the denominator is not positive".into()),
+                }
+            }
             DerivedOp::Ratio => match a.over(&b) {
                 Some(r) => Found::Number(r.scale(&hundred(&m.unit)), None),
-                None => Found::Nothing("the denominator is not positive".into()),
+                None => Found::Nothing("the denominator may be zero".into()),
             },
         }
     }
-    fn eval_derived_part_at(&self, part: &DerivedPart, extra: Option<&Filter>, universe: &str, key: &str) -> Found {
+    fn eval_derived_part_at(&self, part: &DerivedPart, extra: Option<&Filter>, universe: &str, key: &str, depth: usize) -> Found {
         let mut only = part.scalar.only.clone().unwrap_or_default();
         if let Some(e) = extra {
             for (k, v) in e {
@@ -414,13 +427,14 @@ impl<'a> Evaluator<'a> {
                 let s = Scalar { measure: part.scalar.measure.clone(), only: Some(f) };
                 let u = self.universe(universe);
                 let found = if u.key == *col {
-                    self.at(
+                    self.at_depth(
                         &Scalar { measure: part.scalar.measure.clone(), only: part.scalar.only.clone() },
                         universe,
                         &Num(pt).to_string(),
+                        depth,
                     )
                 } else {
-                    self.at(&s, universe, key)
+                    self.at_depth(&s, universe, key, depth)
                 };
                 match found.range() {
                     Some(iv) => total = total.plus(&iv),
@@ -430,14 +444,22 @@ impl<'a> Evaluator<'a> {
             return Found::Number(total, None);
         }
         let s = Scalar { measure: part.scalar.measure.clone(), only: (!only.is_empty()).then_some(only) };
-        self.at(&s, universe, key)
+        self.at_depth(&s, universe, key, depth)
     }
-    fn eval_derived_at(&self, m: &Measure, d: &Derived, extra: Option<&Filter>, universe: &str, key: &str) -> Found {
-        let a = self.eval_derived_part_at(&d.left, extra, universe, key);
-        let b = self.eval_derived_part_at(&d.right, extra, universe, key);
+    fn eval_derived_at(
+        &self,
+        m: &Measure,
+        d: &Derived,
+        extra: Option<&Filter>,
+        universe: &str,
+        key: &str,
+        depth: usize,
+    ) -> Found {
+        let a = self.eval_derived_part_at(&d.left, extra, universe, key, depth);
+        let b = self.eval_derived_part_at(&d.right, extra, universe, key, depth);
         Self::combine_derived(m, d.op, a, b)
     }
-    fn eval_derived_part_qty(&self, part: &DerivedPart, base: &Quantity) -> Found {
+    fn eval_derived_part_qty(&self, part: &DerivedPart, base: &Quantity, depth: usize) -> Found {
         let mut only = part.scalar.only.clone().unwrap_or_default();
         if let Some(o) = &base.scalar.only {
             for (k, v) in o {
@@ -464,7 +486,7 @@ impl<'a> Evaluator<'a> {
                     subset: vec![],
                     top: None,
                 };
-                match self.quantity(&q).range() {
+                match self.quantity_depth(&q, depth).range() {
                     Some(iv) => total = total.plus(&iv),
                     None => return Found::Nothing(format!("missing point in {n}-{col} window")),
                 }
@@ -481,7 +503,7 @@ impl<'a> Evaluator<'a> {
             subset: base.subset.clone(),
             top: base.top.clone(),
         };
-        self.quantity(&q)
+        self.quantity_depth(&q, depth)
     }
     fn apply_qualifiers(&self, x: &mut Members<'a>, over: &str, except: &[Json], subset: &[Condition]) -> Result<(), String> {
         if !except.is_empty() {
@@ -512,12 +534,19 @@ impl<'a> Evaluator<'a> {
         Ok(())
     }
     fn quantity(&self, q: &Quantity) -> Found {
+        self.quantity_depth(q, 0)
+    }
+    fn quantity_depth(&self, q: &Quantity, depth: usize) -> Found {
+        const MAX_DERIVED_DEPTH: usize = 32;
+        if depth > MAX_DERIVED_DEPTH {
+            return Found::Nothing(format!("derived measure \"{}\" exceeded recursion limit", q.scalar.measure));
+        }
         let m = self.of(&q.scalar);
         if let Some(d) = &m.derived
             && q.summary.is_none()
         {
-            let a = self.eval_derived_part_qty(&d.left, q);
-            let b = self.eval_derived_part_qty(&d.right, q);
+            let a = self.eval_derived_part_qty(&d.left, q, depth + 1);
+            let b = self.eval_derived_part_qty(&d.right, q, depth + 1);
             return Self::combine_derived(m, d.op, a, b);
         }
         if let Some(why) = self.outside(&q.scalar, q.at.as_ref()) {
@@ -578,6 +607,9 @@ impl<'a> Evaluator<'a> {
     /// Leaves the first (or last) n: the cut has to be clear, a tie across it has no top/bottom n.
     fn keep_top(&self, x: &mut Members<'a>, top: &Top, over: &str) -> Result<(), String> {
         let n = top.n as usize;
+        if n == 0 {
+            return Err("the top/bottom count must be at least 1".into());
+        }
         let which = if top.bottom { "bottom" } else { "top" };
         let mut open = std::mem::take(&mut x.lacking);
         let mut all = vec![];
@@ -759,7 +791,10 @@ impl<'a> Evaluator<'a> {
             Condition::Or { or } => any(or.iter().map(|c| self.condition(c, universe, key))),
             Condition::Term { term } => all(self.v.terms[term].conditions.iter().map(|c| self.condition(c, universe, key))),
             Condition::Row { row } => {
-                let (first, u) = (self.of(&row[0].scalar), self.universe(universe));
+                let Some(first_row) = row.first() else {
+                    return Some(true);
+                };
+                let (first, u) = (self.of(&first_row.scalar), self.universe(universe));
                 let g = self.grouped(&first.data, u.key_in(&first.data));
                 let rows = g.get(key).map_or(&[][..], Vec::as_slice);
                 if rows.is_empty() && first.partial.is_none() {
@@ -774,7 +809,7 @@ impl<'a> Evaluator<'a> {
                 // a partial extract shows a row that meets the condition; that none meets it, it cannot show
                 if seen == Some(true) || first.partial.is_none() { seen } else { None }
             }
-            Condition::Previous { direction, scalar, previous, bounds, decimals } => {
+            Condition::Previous { direction, scalar, previous, bounds, percent, decimals } => {
                 let u = self.universe(universe);
                 let mut pts: Vec<(Option<f64>, String)> = self
                     .rows
@@ -800,7 +835,12 @@ impl<'a> Evaluator<'a> {
                     Direction::Fall => a.minus(&b),
                     Direction::Rise | Direction::Change => b.minus(&a),
                 };
-                self.bounded(&delta, bounds, &self.of(scalar).unit)
+                if *percent {
+                    let pct = delta.over(&a)?.scale(&Rat::from_u64(100));
+                    self.bounded(&pct, bounds, "%")
+                } else {
+                    self.bounded(&delta, bounds, &self.of(scalar).unit)
+                }
             }
             Condition::Change { from, to, bounds, decimals } => {
                 self.bounded(&self.change(from, to, universe, key, *decimals)?, bounds, &self.of(from).unit)
@@ -970,7 +1010,11 @@ impl<'a> Evaluator<'a> {
                 if let Claim::Change { unit: ChangeAs::Points, .. } = claim {
                     return answer(y.minus(&x), &self.of(&p.scalar).unit, evidence);
                 }
-                let Some(r) = y.over(&x) else { return Evaluation::blocked("the denominator is not positive") };
+                let zero = Exact::Fin(Rat::zero());
+                if matches!(claim, Claim::Share { .. }) && (y.lo < zero || x.lo <= zero) {
+                    return Evaluation::blocked("the denominator is not positive");
+                }
+                let Some(r) = y.over(&x) else { return Evaluation::blocked("the denominator may be zero") };
                 let one = Exact::Fin(Rat::one());
                 let h100 = Rat::from_u64(100);
                 match claim {
@@ -1014,7 +1058,7 @@ impl<'a> Evaluator<'a> {
                 };
                 let (val, unit_str) = match unit {
                     MoveUnit::Percent => {
-                        let Some(r) = delta.over(&x) else { return Evaluation::blocked("the denominator is not positive") };
+                        let Some(r) = delta.over(&x) else { return Evaluation::blocked("the denominator may be zero") };
                         (r.scale(&Rat::from_u64(100)), "%")
                     }
                     MoveUnit::Points => (delta, "points"),
@@ -1212,8 +1256,11 @@ impl<'a> Evaluator<'a> {
                     hi: Exact::Fin(Rat::from_u64((yes.len() + open.len()) as u64)),
                 };
                 let percent = *unit == Some(CountAs::Percent);
+                if percent && total == 0 {
+                    return Evaluation::blocked("no entities in the set");
+                }
                 let mut e = if percent {
-                    let factor = Rat::from_u64(100).div(&Rat::from_u64(total as u64)).unwrap_or_else(Rat::zero);
+                    let factor = Rat::from_u64(100).div(&Rat::from_u64(total as u64)).unwrap();
                     self.answer(entry, n.scale(&factor), "%", is.as_ref(), None, sides)
                 } else {
                     self.answer(entry, n, "count", is.as_ref(), None, sides)

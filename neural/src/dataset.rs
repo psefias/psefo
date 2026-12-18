@@ -1,5 +1,8 @@
 //! Dataset flywheel: export JSONL training sets for all 3 neuro-symbolic layers directly from `.psefo` books.
-use crate::alignment::{canonical_reading, generate_hard_negatives};
+use crate::{
+    alignment::{canonical_reading, generate_hard_negatives},
+    detector::{ClaimDetector, split_sentences},
+};
 use indexmap::IndexMap;
 use psefo::book;
 use serde::Serialize;
@@ -32,30 +35,91 @@ fn collect_psefo_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn extract_blocks(text: &str) -> (Vec<String>, IndexMap<String, String>) {
+fn dedent_two(lines: &[&str]) -> String {
+    lines.iter().map(|l| l.strip_prefix("  ").unwrap_or(l)).collect::<Vec<_>>().join("\n").trim_end().to_owned()
+}
+
+fn extract_blocks(text: &str) -> (Vec<String>, IndexMap<String, String>, Vec<String>) {
     let mut vocab = Vec::new();
     let mut claims = IndexMap::new();
-    for chunk in text.split("\n\n") {
-        let trimmed = chunk.trim();
-        if trimmed.is_empty() {
+    let mut prose_lines = Vec::new();
+
+    // Split top-level blocks cleanly by non-indented header lines.
+    let lines: Vec<&str> = text.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            i += 1;
             continue;
         }
-        let first_line = trimmed.lines().find(|l| !l.trim_start().starts_with('#')).unwrap_or("");
-        let mut parts = first_line.split_whitespace();
+        let start = i;
+        i += 1;
+        while i < lines.len() {
+            let l = lines[i];
+            if !l.is_empty() && !l.starts_with(' ') && !l.starts_with('\t') {
+                break;
+            }
+            i += 1;
+        }
+        let block_lines = &lines[start..i];
+        let block = block_lines.join("\n").trim_end().to_owned();
+        let mut parts = trimmed.split_whitespace();
         let kw = parts.next().unwrap_or("");
         match kw {
             "book" | "database" | "dataset" | "period" | "universe" | "measure" | "term" => {
-                vocab.push(trimmed.to_owned());
+                vocab.push(block);
             }
             "claim" => {
                 if let Some(id) = parts.next() {
-                    claims.insert(id.to_owned(), trimmed.to_owned());
+                    claims.insert(id.to_owned(), block);
+                }
+            }
+            "psefo" => {
+                // Extract nested `claim` blocks and prose paragraphs from language subsections.
+                let mut j = 1;
+                while j < block_lines.len() {
+                    let sub = block_lines[j];
+                    if let Some(rest) = sub.strip_prefix("  ")
+                        && !rest.starts_with(' ')
+                        && !rest.trim().is_empty()
+                    {
+                        let sub_start = j;
+                        j += 1;
+                        while j < block_lines.len() {
+                            let sl = block_lines[j];
+                            if let Some(r) = sl.strip_prefix("  ")
+                                && !r.starts_with(' ')
+                                && !r.trim().is_empty()
+                            {
+                                break;
+                            }
+                            j += 1;
+                        }
+                        let mut sp = rest.split_whitespace();
+                        let skw = sp.next().unwrap_or("");
+                        if skw == "claim" {
+                            if let Some(id) = sp.next() {
+                                claims.insert(id.to_owned(), dedent_two(&block_lines[sub_start..j]));
+                            }
+                        } else if matches!(skw, "en" | "pt" | "es" | "fr" | "de" | "ja" | "zh") {
+                            for pl in &block_lines[sub_start + 1..j] {
+                                let t = pl.trim();
+                                if !t.is_empty() && !t.starts_with('#') {
+                                    prose_lines.push(t.to_owned());
+                                }
+                            }
+                        }
+                    } else {
+                        j += 1;
+                    }
                 }
             }
             _ => {}
         }
     }
-    (vocab, claims)
+    (vocab, claims, prose_lines)
 }
 
 pub fn export_corpus(book_dirs: &[PathBuf], out_dir: &Path) -> Result<ExportStats, String> {
@@ -74,11 +138,13 @@ pub fn export_corpus(book_dirs: &[PathBuf], out_dir: &Path) -> Result<ExportStat
         let mut texts = Vec::new();
         let mut vocab_parts = Vec::new();
         let mut claim_blocks = IndexMap::new();
+        let mut prose_lines = Vec::new();
         for p in &pfiles {
             let src = fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            let (v, c) = extract_blocks(&src);
+            let (v, c, pl) = extract_blocks(&src);
             vocab_parts.extend(v);
             claim_blocks.extend(c);
+            prose_lines.extend(pl);
             texts.push((p.display().to_string(), src));
         }
         let Ok(parsed) = book::book(texts, None, true) else { continue };
@@ -137,6 +203,16 @@ pub fn export_corpus(book_dirs: &[PathBuf], out_dir: &Path) -> Result<ExportStat
             }
 
             detect_lines.push(json!({ "text": reading, "label": 1, "source": format!("{book_name}:{cid}") }).to_string());
+        }
+
+        // Emit negative (non-claim prose) samples from prose lines lacking claim spans and structural triggers.
+        let det = ClaimDetector::baseline();
+        for line in prose_lines {
+            for (sent, _, _) in split_sentences(&line) {
+                if !sent.contains('{') && det.detect(&sent).is_empty() {
+                    detect_lines.push(json!({ "text": sent, "label": 0, "source": format!("{book_name}:prose") }).to_string());
+                }
+            }
         }
     }
 
