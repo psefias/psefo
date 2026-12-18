@@ -79,8 +79,10 @@ If a claim omits required context (*highest of which set?*, *percentage of what 
 
 | Crate / Component | Purpose |
 |---|---|
-| `psefo` (root crate & CLI) | Full Level-3 Rust compiler, evaluator, recheck engine, formatter, JSON Schema generator, zero-dependency **MCP** (`psefo mcp`) and **LSP** (`psefo lsp`) servers. |
+| `psefo` (root crate & CLI) | Full Level-3 Rust compiler, evaluator, recheck engine, formatter, JSON Schema generator, zero-dependency **MCP** (`psefo mcp`, 10 tools + 5 resources + 3 prompts) and multi-file UTF-16 **LSP** (`psefo lsp`) servers. |
 | `neural/` (`psefo-neural`) | **100% pure-Rust** 3-layer neuro-symbolic crate: claim detection (Layer 1), in-process RLVR reward oracle (144.2 µs median on Apple M4 Pro, Layer 2), and prose↔claim alignment verifier & dataset exporter (Layer 3). |
+| `ledger/` (`psefo-ledger`) | Append-only **Cryptographic Claim Transparency Ledger** using RFC 6962/9162 domain-separated Merkle trees, Ed25519 signed checkpoints, and self-contained offline receipts (`psefo-receipt/1`) verifiable natively or in browser WebAssembly. |
+| `wasm/` (`psefo-wasm`) | Compiles the symbolic verifier and offline ledger receipt verifier to `wasm32-unknown-unknown` powering the live browser workbench and receipt checker. |
 
 ---
 
@@ -211,8 +213,9 @@ Zero-dependency stdio JSON-RPC 2.0 MCP server built into the `psefo` binary:
 }
 ```
 
-- **Tools:** `psefo_check`, `psefo_tree`, `psefo_fmt`, `psefo_day`, `psefo_codes`, `psefo_standard`
-- **Resources:** `psefo://spec/standard`, `psefo://spec/language`, `psefo://spec/grammar`, `psefo://spec/schema`, `psefo://spec/check-schema`
+- **Tools (10):** `psefo_check`, `psefo_diagnose` (with mechanical repair hints), `psefo_recheck`, `psefo_record`, `psefo_sql`, `psefo_tree`, `psefo_fmt`, `psefo_day`, `psefo_codes`, `psefo_standard`
+- **Resources (5):** `psefo://spec/standard`, `psefo://spec/language`, `psefo://spec/grammar`, `psefo://spec/schema`, `psefo://spec/check-schema`
+- **Prompts (3):** `formalize_claim`, `repair_diagnostics`, `audit_passage_alignment`
 
 ### Language Server Protocol (`psefo lsp`)
 

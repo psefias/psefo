@@ -208,8 +208,9 @@ textarea.code-editor {
 .ok-note {
   border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--line));
   background: var(--surface-2); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; color: var(--ink-2);
-  margin-bottom: 18px;
+  margin-bottom: 18px; overflow-wrap: anywhere;
 }
+.ok-note code { font-family: 'Psefia Mono', monospace; font-size: 12px; word-break: break-all; }
 
 .js-snippet {
   border: 1px solid var(--line); border-radius: 11px; overflow: hidden; margin-top: 14px;
@@ -300,6 +301,7 @@ textarea.code-editor {
     <div class="tabs" role="tablist">
       <button type="button" class="tab-btn" role="tab" aria-selected="true" data-schema="ast" data-t="tabAst">psefo/1 AST Schema</button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-schema="check" data-t="tabCheck">Check Verdict Schema</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-schema="receipt" data-t="tabReceipt">Claim Receipt (WASM)</button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-schema="custom" data-t="tabCustom">Custom Schema</button>
     </div>
     <div class="btn-group">
@@ -517,7 +519,8 @@ textarea.code-editor {
     }
   };
 
-  let activeMode = (new URLSearchParams(location.search).get('schema') === 'check') ? 'check' : 'ast';
+  const qSchema = new URLSearchParams(location.search).get('schema');
+  let activeMode = ['ast', 'check', 'receipt', 'custom'].includes(qSchema) ? qSchema : 'ast';
 
   const jsonInput = document.getElementById('jsonInput');
   const customSchemaWrap = document.getElementById('customSchemaWrap');
@@ -583,8 +586,51 @@ textarea.code-editor {
     return schemas[activeMode];
   }
 
+  let receiptWasm = null;
+  import('./wasm/psefo_wasm.js').then(function (mod) {
+    return mod.default().then(function () {
+      receiptWasm = mod;
+      if (activeMode === 'receipt') runValidation();
+    });
+  }).catch(function () {});
+
   function runValidation() {
     const d = STRINGS[lang];
+    if (activeMode === 'receipt') {
+      if (!receiptWasm) {
+        verdictBanner.className = 'verdict-banner ok';
+        verdictTitle.textContent = 'Loading Rust WebAssembly verifier…';
+        verdictMeta.textContent = 'WASM';
+        return;
+      }
+      const t0 = performance.now();
+      try {
+        const rep = JSON.parse(receiptWasm.verify_receipt(jsonInput.value, null));
+        const ms = (performance.now() - t0).toFixed(2);
+        timingLabel.textContent = ms + ' ms · WASM (Ed25519 + RFC 6962)';
+        verdictBanner.className = 'verdict-banner ok';
+        verdictTitle.textContent = 'Cryptographic claim receipt verified offline';
+        verdictMeta.textContent = rep.claim_id + ' · ' + rep.verdict;
+        resultDetails.innerHTML =
+          '<div class="ok-note">' +
+          '<strong>Origin:</strong> <code>' + esc(rep.origin) + '</code> · <strong>Tree size:</strong> ' + rep.tree_size + ' (leaf #' + rep.index + ')<br>' +
+          '<strong>Proof print:</strong> ' + (rep.proof_print_valid ? '✓ valid' : '✗ mismatch') +
+          ' · <strong>RFC 6962 leaf:</strong> ' + (rep.leaf_hash_valid ? '✓ valid' : '✗ mismatch') +
+          ' · <strong>Merkle path:</strong> ' + (rep.inclusion_valid ? '✓ valid' : '✗ failed') +
+          ' · <strong>Ed25519 signature:</strong> ' + (rep.signature_valid ? '✓ valid' : '✗ invalid') + '<br>' +
+          '<strong>Root hash:</strong> <code>' + esc(rep.root_hash) + '</code><br>' +
+          '<strong>Publisher key:</strong> <code>' + esc(rep.public_key) + '</code>' +
+          '</div>';
+      } catch (err) {
+        const ms = (performance.now() - t0).toFixed(2);
+        timingLabel.textContent = ms + ' ms · WASM';
+        verdictBanner.className = 'verdict-banner err';
+        verdictTitle.textContent = 'Claim receipt verification failed';
+        verdictMeta.textContent = 'TAMPERED / INVALID';
+        resultDetails.innerHTML = '<div class="err-list"><div class="err-item"><div class="err-head"><span class="err-path">psefo-receipt/1</span><span class="err-kw">verify_receipt</span></div><div class="err-msg">' + esc(String(err)) + '</div></div></div>';
+      }
+      return;
+    }
     let schemaObj;
     try {
       schemaObj = getActiveSchema();
@@ -632,17 +678,21 @@ textarea.code-editor {
       b.setAttribute('aria-selected', b.getAttribute('data-schema') === m ? 'true' : 'false');
     });
     customSchemaWrap.classList.toggle('on', m === 'custom');
-    activeSchemaLabel.textContent = m === 'ast' ? 'spec/psefo-1.schema.json' : (m === 'check' ? 'spec/psefo-check-1.schema.json' : 'custom.schema.json');
+    activeSchemaLabel.textContent = m === 'ast'
+      ? 'spec/psefo-1.schema.json'
+      : (m === 'check' ? 'spec/psefo-check-1.schema.json' : (m === 'receipt' ? 'psefo-receipt/1 (RFC 6962 + Ed25519 WASM)' : 'custom.schema.json'));
     if (m === 'custom' && !customSchemaInput.value.trim() && schemas.check) {
       customSchemaInput.value = JSON.stringify(schemas.check, null, 2);
     }
     if (schemas[m]) {
       schemaPreview.textContent = JSON.stringify(schemas[m], null, 2);
+    } else if (m === 'receipt') {
+      schemaPreview.textContent = '// Verified offline via compiled Rust WASM (psefo_wasm::verify_receipt)\n// Checks: SHA-256 proof print + RFC 6962 leaf hash + O(log N) Merkle inclusion proof + Ed25519 signature.';
     } else if (m === 'custom') {
       schemaPreview.textContent = customSchemaInput.value;
     }
     if (loadDefaultSample) {
-      const sample = m === 'check' ? samples.checkValid : samples.astValid;
+      const sample = m === 'check' ? samples.checkValid : (m === 'receipt' ? samples.receiptValid : samples.astValid);
       if (sample) jsonInput.value = JSON.stringify(sample, null, 2);
     }
     updateSnippet();
@@ -663,10 +713,17 @@ textarea.code-editor {
   });
 
   document.getElementById('loadValidBtn').addEventListener('click', function () {
-    const s = activeMode === 'check' ? samples.checkValid : samples.astValid;
+    const s = activeMode === 'check' ? samples.checkValid : (activeMode === 'receipt' ? samples.receiptValid : samples.astValid);
     if (s) { jsonInput.value = JSON.stringify(s, null, 2); runValidation(); }
   });
   document.getElementById('loadInvalidBtn').addEventListener('click', function () {
+    if (activeMode === 'receipt' && samples.receiptValid) {
+      const tampered = JSON.parse(JSON.stringify(samples.receiptValid));
+      tampered.entry.result = 'TAMPERED RESULT (invalidates RFC 6962 leaf & Merkle proof)';
+      jsonInput.value = JSON.stringify(tampered, null, 2);
+      runValidation();
+      return;
+    }
     const s = activeMode === 'check' ? samples.checkInvalid : samples.astInvalid;
     jsonInput.value = JSON.stringify(s, null, 2);
     runValidation();
@@ -735,12 +792,14 @@ textarea.code-editor {
     fetch('spec/psefo-1.schema.json').then(r => r.json()),
     fetch('spec/psefo-check-1.schema.json').then(r => r.json()),
     fetch('spec/sample-ast.json').then(r => r.json()),
-    fetch('spec/sample-check.json').then(r => r.json())
+    fetch('spec/sample-check.json').then(r => r.json()),
+    fetch('spec/sample-receipt.json').then(r => r.json()).catch(() => null)
   ]).then(function (arr) {
     schemas.ast = arr[0];
     schemas.check = arr[1];
     samples.astValid = arr[2];
     samples.checkValid = arr[3];
+    samples.receiptValid = arr[4];
 
     let restored = false;
     if (location.hash && location.hash.startsWith('#data=')) {
