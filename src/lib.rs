@@ -31,10 +31,10 @@ pub const SCHEMA: &str = include_str!("../spec/psefo-1.schema.json");
 pub const CHECK_SCHEMA: &str = include_str!("../spec/psefo-check-1.schema.json");
 
 /// The normative Psefo/1 Standard document.
-pub const STANDARD: &str = include_str!("../spec/STANDARD.md");
+pub const STANDARD: &str = include_str!("../docs/spec/STANDARD.md");
 
 /// The language semantics specification.
-pub const LANGUAGE: &str = include_str!("../spec/language.md");
+pub const LANGUAGE: &str = include_str!("../docs/spec/language.md");
 
 /// The formal EBNF grammar.
 pub const GRAMMAR: &str = include_str!("../spec/grammar.ebnf");

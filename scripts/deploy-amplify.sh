@@ -43,14 +43,14 @@ echo "==> Authorized caller: ${CALLER_ARN}"
 echo "==> Target: Amplify app '${APP_NAME}' (branch '${BRANCH_NAME}') in ${AWS_REGION} -> https://${FQDN}/"
 
 # 2. Pre-flight static integrity & spec/paper parity checks
-for required in index.html schema-check.html architecture.html wasm/psefo_wasm.js wasm/psefo_wasm_bg.wasm paper/psefo-arxiv.pdf; do
+for required in index.html schema-check.html architecture.html spec/STANDARD.md spec/language.md neural-architecture.md wasm/psefo_wasm.js wasm/psefo_wasm_bg.wasm paper/psefo-arxiv.pdf; do
   if [ ! -f "${DOCS_DIR}/${required}" ]; then
     echo "ERROR: missing required site asset: docs/${required}" >&2
     exit 1
   fi
 done
 
-for spec_file in STANDARD.md language.md grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do
+for spec_file in grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do
   diff -u "${REPO_ROOT}/spec/${spec_file}" "${DOCS_DIR}/spec/${spec_file}" >/dev/null
 done
 cmp -s "${REPO_ROOT}/paper/psefo-arxiv.pdf" "${DOCS_DIR}/paper/psefo-arxiv.pdf"

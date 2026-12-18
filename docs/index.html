@@ -1958,13 +1958,13 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
             <button type="button" class="copy-btn" id="specExpandToggle" data-i18n="std.expand">Full height</button>
             <button type="button" class="copy-btn" id="specCopy" data-i18n="ui.copy">Copy</button>
             <a class="chrome-link" id="specValidateLink" href="schema-check.html?schema=ast" data-i18n="std.validateJs">Validate in JS</a>
-            <a class="chrome-link" id="specGhLink" href="https://github.com/psefias/psefo/blob/main/spec/STANDARD.md" target="_blank" rel="noopener">
+            <a class="chrome-link" id="specGhLink" href="https://github.com/psefias/psefo/blob/main/docs/spec/STANDARD.md" target="_blank" rel="noopener">
               <span data-i18n="std.openGh">GitHub</span>
             </a>
           </div>
         </div>
         <div class="spec-meta">
-          <code id="specFilePath">spec/STANDARD.md</code>
+          <code id="specFilePath">docs/spec/STANDARD.md</code>
           <span id="specFileRole">psefo/1 · Normative RFC · Apache-2.0</span>
         </div>
         <article class="spec-md" id="specMd" hidden></article>
@@ -2388,10 +2388,10 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
 
   const SPEC_DOCS = {
     standard: {
-      path: 'spec/STANDARD.md',
+      path: 'docs/spec/STANDARD.md',
       localUrl: 'spec/STANDARD.md',
       role: 'psefo/1 · Normative RFC 2119 · Apache-2.0',
-      url: 'https://github.com/psefias/psefo/blob/main/spec/STANDARD.md',
+      url: 'https://github.com/psefias/psefo/blob/main/docs/spec/STANDARD.md',
       kind: 'md',
       content: [
         '# Psefo/1 Normative Standard (Draft 0.1 · Apache-2.0)',
@@ -2424,10 +2424,10 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       ].join('\n')
     },
     language: {
-      path: 'spec/language.md',
+      path: 'docs/spec/language.md',
       localUrl: 'spec/language.md',
       role: 'Statement semantics, derived measures, movements & multilingual passages',
-      url: 'https://github.com/psefias/psefo/blob/main/spec/language.md',
+      url: 'https://github.com/psefias/psefo/blob/main/docs/spec/language.md',
       kind: 'md',
       content: [
         '# Vocabulary: period, universe, base and derived measures',
@@ -2905,6 +2905,25 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
   if (bentoNeural) bentoNeural.innerHTML = highlightCli(bentoNeural.textContent);
   const neuralPipe = document.getElementById('neuralPipeline');
   if (neuralPipe) neuralPipe.innerHTML = highlightCli(neuralPipe.textContent);
+  // Support direct deep links like /?doc=language#standard or /?doc=neural#standard
+  (function resolveInitialDoc() {
+    try {
+      const q = (new URLSearchParams(location.search).get('doc') || '').toLowerCase();
+      const map = {
+        standard: 'standard',
+        rfc: 'standard',
+        language: 'language',
+        grammar: 'grammar',
+        ebnf: 'grammar',
+        ast: 'astSchema',
+        astschema: 'astSchema',
+        check: 'checkSchema',
+        checkschema: 'checkSchema',
+        neural: 'neural'
+      };
+      if (q && map[q]) currentSpecTab = map[q];
+    } catch (_) {}
+  })();
   try { localStorage.setItem('flowdiag-theme', mode); } catch (_) {}
   applyLang(lang);
   renderCli(currentCli);
