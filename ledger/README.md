@@ -20,7 +20,8 @@ psefo-ledger inspect --ledger ledger/
 ## Documentation & Live Verifier
 
 - **Offline Browser Receipt Verifier (WASM):** [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt)
-- **Normative Standard (`psefo/1`):** [psefo.psefia.com/?doc=standard#standard](https://psefo.psefia.com/?doc=standard#standard)
+- **Claim Ledger Documentation:** [psefo.psefia.com/docs.html#ledger](https://psefo.psefia.com/docs.html#ledger)
+- **Normative Standard (`psefo/1`):** [psefo.psefia.com/docs.html#standard](https://psefo.psefia.com/docs.html#standard)
 - **API Reference:** [docs.rs/psefo-ledger](https://docs.rs/psefo-ledger)
 
 ## License

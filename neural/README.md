@@ -19,7 +19,7 @@ psefo-neural export book1/ --out dataset/
 
 ## Documentation
 
-- **Full Neuro-Symbolic Architecture:** [psefo.psefia.com/?doc=neural#standard](https://psefo.psefia.com/?doc=neural#standard)
+- **Full Neuro-Symbolic Architecture:** [psefo.psefia.com/docs.html#neural](https://psefo.psefia.com/docs.html#neural)
 - **Interactive Architecture Player:** [psefo.psefia.com/architecture.html](https://psefo.psefia.com/architecture.html)
 - **API Reference:** [docs.rs/psefo-neural](https://docs.rs/psefo-neural)
 

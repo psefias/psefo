@@ -49,15 +49,18 @@ All full documentation, interactive verifiers, and the scientific paper are main
 
 | Topic | Direct Link |
 |---|---|
+| **Full Documentation Portal** | [psefo.psefia.com/docs.html](https://psefo.psefia.com/docs.html) |
 | **Live Browser Compiler (WASM)** | [psefo.psefia.com](https://psefo.psefia.com/) |
-| **Normative Standard (RFC)** | [psefo.psefia.com/?doc=standard#standard](https://psefo.psefia.com/?doc=standard#standard) |
-| **Language Semantics & `E001`–`E501`** | [psefo.psefia.com/?doc=language#standard](https://psefo.psefia.com/?doc=language#standard) |
-| **Formal Grammar (EBNF)** | [psefo.psefia.com/?doc=grammar#standard](https://psefo.psefia.com/?doc=grammar#standard) |
-| **JSON Schemas (AST & Check)** | [psefo.psefia.com/schema-check.html](https://psefo.psefia.com/schema-check.html) |
+| **Normative Standard (RFC 2119)** | [psefo.psefia.com/docs.html#standard](https://psefo.psefia.com/docs.html#standard) |
+| **Language Reference &amp; Statements** | [psefo.psefia.com/docs.html#statements](https://psefo.psefia.com/docs.html#statements) |
+| **28 Diagnostic Codes (`E001`–`E501`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
+| **Formal Grammar (EBNF)** | [psefo.psefia.com/docs.html#grammar](https://psefo.psefia.com/docs.html#grammar) |
+| **JSON Schemas &amp; Live Validator** | [psefo.psefia.com/schema-check.html](https://psefo.psefia.com/schema-check.html) |
 | **Offline Claim Receipt Verifier (WASM)** | [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt) |
 | **Interactive Architecture Walkthrough** | [psefo.psefia.com/architecture.html](https://psefo.psefia.com/architecture.html) |
-| **Neuro-Symbolic RLVR (`psefo-neural`)** | [psefo.psefia.com/?doc=neural#standard](https://psefo.psefia.com/?doc=neural#standard) |
-| **CLI, MCP & LSP Quickstart** | [psefo.psefia.com/#quickstart](https://psefo.psefia.com/#quickstart) |
+| **CLI, MCP (10 Tools) &amp; LSP Reference** | [psefo.psefia.com/docs.html#cli](https://psefo.psefia.com/docs.html#cli) |
+| **Neuro-Symbolic RLVR (`psefo-neural`)** | [psefo.psefia.com/docs.html#neural](https://psefo.psefia.com/docs.html#neural) |
+| **Claim Transparency Ledger (`psefo-ledger`)** | [psefo.psefia.com/docs.html#ledger](https://psefo.psefia.com/docs.html#ledger) |
 | **Research Paper (PDF)** | [psefo.psefia.com/paper/psefo-arxiv.pdf](https://psefo.psefia.com/paper/psefo-arxiv.pdf) |
 
 ## Workspace Crates
