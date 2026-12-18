@@ -1322,6 +1322,51 @@ button {
   max-height: none;
 }
 
+.sec-anchor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-family: var(--ty-font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ty-ink-3);
+  opacity: 0.42;
+  vertical-align: middle;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+h1:hover .sec-anchor,
+h2:hover .sec-anchor,
+.sec-anchor:hover,
+.sec-anchor:focus-visible {
+  opacity: 1;
+  color: var(--ty-brand);
+  background: var(--ty-brand-soft);
+  text-decoration: none;
+}
+.anchor-toast {
+  position: fixed;
+  bottom: 22px;
+  right: 24px;
+  z-index: 90;
+  padding: 9px 14px;
+  border-radius: 9px;
+  background: var(--ty-ink);
+  color: var(--ty-bg);
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--ty-shadow);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.anchor-toast.show { opacity: 1; transform: translateY(0); }
+
 .docs-hub-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1680,7 +1725,7 @@ button {
 
 <main>
   <!-- Split Hero -->
-  <section class="hero">
+  <section class="hero" id="workbench">
     <div class="container hero-grid">
       <div>
         <span class="eyebrow" data-i18n="hero.eyebrow">Open language and Rust compiler</span>
@@ -1967,7 +2012,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
   </section>
 
   <!-- Section 5: Verified Numbers Strip -->
-  <section class="metrics-band" aria-label="Conformance and implementation metrics">
+  <section class="metrics-band" id="metrics" aria-label="Conformance and implementation metrics">
     <div class="container metrics-grid reveal">
       <div class="metric-item">
         <div class="metric-num">156 / 156</div>
@@ -2842,6 +2887,44 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     if (syncChild !== false) syncIframeLang(lang);
     renderCase(currentCase);
     renderSpecContent(currentSpecTab, specCache[currentSpecTab] || SPEC_DOCS[currentSpecTab].content);
+    attachSectionAnchors();
+  }
+
+  const anchorToast = (function () {
+    const el = document.createElement('div');
+    el.className = 'anchor-toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+    return el;
+  })();
+  let anchorToastTimer = null;
+
+  function attachSectionAnchors() {
+    document.querySelectorAll('main section[id]').forEach(function (sec) {
+      const h = sec.querySelector('h1, h2');
+      if (!h || h.querySelector('.sec-anchor')) return;
+      const a = document.createElement('a');
+      a.className = 'sec-anchor';
+      a.href = '#' + sec.id;
+      a.textContent = '#';
+      a.title = 'Copy link #' + sec.id;
+      a.setAttribute('aria-label', 'Copy anchor link #' + sec.id);
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        history.pushState(null, '', '#' + sec.id);
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const url = location.origin + location.pathname + '#' + sec.id;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).catch(function () {});
+        }
+        anchorToast.textContent = 'Copied link #' + sec.id;
+        anchorToast.classList.add('show');
+        clearTimeout(anchorToastTimer);
+        anchorToastTimer = setTimeout(function () { anchorToast.classList.remove('show'); }, 1800);
+      });
+      h.appendChild(a);
+    });
   }
 
   langTrigger.addEventListener('click', function (e) {
