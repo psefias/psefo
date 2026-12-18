@@ -89,6 +89,20 @@
     .pill{left:calc(50% + 190px)}
     .expandbtn{left:calc(50% + 190px)}
   }
+  /* ── top 4-pillar interactive stage jump bar inside the diagram ── */
+  .stagebar{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:4px;
+    padding:5px 7px;border:1px solid var(--border);border-radius:12px;background:var(--pill-bg);backdrop-filter:blur(12px);
+    box-shadow:0 4px 18px rgba(0,0,0,.12);max-width:calc(100vw - 40px);overflow-x:auto;scrollbar-width:none}
+  .stagebar::-webkit-scrollbar{display:none}
+  @media (min-width: 960px){
+    .stagebar{left:396px;right:20px;transform:none;width:fit-content;margin:0 auto;max-width:calc(100vw - 416px)}
+  }
+  @media (max-width: 959px){ .stagebar{display:none} }
+  .sbtn{height:28px;padding:0 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--txt-muted);
+    font-family:'Psefia Sans',system-ui,sans-serif;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .15s}
+  .sbtn:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 6%,transparent)}
+  .sbtn.on{color:var(--txt);background:color-mix(in srgb,var(--txt) 9%,transparent);border-color:var(--border)}
+  .sbtn .sdot{width:7px;height:7px;border-radius:50%;flex:none}
   .pill .sep{width:1px;height:18px;background:var(--border);margin:0 3px;flex:none}
   .pilltitle{display:none}
   .pbtn{height:32px;padding:0 9px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--txt);
@@ -155,6 +169,14 @@
 </head>
 <body>
 <div class="stage" id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+
+<!-- top 4-pillar interactive stage bar -->
+<div class="stagebar" id="stagebar" role="tablist" aria-label="Architecture stages">
+  <button type="button" class="sbtn" data-pillar="frontend" data-step="2"><span class="sdot" style="background:var(--accent)"></span><span class="slbl">Declarative front-end</span></button>
+  <button type="button" class="sbtn" data-pillar="static" data-step="3"><span class="sdot" style="background:var(--warn)"></span><span class="slbl">Static gate</span></button>
+  <button type="button" class="sbtn" data-pillar="kernel" data-step="4"><span class="sdot" style="background:var(--success)"></span><span class="slbl">Exact kernel</span></button>
+  <button type="button" class="sbtn" data-pillar="rlvr" data-step="7"><span class="sdot" style="background:var(--info)"></span><span class="slbl">Pure-Rust RLVR</span></button>
+</div>
 
 <!-- floating narration card -->
 <div class="card" id="card">
@@ -768,6 +790,12 @@ function render(){
   document.getElementById('prev').disabled = !HAS_STEPS || cur<=0;
   document.getElementById('next').disabled = !HAS_STEPS || cur>=STEPS.length-1;
   document.getElementById('play').disabled = !HAS_STEPS;
+  const activePillar = cur===1||cur===2 ? 'frontend' : cur===3 ? 'static' : cur===4||cur===5||cur===6 ? 'kernel' : cur===7 ? 'rlvr' : '';
+  document.querySelectorAll('#stagebar .sbtn').forEach(b => {
+    const on = b.getAttribute('data-pillar') === activePillar;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
 }
 function step(d){ if(!HAS_STEPS) return; cur=Math.max(0,Math.min(STEPS.length-1,cur+d)); render(); }
 function setPlaying(v){
@@ -959,6 +987,14 @@ function applyArchLang(raw, broadcast){
     searchInput.setAttribute('placeholder', dict.ui.search || 'search nodes…');
   }
 
+  if(dict.pillars){
+    dict.pillars.forEach(p => {
+      const b = document.querySelector('#stagebar .sbtn[data-pillar="'+p.id+'"]');
+      if(!b) return;
+      const lbl = b.querySelector('.slbl'); if(lbl) lbl.textContent = p.label;
+      b.setAttribute('title', p.tip || p.label);
+    });
+  }
   try{ localStorage.setItem(LANG_KEY, l); }catch(_){}
   if(broadcast && window.parent && window.parent !== window){
     try{ window.parent.postMessage({ type: 'psefo-lang', lang: l }, '*'); }catch(_){}
@@ -1003,6 +1039,14 @@ const initLang = (()=>{
   }catch(_){ return 'en'; }
 })();
 
+document.querySelectorAll('#stagebar .sbtn').forEach(b => {
+  b.onclick = () => {
+    if(playing) playToggle();
+    const target = parseInt(b.getAttribute('data-step'), 10);
+    if(!isNaN(target)){ cur = Math.max(0, Math.min(STEPS.length-1, target)); render(); }
+  };
+});
+
 const GUTTER=396;
 const PREFERS_REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let zoom=1, tx=GUTTER, ty=12;
@@ -1012,22 +1056,23 @@ function applyZoom(animate){
   svg.style.transform='translate('+tx+'px,'+ty+'px) scale('+zoom+')';
 }
 function gutter(){ return stage.clientWidth>760 ? GUTTER : 24; }
+function topPad(){ return stage.clientWidth>=960 ? 58 : 14; }
 
-// Frame the active step (its lit nodes) with padding; overview fits everything above the bottom dock.
+// Frame the active step (its lit nodes) with padding; overview fits everything between top stagebar and bottom dock.
 function frameStep(animate){
-  const g=gutter();
+  const g=gutter(), tp=topPad();
   const availW=Math.max(120, stage.clientWidth - g - 30);
-  const availH=Math.max(120, stage.clientHeight - 96);
+  const availH=Math.max(120, stage.clientHeight - tp - 84);
   const step=HAS_STEPS?STEPS[cur]:null;
   const set=activeSet(step);
-  const f=flowFrame(LAYOUT, step && set && set.size ? set : null, availW, availH, g, 12);
+  const f=flowFrame(LAYOUT, step && set && set.size ? set : null, availW, availH, g, tp);
   zoom=f.zoom; tx=f.tx; ty=f.ty; applyZoom(animate);
 }
 function fit(){
-  const g=gutter();
-  const availW=Math.max(120, stage.clientWidth - g - 30), availH=Math.max(120, stage.clientHeight - 96);
+  const g=gutter(), tp=topPad();
+  const availW=Math.max(120, stage.clientWidth - g - 30), availH=Math.max(120, stage.clientHeight - tp - 84);
   zoom=Math.max(0.25, Math.min(1, Math.min(availW/W, availH/H)));
-  tx=g+(availW-W*zoom)/2; ty=12; applyZoom(true);
+  tx=g+(availW-W*zoom)/2; ty=tp; applyZoom(true);
 }
 function frameNode(id){
   const g=gutter();
