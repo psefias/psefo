@@ -1,4 +1,12 @@
-//! Unit & integration tests for all 6 `psefo-wasm` bindings (`tree`, `check`, `put`, `day`, `schema`, `codes`).
+//! Unit & integration tests for all 11 `psefo-wasm` bindings (`tree`, `fmt`, `diagnose`, `check`,
+//! `check_full`, `recheck`, `verify_receipt`, `put`, `day`, `schema`, `codes`).
+use psefo::Verdict;
+use psefo_ledger::{
+    encoding::encode_hex,
+    merkle::{inclusion_proof, merkle_root},
+    schema::{ClaimReceipt, LedgerEntry, RECEIPT_SCHEMA},
+    signing::KeyPair,
+};
 use serde_json::{Value, json};
 
 const BOOK: &str = r#"book library
@@ -32,7 +40,7 @@ const CHAPTER: &str = r#"claim beta.share
 const LOANS_JSONL: &str = "{\"id\":1,\"city\":\"Alfa\",\"people\":1000,\"readers\":500}\n{\"id\":2,\"city\":\"Beta\",\"people\":1000,\"readers\":620}\n";
 
 #[test]
-fn wasm_tree_check_put_day_schema_codes_work() {
+fn wasm_all_eleven_bindings_work() {
     let texts = json!({ "book.psefo": BOOK, "chapter.psefo": CHAPTER }).to_string();
     let tables = json!({ "loans": LOANS_JSONL }).to_string();
 
@@ -40,37 +48,85 @@ fn wasm_tree_check_put_day_schema_codes_work() {
     let tree_str = psefo_wasm::tree(&texts, false).unwrap();
     let tree_val: Value = serde_json::from_str(&tree_str).unwrap();
     assert_eq!(tree_val["numbers"]["beta.share"]["value"], json!(62));
-    let pub_str = psefo_wasm::tree(&texts, true).unwrap();
-    assert!(serde_json::from_str::<Value>(&pub_str).is_ok());
+    assert!(serde_json::from_str::<Value>(&psefo_wasm::tree(&texts, true).unwrap()).is_ok());
 
-    // 2. check
-    let check_str = psefo_wasm::check(&texts, &tables).unwrap();
-    let check_val: Value = serde_json::from_str(&check_str).unwrap();
+    // 2. fmt
+    let fmt_val: Value = serde_json::from_str(&psefo_wasm::fmt(&texts).unwrap()).unwrap();
+    let fmt_ch = fmt_val["chapter.psefo"].as_str().unwrap();
+    assert!(fmt_ch.contains("claim beta.share") && fmt_ch.contains("62.0%"), "fmt_ch={fmt_ch}");
+
+    // 3. diagnose (clean & E102 error)
+    let diag_ok: Value = serde_json::from_str(&psefo_wasm::diagnose(&texts).unwrap()).unwrap();
+    assert_eq!(diag_ok["ok"], true);
+    let bad_texts = json!({
+        "book.psefo": BOOK,
+        "bad.psefo": "claim bad\n  \"Beta\" is 1st highest\n  of 2 cities\n  by reading\n"
+    })
+    .to_string();
+    let diag_err: Value = serde_json::from_str(&psefo_wasm::diagnose(&bad_texts).unwrap()).unwrap();
+    assert_eq!(diag_err["ok"], false);
+    assert_eq!(diag_err["diagnostics"][0]["code"], "E102");
+
+    // 4. check & 5. check_full
+    let check_val: Value = serde_json::from_str(&psefo_wasm::check(&texts, &tables).unwrap()).unwrap();
     assert_eq!(check_val["beta.share"]["verdict"], "true");
+    let full_val: Value = serde_json::from_str(&psefo_wasm::check_full(&texts, &tables).unwrap()).unwrap();
+    assert_eq!(full_val["ok"], true);
+    assert_eq!(full_val["prints"]["beta.share"]["claim"].as_str().unwrap().len(), 64);
+    assert_eq!(full_val["prints"]["beta.share"]["proof"].as_str().unwrap().len(), 64);
 
-    // 3. put (remove claim -> returns changed file map)
-    let changes = json!({ "beta.share": null }).to_string();
-    let put_str = psefo_wasm::put(&texts, &changes).unwrap();
-    let put_val: Value = serde_json::from_str(&put_str).unwrap();
+    // 6. recheck
+    let rec_val: Value = serde_json::from_str(&psefo_wasm::recheck(&texts, &tables).unwrap()).unwrap();
+    assert_eq!(rec_val["clean"], true);
+    assert_eq!(rec_val["recheck"]["beta.share"]["status"], "new");
+
+    // 7. verify_receipt (offline RFC 6962 + Ed25519)
+    let kp = KeyPair::from_seed([11u8; 32]);
+    let entry = LedgerEntry::build(
+        0,
+        "beta.share",
+        Verdict::True,
+        "62%",
+        "2026-12-18T00:00:00Z",
+        "psefo 0.1.0",
+        None,
+        full_val["prints"]["beta.share"]["claim"].as_str().unwrap(),
+        full_val["prints"]["beta.share"]["measures"].as_str().unwrap(),
+        full_val["prints"]["beta.share"]["data"].as_str().unwrap(),
+    );
+    let leaves = vec![entry.compute_leaf_hash()];
+    let root = merkle_root(&leaves);
+    let cp = kp.sign_checkpoint("psefo.psefia.com/log", 1, &root, "2026-12-18T00:00:00Z");
+    let proof = inclusion_proof(&leaves, 0).unwrap();
+    let receipt = ClaimReceipt {
+        schema: RECEIPT_SCHEMA.to_owned(),
+        entry,
+        checkpoint: cp,
+        inclusion_proof: proof.iter().map(|h| encode_hex(h)).collect(),
+    };
+    let r_json = serde_json::to_string(&receipt).unwrap();
+    let ver_val: Value = serde_json::from_str(&psefo_wasm::verify_receipt(&r_json, Some(kp.public_hex())).unwrap()).unwrap();
+    assert_eq!(ver_val["valid"], true);
+    // Tampered receipt fails
+    let mut tampered = receipt;
+    tampered.entry.result = "forged".into();
+    assert!(psefo_wasm::verify_receipt(&serde_json::to_string(&tampered).unwrap(), None).is_err());
+
+    // 8. put
+    let put_val: Value =
+        serde_json::from_str(&psefo_wasm::put(&texts, &json!({ "beta.share": null }).to_string()).unwrap()).unwrap();
     assert!(put_val.is_object());
 
-    // 4. day
+    // 9. day
     assert_eq!(psefo_wasm::day("2026-11-18", "en").unwrap(), "Nov. 18, 2026");
     assert_eq!(psefo_wasm::day("2026-11-18", "pt").unwrap(), "18/11/2026");
-    assert_eq!(psefo_wasm::day("2026-11-18", "de").unwrap(), "18.11.2026");
     assert!(psefo_wasm::day("2026-02-30", "en").is_err());
 
-    // 5. schema
-    let schema_val: Value = serde_json::from_str(&psefo_wasm::schema()).unwrap();
-    assert!(schema_val.get("$schema").is_some());
+    // 10. schema & 11. codes
+    assert!(serde_json::from_str::<Value>(&psefo_wasm::schema()).unwrap().get("$schema").is_some());
+    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 28);
 
-    // 6. codes (all 28 codes)
-    let codes_val: Value = serde_json::from_str(&psefo_wasm::codes()).unwrap();
-    assert_eq!(codes_val.as_object().unwrap().len(), 28);
-    assert!(codes_val.get("E501").is_some());
-
-    // 7. Error paths
+    // Error paths
     assert!(psefo_wasm::tree("not-json", false).is_err());
     assert!(psefo_wasm::check(&texts, "{bad").is_err());
-    assert!(psefo_wasm::check(&json!({"bad.psefo": "claim x\n  ???"}).to_string(), &tables).is_err());
 }

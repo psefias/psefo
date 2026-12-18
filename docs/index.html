@@ -657,6 +657,50 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+.wb-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wb-wasm-pill {
+  font-family: var(--ty-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ty-ok);
+  background: var(--ty-ok-bg);
+  border: 1px solid color-mix(in srgb, var(--ty-ok) 30%, transparent);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.wb-actions { display: flex; gap: 6px; align-items: center; }
+.wb-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+  color: var(--ty-ink);
+  font-family: var(--ty-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wb-btn:hover { border-color: var(--ty-brand); color: var(--ty-brand); }
+.wb-btn.primary { background: var(--ty-brand); border-color: var(--ty-brand); color: #fff; }
+.wb-textarea {
+  width: 100%;
+  min-height: 126px;
+  border: 0;
+  padding: 10px 12px;
+  background: var(--ty-code-bg);
+  color: var(--ty-ink);
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
 
 .wb-pane pre {
   margin: 0;
@@ -1595,15 +1639,24 @@ button {
           <button type="button" class="wb-tab" role="tab" aria-selected="false" data-case="cents" data-i18n="wb.tab4">Exact trillion cents</button>
         </div>
         <div class="wb-body">
-          <div class="wb-sentence" id="wbSentence"></div>
+          <div class="wb-controls">
+            <div class="wb-sentence" id="wbSentence" style="flex:1;min-width:200px;"></div>
+            <div class="wb-actions">
+              <span class="wb-wasm-pill" id="wbWasmPill">WASM loading…</span>
+              <button type="button" class="wb-btn" id="wbEditBtn">Edit live</button>
+              <button type="button" class="wb-btn primary" id="wbRunBtn" hidden>Verify (WASM)</button>
+            </div>
+          </div>
           <div class="wb-code-grid">
             <div class="wb-pane">
               <div class="wb-pane-hd"><span>claim.psefo</span><span>psefo/1</span></div>
               <pre id="wbPsefo"></pre>
+              <textarea id="wbPsefoEdit" class="wb-textarea" spellcheck="false" hidden aria-label="Edit claim.psefo"></textarea>
             </div>
             <div class="wb-pane">
               <div class="wb-pane-hd"><span>snapshot.jsonl</span><span>SHA-256</span></div>
               <pre id="wbData"></pre>
+              <textarea id="wbDataEdit" class="wb-textarea" spellcheck="false" hidden aria-label="Edit snapshot.jsonl"></textarea>
             </div>
           </div>
           <div class="wb-verdict">
@@ -1642,7 +1695,7 @@ button {
         </div>
         <div class="contrast-row">
           <div class="contrast-k" data-i18n="idea.c4k">Incremental Level-3 recheck</div>
-          <div class="contrast-v" data-i18n="idea.c4v">Four canonical SHA-256 prints (<code>claim</code>, <code>measures</code>, <code>data</code>, <code>text</code>) tell you exactly what changed, catch engine drift (<code>E501</code>), and mark which passages need revision.</div>
+          <div class="contrast-v" data-i18n="idea.c4v">Four canonical SHA-256 prints (<code>claim</code>, <code>measures</code>, <code>data</code>, <code>written</code>) tell you exactly what changed, catch engine drift (<code>E501</code>), and mark which passages need revision.</div>
         </div>
       </div>
     </div>
@@ -1927,6 +1980,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="mcp">MCP</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="lsp">LSP</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="neural">psefo-neural</button>
+              <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="ledger">psefo-ledger</button>
             </div>
             <button type="button" class="copy-btn" id="cliCopy" data-i18n="ui.copy">Copy</button>
           </div>
@@ -1959,6 +2013,10 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
           <a class="spec-link-row" href="schema-check.html?schema=check">
             <span class="spec-path">schema-check.html · Check</span>
             <span class="spec-desc">Live JS validator for psefo-check-1.schema.json</span>
+          </a>
+          <a class="spec-link-row" href="schema-check.html?schema=receipt">
+            <span class="spec-path">schema-check.html · Receipt (WASM)</span>
+            <span class="spec-desc">Offline RFC 6962 Merkle + Ed25519 claim receipt verifier</span>
           </a>
           <a class="spec-link-row" href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener">
             <span class="spec-path">paper/psefo-arxiv.pdf</span>
@@ -2004,9 +2062,10 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
 
   const CLI_SNIPPETS = {
     cli: 'cargo install psefo\n\npsefo check   book.psefo chapter.psefo --data data/\npsefo record  book.psefo chapter.psefo --data data/\npsefo recheck book.psefo chapter.psefo --data data/\npsefo fmt     chapter.psefo --write',
-    mcp: '# Start the built-in zero-dependency stdio MCP server\npsefo mcp\n\n# Tools exposed to coding agents:\n# psefo_check, psefo_tree, psefo_fmt, psefo_day, psefo_codes, psefo_standard\n# Resources: psefo://spec/{standard,language,grammar,schema,check-schema}',
-    lsp: '# Start the built-in zero-dependency LSP server for IDEs\npsefo lsp\n\n# Live diagnostics (E001-E501), hover docs,\n# go-to-definition, completion, and document formatting',
-    neural: 'cargo install --path neural\n\npsefo-neural detect prose.txt\npsefo-neural reward candidate.psefo --vocab book.psefo --data data/\npsefo-neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first'
+    mcp: '# Start the built-in zero-dependency stdio MCP server\npsefo mcp\n\n# 10 tools exposed to AI agents:\n# psefo_check, psefo_diagnose, psefo_recheck, psefo_record, psefo_sql,\n# psefo_tree, psefo_fmt, psefo_day, psefo_codes, psefo_standard\n# 5 spec resources + 3 repair/formalization prompts',
+    lsp: '# Start the built-in multi-file UTF-16 LSP server for IDEs\npsefo lsp\n\n# Workspace import resolution, live E001-E501 diagnostics, quick-fix codeAction,\n# hover, cross-file go-to-definition, documentSymbol, semanticTokens & formatting',
+    neural: 'cargo install --path neural\n\npsefo-neural detect prose.txt\npsefo-neural reward candidate.psefo --vocab book.psefo --data data/\npsefo-neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first',
+    ledger: 'cargo install --path ledger\n\npsefo-ledger keygen  --out publisher.key.json\npsefo-ledger init    --dir ledger/ --origin "psefo.psefia.com/log"\npsefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json\npsefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json\npsefo-ledger verify  receipt.json'
   };
 
   let lang = (function () {
@@ -2178,22 +2237,146 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     }).join('\n');
   }
 
+  const WASM_PRESETS = {
+    rank: {
+      table: 'loans',
+      vocab: 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse cities\n  from "loans"\n  key id\n  label city\n  size 4\n  name en "cities"\n\nmeasure reading\n  from "loans"\n  ratio readers / people\n  unit "%"\n  base "people"\n  during y2026\n  name en "reading share"\n',
+      claim: 'claim beta.first\n  "Beta" is 1st highest\n  of 4 cities\n  by reading\n  without_ties',
+      data: '{"id":1,"city":"Alfa","people":9000,"readers":4500}\n{"id":2,"city":"Beta","people":2000,"readers":1240}\n{"id":3,"city":"Gama","people":3000,"readers":900}\n{"id":4,"city":"Delta","people":6000,"readers":1500}'
+    },
+    rounded: {
+      table: 'rates',
+      vocab: 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse cities\n  from "rates"\n  key id\n  label city\n  size 2\n  name en "cities"\n\nmeasure rate\n  from "rates"\n  value rate\n  unit "%"\n  base "total"\n  during y2026\n  rounded 1\n  name en "rate"\n',
+      claim: 'claim overlap.test\n  rate of "North" in cities\n  is higher_than\n  rate of "South" in cities',
+      data: '{"id":1,"city":"North","rate":12.5}\n{"id":2,"city":"South","rate":12.4}'
+    },
+    error: {
+      table: 'loans',
+      vocab: 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse cities\n  from "loans"\n  key id\n  label city\n  size 4\n  name en "cities"\n\nmeasure reading\n  from "loans"\n  ratio readers / people\n  unit "%"\n  base "people"\n  during y2026\n  name en "reading share"\n',
+      claim: 'claim bad.superlative\n  "Beta" is 1st highest\n  by reading\n  without_ties',
+      data: '{"id":1,"city":"Alfa","people":9000,"readers":4500}\n{"id":2,"city":"Beta","people":2000,"readers":1240}\n{"id":3,"city":"Gama","people":3000,"readers":900}\n{"id":4,"city":"Delta","people":6000,"readers":1500}'
+    },
+    cents: {
+      table: 'ledger',
+      vocab: 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse accounts\n  from "ledger"\n  key id\n  label name\n  size 2\n  name en "accounts"\n\nmeasure balance\n  from "ledger"\n  sum amount\n  unit "USD"\n  during y2026\n  name en "balance"\n',
+      claim: 'claim exact.trillion\n  balance of all accounts\n  is 999999999999999.03 exact',
+      data: '{"id":1,"name":"Reserve","amount":"999999999999999.01"}\n{"id":2,"name":"Fee","amount":"0.02"}'
+    }
+  };
+
+  let psefoWasm = null;
+  let wbEditMode = false;
+
+  function runWasmWorkbench(caseId, claimText, dataText) {
+    if (!psefoWasm) return false;
+    const preset = WASM_PRESETS[caseId] || WASM_PRESETS.rank;
+    const filesJson = JSON.stringify({ 'book.psefo': preset.vocab, 'claim.psefo': claimText });
+    const tablesJson = JSON.stringify({ [preset.table]: dataText });
+    const t0 = performance.now();
+    const badge = document.getElementById('wbBadge');
+    const detail = document.getElementById('wbDetail');
+    const printEl = document.getElementById('wbPrint');
+    try {
+      const diag = JSON.parse(psefoWasm.diagnose(filesJson));
+      if (!diag.ok && diag.diagnostics && diag.diagnostics.length) {
+        const d0 = diag.diagnostics[0];
+        const ms = (performance.now() - t0).toFixed(2);
+        badge.textContent = d0.code;
+        badge.className = 'v-badge err';
+        detail.textContent = d0.message;
+        printEl.textContent = 'WASM static gate · ' + ms + ' ms';
+        return true;
+      }
+      const res = JSON.parse(psefoWasm.check_full(filesJson, tablesJson));
+      const ms = (performance.now() - t0).toFixed(2);
+      const ids = Object.keys(res.verdicts || {});
+      if (!ids.length) {
+        badge.textContent = 'ok';
+        badge.className = 'v-badge ok';
+        detail.textContent = 'No claims in snippet';
+        printEl.textContent = 'WASM · ' + ms + ' ms';
+        return true;
+      }
+      const id = ids[0];
+      const v = res.verdicts[id];
+      const p = (res.prints && res.prints[id]) || {};
+      badge.textContent = v.verdict;
+      badge.className = 'v-badge ' + (v.verdict === 'true' ? 'ok' : (v.verdict === 'false' ? 'err' : 'warn'));
+      const extra = (v.reasons && v.reasons.length ? ' — ' + v.reasons[0] : (v.evidence && v.evidence.length ? ' — ' + v.evidence[0] : ''));
+      detail.textContent = id + ': ' + v.result + extra;
+      printEl.textContent = p.claim ? ('sha256 ' + p.claim.slice(0, 10) + '… · ' + ms + ' ms') : ('WASM · ' + ms + ' ms');
+      return true;
+    } catch (err) {
+      badge.textContent = 'error';
+      badge.className = 'v-badge err';
+      detail.textContent = String(err);
+      printEl.textContent = 'WASM';
+      return true;
+    }
+  }
+
+  function setWbEditMode(on) {
+    wbEditMode = on;
+    const preP = document.getElementById('wbPsefo');
+    const preD = document.getElementById('wbData');
+    const edP = document.getElementById('wbPsefoEdit');
+    const edD = document.getElementById('wbDataEdit');
+    const runBtn = document.getElementById('wbRunBtn');
+    const editBtn = document.getElementById('wbEditBtn');
+    preP.hidden = on;
+    preD.hidden = on;
+    edP.hidden = !on;
+    edD.hidden = !on;
+    runBtn.hidden = !on;
+    editBtn.textContent = on ? 'View highlighted' : 'Edit live';
+    if (!on) {
+      preP.innerHTML = highlightPsefo(edP.value);
+      preD.innerHTML = highlightJsonl(edD.value);
+    }
+  }
+
   function renderCase(id) {
     currentCase = id;
     const c = CASES[id];
     const t = c[lang];
+    const preset = WASM_PRESETS[id];
+    const claimSrc = preset ? preset.claim : c.psefo;
+    const dataSrc = preset ? preset.data : c.data;
     document.getElementById('wbSentence').textContent = t.sentence;
-    document.getElementById('wbPsefo').innerHTML = highlightPsefo(c.psefo);
-    document.getElementById('wbData').innerHTML = highlightJsonl(c.data);
-    const badge = document.getElementById('wbBadge');
-    badge.textContent = c.badge;
-    badge.className = 'v-badge ' + c.cls;
-    document.getElementById('wbDetail').textContent = t.detail;
-    document.getElementById('wbPrint').textContent = c.print;
+    document.getElementById('wbPsefo').innerHTML = highlightPsefo(claimSrc);
+    document.getElementById('wbData').innerHTML = highlightJsonl(dataSrc);
+    document.getElementById('wbPsefoEdit').value = claimSrc;
+    document.getElementById('wbDataEdit').value = dataSrc;
+    if (!runWasmWorkbench(id, claimSrc, dataSrc)) {
+      const badge = document.getElementById('wbBadge');
+      badge.textContent = c.badge;
+      badge.className = 'v-badge ' + c.cls;
+      document.getElementById('wbDetail').textContent = t.detail;
+      document.getElementById('wbPrint').textContent = c.print;
+    }
     document.querySelectorAll('[data-case]').forEach(function (el) {
       el.setAttribute('aria-selected', el.getAttribute('data-case') === id ? 'true' : 'false');
     });
   }
+
+  document.getElementById('wbEditBtn').addEventListener('click', function () {
+    setWbEditMode(!wbEditMode);
+  });
+  document.getElementById('wbRunBtn').addEventListener('click', function () {
+    runWasmWorkbench(currentCase, document.getElementById('wbPsefoEdit').value, document.getElementById('wbDataEdit').value);
+  });
+
+  import('./wasm/psefo_wasm.js').then(function (mod) {
+    return mod.default().then(function () {
+      psefoWasm = mod;
+      const pill = document.getElementById('wbWasmPill');
+      if (pill) pill.textContent = 'WASM · live Rust kernel';
+      renderCase(currentCase);
+    });
+  }).catch(function () {
+    const pill = document.getElementById('wbWasmPill');
+    if (pill) pill.hidden = true;
+  });
 
   const SPEC_DOCS = {
     standard: {

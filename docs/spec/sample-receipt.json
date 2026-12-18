@@ -1,0 +1,34 @@
+{
+  "schema": "psefo-receipt/1",
+  "entry": {
+    "schema": "psefo-ledger/1",
+    "index": 1,
+    "claim_id": "beta.first",
+    "verdict": "true",
+    "result": "position 1 of 4, Beta with 62",
+    "recorded_at": "2026-12-18T12:00:00Z",
+    "engine": "psefo 0.1.0",
+    "prints": {
+      "written": "c832877ce534c1148a3d010809794c810ea71c50e7de75d04eabada113de0172",
+      "claim": "6e1e377a0ecf83a6a8e66d2ccd110f4db43e21efb7768437c5894cee786bedf4",
+      "measures": "c42e93869e223986e195ec168368c8460002849d77ac1d7f8f0f5b79e77ad23f",
+      "data": "7ffceac3e468a05845fc1e46212999501bdeab16362a609502f96f87c95936e0",
+      "proof": "2787419ebbb21d3bbb72e082956e85ab471496bb39fa0c7c6141ece438159e9c"
+    },
+    "leaf_hash": "03fd522ab8d8f1c67ef280913d282668169be5437db0a360d753a9050ffff0ed"
+  },
+  "checkpoint": {
+    "schema": "psefo-checkpoint/1",
+    "origin": "psefo.psefia.com/example-library",
+    "tree_size": 5,
+    "root_hash": "b0aa2d51988f05d4acf20904b7c8e7ad754495189bc3c42ae26d0e5fca097aae",
+    "timestamp": "2026-12-18T12:00:00Z",
+    "public_key": "776bf057b1174b5ffe25e2540c5c3eb194e6c60f413560748fe33c73a5a6b527",
+    "signature": "f0a5cbffdc9ef1355a50a457817f56fc2c958b45b0894d165ae60f07918b87cbb22bc94e833ff833071a562c9b3cf7e7afaaa13f020951d5b5bb2fc803614a01"
+  },
+  "inclusion_proof": [
+    "03ac5233cd478ceb82d5c2a9e925f3a1036e6c26e78bf167b230fa58d67754e8",
+    "9288f7e3c72d5f2715ce1b844204d71f45fed16c463e1fe487b690d210147e65",
+    "5d993df020f481a30244a4d0c456a77ed5572130508d78573b4d1b6a8c8afc5c"
+  ]
+}
