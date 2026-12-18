@@ -1,0 +1,28 @@
+[package]
+name = "psefo-ledger"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Append-only cryptographic claim transparency ledger for Psefo (RFC 6962 Merkle tree + Ed25519 checkpoints + offline receipts)"
+license = "Apache-2.0"
+readme = "README.md"
+homepage = "https://psefo.psefia.com"
+repository = "https://github.com/psefias/psefo"
+documentation = "https://docs.rs/psefo-ledger"
+keywords = ["psefo", "merkle", "transparency-log", "ed25519", "verification"]
+categories = ["cryptography", "command-line-utilities", "data-structures"]
+include = ["src", "tests", "README.md"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[dependencies]
+ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
+indexmap = { version = "2", features = ["serde"] }
+psefo = { version = "0.1.0", path = ".." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom = "0.2"

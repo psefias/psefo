@@ -41,10 +41,15 @@ fn canonical(v: &Value, out: &mut String) {
         _ => out.push_str(&v.to_string()),
     }
 }
-fn print(v: &Value) -> String {
+/// Serialize JSON with NFC-normalized keys sorted lexicographically and no whitespace.
+pub fn canonical_json(v: &Value) -> String {
     let mut s = String::new();
     canonical(v, &mut s);
-    sha256(s.as_bytes())
+    s
+}
+
+fn print(v: &Value) -> String {
+    sha256(canonical_json(v).as_bytes())
 }
 
 /// What is stated: the tree of the claim with what it prints. Not its id, nor who wrote it.
@@ -122,4 +127,15 @@ pub fn tables_of_query<'a>(query: &str, datasets: impl Iterator<Item = &'a str>)
 pub fn data(tables: &[String], sha: impl Fn(&str) -> Option<String>) -> Option<String> {
     let all = tables.iter().map(|t| Some((t.clone(), Value::from(sha(t)?)))).collect::<Option<serde_json::Map<_, _>>>()?;
     (!all.is_empty()).then(|| print(&Value::Object(all)))
+}
+
+/// Canonical SHA-256 of the multilingual prose texts inside a `psefo` passage.
+pub fn text(passage: &Passage) -> String {
+    let v = serde_json::to_value(&passage.texts).unwrap_or_else(|_| json!({}));
+    print(&v)
+}
+
+/// Combined cryptographic proof commitment binding a claim, its measures, its frozen data, and the engine version.
+pub fn proof(claim: &str, measures: &str, data: &str, engine: &str) -> String {
+    print(&json!({ "claim": claim, "measures": measures, "data": data, "engine": engine }))
 }
