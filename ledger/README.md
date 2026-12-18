@@ -1,27 +1,27 @@
 # `psefo-ledger`
 
-Append-only **Cryptographic Claim Transparency Ledger** for Psefo (`psefo/1`), built in 100% pure Rust.
+Append-only **Cryptographic Claim Transparency Ledger** for [`psefo`](https://crates.io/crates/psefo) (`psefo/1`), built in pure Rust.
 
-Anchors Psefo's deterministic verification prints (`written`, `claim`, `measures`, `data`, `proof`) into an **RFC 6962 / RFC 9162 domain-separated Merkle tree** with **Ed25519 signed checkpoints** and **offline $O(\log N)$ inclusion & consistency receipts** verifiable in native Rust or WebAssembly.
+Anchors Psefo's canonical SHA-256 prints (`written`, `claim`, `measures`, `data`, `proof`) into an **RFC 6962 / RFC 9162 domain-separated Merkle tree** with **Ed25519 signed checkpoints** and self-contained offline receipts (`psefo-receipt/1`) verifiable natively or in browser WebAssembly.
 
-## Formats
-
-- `psefo-ledger/1` — Append-only JSONL entry binding claim ID, verdict, exact result, UTC timestamp, engine version, all prints, and RFC 6962 leaf hash (`SHA-256(0x00 || canonical_json(core))`).
-- `psefo-checkpoint/1` — Ed25519-signed tree head (`origin`, `tree_size`, `root_hash`, `timestamp`, `public_key`, `signature`).
-- `psefo-receipt/1` — Self-contained offline proof (`entry`, `checkpoint`, `inclusion_proof`) verifiable with zero server calls and only the publisher's public key.
-
-## CLI Usage
+## Install & Usage
 
 ```bash
-cargo install --path ledger
+cargo install psefo-ledger
 
 psefo-ledger keygen  --out publisher.key.json
-psefo-ledger init    --dir ledger/ --origin "psefia.com/psefo-log"
+psefo-ledger init    --dir ledger/ --origin "example.org/psefo-log"
 psefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json
 psefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json
 psefo-ledger verify  receipt.json [--pubkey <HEX>]
 psefo-ledger inspect --ledger ledger/
 ```
+
+## Documentation & Live Verifier
+
+- **Offline Browser Receipt Verifier (WASM):** [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt)
+- **Normative Standard (`psefo/1`):** [psefo.psefia.com/?doc=standard#standard](https://psefo.psefia.com/?doc=standard#standard)
+- **API Reference:** [docs.rs/psefo-ledger](https://docs.rs/psefo-ledger)
 
 ## License
 

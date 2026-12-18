@@ -37,7 +37,7 @@ jobs:
           cargo package --locked --list -p psefo-ledger
       - name: Verify spec and paper parity
         run: |
-          for f in STANDARD.md language.md grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do
+          for f in grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do
             diff -u "spec/$f" "docs/spec/$f"
           done
           cmp -s paper/psefo-arxiv.pdf docs/paper/psefo-arxiv.pdf

@@ -11,7 +11,7 @@ repository = "https://github.com/psefias/psefo"
 documentation = "https://docs.rs/psefo"
 keywords = ["fact-checking", "language", "data", "parser", "verification"]
 categories = ["parser-implementations", "command-line-utilities", "text-processing"]
-include = ["src", "tests", "conformance", "spec", "examples", "docs/neural-architecture.md", "LICENSE", "NOTICE", "README.md", "CHANGELOG.md"]
+include = ["src", "tests", "conformance", "spec", "examples", "docs/spec/STANDARD.md", "docs/spec/language.md", "docs/neural-architecture.md", "LICENSE", "NOTICE", "README.md", "CHANGELOG.md"]
 
 [package.metadata.docs.rs]
 all-features = true
