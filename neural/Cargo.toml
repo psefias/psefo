@@ -5,12 +5,19 @@ edition = "2024"
 rust-version = "1.88"
 description = "Pure-Rust neuro-symbolic layers around Psefo: claim detection, in-process RLVR autoformalization, and semantic alignment"
 license = "Apache-2.0"
+readme = "README.md"
+homepage = "https://psefo.psefia.com"
 repository = "https://github.com/psefias/psefo"
+documentation = "https://docs.rs/psefo-neural"
 keywords = ["psefo", "neuro-symbolic", "rlvr", "verification", "neural-network"]
 categories = ["science", "text-processing", "command-line-utilities"]
+include = ["src", "tests", "examples", "README.md"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 indexmap = { version = "2", features = ["serde"] }
-psefo = { path = ".." }
+psefo = { version = "0.1.0", path = ".." }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

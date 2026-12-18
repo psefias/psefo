@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Psefo - Verifiable Claims Against Frozen Data</title>
 <meta name="description" content="Psefo is a declarative language and pure-Rust Level-3 compiler that verifies factual claims in prose against frozen data snapshots using exact rational arithmetic.">
+<link rel="canonical" href="https://psefo.psefia.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Psefo">
+<meta property="og:title" content="Psefo — Verifiable Claims Against Frozen Data">
+<meta property="og:description" content="A total, deterministic declarative claims language and pure-Rust Level-3 compiler with exact rational arithmetic, 28 static diagnostic codes, SHA-256 provenance, and a 144 µs RLVR oracle.">
+<meta property="og:url" content="https://psefo.psefia.com/">
+<meta property="og:image" content="https://psefo.psefia.com/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Psefo — Verifiable Claims Against Frozen Data">
+<meta name="twitter:description" content="Total declarative claims language and pure-Rust Level-3 compiler with exact rational arithmetic, Kleene three-valued logic, and built-in MCP/LSP servers.">
+<meta name="twitter:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
 <style>
 /* Official self-hosted Psefia typography (Psefia Sans, Psefia Serif, Psefia Mono - SIL OFL 1.1) */
@@ -1991,7 +2004,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
 
   const CLI_SNIPPETS = {
     cli: 'cargo install psefo\n\npsefo check   book.psefo chapter.psefo --data data/\npsefo record  book.psefo chapter.psefo --data data/\npsefo recheck book.psefo chapter.psefo --data data/\npsefo fmt     chapter.psefo --write',
-    mcp: '# Start the built-in zero-dependency stdio MCP server\npsefo mcp\n\n# Tools exposed to coding agents:\n# psefo_check, psefo_recheck, psefo_fmt, psefo_tree, psefo_sql, psefo_schema',
+    mcp: '# Start the built-in zero-dependency stdio MCP server\npsefo mcp\n\n# Tools exposed to coding agents:\n# psefo_check, psefo_tree, psefo_fmt, psefo_day, psefo_codes, psefo_standard\n# Resources: psefo://spec/{standard,language,grammar,schema,check-schema}',
     lsp: '# Start the built-in zero-dependency LSP server for IDEs\npsefo lsp\n\n# Live diagnostics (E001-E501), hover docs,\n# go-to-definition, completion, and document formatting',
     neural: 'cargo install --path neural\n\npsefo-neural detect prose.txt\npsefo-neural reward candidate.psefo --vocab book.psefo --data data/\npsefo-neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first'
   };
@@ -2308,20 +2321,20 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       content: [
         '{',
         '  "$schema": "https://json-schema.org/draft/2020-12/schema",',
-        '  "title": "Document",',
+        '  "title": "Tree",',
         '  "type": "object",',
         '  "properties": {',
         '    "version":   { "type": "string", "const": "psefo/1" },',
         '    "original":  { "type": ["string", "null"] },',
-        '    "databases": { "type": "object", "additionalProperties": { "$ref": "#/$defs/Database" } },',
-        '    "datasets":  { "type": "object", "additionalProperties": { "$ref": "#/$defs/Dataset" } },',
-        '    "periods":   { "type": "object", "additionalProperties": { "$ref": "#/$defs/Period" } },',
-        '    "universes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/Universe" } },',
+        '    "book":      { "$ref": "#/$defs/Book" },',
+        '    "numbers":   { "type": "object", "additionalProperties": { "$ref": "#/$defs/Entry" } },',
+        '    "passages":  { "type": "object", "additionalProperties": { "$ref": "#/$defs/Passage" } },',
         '    "measures":  { "type": "object", "additionalProperties": { "$ref": "#/$defs/Measure" } },',
+        '    "universes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/Universe" } },',
+        '    "periods":   { "type": "object", "additionalProperties": { "$ref": "#/$defs/Period" } },',
         '    "terms":     { "type": "object", "additionalProperties": { "$ref": "#/$defs/Term" } },',
-        '    "claims":    { "type": "object", "additionalProperties": { "$ref": "#/$defs/Claim" } },',
-        '    "psefos":    { "type": "object", "additionalProperties": { "$ref": "#/$defs/Psefo" } },',
-        '    "records":   { "type": "object", "additionalProperties": { "$ref": "#/$defs/Record" } }',
+        '    "datasets":  { "type": "object", "additionalProperties": { "$ref": "#/$defs/Dataset" } },',
+        '    "databases": { "type": "object", "additionalProperties": { "$ref": "#/$defs/Database" } }',
         '  },',
         '  "required": ["version"]',
         '}'

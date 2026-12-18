@@ -108,11 +108,11 @@ if [ -z "$DIST_ID" ] || [ "$DIST_ID" = "None" ]; then
       \"AllowedMethods\": { \"Quantity\": 2, \"Items\": [\"GET\", \"HEAD\"], \"CachedMethods\": { \"Quantity\": 2, \"Items\": [\"GET\", \"HEAD\"] } },
       \"Compress\": true,
       \"CachePolicyId\": \"658327ea-f89d-4fab-a63d-7e88639e58f6\",
-      \"ResponseHeadersPolicyId\": \"67f7725c-6f97-4210-82d7-5512b31e9d03\"
+      \"ResponseHeadersPolicyId\": \"eaab4381-ed33-4a86-88ca-d9558dc6cd63\"
     },
     \"Comment\": \"Psefo open standard site (${DOMAIN})\",
     \"Enabled\": true,
-    \"PriceClass\": \"PriceClass_100\",
+    \"PriceClass\": \"PriceClass_All\",
     \"HttpVersion\": \"http2and3\",
     \"IsIPV6Enabled\": true,
     \"ViewerCertificate\": {
@@ -180,7 +180,10 @@ aws route53 change-resource-record-sets --profile "$DNS_PROFILE" \
 # 8. Sync docs/ to S3 with proper Content-Type and cache headers
 echo "==> Syncing ${DOCS_DIR} to s3://${BUCKET}/..."
 aws s3 sync "${DOCS_DIR}/" "s3://${BUCKET}/" --profile "$SITE_PROFILE" --delete \
-  --exclude "fonts/*" --cache-control "public, max-age=300, must-revalidate"
+  --exclude "fonts/*" --exclude "*.wasm" --cache-control "public, max-age=300, must-revalidate"
+aws s3 sync "${DOCS_DIR}/" "s3://${BUCKET}/" --profile "$SITE_PROFILE" \
+  --exclude "*" --include "*.wasm" --content-type "application/wasm" \
+  --cache-control "public, max-age=31536000, immutable"
 aws s3 sync "${DOCS_DIR}/fonts/" "s3://${BUCKET}/fonts/" --profile "$SITE_PROFILE" --delete \
   --cache-control "public, max-age=31536000, immutable"
 

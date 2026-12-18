@@ -27,7 +27,7 @@
 \RequirePackage{listings}
 \RequirePackage{enumitem}
 \RequirePackage[numbers,sort&compress]{natbib}
-\RequirePackage[colorlinks=true,linkcolor=psefiaCobalt,citecolor=psefiaCobalt,urlcolor=psefiaCobalt]{hyperref}
+\RequirePackage[colorlinks=true,linkcolor=psefiaCobalt,citecolor=psefiaCobalt,urlcolor=psefiaCobalt,pdftitle={Psefo: A Total Declarative Language and Exact-Rational Compiler for Verifiable Claims in Prose},pdfauthor={Natalia Souza Mesquita, Guilherme Pereira},pdfsubject={Programming Languages; Formal Verification; Neuro-Symbolic RLVR},pdfkeywords={Psefo, declarative verification, exact rational arithmetic, Kleene logic, RLVR, data provenance}]{hyperref}
 
 %% ── Authentic Psefia Books & Psefia UI Editorial Palette ────────────────────
 \definecolor{psefiaPaper}{HTML}{F5EDDA}

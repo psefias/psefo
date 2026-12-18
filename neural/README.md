@@ -1,6 +1,6 @@
 # `psefo-neural`
 
-A **100% pure-Rust, zero-Python** neuro-symbolic crate built directly on top of the in-process `psefo` compiler and exact-rational verifier.
+A **100% pure-Rust** neuro-symbolic crate built directly on top of the in-process `psefo` compiler and exact-rational verifier.
 
 ## Three Neuro-Symbolic Layers
 
@@ -23,8 +23,8 @@ psefo-neural train-align alignment.jsonl --out align.json --epochs 30
 psefo-neural export book1/ book2/ --out dataset/
 ```
 
-See [`docs/neural-architecture.md`](../docs/neural-architecture.md) for the full design rationale.
+See [`docs/neural-architecture.md`](https://github.com/psefias/psefo/blob/main/docs/neural-architecture.md) for the full design rationale.
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](../LICENSE).
+Licensed under the [Apache License, Version 2.0](https://github.com/psefias/psefo/blob/main/LICENSE).
