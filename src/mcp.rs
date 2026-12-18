@@ -1,12 +1,22 @@
 //! Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio (`psefo mcp`).
-//! Exposes deterministic claim validation, tree parsing, canonical formatting,
-//! date formatting, diagnostic codes, and the normative Psefo/1 standard artifacts.
-use crate::Folder;
-use indexmap::IndexMap;
-use psefo::{CHECK_SCHEMA, GRAMMAR, LANGUAGE, MemoryRows, Row, Rows, SCHEMA, STANDARD, Verdict, book, codes::CODES, day, prints};
+//! Exposes deterministic claim validation, structured diagnostics with mechanical fixes,
+//! Level-3 causal recheck, record generation, SQL extraction, tree parsing, canonical formatting,
+//! date formatting, diagnostic codes, normative Psefo/1 specification resources, and agent prompts.
+use crate::{Folder, now};
+use indexmap::{IndexMap, IndexSet};
+use psefo::{
+    CHECK_SCHEMA, Evaluator, GRAMMAR, LANGUAGE, MemoryRows, Problem, Row, Rows, SCHEMA, STANDARD, Verdict, Vocabulary, book,
+    book::Frozen,
+    codes::CODES,
+    day,
+    model::Names,
+    parse_without_rows, prints,
+    recheck::{RecheckStatus, Snapshot, compare},
+    rules,
+};
 use serde_json::{Map, Value, json};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet, VecDeque},
     fs,
     io::{self, BufRead, Write},
     path::Path,
@@ -45,27 +55,99 @@ impl Rows for InlineData {
         self.rows.rows(data)
     }
 }
-impl book::Frozen for InlineData {
+impl Frozen for InlineData {
     fn sha(&self, data: &str) -> Option<String> {
         self.shas.get(data).cloned()
     }
 }
 
+/// Produce a mechanical repair hint for structured agent self-repair loops.
+pub fn suggested_fix(p: &Problem, source: &str) -> Option<Value> {
+    let line_text = source.lines().nth(p.line.saturating_sub(1)).unwrap_or("");
+    match p.code {
+        "E101" => Some(json!({
+            "title": "Declare the comparison universe/set",
+            "hint": "Add `of <N> <universe>` (e.g. `of 4 cities`) or `of all <universe>`."
+        })),
+        "E102" => Some(json!({
+            "title": "Declare tie policy (`without_ties` or `tied_with`)",
+            "insert_after_line": p.line,
+            "replacement": format!("{line_text}\n  without_ties"),
+            "hint": "Append `without_ties` or `tied_with \"Entity\"` to the ranking claim."
+        })),
+        "E104" => Some(json!({
+            "title": "Specify change basis (`in points`, `in percent`, or `in times`)",
+            "replacement": line_text.replacen("change from", "change in points from", 1),
+            "hint": "Write `change in points from ...`, `change in percent from ...`, or `change in times from ...`."
+        })),
+        "E105" => Some(json!({
+            "title": "Specify `simple mean` or `mean weighted_by <measure> of`",
+            "replacement": line_text.replacen("mean ", "simple mean ", 1),
+            "hint": "Replace bare `mean` with `simple mean` or `mean weighted_by <weight_measure> of`."
+        })),
+        "E203" => {
+            if let Some(idx) = p.message.find("did you mean \"") {
+                let rest = &p.message[idx + 14..];
+                if let Some(end) = rest.find('"') {
+                    let cand = &rest[..end];
+                    return Some(json!({
+                        "title": format!("Replace misspelled identifier with `{cand}`"),
+                        "candidate": cand,
+                        "hint": format!("Replace the unknown symbol at {}:{} with `{cand}`.", p.line, p.column)
+                    }));
+                }
+            }
+            Some(json!({
+                "title": "Define or import the missing symbol",
+                "hint": "Check spelling or add the missing `period`, `universe`, `measure`, or `term` block."
+            }))
+        }
+        "E207" => Some(json!({
+            "title": "Use `points` instead of `%` for percentage-to-percentage movement",
+            "replacement": line_text.replacen('%', " points", 1),
+            "hint": "A change between two percentage measures uses `points`, not `%`."
+        })),
+        "E213" => Some(json!({
+            "title": "Declare `rounded N` on the pre-rounded measure",
+            "hint": "Add `rounded <N>` to the `measure` block so pre-rounded interval bounds are propagated."
+        })),
+        _ => None,
+    }
+}
+
 fn read_inputs(args: &Map<String, Value>) -> Result<Vec<(String, String)>, String> {
     let mut texts = Vec::new();
+    let mut visited = HashSet::new();
     if let Some(files) = args.get("files") {
         let map = files.as_object().ok_or("files must be an object mapping filename to .psefo text")?;
         for (name, content) in map {
             let text = content.as_str().ok_or_else(|| format!("files[\"{name}\"] must be a string"))?;
+            visited.insert(name.clone());
             texts.push((name.clone(), text.to_owned()));
         }
     }
     if let Some(paths) = args.get("paths") {
         let list = paths.as_array().ok_or("paths must be an array of file paths")?;
+        let mut queue: VecDeque<String> = VecDeque::new();
         for item in list {
             let p = item.as_str().ok_or("each path in paths must be a string")?;
-            let text = fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?;
-            texts.push((p.to_owned(), text));
+            queue.push_back(p.to_owned());
+        }
+        while let Some(f) = queue.pop_front() {
+            let key = fs::canonicalize(&f).map(|p| p.display().to_string()).unwrap_or_else(|_| f.clone());
+            if !visited.insert(key) {
+                continue;
+            }
+            let text = fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?;
+            let base = Path::new(&f).parent().unwrap_or_else(|| Path::new("."));
+            for line in text.lines() {
+                if let Some(rest) = line.strip_prefix("import ")
+                    && let Ok(rel) = serde_json::from_str::<String>(rest.trim())
+                {
+                    queue.push_back(base.join(rel).display().to_string());
+                }
+            }
+            texts.push((f, text));
         }
     }
     if texts.is_empty() {
@@ -74,81 +156,124 @@ fn read_inputs(args: &Map<String, Value>) -> Result<Vec<(String, String)>, Strin
     Ok(texts)
 }
 
+fn common_file_props() -> Value {
+    json!({
+        "files": {
+            "type": "object",
+            "description": "Map of filename to .psefo source text.",
+            "additionalProperties": { "type": "string" }
+        },
+        "paths": {
+            "type": "array",
+            "description": "List of filesystem paths to .psefo files (follows `import \"...\"` recursively).",
+            "items": { "type": "string" }
+        }
+    })
+}
+
+fn data_props() -> Value {
+    json!({
+        "datasets": {
+            "type": "object",
+            "description": "Optional map of dataset name to array of JSON row objects.",
+            "additionalProperties": {
+                "type": "array",
+                "items": { "type": "object" }
+            }
+        },
+        "data_dir": {
+            "type": "string",
+            "description": "Optional path to a directory containing frozen <dataset>.jsonl files."
+        }
+    })
+}
+
+fn merge_props(a: Value, b: Value) -> Value {
+    let mut out = a.as_object().cloned().unwrap_or_default();
+    if let Some(m) = b.as_object() {
+        for (k, v) in m {
+            out.insert(k.clone(), v.clone());
+        }
+    }
+    Value::Object(out)
+}
+
 fn tool_definitions() -> Value {
+    let file_and_data = merge_props(common_file_props(), data_props());
+    let record_props = merge_props(
+        file_and_data.clone(),
+        json!({
+            "at": {
+                "type": "string",
+                "description": "Optional UTC timestamp (YYYY-MM-DDTHH:MM:SSZ) for recorded verdicts."
+            }
+        }),
+    );
+    let sql_props = merge_props(
+        common_file_props(),
+        json!({
+            "dataset": {
+                "type": "string",
+                "description": "Dataset name whose frozen SQL query should be extracted."
+            },
+            "setup": {
+                "type": "boolean",
+                "description": "When true, prepends the database setup SQL before the dataset query.",
+                "default": false
+            },
+            "params": {
+                "type": "object",
+                "description": "Optional map of {{KEY}} template substitutions.",
+                "additionalProperties": { "type": "string" }
+            }
+        }),
+    );
+    let tree_props = merge_props(
+        common_file_props(),
+        json!({
+            "published": {
+                "type": "boolean",
+                "description": "When true, strips internal author/checker/issue metadata.",
+                "default": false
+            }
+        }),
+    );
+
     json!([
         {
             "name": "psefo_check",
             "description": "Validate .psefo claims deterministically against frozen data (inline JSON datasets or a directory of <dataset>.jsonl files). Returns per-claim verdicts (true, false, unproven), exact results, evidence, reasons, and summary counts.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "files": {
-                        "type": "object",
-                        "description": "Map of filename to .psefo source text.",
-                        "additionalProperties": { "type": "string" }
-                    },
-                    "paths": {
-                        "type": "array",
-                        "description": "List of filesystem paths to .psefo files.",
-                        "items": { "type": "string" }
-                    },
-                    "datasets": {
-                        "type": "object",
-                        "description": "Optional map of dataset name to array of JSON row objects.",
-                        "additionalProperties": {
-                            "type": "array",
-                            "items": { "type": "object" }
-                        }
-                    },
-                    "data_dir": {
-                        "type": "string",
-                        "description": "Optional path to a directory containing frozen <dataset>.jsonl files."
-                    }
-                }
-            }
+            "inputSchema": { "type": "object", "properties": file_and_data }
+        },
+        {
+            "name": "psefo_diagnose",
+            "description": "Parse and statically type-check .psefo files without requiring row data, returning structured E001-E501 diagnostics with line/column positions and mechanical suggested fixes for agent self-repair.",
+            "inputSchema": { "type": "object", "properties": common_file_props() }
+        },
+        {
+            "name": "psefo_recheck",
+            "description": "Run Level-3 causal recheck comparing archived `record` blocks against fresh verdicts over frozen data, classifying status (`same`, `moved`, `broken`, `repaired`, `unsettled`, `drift`), causes, and `E501` engine drift.",
+            "inputSchema": { "type": "object", "properties": file_and_data }
+        },
+        {
+            "name": "psefo_record",
+            "description": "Evaluate claims against frozen data and return updated .psefo file texts with stamped `record` blocks (verdict, UTC timestamp, engine version, and canonical SHA-256 prints) without mutating disk.",
+            "inputSchema": { "type": "object", "properties": record_props }
+        },
+        {
+            "name": "psefo_sql",
+            "description": "Extract the frozen SQL extraction query for a declared dataset (with optional database setup prelude and {{PARAMETER}} substitution).",
+            "inputSchema": { "type": "object", "required": ["dataset"], "properties": sql_props }
         },
         {
             "name": "psefo_tree",
             "description": "Parse and statically type-check .psefo files into the canonical psefo/1 JSON tree without requiring row data.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "files": {
-                        "type": "object",
-                        "description": "Map of filename to .psefo source text.",
-                        "additionalProperties": { "type": "string" }
-                    },
-                    "paths": {
-                        "type": "array",
-                        "description": "List of filesystem paths to .psefo files.",
-                        "items": { "type": "string" }
-                    },
-                    "published": {
-                        "type": "boolean",
-                        "description": "When true, strips internal author/checker/issue metadata.",
-                        "default": false
-                    }
-                }
-            }
+            "inputSchema": { "type": "object", "properties": tree_props }
         },
         {
             "name": "psefo_fmt",
             "description": "Format .psefo source files into canonical Psefo/1 text.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "files": {
-                        "type": "object",
-                        "description": "Map of filename to .psefo source text.",
-                        "additionalProperties": { "type": "string" }
-                    },
-                    "paths": {
-                        "type": "array",
-                        "description": "List of filesystem paths to .psefo files.",
-                        "items": { "type": "string" }
-                    }
-                }
-            }
+            "inputSchema": { "type": "object", "properties": common_file_props() }
         },
         {
             "name": "psefo_day",
@@ -157,24 +282,15 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "required": ["date"],
                 "properties": {
-                    "date": {
-                        "type": "string",
-                        "description": "Calendar date in YYYY-MM-DD format."
-                    },
-                    "language": {
-                        "type": "string",
-                        "description": "Optional locale code (pt, en, es, fr, de). Omit to return all supported languages."
-                    }
+                    "date": { "type": "string", "description": "Calendar date in YYYY-MM-DD format." },
+                    "language": { "type": "string", "description": "Optional locale code (pt, en, es, fr, de). Omit to return all supported languages." }
                 }
             }
         },
         {
             "name": "psefo_codes",
             "description": "Return the normative Psefo/1 registry of static diagnostic codes and their meanings.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {}
-            }
+            "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "psefo_standard",
@@ -229,6 +345,103 @@ fn resource_definitions() -> Value {
     ])
 }
 
+fn prompt_definitions() -> Value {
+    json!([
+        {
+            "name": "formalize_claim",
+            "description": "Translate a factual natural-language sentence into a canonical, verified Psefo/1 claim using the declared vocabulary.",
+            "arguments": [
+                { "name": "sentence", "description": "Natural-language factual sentence to formalize.", "required": true },
+                { "name": "vocabulary", "description": "Optional .psefo vocabulary block defining periods, universes, and measures.", "required": false }
+            ]
+        },
+        {
+            "name": "repair_diagnostics",
+            "description": "Repair Psefo/1 static diagnostics (E001-E501) using structured diagnostics and mechanical fix hints.",
+            "arguments": [
+                { "name": "source", "description": "Original .psefo source text containing diagnostics.", "required": true },
+                { "name": "diagnostics", "description": "JSON output from psefo_diagnose.", "required": true }
+            ]
+        },
+        {
+            "name": "audit_passage_alignment",
+            "description": "Audit a multilingual `psefo` passage for slot completeness (E301-E305) and semantic prose-to-claim alignment.",
+            "arguments": [
+                { "name": "passage", "description": "Multilingual `psefo` block containing claims and language prose sections.", "required": true }
+            ]
+        }
+    ])
+}
+
+fn get_prompt(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
+    let arg = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
+    match name {
+        "formalize_claim" => {
+            let sentence = arg("sentence");
+            if sentence.is_empty() {
+                return Err("formalize_claim requires \"sentence\"".into());
+            }
+            let vocab = arg("vocabulary");
+            let vocab_sec = if vocab.is_empty() { String::new() } else { format!("\n\nVocabulary:\n```psefo\n{vocab}\n```") };
+            Ok(json!({
+                "description": "Formalize a prose sentence into a valid Psefo/1 claim and verify it via MCP.",
+                "messages": [{
+                    "role": "user",
+                    "content": {
+                        "type": "text",
+                        "text": format!(
+                            "Formalize the following sentence as a canonical Psefo/1 `claim` block. \
+                             Always declare explicit universes (`of N <universe>`), tie policies (`without_ties` or `tied_with`), \
+                             and exact units/periods. Then call `psefo_diagnose` to ensure zero E001-E501 errors and `psefo_fmt` to canonicalize.\n\nSentence:\n\"{sentence}\"{vocab_sec}"
+                        )
+                    }
+                }]
+            }))
+        }
+        "repair_diagnostics" => {
+            let source = arg("source");
+            let diags = arg("diagnostics");
+            if source.is_empty() {
+                return Err("repair_diagnostics requires \"source\"".into());
+            }
+            Ok(json!({
+                "description": "Repair Psefo/1 static diagnostics using mechanical fix suggestions.",
+                "messages": [{
+                    "role": "user",
+                    "content": {
+                        "type": "text",
+                        "text": format!(
+                            "Fix every Psefo/1 diagnostic below without changing the intended factual meaning. \
+                             Verify the repaired source with `psefo_diagnose` until `ok == true` and format with `psefo_fmt`.\n\nSource:\n```psefo\n{source}\n```\n\nDiagnostics:\n```json\n{diags}\n```"
+                        )
+                    }
+                }]
+            }))
+        }
+        "audit_passage_alignment" => {
+            let passage = arg("passage");
+            if passage.is_empty() {
+                return Err("audit_passage_alignment requires \"passage\"".into());
+            }
+            Ok(json!({
+                "description": "Audit multilingual passage slot coverage and semantic polarity alignment.",
+                "messages": [{
+                    "role": "user",
+                    "content": {
+                        "type": "text",
+                        "text": format!(
+                            "Audit this multilingual `psefo` passage:\n\
+                             1. Run `psefo_diagnose` to check E301 (missing spans), E302 (paragraph parity), E303 (unknown spans), E304 (unused claims), and E305 (unbacked prose numbers).\n\
+                             2. Verify every language faithfully matches the polarity (rise vs fall, highest vs lowest) and entity names of its bound claims.\n\n```psefo\n{passage}\n```"
+                        )
+                    }
+                }]
+            }))
+        }
+        _ => Err(format!("unknown prompt \"{name}\"")),
+    }
+}
+
 fn read_resource(uri: &str) -> Result<(&'static str, &'static str), String> {
     match uri {
         "psefo://spec/standard" => Ok(("text/markdown", STANDARD)),
@@ -261,6 +474,47 @@ fn call_tool(name: &str, args: &Map<String, Value>) -> Value {
         Ok(payload) => tool_ok(payload),
         Err(why) => tool_err(why),
     }
+}
+
+fn run_recheck_with<F: Rows + Frozen>(b: &book::Book, frozen: &F) -> Value {
+    let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
+    let entries = b.all.entries();
+    let records = b.all.records();
+    let ev = Evaluator::new(&b.vocabulary, &entries, frozen);
+    let mut report = IndexMap::new();
+    let mut all_ids: IndexSet<String> = entries.keys().cloned().collect();
+    all_ids.extend(records.keys().map(|k| (*k).to_owned()));
+    for id in all_ids {
+        let was = records.get(id.as_str()).map(|r| Snapshot::from_record(r));
+        let now_snap = entries.get(&id).and_then(|e| {
+            let claim = e.claim.as_ref()?;
+            let eval = ev.evaluate(e);
+            let mut pr = Names::new();
+            pr.insert("claim".into(), prints::claim(e));
+            pr.insert("measures".into(), prints::measures(&b.vocabulary, claim));
+            if let Some(d) = prints::data(&prints::tables(&b.vocabulary, claim), |t| frozen.sha(t)) {
+                pr.insert("data".into(), d);
+            }
+            Some(Snapshot::from_eval(&eval, engine.clone(), eval.result.clone(), pr))
+        });
+        if was.is_some() || now_snap.is_some() {
+            report.insert(id, compare(was.as_ref(), now_snap.as_ref(), None));
+        }
+    }
+    let clean = report
+        .values()
+        .all(|r| matches!(r.status, RecheckStatus::Same | RecheckStatus::Moved | RecheckStatus::Repaired | RecheckStatus::New));
+    let drift = report.values().filter(|r| r.status == RecheckStatus::Drift).count();
+    let broken = report.values().filter(|r| r.status == RecheckStatus::Broken).count();
+    json!({
+        "clean": clean,
+        "summary": {
+            "total": report.len(),
+            "broken": broken,
+            "drift": drift
+        },
+        "recheck": report
+    })
 }
 
 fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
@@ -302,6 +556,101 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                 "warnings": warnings,
                 "not_checked": book::not_checked(&b)
             }))
+        }
+        "psefo_diagnose" => {
+            let texts = read_inputs(args)?;
+            let mut vocab = Vocabulary::default();
+            let mut diags = Vec::new();
+            for (file, text) in &texts {
+                let parsed = parse_without_rows(text, &vocab);
+                let mut problems = parsed.problems;
+                problems.extend(rules::check_document(&parsed.document, &vocab));
+                let next_v = parsed.document.vocabulary();
+                vocab.periods.extend(next_v.periods);
+                vocab.universes.extend(next_v.universes);
+                vocab.measures.extend(next_v.measures);
+                vocab.terms.extend(next_v.terms);
+                for p in problems {
+                    let fix = suggested_fix(&p, text);
+                    diags.push(json!({
+                        "file": file,
+                        "code": p.code,
+                        "line": p.line,
+                        "column": p.column,
+                        "message": p.message,
+                        "suggested_fix": fix
+                    }));
+                }
+            }
+            Ok(json!({
+                "ok": diags.is_empty(),
+                "count": diags.len(),
+                "diagnostics": diags
+            }))
+        }
+        "psefo_recheck" => {
+            let texts = read_inputs(args)?;
+            let has_dir = args.get("data_dir").and_then(Value::as_str);
+            let has_inline = args.get("datasets");
+            match (has_dir, has_inline) {
+                (Some(dir), None) => {
+                    let folder = Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?;
+                    let b = book::book(texts, Some(&folder), false)?;
+                    let out = run_recheck_with(&b, &folder);
+                    folder.whole()?;
+                    Ok(out)
+                }
+                (None, Some(ds)) => {
+                    let inline = InlineData::from_value(ds)?;
+                    let b = book::book(texts, Some(&inline), false)?;
+                    Ok(run_recheck_with(&b, &inline))
+                }
+                (Some(_), Some(_)) => Err("provide either \"data_dir\" or \"datasets\", not both".into()),
+                (None, None) => Err("psefo_recheck requires either \"datasets\" or \"data_dir\"".into()),
+            }
+        }
+        "psefo_record" => {
+            let texts = read_inputs(args)?;
+            let has_dir = args.get("data_dir").and_then(Value::as_str);
+            let has_inline = args.get("datasets");
+            let at = args.get("at").and_then(Value::as_str).map(str::to_owned).unwrap_or_else(now);
+            let rec = match (has_dir, has_inline) {
+                (Some(dir), None) => {
+                    let folder = Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?;
+                    let b = book::book(texts, Some(&folder), false)?;
+                    let r = book::record(&b, &folder, &at)?;
+                    folder.whole()?;
+                    r
+                }
+                (None, Some(ds)) => {
+                    let inline = InlineData::from_value(ds)?;
+                    let b = book::book(texts, Some(&inline), false)?;
+                    book::record(&b, &inline, &at)?
+                }
+                (Some(_), Some(_)) => return Err("provide either \"data_dir\" or \"datasets\", not both".into()),
+                (None, None) => return Err("psefo_record requires either \"datasets\" or \"data_dir\"".into()),
+            };
+            let files: Map<String, Value> = rec.changed.into_iter().map(|(f, t)| (f, Value::String(t))).collect();
+            Ok(json!({
+                "summary": rec.summary,
+                "warnings": rec.warnings,
+                "files": files
+            }))
+        }
+        "psefo_sql" => {
+            let texts = read_inputs(args)?;
+            let dataset = args.get("dataset").and_then(Value::as_str).ok_or("\"dataset\" must be a string")?;
+            let setup = args.get("setup").and_then(Value::as_bool).unwrap_or(false);
+            let mut params = Vec::new();
+            if let Some(map) = args.get("params").and_then(Value::as_object) {
+                for (k, v) in map {
+                    let val = v.as_str().ok_or_else(|| format!("params[\"{k}\"] must be a string"))?;
+                    params.push((k.clone(), val.to_owned()));
+                }
+            }
+            let b = book::book(texts, None, true)?;
+            let sql = book::sql(&b, dataset, setup, &params)?;
+            Ok(json!({ "dataset": dataset, "setup": setup, "sql": sql }))
         }
         "psefo_tree" => {
             let texts = read_inputs(args)?;
@@ -389,13 +738,14 @@ fn handle(req: &Value) -> Option<Value> {
                     "protocolVersion": version,
                     "capabilities": {
                         "tools": {},
-                        "resources": {}
+                        "resources": {},
+                        "prompts": {}
                     },
                     "serverInfo": {
                         "name": "psefo",
                         "version": env!("CARGO_PKG_VERSION")
                     },
-                    "instructions": "Psefo deterministic claim verification server. Use psefo_check to verify .psefo claims against frozen datasets, psefo_tree to parse and type-check, and psefo_fmt to produce canonical text."
+                    "instructions": "Psefo deterministic claim verification server. Use psefo_diagnose for structured self-repair diagnostics, psefo_check to verify claims against frozen datasets, psefo_recheck for Level-3 causal attribution, psefo_record to stamp SHA-256 prints, psefo_sql to extract dataset SQL, and psefo_fmt for canonical formatting."
                 }),
             )
         }
@@ -427,6 +777,19 @@ fn handle(req: &Value) -> Option<Value> {
                     }),
                 ),
                 Err(why) => rpc_err(id, -32002, why),
+            }
+        }
+        "prompts/list" => rpc_ok(id, json!({ "prompts": prompt_definitions() })),
+        "prompts/get" => {
+            let empty = Map::new();
+            let p = params.unwrap_or(&empty);
+            let Some(name) = p.get("name").and_then(Value::as_str) else {
+                return Some(rpc_err(id, -32602, "prompts/get requires \"name\""));
+            };
+            let args = p.get("arguments").and_then(Value::as_object).unwrap_or(&empty);
+            match get_prompt(name, args) {
+                Ok(result) => rpc_ok(id, result),
+                Err(why) => rpc_err(id, -32602, why),
             }
         }
         _ => rpc_err(id, -32601, format!("method not found: {method}")),

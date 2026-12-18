@@ -180,3 +180,109 @@ fn check_on_disk_example_library_and_other_tools() {
     assert!(replies[3]["result"]["structuredContent"].as_object().unwrap().contains_key("E101"));
     assert!(replies[4]["result"]["structuredContent"]["content"].as_str().unwrap().contains("Evaluation"));
 }
+
+#[test]
+fn agentic_diagnose_recheck_record_sql_and_prompts() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/library");
+    let bad_claim = r#"period y2026
+  covers 2026
+
+universe cities
+  from "loans"
+  key id
+  label city
+  size 2
+
+measure reading
+  from "loans"
+  ratio readers / people
+  unit "%"
+  base "people"
+  during y2026
+
+claim missing_ties
+  "Beta" is 1st highest
+  of 2 cities
+  by reading
+"#;
+    let replies = call_mcp(&[
+        // 1. tools/list has all 10 tools
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }),
+        // 2. prompts/list + prompts/get
+        json!({ "jsonrpc": "2.0", "id": 2, "method": "prompts/list" }),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "prompts/get",
+            "params": { "name": "formalize_claim", "arguments": { "sentence": "Beta had 62.0% reading share." } }
+        }),
+        // 3. psefo_diagnose returns structured E102 + mechanical suggested_fix
+        json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": { "name": "psefo_diagnose", "arguments": { "files": { "bad.psefo": bad_claim } } }
+        }),
+        // 4. psefo_sql extracts frozen SQL from examples/library
+        json!({
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {
+                "name": "psefo_sql",
+                "arguments": {
+                    "paths": [format!("{dir}/book.psefo")],
+                    "dataset": "loans"
+                }
+            }
+        }),
+        // 5. psefo_record returns updated files with stamped records
+        json!({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {
+                "name": "psefo_record",
+                "arguments": {
+                    "paths": [format!("{dir}/book.psefo"), format!("{dir}/chapter.psefo")],
+                    "data_dir": format!("{dir}/data"),
+                    "at": "2026-12-18T00:00:00Z"
+                }
+            }
+        }),
+        // 6. psefo_recheck returns clean causal status
+        json!({
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {
+                "name": "psefo_recheck",
+                "arguments": {
+                    "paths": [format!("{dir}/book.psefo"), format!("{dir}/chapter.psefo")],
+                    "data_dir": format!("{dir}/data")
+                }
+            }
+        }),
+    ]);
+
+    let tools = replies[0]["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 10);
+    let prompts = replies[1]["result"]["prompts"].as_array().unwrap();
+    assert_eq!(prompts.len(), 3);
+    assert!(replies[2]["result"]["messages"][0]["content"]["text"].as_str().unwrap().contains("Beta had 62.0%"));
+
+    let diag_sc = &replies[3]["result"]["structuredContent"];
+    assert_eq!(diag_sc["ok"], false);
+    assert_eq!(diag_sc["diagnostics"][0]["code"], "E102");
+    assert!(diag_sc["diagnostics"][0]["suggested_fix"]["replacement"].as_str().unwrap().contains("without_ties"));
+
+    let sql_sc = &replies[4]["result"]["structuredContent"];
+    assert!(sql_sc["sql"].as_str().unwrap().contains("select id, city"));
+
+    let rec_sc = &replies[5]["result"]["structuredContent"];
+    assert!(rec_sc["files"].as_object().unwrap().values().any(|v| v.as_str().unwrap().contains("record beta.share")));
+
+    let recheck_sc = &replies[6]["result"]["structuredContent"];
+    assert_eq!(recheck_sc["clean"], true);
+    assert_eq!(recheck_sc["summary"]["total"], 5);
+}

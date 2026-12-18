@@ -139,3 +139,161 @@ claim vacuous
     send(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }));
     assert!(child.wait().unwrap().success());
 }
+
+#[test]
+fn lsp_multifile_workspace_codeaction_symbols_and_semantic_tokens() {
+    let dir = std::env::temp_dir().join(format!("psefo-lsp-ws-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let vocab_path = dir.join("book.psefo");
+    let chap_path = dir.join("chapter.psefo");
+    std::fs::write(
+        &vocab_path,
+        r#"period y2026
+  covers 2026
+  name pt "2026"
+
+universe cidades
+  from "city"
+  key id
+  label nome
+  size 2
+  name pt "cidades"
+
+measure taxa_leitura
+  from "city"
+  ratio a / b
+  unit "%"
+  base "população"
+  during y2026
+  name pt "taxa de leitura"
+"#,
+    )
+    .unwrap();
+
+    let chap_text = r#"import "book.psefo"
+
+# População e leitura — acentuação UTF-16 testada!
+claim c.ok
+  taxa_leitura of all cidades
+  is 50.0%
+
+claim c.fix
+  "Alfa" is 1st highest
+  of 2 cidades
+  by taxa_leitura
+"#;
+    std::fs::write(&chap_path, chap_text).unwrap();
+
+    let root_uri = format!("file://{}", dir.display());
+    let chap_uri = format!("file://{}", chap_path.display());
+
+    let mut child =
+        Command::new(env!("CARGO_BIN_EXE_psefo")).arg("lsp").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": { "rootUri": root_uri }
+        }),
+    );
+    let init = recv(&mut stdout);
+    assert_eq!(init["result"]["capabilities"]["codeActionProvider"], true);
+    assert_eq!(init["result"]["capabilities"]["documentSymbolProvider"], true);
+
+    send(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }));
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": chap_uri, "languageId": "psefo", "version": 1, "text": chap_text } }
+        }),
+    );
+    let diag = recv(&mut stdout);
+    let diags = diag["params"]["diagnostics"].as_array().unwrap();
+    // Multi-file import resolved: NO false E203 for `taxa_leitura` or `cidades`, ONLY real E102 on `c.fix`!
+    assert!(!diags.iter().any(|d| d["code"] == "E203"), "false E203 on multi-file import: {diags:?}");
+    assert!(diags.iter().any(|d| d["code"] == "E102"), "expected E102 on c.fix: {diags:?}");
+
+    // Cross-file hover on `taxa_leitura` (line 4, col 3)
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/hover",
+            "params": { "textDocument": { "uri": chap_uri }, "position": { "line": 4, "character": 3 } }
+        }),
+    );
+    let hover = recv(&mut stdout);
+    assert!(hover["result"]["contents"]["value"].as_str().unwrap().contains("taxa_leitura"));
+
+    // Cross-file go-to-definition jumps into book.psefo
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "textDocument/definition",
+            "params": { "textDocument": { "uri": chap_uri }, "position": { "line": 4, "character": 3 } }
+        }),
+    );
+    let def = recv(&mut stdout);
+    assert!(def["result"]["uri"].as_str().unwrap().ends_with("book.psefo"));
+
+    // CodeAction quick-fix for E102
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "textDocument/codeAction",
+            "params": {
+                "textDocument": { "uri": chap_uri },
+                "range": { "start": { "line": 7, "character": 0 }, "end": { "line": 10, "character": 20 } },
+                "context": { "diagnostics": diags }
+            }
+        }),
+    );
+    let ca = recv(&mut stdout);
+    assert!(!ca["result"].as_array().unwrap().is_empty(), "expected E102 quickfix codeAction");
+
+    // DocumentSymbol outline
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "textDocument/documentSymbol",
+            "params": { "textDocument": { "uri": chap_uri } }
+        }),
+    );
+    let syms = recv(&mut stdout);
+    let sym_names: Vec<&str> = syms["result"].as_array().unwrap().iter().filter_map(|s| s["name"].as_str()).collect();
+    assert!(sym_names.contains(&"c.ok"));
+
+    // Semantic tokens
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "textDocument/semanticTokens/full",
+            "params": { "textDocument": { "uri": chap_uri } }
+        }),
+    );
+    let toks = recv(&mut stdout);
+    assert!(!toks["result"]["data"].as_array().unwrap().is_empty());
+
+    send(&mut stdin, &json!({ "jsonrpc": "2.0", "id": 7, "method": "shutdown", "params": null }));
+    let _ = recv(&mut stdout);
+    send(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }));
+    assert!(child.wait().unwrap().success());
+    let _ = std::fs::remove_dir_all(&dir);
+}
