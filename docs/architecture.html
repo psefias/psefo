@@ -1121,7 +1121,8 @@ document.addEventListener('wheel',e=>{
       if(!atTop && !atBot) return;
     }
     e.preventDefault();
-    try{ window.parent.scrollBy({ top: e.deltaY, left: e.deltaX, behavior: 'auto' }); }catch(_){}
+    const mult = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? window.innerHeight : 1;
+    try{ window.parent.scrollBy({ top: e.deltaY * mult, left: e.deltaX * mult, behavior: 'instant' }); }catch(_){}
     return;
   }
   if(onStage){
