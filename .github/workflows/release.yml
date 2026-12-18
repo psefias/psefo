@@ -45,7 +45,7 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - name: Build release binaries
-        run: cargo build --locked --release --target ${{ matrix.target }} --bin psefo --bin psefo-neural --bin psefo-ledger
+        run: cargo build --locked --release --target ${{ matrix.target }} -p psefo -p psefo-neural -p psefo-ledger --bin psefo --bin psefo-neural --bin psefo-ledger
       - name: Package release archive (Unix)
         if: matrix.archive == 'tar.gz'
         shell: bash
