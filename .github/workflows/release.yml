@@ -45,7 +45,7 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - name: Build release binaries
-        run: cargo build --locked --release --target ${{ matrix.target }} --bin psefo --bin psefo-neural
+        run: cargo build --locked --release --target ${{ matrix.target }} --bin psefo --bin psefo-neural --bin psefo-ledger
       - name: Package release archive (Unix)
         if: matrix.archive == 'tar.gz'
         shell: bash
@@ -55,6 +55,7 @@ jobs:
           mkdir -p "${STAGE}"
           cp "target/${{ matrix.target }}/release/psefo" "${STAGE}/"
           cp "target/${{ matrix.target }}/release/psefo-neural" "${STAGE}/"
+          cp "target/${{ matrix.target }}/release/psefo-ledger" "${STAGE}/"
           cp LICENSE NOTICE README.md "${STAGE}/"
           tar -czf "${STAGE}.tar.gz" "${STAGE}"
       - name: Package release archive (Windows)
@@ -66,6 +67,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/psefo.exe" "$stage/"
           Copy-Item "target/${{ matrix.target }}/release/psefo-neural.exe" "$stage/"
+          Copy-Item "target/${{ matrix.target }}/release/psefo-ledger.exe" "$stage/"
           Copy-Item LICENSE, NOTICE, README.md "$stage/"
           Compress-Archive -Path $stage -DestinationPath "$stage.zip"
       - uses: actions/upload-artifact@v4

@@ -34,6 +34,7 @@ jobs:
         run: |
           cargo package --locked
           cargo package --locked --list -p psefo-neural
+          cargo package --locked --list -p psefo-ledger
       - name: Verify spec and paper parity
         run: |
           for f in STANDARD.md language.md grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do
@@ -58,5 +59,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-      - name: Check psefo-wasm
-        run: cargo check --locked -p psefo-wasm --target wasm32-unknown-unknown
+      - name: Check psefo-wasm & psefo-ledger on wasm32
+        run: |
+          cargo check --locked -p psefo-wasm --target wasm32-unknown-unknown
+          cargo check --locked -p psefo-ledger --lib --target wasm32-unknown-unknown
