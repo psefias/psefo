@@ -700,6 +700,9 @@
                 }
               ]
             },
+            "percent": {
+              "type": "boolean"
+            },
             "decimals": {
               "type": [
                 "integer",

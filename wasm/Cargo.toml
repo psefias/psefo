@@ -8,7 +8,7 @@ description = "Psefo for JavaScript"
 publish = false
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 psefo = { path = ".." }

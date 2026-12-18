@@ -1,0 +1,529 @@
+//! Exhaustive trigger coverage for all 28 stable diagnostic codes (`E001`–`E501`)
+//! plus regression tests for exact interval division, overflow guards, derived cycles,
+//! NFC print canonicalization, `Condition::Previous` percentages, and AST panic guards.
+use indexmap::IndexMap;
+use psefo::{
+    Claim, Entry, Evaluator, MemoryRows, Row, Verdict, Vocabulary,
+    book::{self, Frozen},
+    codes::CODES,
+    format,
+    model::{Bounds, Condition, Kind, Operand, Quantity, Scalar, Set, Top},
+    parse, prints, rules,
+    value::{Exact, Interval, Rat},
+};
+use serde_json::json;
+use std::collections::{HashMap, HashSet};
+
+fn base_vocab_and_rows() -> (Vocabulary, MemoryRows) {
+    let vocab_src = r#"period p
+  covers 2026
+  name en "2026"
+
+period before
+  covers 2022
+  name en "2022"
+
+universe cities
+  from "city"
+  key id
+  label name
+  size 3
+  sizes state "X" 2, "Y" 1
+  name en "cities"
+
+universe years
+  from "yearly"
+  key year
+  size 3
+  name en "years"
+
+measure share
+  from "city"
+  ratio elected / valid
+  unit "%"
+  base "valid votes"
+  during p
+  name en "share"
+
+measure share_before
+  from "city"
+  ratio elected / valid
+  unit "%"
+  base "valid votes"
+  during before
+  name en "share before"
+
+measure pop
+  from "city"
+  sum population
+  unit "people"
+  during p
+  name en "population"
+
+measure rounded_pop
+  from "city"
+  value population
+  unit "people"
+  during p
+  rounded 0
+  name en "rounded population"
+
+measure report_day
+  from "city"
+  value day
+  unit "date"
+  during p
+  name en "report day"
+
+measure yearly_pop
+  from "yearly"
+  sum population
+  unit "people"
+  during each year
+  name en "yearly population"
+
+measure yearly_share
+  from "yearly"
+  ratio elected / valid
+  unit "%"
+  base "valid votes"
+  during each year
+  name en "yearly share"
+
+term big
+  means pop >= 500
+  name en "big"
+"#;
+    let mut data: HashMap<String, Vec<Row>> = HashMap::new();
+    let row = |v: serde_json::Value| -> Row { v.as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect() };
+    data.insert(
+        "city".into(),
+        vec![
+            row(json!({"id": 1, "name": "Alfa", "state": "X", "population": 1000, "valid": 100, "elected": 60, "day": "2026-11-10"})),
+            row(json!({"id": 2, "name": "Beta", "state": "X", "population": 500, "valid": 100, "elected": 40, "day": "2026-11-11"})),
+            row(json!({"id": 3, "name": "Gama", "state": "Y", "population": 200, "valid": 100, "elected": 20, "day": "2026-11-12"})),
+        ],
+    );
+    data.insert(
+        "yearly".into(),
+        vec![
+            row(json!({"year": 2023, "population": 100, "valid": 100, "elected": 40})),
+            row(json!({"year": 2024, "population": 100, "valid": 100, "elected": 50})),
+            row(json!({"year": 2025, "population": 80, "valid": 100, "elected": 60})),
+        ],
+    );
+    let rows = MemoryRows(data);
+    let parsed = parse(vocab_src, &Vocabulary::default(), Some(&rows));
+    assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
+    (parsed.document.vocabulary(), rows)
+}
+
+fn first_parse_code(src: &str, v: &Vocabulary, rows: &MemoryRows) -> &'static str {
+    let r = parse(src, v, Some(rows));
+    r.problems.first().unwrap_or_else(|| panic!("expected parse error for:\n{src}")).code
+}
+
+fn first_rule_code(src: &str, v: &Vocabulary, rows: &MemoryRows) -> &'static str {
+    let r = parse(src, v, Some(rows));
+    assert!(r.problems.is_empty(), "unexpected parse problems: {:?}", r.problems);
+    let entries = r.document.entries();
+    let diags: Vec<_> = entries.values().flat_map(|e| rules::diagnose(v, &entries, e)).collect();
+    diags.first().unwrap_or_else(|| panic!("expected rules diagnostic for:\n{src}")).code
+}
+
+#[test]
+fn all_28_error_codes_have_explicit_triggers() {
+    let (v, rows) = base_vocab_and_rows();
+    let mut triggered: HashSet<&'static str> = HashSet::new();
+    let mut hit = |code: &'static str, expected: &'static str| {
+        assert_eq!(code, expected, "expected {expected}, got {code}");
+        triggered.insert(code);
+    };
+
+    // Lexical / Syntax (E001-E003)
+    hit(first_parse_code("claim t\n  pop of \"Alfa\" in cities is \"unclosed", &v, &rows), "E001");
+    hit(first_parse_code("clam t\n  pop of all cities is 1700", &v, &rows), "E002");
+    hit(first_parse_code("claim t\n  report_day of \"Alfa\" in cities\n  is 2026-02-30", &v, &rows), "E003");
+
+    // Semantic completeness (E101-E105)
+    hit(first_parse_code("claim t\n  \"Alfa\" is 1st highest\n  by pop\n  without_ties", &v, &rows), "E101");
+    hit(first_parse_code("claim t\n  \"Alfa\" is 1st highest\n  of 3 cities\n  by pop", &v, &rows), "E102");
+    hit(first_parse_code("claim t\n  pop of \"Alfa\" in cities", &v, &rows), "E103");
+    hit(
+        first_parse_code("claim t\n  change from share_before of all cities\n  to share of all cities\n  is 5", &v, &rows),
+        "E104",
+    );
+    hit(first_parse_code("claim t\n  mean share of all cities\n  is 40%", &v, &rows), "E105");
+
+    // Units, periods, names, duplicates, bounds, share, percent, scope, types, shapes, entities, sizes, rounding (E201-E213)
+    hit(first_rule_code("claim t\n  share of all cities\n  is higher_than\n  pop of all cities", &v, &rows), "E201");
+    hit(first_rule_code("claim t\n  share of all cities\n  is higher_than\n  share_before of all cities", &v, &rows), "E202");
+    hit(first_parse_code("claim t\n  unknown_m of all cities\n  is 10", &v, &rows), "E203");
+    hit(first_parse_code("claim t\n  pop of all cities is 1\n\nclaim t\n  pop of all cities is 2", &v, &rows), "E204");
+    hit(first_rule_code("claim t\n  share of \"Alfa\" in cities\n  is >= 0%", &v, &rows), "E205");
+    hit(first_rule_code("claim t\n  share of \"Alfa\" in cities\n  is 50% share_of\n  share of all cities", &v, &rows), "E206");
+    hit(first_parse_code("claim t\n  rise in yearly_share from year 2023 to year 2024 is 10%", &v, &rows), "E207");
+    hit(first_rule_code("claim t\n  yearly_pop of \"Alfa\" in cities\n  is 100", &v, &rows), "E208");
+    hit(first_rule_code("claim t\n  report_day of \"Alfa\" in cities\n  is 2026", &v, &rows), "E209");
+    {
+        // E210: malformed entry shape (Kind::Number with a Fact-only claim like Rank)
+        let bad_entry = Entry {
+            kind: Kind::Number,
+            value: Some(json!(1)),
+            claim: Some(Claim::Every {
+                set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+                conditions: vec![],
+            }),
+            ..Entry::default()
+        };
+        let diags = rules::diagnose(&v, &IndexMap::new(), &bad_entry);
+        hit(diags[0].code, "E210");
+    }
+    hit(first_parse_code("claim t\n  \"Ghost\" is 1st highest\n  of 3 cities\n  by pop\n  without_ties", &v, &rows), "E211");
+    hit(first_parse_code("claim t\n  2 of 5 cities\n  have pop > 100", &v, &rows), "E212");
+    {
+        // E213: pre-rounded column in SQL compared without declaring `rounded` on the measure
+        struct NoSha<'a>(&'a MemoryRows);
+        impl psefo::Rows for NoSha<'_> {
+            fn rows(&self, data: &str) -> &[Row] {
+                self.0.rows(data)
+            }
+        }
+        impl Frozen for NoSha<'_> {
+            fn sha(&self, _data: &str) -> Option<String> {
+                None
+            }
+        }
+        let doc_src = r#"database "v1"
+  frozen_on 2026-11-18
+
+dataset "city"
+  source "Registry"
+  database "v1"
+  rows 3
+  sha256 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  sql
+    select id, name, round(population, 0) as population from raw
+
+period p
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "city"
+  key id
+  label name
+  size 3
+  name en "cities"
+
+measure pop_unmarked
+  from "city"
+  value population
+  unit "people"
+  during p
+  name en "population"
+
+claim c_round
+  pop_unmarked of "Alfa" in cities
+  is > 900
+"#;
+        let frozen = NoSha(&rows);
+        let b = book::book(vec![("round.psefo".into(), doc_src.into())], Some(&frozen), false).unwrap();
+        let err = book::check(&b, &frozen).unwrap_err();
+        assert!(err.contains("E213"), "expected E213, got: {err}");
+        hit("E213", "E213");
+    }
+
+    // Passages & slots (E301-E305)
+    hit(
+        first_parse_code(
+            "psefo p1\n\n  claim a\n    pop of all cities is 1700\n\n  en\n    Total is {a}.\n\n  pt\n    Total.\n",
+            &v,
+            &rows,
+        ),
+        "E301",
+    );
+    hit(
+        first_parse_code(
+            "psefo p2\n\n  claim a\n    pop of all cities is 1700\n\n  en\n    First {a}.\n\n    Second.\n\n  pt\n    Primeiro {a}.\n",
+            &v,
+            &rows,
+        ),
+        "E302",
+    );
+    hit(
+        first_parse_code(
+            "psefo p3\n\n  claim a\n    pop of all cities is 1700\n\n  en\n    Total is {missing_slot}.\n",
+            &v,
+            &rows,
+        ),
+        "E303",
+    );
+    hit(
+        first_parse_code("psefo p4\n\n  claim a\n    pop of all cities is 1700\n\n  en\n    Nothing cited here.\n", &v, &rows),
+        "E304",
+    );
+    hit(
+        first_parse_code("psefo p5\n\n  claim a\n    pop of all cities is 1700\n\n  en\n    Total is {a}, or 99%.\n", &v, &rows),
+        "E305",
+    );
+
+    // Out-of-range parameter (E401)
+    hit(first_parse_code("claim t\n  percentile 101 pop of all cities\n  is 100", &v, &rows), "E401");
+
+    // Engine drift (E501): identical prints and engine, divergent verdict
+    {
+        use psefo::recheck::{Snapshot, compare};
+        let prints_map = IndexMap::from([
+            ("claim".into(), "a".repeat(64)),
+            ("measures".into(), "b".repeat(64)),
+            ("data".into(), "c".repeat(64)),
+        ]);
+        let old = Snapshot {
+            verdict: Verdict::True,
+            exact: "1000".into(),
+            engine: "psefo 0.1.0".into(),
+            prints: Some(prints_map.clone()),
+        };
+        let now =
+            Snapshot { verdict: Verdict::False, exact: "999".into(), engine: "psefo 0.1.0".into(), prints: Some(prints_map) };
+        let res = compare(Some(&old), Some(&now), None);
+        assert_eq!(res.error.as_deref(), Some("E501"));
+        hit("E501", "E501");
+    }
+
+    let all_codes: HashSet<&'static str> = CODES.iter().map(|(c, _)| *c).collect();
+    assert_eq!(triggered, all_codes, "missing codes: {:?}", all_codes.difference(&triggered).collect::<Vec<_>>());
+}
+
+#[test]
+fn signed_interval_division_and_negative_percentage_movements() {
+    let i = |a: i64, b: i64| Interval { lo: Exact::Fin(Rat::from_i64(a)), hi: Exact::Fin(Rat::from_i64(b)) };
+    // [-10, 20] / [2, 5] = [-5, 10]
+    let r1 = i(-10, 20).over(&i(2, 5)).unwrap();
+    assert_eq!(r1, i(-5, 10));
+    // [-10, -2] / [2, 5] = [-5, -2/5]
+    let r2 = i(-10, -2).over(&i(2, 5)).unwrap();
+    assert_eq!(r2.lo, Exact::Fin(Rat::from_i64(-5)));
+    assert_eq!(r2.hi, Exact::Fin(Rat::from_i64(-2).div(&Rat::from_i64(5)).unwrap()));
+    // [-10, -2] / [-5, -1] = [2/5, 10]
+    let r3 = i(-10, -2).over(&i(-5, -1)).unwrap();
+    assert_eq!(r3.lo, Exact::Fin(Rat::from_i64(2).div(&Rat::from_i64(5)).unwrap()));
+    assert_eq!(r3.hi, Exact::Fin(Rat::from_i64(10)));
+    // Crossing zero -> None
+    assert!(i(1, 2).over(&i(-1, 1)).is_none());
+    assert!(i(1, 2).over(&i(0, 5)).is_none());
+
+    // End-to-end: yearly_pop fell from 100 (2024) to 80 (2025):
+    // 1. False rise claim in percent must be Verdict::False (not Unproven!).
+    // 2. True negative change claim in percent must be Verdict::True!
+    let (v, rows) = base_vocab_and_rows();
+    let src = "claim bad_rise\n  rise in yearly_pop from year 2024 to year 2025 is 20%\n\nclaim neg_change\n  change in yearly_pop from year 2024 to year 2025 is -20%\n";
+    let parsed = parse(src, &v, Some(&rows));
+    assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
+    let entries = parsed.document.entries();
+    let eval = Evaluator::new(&v, &entries, &rows);
+    assert_eq!(eval.evaluate(&entries["bad_rise"]).verdict, Verdict::False);
+    assert_eq!(eval.evaluate(&entries["neg_change"]).verdict, Verdict::True);
+}
+
+#[test]
+fn rat_parse_decimal_rejects_huge_exponents() {
+    assert!(Rat::parse_decimal("1e999999999").is_none());
+    assert!(Rat::parse_decimal("1e-999999999").is_none());
+    assert!(Rat::parse_decimal("1.23e2147483647").is_none());
+    assert!(Rat::parse_decimal("1.23e-2147483648").is_none());
+    assert_eq!(Rat::parse_decimal("1.25e2"), Some(Rat::from_i64(125)));
+}
+
+#[test]
+fn count_percent_on_empty_set_is_unproven() {
+    let (v, rows) = base_vocab_and_rows();
+    // All 3 cities excluded via `where pop > 99999` -> empty filtered set -> total == 0
+    let src = "claim empty_pct\n  0% of cities where pop > 99999\n  have pop > 0\n";
+    let parsed = parse(src, &v, Some(&rows));
+    assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
+    let entries = parsed.document.entries();
+    let eval = Evaluator::new(&v, &entries, &rows);
+    let ans = eval.evaluate(&entries["empty_pct"]);
+    assert_eq!(ans.verdict, Verdict::Unproven, "empty set percentage must be Unproven, not 0%: {ans:?}");
+}
+
+#[test]
+fn condition_previous_percent_evaluates_and_roundtrips() {
+    let (v, rows) = base_vocab_and_rows();
+    // 2023->2024: 100->100 (0%), 2024->2025: 100->80 (fall 20%)
+    let src = "claim prev_pct\n  some years\n  have fall in yearly_pop from the previous year >= 20%\n";
+    let parsed = parse(src, &v, Some(&rows));
+    assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
+    let formatted = format(&parsed.document, &v, Some(&rows));
+    assert!(formatted.contains(">= 20%"), "formatted lost %: {formatted}");
+    let reparsed = parse(&formatted, &v, Some(&rows));
+    assert_eq!(reparsed.document.entries(), parsed.document.entries());
+    let entries = parsed.document.entries();
+    let eval = Evaluator::new(&v, &entries, &rows);
+    assert_eq!(eval.evaluate(&entries["prev_pct"]).verdict, Verdict::True);
+
+    // 25% fall did not occur -> False (2023 is open because no previous year, 2024 is 0%, 2025 is 20%)
+    // Using `%` on a `%` measure in Condition::Previous must be refused with E207
+    assert_eq!(
+        first_parse_code("claim bad_prev\n  some years\n  have rise in yearly_share from the previous year > 5%\n", &v, &rows),
+        "E207"
+    );
+}
+
+#[test]
+fn indirect_derived_measure_cycle_caught_by_rules_and_eval_guarded() {
+    use psefo::model::{Derived, DerivedOp, DerivedPart, Measure, When};
+    let (mut v, rows) = base_vocab_and_rows();
+    let make_derived = |dep: &str| Measure {
+        data: String::new(),
+        only: None,
+        column: None,
+        ratio: None,
+        sum: None,
+        rows: false,
+        leader: None,
+        derived: Some(Derived {
+            left: DerivedPart { scalar: Scalar { measure: dep.into(), only: None }, over: None },
+            op: DerivedOp::Minus,
+            right: DerivedPart { scalar: Scalar { measure: dep.into(), only: None }, over: None },
+        }),
+        unit: "people".into(),
+        base: None,
+        period: When::Named("p".into()),
+        rounded: None,
+        absent: None,
+        partial: None,
+        name: IndexMap::from([("en".into(), dep.into())]),
+    };
+    v.measures.insert("m_a".into(), make_derived("m_b"));
+    v.measures.insert("m_b".into(), make_derived("m_a"));
+    let claim = parse("claim cyc\n  m_a of \"Alfa\" in cities\n  is 0", &v, Some(&rows));
+    assert!(claim.problems.is_empty(), "{:?}", claim.problems);
+    let entries = claim.document.entries();
+    let diags = rules::diagnose(&v, &entries, &entries["cyc"]);
+    assert!(diags.iter().any(|d| d.code == "E209"), "expected E209 cycle diagnostic, got {diags:?}");
+    let ans = Evaluator::new(&v, &entries, &rows).evaluate(&entries["cyc"]);
+    assert_eq!(ans.result, "refused");
+}
+
+#[test]
+fn prints_include_exact_and_sort_after_nfc_and_format_preserves_decimals() {
+    // 1. prints::claim distinguishes differing `exact` strings even when f64 rounds identically
+    let base = Entry {
+        kind: Kind::Number,
+        value: Some(json!(1e20)),
+        exact: Some("100000000000000000001".into()),
+        decimals: Some(0),
+        ..Entry::default()
+    };
+    let other = Entry { exact: Some("100000000000000000002".into()), ..base.clone() };
+    assert_ne!(prints::claim(&base), prints::claim(&other));
+
+    // 2. NFC vs NFD keys that invert raw byte order ("e\u{0301}" < "f" in UTF-8, "\u{00e9}" > "f")
+    let (v, rows) = base_vocab_and_rows();
+    let mut at_nfc = IndexMap::new();
+    at_nfc.insert("f".into(), json!("1"));
+    at_nfc.insert("\u{00e9}".into(), json!("2"));
+    let mut at_nfd = IndexMap::new();
+    at_nfd.insert("f".into(), json!("1"));
+    at_nfd.insert("e\u{0301}".into(), json!("2"));
+    let e_nfc = Entry {
+        kind: Kind::Number,
+        value: Some(json!(1)),
+        claim: Some(Claim::Value {
+            of: Quantity {
+                summary: None,
+                scalar: Scalar { measure: "pop".into(), only: None },
+                at: Some(at_nfc),
+                over: None,
+                scope: None,
+                except: vec![],
+                subset: vec![],
+                top: None,
+            },
+            is: None,
+            text: None,
+        }),
+        ..Entry::default()
+    };
+    let e_nfd = Entry {
+        claim: Some(Claim::Value {
+            of: Quantity {
+                summary: None,
+                scalar: Scalar { measure: "pop".into(), only: None },
+                at: Some(at_nfd),
+                over: None,
+                scope: None,
+                except: vec![],
+                subset: vec![],
+                top: None,
+            },
+            is: None,
+            text: None,
+        }),
+        ..e_nfc.clone()
+    };
+    assert_eq!(prints::claim(&e_nfc), prints::claim(&e_nfd));
+
+    // 3. Use::bounds expands terms inside Quantity bounds
+    let parsed_bound =
+        parse("claim b\n  pop of \"Alfa\" in cities\n  is >= (pop of all cities where meets big)\n", &v, Some(&rows));
+    assert!(parsed_bound.problems.is_empty(), "{:?}", parsed_bound.problems);
+    let used = rules::Use::of(parsed_bound.document.entries()["b"].claim.as_ref().unwrap(), &v.terms);
+    assert!(used.terms.contains("big"), "Use::bounds must collect terms inside Quantity bounds: {used:?}");
+
+    // 4. format preserves explicit `decimals` alongside `exact`
+    let parsed_dec = parse("claim d\n  pop of all cities\n  is 100000000000000000001 decimals 2\n", &v, Some(&rows));
+    assert!(parsed_dec.problems.is_empty(), "{:?}", parsed_dec.problems);
+    let text = format(&parsed_dec.document, &v, Some(&rows));
+    assert!(text.contains("decimals 2"), "format dropped decimals on exact number: {text}");
+}
+
+#[test]
+fn deserialized_ast_edge_cases_do_not_panic() {
+    let (v, rows) = base_vocab_and_rows();
+    // Top.n == 0
+    let top_zero = Entry {
+        kind: Kind::Number,
+        value: Some(json!(1000)),
+        decimals: Some(0),
+        claim: Some(Claim::Value {
+            of: Quantity {
+                summary: None,
+                scalar: Scalar { measure: "pop".into(), only: None },
+                at: None,
+                over: Some("cities".into()),
+                scope: None,
+                except: vec![],
+                subset: vec![],
+                top: Some(Top { n: 0, by: Scalar { measure: "pop".into(), only: None }, bottom: false }),
+            },
+            is: None,
+            text: None,
+        }),
+        ..Entry::default()
+    };
+    let mut entries = IndexMap::new();
+    entries.insert("tz".into(), top_zero.clone());
+    assert!(rules::diagnose(&v, &entries, &top_zero).iter().any(|d| d.code == "E401"));
+    let ans = Evaluator::new(&v, &entries, &rows).evaluate(&top_zero);
+    assert_eq!(ans.result, "refused");
+
+    // Empty Condition::Row
+    let empty_row = Entry {
+        kind: Kind::Fact,
+        claim: Some(Claim::Some {
+            set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+            conditions: vec![Condition::Row { row: vec![] }],
+        }),
+        ..Entry::default()
+    };
+    entries.insert("er".into(), empty_row.clone());
+    assert!(rules::diagnose(&v, &entries, &empty_row).iter().any(|d| d.code == "E210"));
+    let ans2 = Evaluator::new(&v, &entries, &rows).evaluate(&empty_row);
+    assert_eq!(ans2.result, "refused");
+    let _ = Bounds::default();
+    let _ = Operand::Exact { exact: "1".into() };
+}
