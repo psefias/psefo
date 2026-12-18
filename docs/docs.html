@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Psefo Documentation — Language, RFC Standard, Diagnostics, CLI, MCP, LSP &amp; Crates</title>
-<meta name="description" content="Complete Psefo/1 documentation: declarative claim syntax, all 28 static diagnostic codes (E001–E501), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo-neural, and psefo-ledger.">
+<title>Psefo Documentation — Complete psefo/1 Reference</title>
+<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, language syntax, all 28 diagnostic codes (E001–E501), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo-neural, and psefo-ledger.">
 <link rel="canonical" href="https://psefo.psefia.com/docs.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Psefo">
 <meta property="og:title" content="Psefo Documentation — Complete psefo/1 Reference">
-<meta property="og:description" content="Tailwind-style reference documentation for Psefo: language syntax, RFC standard, E001–E501 diagnostics, EBNF grammar, CLI/MCP/LSP, psefo-neural, and psefo-ledger.">
+<meta property="og:description" content="Searchable multi-page reference documentation for Psefo with direct anchors on every section, heading, diagnostic code, CLI command, and MCP tool.">
 <meta property="og:url" content="https://psefo.psefia.com/docs.html">
 <meta property="og:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
@@ -35,7 +35,7 @@
   --ty-brand: #1f3f8f;
   --ty-brand-soft: rgb(31 63 143 / 0.10);
   --ty-tessera: #a57722;
-  --ty-tessera-soft: rgb(217 167 78 / 0.16);
+  --ty-tessera-soft: rgb(217 167 78 / 0.18);
   --ty-ok: #155e38;
   --ty-ok-soft: rgb(21 94 56 / 0.11);
   --ty-warn: #8a560b;
@@ -70,7 +70,7 @@
   --ty-brand: #9fb6ea;
   --ty-brand-soft: rgb(159 182 234 / 0.14);
   --ty-tessera: #d9a74e;
-  --ty-tessera-soft: rgb(217 167 78 / 0.16);
+  --ty-tessera-soft: rgb(217 167 78 / 0.18);
   --ty-ok: #6dd39b;
   --ty-ok-soft: rgb(109 211 155 / 0.14);
   --ty-warn: #e5b967;
@@ -92,12 +92,12 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-padding-top: 82px; background: var(--ty-bg); color: var(--ty-ink); }
+html { scroll-padding-top: 84px; background: var(--ty-bg); color: var(--ty-ink); }
 body {
   margin: 0;
   font-family: var(--ty-font-sans);
   font-size: 15.5px;
-  line-height: 1.7;
+  line-height: 1.72;
   background: var(--ty-bg);
   color: var(--ty-ink);
   -webkit-font-smoothing: antialiased;
@@ -120,7 +120,7 @@ code {
   top: 0;
   z-index: 40;
   height: 60px;
-  background: color-mix(in srgb, var(--ty-surface) 90%, transparent);
+  background: color-mix(in srgb, var(--ty-surface) 92%, transparent);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--ty-line);
 }
@@ -134,12 +134,7 @@ code {
   justify-content: space-between;
   gap: 16px;
 }
-.topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
+.topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .menu-btn {
   display: none;
   width: 34px;
@@ -174,7 +169,7 @@ code {
 }
 .search-trigger {
   flex: 1;
-  max-width: 340px;
+  max-width: 360px;
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--ty-line);
@@ -201,13 +196,7 @@ code {
   background: var(--ty-paper-tint);
   color: var(--ty-ink-3);
 }
-.topbar-nav {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  font-size: 13.5px;
-  font-weight: 500;
-}
+.topbar-nav { display: flex; align-items: center; gap: 18px; font-size: 13.5px; font-weight: 500; }
 .topbar-nav a { color: var(--ty-ink-2); }
 .topbar-nav a:hover { color: var(--ty-ink); text-decoration: none; }
 .topbar-nav a.active { color: var(--ty-brand); font-weight: 600; }
@@ -239,7 +228,7 @@ code {
   max-width: 1440px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 268px minmax(0, 1fr) 232px;
+  grid-template-columns: 272px minmax(0, 1fr) 236px;
   min-height: calc(100vh - 60px);
 }
 
@@ -249,11 +238,11 @@ code {
   top: 60px;
   height: calc(100vh - 60px);
   overflow-y: auto;
-  padding: 24px 18px 40px 24px;
+  padding: 24px 16px 40px 24px;
   border-right: 1px solid var(--ty-line);
   background: var(--ty-surface);
 }
-.nav-group { margin-bottom: 24px; }
+.nav-group { margin-bottom: 22px; }
 .nav-group-title {
   font-size: 11px;
   font-weight: 700;
@@ -271,18 +260,14 @@ code {
 }
 .nav-list a {
   display: block;
-  padding: 5px 12px 5px 14px;
+  padding: 6px 12px 6px 14px;
   margin-left: -1px;
   border-left: 2px solid transparent;
   font-size: 13.5px;
   color: var(--ty-ink-2);
   transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
-.nav-list a:hover {
-  color: var(--ty-ink);
-  border-left-color: var(--ty-line-strong);
-  text-decoration: none;
-}
+.nav-list a:hover { color: var(--ty-ink); border-left-color: var(--ty-line-strong); text-decoration: none; }
 .nav-list a.active {
   color: var(--ty-brand);
   font-weight: 600;
@@ -292,69 +277,106 @@ code {
 }
 
 /* Main article */
-.docs-main {
-  min-width: 0;
-  padding: 40px 56px 96px;
-}
-.docs-article {
-  max-width: 78ch;
-  margin: 0 auto;
-}
-.doc-section {
-  padding-bottom: 48px;
-  margin-bottom: 48px;
-  border-bottom: 1px solid var(--ty-line);
-}
-.doc-section:last-child { border-bottom: 0; margin-bottom: 0; }
-.section-eyebrow {
-  display: inline-block;
-  font-family: var(--ty-font-mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ty-brand);
-  margin-bottom: 8px;
-}
-.docs-article h1 {
-  font-size: clamp(30px, 3.6vw, 40px);
-  line-height: 1.12;
-  letter-spacing: -0.028em;
-  margin: 0 0 16px;
-}
-.docs-article h2 {
-  font-size: 24px;
-  line-height: 1.22;
-  letter-spacing: -0.02em;
-  margin: 0 0 12px;
+.docs-main { min-width: 0; padding: 36px 56px 96px; }
+.docs-article { max-width: 78ch; margin: 0 auto; }
+
+/* Multi-page visibility */
+.doc-page { display: none; }
+.doc-page.active { display: block; animation: fadeInPage 0.16s ease; }
+@keyframes fadeInPage { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+.breadcrumb {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-family: var(--ty-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ty-brand);
+  margin-bottom: 10px;
+}
+.breadcrumb span { color: var(--ty-ink-3); }
+
+/* Headings with clickable # anchor links everywhere */
+.docs-article h1 {
+  font-size: clamp(28px, 3.4vw, 38px);
+  line-height: 1.14;
+  letter-spacing: -0.028em;
+  margin: 0 0 14px;
+  position: relative;
+}
+.docs-article h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  margin: 40px 0 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ty-line);
+  position: relative;
 }
 .docs-article h3 {
-  font-size: 17px;
+  font-size: 16.5px;
   line-height: 1.3;
   letter-spacing: -0.01em;
-  margin: 26px 0 10px;
+  margin: 26px 0 8px;
+  position: relative;
 }
-.lead {
-  font-size: 17px;
-  line-height: 1.65;
-  color: var(--ty-ink-2);
-  margin: 0 0 24px;
+.anchor-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-family: var(--ty-font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ty-ink-3);
+  opacity: 0.45;
+  vertical-align: middle;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
+h1:hover .anchor-link,
+h2:hover .anchor-link,
+h3:hover .anchor-link,
+tr:hover .row-anchor,
+.anchor-link:hover,
+.anchor-link:focus-visible {
+  opacity: 1;
+  color: var(--ty-brand);
+  background: var(--ty-brand-soft);
+  text-decoration: none;
+}
+.row-anchor {
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ty-ink-3);
+  opacity: 0.5;
+  margin-left: 6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.row-anchor:hover { opacity: 1; color: var(--ty-brand); background: var(--ty-brand-soft); text-decoration: none; }
+.anchor-flash {
+  animation: anchorPulse 1.4s ease;
+}
+@keyframes anchorPulse {
+  0% { background: var(--ty-tessera-soft); border-radius: 6px; }
+  100% { background: transparent; }
+}
+
+.lead { font-size: 17px; line-height: 1.65; color: var(--ty-ink-2); margin: 0 0 24px; }
 .docs-article p { margin: 0 0 14px; color: var(--ty-ink-2); }
 .docs-article ul, .docs-article ol { margin: 0 0 16px; padding-left: 22px; color: var(--ty-ink-2); }
 .docs-article li { margin-bottom: 6px; }
 .docs-article strong { color: var(--ty-ink); }
 
-/* Hero quick cards */
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin: 22px 0 24px;
-}
+/* Cards */
+.card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 22px 0 26px; }
 .doc-card {
   padding: 16px 18px;
   border: 1px solid var(--ty-line);
@@ -363,20 +385,8 @@ code {
   transition: border-color 0.15s ease, transform 0.15s ease;
   display: block;
 }
-.doc-card:hover {
-  border-color: var(--ty-brand);
-  transform: translateY(-1px);
-  text-decoration: none;
-}
-.doc-card-title {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--ty-ink);
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
+.doc-card:hover { border-color: var(--ty-brand); transform: translateY(-1px); text-decoration: none; }
+.doc-card-title { font-size: 14.5px; font-weight: 700; color: var(--ty-ink); margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }
 .doc-card-desc { font-size: 13px; color: var(--ty-ink-3); line-height: 1.5; }
 
 /* Callouts */
@@ -394,7 +404,7 @@ code {
 .callout.warn { border-left-color: var(--ty-tessera); background: var(--ty-tessera-soft); }
 .callout strong { display: block; margin-bottom: 4px; color: var(--ty-ink); font-size: 13.5px; }
 
-/* Code blocks with header + copy */
+/* Code blocks */
 .code-block {
   margin: 16px 0 22px;
   border: 1px solid var(--ty-line);
@@ -436,7 +446,6 @@ code {
 }
 .code-block pre code { background: none; border: 0; padding: 0; font-size: inherit; }
 
-/* Syntax token classes */
 .tok-kw { color: var(--syn-kw); font-weight: 600; }
 .tok-str { color: var(--syn-str); }
 .tok-num { color: var(--syn-num); font-weight: 500; }
@@ -456,34 +465,14 @@ code {
   border-radius: 10px;
   background: var(--ty-surface-raised);
 }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13.5px;
-}
-th, td {
-  padding: 10px 13px;
-  text-align: left;
-  border-bottom: 1px solid var(--ty-line);
-  vertical-align: top;
-}
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 10px 13px; text-align: left; border-bottom: 1px solid var(--ty-line); vertical-align: top; }
 tr:last-child td { border-bottom: 0; }
-th {
-  background: var(--ty-surface);
-  font-weight: 600;
-  color: var(--ty-ink);
-  white-space: nowrap;
-}
+th { background: var(--ty-surface); font-weight: 600; color: var(--ty-ink); white-space: nowrap; }
 td { color: var(--ty-ink-2); }
 
-/* Diagnostic filter pills */
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 16px 0 14px;
-}
+/* Filter bar */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 14px; }
 .filter-pill {
   border: 1px solid var(--ty-line);
   background: var(--ty-surface-raised);
@@ -496,11 +485,7 @@ td { color: var(--ty-ink-2); }
   cursor: pointer;
 }
 .filter-pill:hover { border-color: var(--ty-line-strong); color: var(--ty-ink); }
-.filter-pill.active {
-  background: var(--ty-brand);
-  border-color: var(--ty-brand);
-  color: #ffffff;
-}
+.filter-pill.active { background: var(--ty-brand); border-color: var(--ty-brand); color: #ffffff; }
 [data-ty-mode='dark'] .filter-pill.active { color: #111111; }
 .filter-input {
   margin-left: auto;
@@ -535,7 +520,31 @@ td { color: var(--ty-ink-2); }
   white-space: nowrap;
 }
 
-/* Right TOC sidebar */
+/* Prev / Next page navigation */
+.pager {
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ty-line);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.pager-card {
+  padding: 14px 18px;
+  border: 1px solid var(--ty-line);
+  border-radius: 10px;
+  background: var(--ty-surface-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.15s ease;
+}
+.pager-card:hover { border-color: var(--ty-brand); text-decoration: none; }
+.pager-card.next { text-align: right; grid-column: 2; }
+.pager-lbl { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ty-ink-3); }
+.pager-title { font-size: 14.5px; font-weight: 700; color: var(--ty-brand); }
+
+/* Right "On this page" TOC */
 .toc {
   position: sticky;
   top: 60px;
@@ -543,28 +552,20 @@ td { color: var(--ty-ink-2); }
   overflow-y: auto;
   padding: 28px 20px 40px 14px;
 }
-.toc-title {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ty-ink-3);
-  margin: 0 0 10px;
-}
-.toc-list {
-  list-style: none;
-  margin: 0 0 24px;
-  padding: 0;
-}
+.toc-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ty-ink-3); margin: 0 0 10px; }
+.toc-list { list-style: none; margin: 0 0 24px; padding: 0; border-left: 1px solid var(--ty-line); }
 .toc-list a {
   display: block;
-  padding: 4px 0;
+  padding: 4px 0 4px 12px;
+  margin-left: -1px;
+  border-left: 2px solid transparent;
   font-size: 12.8px;
   color: var(--ty-ink-3);
   line-height: 1.4;
 }
+.toc-list li.sub a { padding-left: 22px; font-size: 12px; }
 .toc-list a:hover { color: var(--ty-ink); text-decoration: none; }
-.toc-list a.active { color: var(--ty-brand); font-weight: 600; }
+.toc-list a.active { color: var(--ty-brand); font-weight: 600; border-left-color: var(--ty-brand); }
 .toc-box {
   padding: 14px;
   border: 1px solid var(--ty-line);
@@ -573,12 +574,28 @@ td { color: var(--ty-ink-2); }
   font-size: 12.5px;
 }
 .toc-box-title { font-weight: 700; color: var(--ty-ink); margin-bottom: 8px; }
-.toc-box a {
-  display: block;
-  padding: 5px 0;
-  color: var(--ty-brand);
-  font-weight: 500;
+.toc-box a { display: block; padding: 5px 0; color: var(--ty-brand); font-weight: 500; }
+
+/* Copy link toast */
+.toast {
+  position: fixed;
+  bottom: 22px;
+  right: 24px;
+  z-index: 90;
+  padding: 9px 14px;
+  border-radius: 9px;
+  background: var(--ty-ink);
+  color: var(--ty-bg);
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--ty-shadow);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
+.toast.show { opacity: 1; transform: translateY(0); }
 
 /* Command Palette Search Modal */
 .search-backdrop {
@@ -595,65 +612,30 @@ td { color: var(--ty-ink-2); }
 .search-backdrop[hidden] { display: none; }
 .search-modal {
   width: 100%;
-  max-width: 600px;
+  max-width: 620px;
   border-radius: 14px;
   border: 1px solid var(--ty-line-strong);
   background: var(--ty-surface-raised);
   box-shadow: var(--ty-shadow);
   overflow: hidden;
 }
-.search-modal-hd {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--ty-line);
-}
-.search-modal-hd input {
-  flex: 1;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--ty-ink);
-  font-family: var(--ty-font-sans);
-  font-size: 15px;
-}
-.search-results {
-  max-height: 380px;
-  overflow-y: auto;
-  padding: 8px;
-}
-.search-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: var(--ty-ink);
-  cursor: pointer;
-}
-.search-item:hover, .search-item.sel {
-  background: var(--ty-brand-soft);
-  text-decoration: none;
-}
+.search-modal-hd { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--ty-line); }
+.search-modal-hd input { flex: 1; border: 0; outline: none; background: transparent; color: var(--ty-ink); font-family: var(--ty-font-sans); font-size: 15px; }
+.search-results { max-height: 400px; overflow-y: auto; padding: 8px; }
+.search-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; color: var(--ty-ink); cursor: pointer; }
+.search-item:hover, .search-item.sel { background: var(--ty-brand-soft); text-decoration: none; }
 .search-item-title { font-size: 14px; font-weight: 600; color: var(--ty-ink); }
-.search-item-sub { font-size: 12.5px; color: var(--ty-ink-3); }
+.search-item-sub { font-size: 12px; color: var(--ty-ink-3); }
+.search-item-tag { font-family: var(--ty-font-mono); font-size: 11px; color: var(--ty-brand); white-space: nowrap; }
 .search-empty { padding: 24px; text-align: center; color: var(--ty-ink-3); font-size: 13.5px; }
 
-/* Mobile drawer backdrop */
-.drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 45;
-  background: rgb(0 0 0 / 0.45);
-}
+.drawer-backdrop { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / 0.45); }
 .drawer-backdrop[hidden] { display: none; }
 
 @media (max-width: 1240px) {
-  .docs-shell { grid-template-columns: 256px minmax(0, 1fr); }
+  .docs-shell { grid-template-columns: 260px minmax(0, 1fr); }
   .toc { display: none; }
-  .docs-main { padding: 36px 40px 80px; }
+  .docs-main { padding: 32px 38px 80px; }
 }
 @media (max-width: 920px) {
   .docs-shell { grid-template-columns: minmax(0, 1fr); }
@@ -664,15 +646,16 @@ td { color: var(--ty-ink-2); }
     top: 60px;
     left: 0;
     bottom: 0;
-    width: 280px;
+    width: 286px;
     z-index: 50;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
     box-shadow: var(--ty-shadow);
   }
   .sidebar.open { transform: translateX(0); }
-  .docs-main { padding: 28px 20px 72px; }
-  .card-grid { grid-template-columns: 1fr; }
+  .docs-main { padding: 26px 20px 72px; }
+  .card-grid, .pager { grid-template-columns: 1fr; }
+  .pager-card.next { grid-column: 1; text-align: left; }
   .filter-input { margin-left: 0; width: 100%; }
 }
 </style>
@@ -695,7 +678,7 @@ td { color: var(--ty-ink-2); }
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
       <span class="search-trigger-left">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <span>Search docs, E001–E501, CLI…</span>
+        <span>Search pages, #anchors, E001–E501…</span>
       </span>
       <span class="kbd">⌘K</span>
     </button>
@@ -706,7 +689,7 @@ td { color: var(--ty-ink-2); }
       <a href="architecture.html">Architecture</a>
       <a href="schema-check.html">Schema &amp; Receipt</a>
       <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener">Paper</a>
-      <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme">
+      <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
         <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
       </button>
       <a class="gh-pill" href="https://github.com/psefias/psefo" target="_blank" rel="noopener">GitHub</a>
@@ -717,201 +700,192 @@ td { color: var(--ty-ink-2); }
 <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
 
 <div class="docs-shell">
-  <!-- Left Navigation Sidebar -->
+  <!-- Left Sidebar Navigation (15 Dedicated Pages) -->
   <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
     <div class="nav-group">
       <div class="nav-group-title">Getting Started</div>
       <ul class="nav-list">
-        <li><a href="#overview">Overview &amp; Guarantees</a></li>
-        <li><a href="#install">Installation</a></li>
-        <li><a href="#quickstart">Quickstart Project</a></li>
+        <li><a href="#overview" data-nav-page="overview">Overview &amp; Guarantees</a></li>
+        <li><a href="#install" data-nav-page="install">Installation</a></li>
+        <li><a href="#quickstart" data-nav-page="quickstart">Quickstart Tutorial</a></li>
       </ul>
     </div>
 
     <div class="nav-group">
       <div class="nav-group-title">Language Reference</div>
       <ul class="nav-list">
-        <li><a href="#dual-notation">Dual Notation &amp; Layout</a></li>
-        <li><a href="#definitions">Vocabulary &amp; Definitions</a></li>
-        <li><a href="#statements">Claim Statements</a></li>
-        <li><a href="#summaries">Summaries &amp; Filters</a></li>
-        <li><a href="#movements">Time Series &amp; Movements</a></li>
-        <li><a href="#passages">Multilingual Passages</a></li>
-        <li><a href="#dates">Dates &amp; Locales</a></li>
+        <li><a href="#syntax" data-nav-page="syntax">Layout &amp; Vocabulary</a></li>
+        <li><a href="#statements" data-nav-page="statements">Claims, Summaries &amp; Filters</a></li>
+        <li><a href="#series-passages" data-nav-page="series-passages">Time Series, Passages &amp; Dates</a></li>
       </ul>
     </div>
 
     <div class="nav-group">
       <div class="nav-group-title">Formal Specification</div>
       <ul class="nav-list">
-        <li><a href="#standard">Normative Standard (RFC)</a></li>
-        <li><a href="#diagnostics">Diagnostic Codes (E001–E501)</a></li>
-        <li><a href="#semantics">Exact Rationals &amp; Kleene K3</a></li>
-        <li><a href="#recheck">Prints, Recheck &amp; Drift</a></li>
-        <li><a href="#grammar">Concrete Grammar (EBNF)</a></li>
-        <li><a href="#schemas">JSON Schemas &amp; Conformance</a></li>
+        <li><a href="#standard" data-nav-page="standard">Normative Standard (RFC)</a></li>
+        <li><a href="#diagnostics" data-nav-page="diagnostics">Diagnostic Codes (E001–E501)</a></li>
+        <li><a href="#semantics" data-nav-page="semantics">Exact Rationals &amp; Kleene K3</a></li>
+        <li><a href="#recheck" data-nav-page="recheck">Prints, Recheck &amp; E501 Drift</a></li>
+        <li><a href="#grammar" data-nav-page="grammar">Grammar (EBNF) &amp; Schemas</a></li>
       </ul>
     </div>
 
     <div class="nav-group">
       <div class="nav-group-title">Tools &amp; Protocols</div>
       <ul class="nav-list">
-        <li><a href="#cli">CLI Reference</a></li>
-        <li><a href="#mcp">MCP Server (10 Tools)</a></li>
-        <li><a href="#lsp">LSP Server (UTF-16)</a></li>
-        <li><a href="#wasm">WebAssembly (psefo-wasm)</a></li>
+        <li><a href="#cli" data-nav-page="cli">CLI Reference</a></li>
+        <li><a href="#mcp-lsp" data-nav-page="mcp-lsp">MCP, LSP &amp; WebAssembly</a></li>
       </ul>
     </div>
 
     <div class="nav-group">
       <div class="nav-group-title">Ecosystem Crates</div>
       <ul class="nav-list">
-        <li><a href="#neural">Neuro-Symbolic RLVR (psefo-neural)</a></li>
-        <li><a href="#ledger">Claim Transparency Ledger (psefo-ledger)</a></li>
+        <li><a href="#neural" data-nav-page="neural">Neuro-Symbolic RLVR (psefo-neural)</a></li>
+        <li><a href="#ledger" data-nav-page="ledger">Claim Ledger (psefo-ledger)</a></li>
       </ul>
     </div>
   </aside>
 
-  <!-- Main Content -->
+  <!-- Main Multi-Page Content -->
   <main class="docs-main">
-    <article class="docs-article">
+    <article class="docs-article" id="docsArticle">
 
-      <!-- 1. Overview -->
-      <section class="doc-section" id="overview">
-        <span class="section-eyebrow">Getting Started</span>
-        <h1>Psefo Documentation</h1>
+      <!-- PAGE 1: OVERVIEW -->
+      <section class="doc-page" id="overview" data-group="Getting Started" data-title="Overview &amp; Guarantees">
+        <div class="breadcrumb">Getting Started <span>/</span> Overview</div>
+        <h1 id="overview-top">Overview &amp; Five Guarantees</h1>
         <p class="lead">
-          <strong>Psefo (<code>psefo/1</code>)</strong> is a total, deterministic declarative specification language and pure-Rust Level-3 compiler for verifying quantitative claims in prose against frozen tabular snapshots. Every claim evaluates to <code>true</code>, <code>false</code>, or <code>unproven</code> — with zero floating-point drift and cryptographic SHA-256 provenance.
+          <strong>Psefo (<code>psefo/1</code>)</strong> is a total, deterministic declarative specification language and single-binary Level-3 Rust compiler that decouples <em>what quantitative prose states</em> from <em>the frozen tabular rows that prove it</em>.
         </p>
 
         <div class="card-grid">
           <a class="doc-card" href="#quickstart">
-            <div class="doc-card-title">Quickstart &amp; Install <span>→</span></div>
-            <div class="doc-card-desc">Install <code>psefo</code>, <code>psefo-neural</code>, and <code>psefo-ledger</code> from crates.io or GitHub Releases in seconds.</div>
+            <div class="doc-card-title">Quickstart Tutorial <span>→</span></div>
+            <div class="doc-card-desc">Build and verify your first <code>.psefo</code> claim against frozen JSONL rows in 2 minutes.</div>
           </a>
           <a class="doc-card" href="#diagnostics">
             <div class="doc-card-title">28 Diagnostic Codes <span>→</span></div>
-            <div class="doc-card-desc">Filterable reference for <code>E001</code>–<code>E501</code> enforced statically before any row is read.</div>
+            <div class="doc-card-desc">Every code from <code>#e001</code> to <code>#e501</code> with filters, rules, and repair examples.</div>
           </a>
           <a class="doc-card" href="index.html">
             <div class="doc-card-title">Live WASM Workbench <span>→</span></div>
-            <div class="doc-card-desc">Edit <code>.psefo</code> claims and JSONL rows directly in your browser with the compiled Rust kernel.</div>
+            <div class="doc-card-desc">Run the real compiled Rust kernel directly inside your browser.</div>
           </a>
           <a class="doc-card" href="schema-check.html?schema=receipt">
-            <div class="doc-card-title">Schema &amp; Receipt Verifier <span>→</span></div>
-            <div class="doc-card-desc">Validate Draft 2020-12 JSON Schemas and verify offline RFC 6962 + Ed25519 receipts.</div>
+            <div class="doc-card-title">Offline Receipt Verifier <span>→</span></div>
+            <div class="doc-card-desc">Verify RFC 6962 Merkle proofs and Ed25519 checkpoints client-side in WebAssembly.</div>
           </a>
         </div>
 
+        <h2 id="overview-guarantees">Five Structural Guarantees</h2>
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.1.0</code></th></tr>
-            </thead>
+            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.1.0</code></th></tr></thead>
             <tbody>
-              <tr><td><strong>Total &amp; Deterministic</strong></td><td>No loops, recursion, wall-clock reads, randomness, live SQL, or network access. Cyclic derived measures fail statically (<code>E209</code>).</td></tr>
-              <tr><td><strong>Exact Rational &amp; Interval Kernel</strong></td><td>Zero <code>f64</code>: arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code> in base 2³² limbs) + exact pre-rounded intervals <code>± 1/(2·10^N)</code>.</td></tr>
-              <tr><td><strong>Kleene Three-Valued Logic</strong></td><td><code>false</code> dominates <code>unproven</code> in <code>and</code>; <code>true</code> dominates <code>unproven</code> in <code>or</code>. Missing cells never become zero silently.</td></tr>
-              <tr><td><strong>Level-3 Cryptographic Provenance</strong></td><td>Four canonical SHA-256 prints (<code>claim</code>, <code>measures</code>, <code>data</code>, <code>written</code>) + composite <code>proof</code> print + 10-status causal <code>recheck</code> + <code>E501</code> engine drift alarm.</td></tr>
-              <tr><td><strong>Lossless Round-Trip</strong></td><td><code>parse(format(parse(D))) == parse(D)</code> across <code>.psefo</code> text and <code>psefo/1</code> canonical JSON AST.</td></tr>
+              <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
+              <tr id="guarantee-static"><td><strong>2. Pre-Data Static Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>28 stable diagnostic codes (<code>E001</code>–<code>E501</code>) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, and unbacked prose literals before reading any row.</td></tr>
+              <tr id="guarantee-rational"><td><strong>3. Exact Rationals &amp; Intervals</strong><a class="row-anchor" href="#guarantee-rational">#</a></td><td>Zero IEEE-754 <code>f64</code>: arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code> in base 2³² limbs) + exact pre-rounded intervals <code>± 1/(2·10^N)</code>.</td></tr>
+              <tr id="guarantee-kleene"><td><strong>4. Strong Kleene K3 Logic</strong><a class="row-anchor" href="#guarantee-kleene">#</a></td><td>Every claim evaluates to <code>true</code>, <code>false</code>, or <code>unproven</code>. Missing rows and zero denominators never coerce silently to zero.</td></tr>
+              <tr id="guarantee-provenance"><td><strong>5. Level-3 Provenance &amp; Ledger</strong><a class="row-anchor" href="#guarantee-provenance">#</a></td><td>Four canonical SHA-256 prints + composite <code>proof</code> print + 10-status causal <code>recheck</code> + offline RFC 6962/Ed25519 receipts via <code>psefo-ledger</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="overview-vs">Why Not Notebooks, SQL, or Pure LLMs?</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Capability</th><th>Jupyter / SQL Scripts</th><th>Pure LLM</th><th>Psefo (<code>psefo/1</code>)</th></tr></thead>
+            <tbody>
+              <tr><td>Static rejection of missing universe / tie policy</td><td>No</td><td>No</td><td><strong>Yes (<code>E101</code>, <code>E102</code>)</strong></td></tr>
+              <tr><td>Exact arithmetic (no <code>f64</code> drift at 10¹⁵)</td><td>Manual</td><td>No</td><td><strong>Always exact (<code>BigUint</code>/<code>Rat</code>)</strong></td></tr>
+              <tr><td>Pre-rounded column uncertainty propagation</td><td>No</td><td>No</td><td><strong>Exact intervals <code>± 1/(2·10^N)</code></strong></td></tr>
+              <tr><td>Multilingual prose guarded against loose numbers</td><td>No</td><td>No</td><td><strong>Yes (<code>E301</code>–<code>E305</code>)</strong></td></tr>
+              <tr><td>Deterministic offline cryptographic proof</td><td>No</td><td>No</td><td><strong>4 SHA-256 prints + RFC 6962 ledger</strong></td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <!-- 2. Installation -->
-      <section class="doc-section" id="install">
-        <span class="section-eyebrow">Getting Started</span>
-        <h2>Installation</h2>
-        <p>All three workspace crates are published on <a href="https://crates.io/crates/psefo" target="_blank" rel="noopener">crates.io</a> (MSRV Rust 1.88+, Apache-2.0) and ship as precompiled binaries on <a href="https://github.com/psefias/psefo/releases" target="_blank" rel="noopener">GitHub Releases</a> for Linux (x64/ARM64), macOS (ARM64/x64), and Windows (x64).</p>
+      <!-- PAGE 2: INSTALLATION -->
+      <section class="doc-page" id="install" data-group="Getting Started" data-title="Installation">
+        <div class="breadcrumb">Getting Started <span>/</span> Installation</div>
+        <h1 id="install-top">Installation</h1>
+        <p class="lead">Install the complete pure-Rust toolchain from <a href="https://crates.io/crates/psefo" target="_blank" rel="noopener">crates.io</a>, download precompiled binaries from GitHub Releases, or embed the libraries directly via Cargo.</p>
 
+        <h2 id="install-crates">Install from crates.io (Recommended)</h2>
+        <p>Requires Rust 1.88 or newer (MSRV verified in CI on every commit).</p>
         <div class="code-block">
-          <div class="code-hd"><span>shell · crates.io</span><button type="button" class="copy-btn">Copy</button></div>
+          <div class="code-hd"><span>shell · cargo install</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">cargo install psefo          # core compiler, CLI, MCP server &amp; LSP server
-cargo install psefo-neural   # optional: pure-Rust 3-layer RLVR &amp; alignment CLI
-cargo install psefo-ledger   # optional: RFC 6962 Merkle + Ed25519 claim ledger CLI</code></pre>
+cargo install psefo-neural   # pure-Rust 3-layer RLVR &amp; alignment CLI
+cargo install psefo-ledger   # RFC 6962 Merkle + Ed25519 claim ledger CLI</code></pre>
         </div>
 
-        <p>Or embed the Rust library directly in your project's <code>Cargo.toml</code>:</p>
+        <h2 id="install-binaries">Precompiled Release Binaries</h2>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.1.0" target="_blank" rel="noopener">GitHub Releases</a> ships single-file native binaries (<code>psefo</code>, <code>psefo-neural</code>, <code>psefo-ledger</code>) plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
+            <tbody>
+              <tr><td><code>aarch64-apple-darwin</code></td><td>macOS Apple Silicon (M1–M4)</td><td><code>.tar.gz</code></td></tr>
+              <tr><td><code>x86_64-apple-darwin</code></td><td>macOS Intel</td><td><code>.tar.gz</code></td></tr>
+              <tr><td><code>x86_64-unknown-linux-gnu</code></td><td>Linux x86_64</td><td><code>.tar.gz</code></td></tr>
+              <tr><td><code>aarch64-unknown-linux-gnu</code></td><td>Linux ARM64</td><td><code>.tar.gz</code></td></tr>
+              <tr><td><code>x86_64-pc-windows-msvc</code></td><td>Windows x64</td><td><code>.zip</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="install-cargo">Embed as Rust Crates</h2>
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
 psefo = "0.1.0"
-# optional companions:
-psefo-neural = "0.1.0"
-psefo-ledger = "0.1.0"</code></pre>
+psefo-neural = "0.1.0"   # optional
+psefo-ledger = "0.1.0"   # optional</code></pre>
+        </div>
+
+        <h2 id="install-source">Build from Source</h2>
+        <div class="code-block">
+          <div class="code-hd"><span>shell · git clone</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="cli">git clone https://github.com/psefias/psefo.git
+cd psefo
+cargo test --workspace --all-features
+cargo install --path .</code></pre>
         </div>
       </section>
 
-      <!-- 3. Quickstart -->
-      <section class="doc-section" id="quickstart">
-        <span class="section-eyebrow">Getting Started</span>
-        <h2>Quickstart Project</h2>
-        <p>A Psefo project separates two strictly isolated artifacts: one or more declarative <code>.psefo</code> files and a directory of frozen tabular snapshots in JSON Lines (<code>*.jsonl</code>).</p>
+      <!-- PAGE 3: QUICKSTART -->
+      <section class="doc-page" id="quickstart" data-group="Getting Started" data-title="Quickstart Tutorial">
+        <div class="breadcrumb">Getting Started <span>/</span> Quickstart Tutorial</div>
+        <h1 id="quickstart-top">Quickstart Tutorial</h1>
+        <p class="lead">Create a frozen tabular snapshot, write declarative claims, check them deterministically, record SHA-256 provenance prints, and run causal incremental <code>recheck</code>.</p>
 
+        <h2 id="quickstart-layout">1. Project Layout</h2>
+        <p>Psefo separates declarative <code>.psefo</code> files from frozen <code>*.jsonl</code> snapshots:</p>
         <div class="code-block">
-          <div class="code-hd"><span>examples/library/chapter.psefo</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="psefo">claim beta.share
-  reading of "Beta" in cities
-  is 62.0%
-
-claim beta.first
-  "Beta" is 1st highest
-  of 4 cities
-  by reading
-  without_ties</code></pre>
+          <div class="code-hd"><span>directory tree</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>my-report/
+├── book.psefo        # shared vocabulary: periods, universes, measures
+├── chapter.psefo     # claims, multilingual passages, and archived records
+└── data/
+    └── city.jsonl    # frozen table snapshot (1 JSON object per line)</code></pre>
         </div>
 
+        <h2 id="quickstart-data">2. Freeze a JSONL Snapshot</h2>
         <div class="code-block">
-          <div class="code-hd"><span>shell · verify, record, and recheck</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="cli">cd examples/library
-psefo check   book.psefo chapter.psefo --data data     # exit 0=true, 1=false/unproven, 2=error
-psefo record  book.psefo chapter.psefo --data data     # write verdicts, UTC timestamp &amp; 4 SHA-256 prints
-psefo recheck book.psefo chapter.psefo --data data     # causal attribution across 10-status lattice
-psefo fmt     chapter.psefo --write                    # canonical 2-space formatting</code></pre>
+          <div class="code-hd"><span>data/city.jsonl</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="json">{"id": 1, "name": "Alfa",  "people": 100, "readers": 50}
+{"id": 2, "name": "Beta",  "people": 100, "readers": 62}
+{"id": 3, "name": "Gama",  "people": 100, "readers": 41}
+{"id": 4, "name": "Delta", "people": 100, "readers": 38}</code></pre>
         </div>
 
-        <div class="callout ok">
-          <strong>Structured counterexamples, never a bare "false"</strong>
-          If prose misstates a ranking (e.g. claiming Alfa ranked 1st), Psefo outputs the exact rank, value, and preceding entities: <code>false beta.first: position 2 of 4, Alfa with 50 — before it: Beta (62)</code>.
-        </div>
-      </section>
-
-      <!-- 4. Dual Notation -->
-      <section class="doc-section" id="dual-notation">
-        <span class="section-eyebrow">Language Reference</span>
-        <h2>Dual Notation &amp; Off-Side Layout</h2>
-        <p>Humans author <code>.psefo</code> text; machines consume its canonical JSON Abstract Syntax Tree (<code>psefo/1</code>, emitted by <code>psefo tree</code>) governed by <code>psefo-1.schema.json</code>.</p>
-        <ul>
-          <li><strong>UTF-8 &amp; NFC:</strong> source files MUST be valid UTF-8; strings participating in canonical prints normalize to Unicode NFC before sorting and hashing.</li>
-          <li><strong>Two-space off-side indentation:</strong> top-level blocks start at column 1; indented continuation lines begin at column 3 (2 ASCII spaces); raw text blocks (<code>sql</code>, <code>rows</code>, and passage language branches) capture lines indented by 4+ spaces verbatim.</li>
-          <li><strong>Identifiers &amp; literals:</strong> keywords are English; entity names in quotes (<code>"North"</code>) match data labels verbatim; backquotes escape reserved words; ISO 8601 dates (<code>2026-11-18</code>) are validated against the Gregorian calendar.</li>
-        </ul>
-      </section>
-
-      <!-- 5. Definitions -->
-      <section class="doc-section" id="definitions">
-        <span class="section-eyebrow">Language Reference</span>
-        <h2>Vocabulary &amp; Definitions</h2>
-        <p>A claim may only reference measures whose formula, unit, base, time period, and frozen table are declared explicitly in the vocabulary.</p>
-
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Block</th><th>Purpose</th><th>Key Fields</th></tr></thead>
-            <tbody>
-              <tr><td><code>period</code></td><td>Time span covered by a measure</td><td><code>covers</code>, optional <code>to</code>, <code>data_as_of</code>, localized <code>name</code></td></tr>
-              <tr><td><code>universe</code></td><td>Closed entity set checked against row count</td><td><code>from</code>, <code>key</code>, <code>label</code>, <code>size</code>, optional <code>only</code>, <code>lacks</code></td></tr>
-              <tr><td><code>measure</code></td><td>Base column, ratio of sums, count, or leader</td><td><code>from</code>, <code>value</code> / <code>ratio</code> / <code>sum</code> / <code>count_rows</code>, <code>unit</code>, <code>during</code>, <code>rounded</code>, <code>absent is 0 because</code></td></tr>
-              <tr><td><code>measure … is …</code></td><td>Derived measure from other measures</td><td><code>share_of</code>, <code>/</code>, <code>-</code>, optional rolling window <code>over N col</code></td></tr>
-              <tr><td><code>term</code></td><td>Reusable named boolean condition</td><td><code>means</code> (cites measures, never another term), <code>wording</code></td></tr>
-              <tr><td><code>database</code> / <code>dataset</code></td><td>Frozen snapshot provenance &amp; SQL</td><td><code>frozen_on</code>, <code>rows</code>, <code>sha256</code>, raw <code>sql</code></td></tr>
-              <tr><td><code>record</code></td><td>Engine-generated verdict snapshot</td><td>verdict, UTC <code>at</code>, <code>engine</code>, <code>result</code>, 4 SHA-256 <code>print</code>s, <code>signed</code></td></tr>
-            </tbody>
-          </table>
-        </div>
-
+        <h2 id="quickstart-claims">3. Declare Vocabulary &amp; Claims</h2>
         <div class="code-block">
-          <div class="code-hd"><span>psefo · vocabulary &amp; derived measure</span><button type="button" class="copy-btn">Copy</button></div>
+          <div class="code-hd"><span>chapter.psefo</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="psefo">period y2026
   covers 2026
   name en "2026"
@@ -929,90 +903,156 @@ measure reading
   unit "%"
   base "people"
   during y2026
-  rounded 1
 
-measure books_per_person
+claim beta.share
+  reading of "Beta" in cities
+  is 62.0%
+
+claim beta.first
+  "Beta" is 1st highest
+  of 4 cities
+  by reading
+  without_ties</code></pre>
+        </div>
+
+        <h2 id="quickstart-run">4. Check, Record &amp; Recheck</h2>
+        <div class="code-block">
+          <div class="code-hd"><span>shell · verification loop</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="cli">psefo check   book.psefo chapter.psefo --data data
+psefo record  book.psefo chapter.psefo --data data
+psefo recheck book.psefo chapter.psefo --data data
+psefo fmt     chapter.psefo --write</code></pre>
+        </div>
+        <div class="callout ok">
+          <strong>Actionable counterexamples on failure</strong>
+          Change <code>"Beta"</code> to <code>"Alfa"</code> in <code>beta.first</code> and re-run <code>psefo check</code>: Psefo exits with code <code>1</code> and prints <code>false beta.first: position 2 of 4, Alfa with 50 — before it: Beta (62)</code>.
+        </div>
+      </section>
+
+      <!-- PAGE 4: LAYOUT & VOCABULARY -->
+      <section class="doc-page" id="syntax" data-group="Language Reference" data-title="Layout &amp; Vocabulary">
+        <div class="breadcrumb">Language Reference <span>/</span> Layout &amp; Vocabulary</div>
+        <h1 id="syntax-top">Dual Notation, Layout &amp; Vocabulary</h1>
+        <p class="lead">Every <code>.psefo</code> file maps losslessly to a canonical <code>psefo/1</code> JSON AST. Before any claim is checked, its vocabulary must define every period, universe, measure, and term.</p>
+
+        <h2 id="dual-notation">Off-Side Indentation &amp; Dual Notation</h2>
+        <ul>
+          <li><strong>Encoding:</strong> UTF-8 required; strings hashed into canonical prints normalize to Unicode NFC before sorting.</li>
+          <li><strong>Two-space off-side rule:</strong> top-level blocks start at column 1; indented continuation lines begin at column 3 (2 ASCII spaces); line breaks inside a block collapse to whitespace.</li>
+          <li><strong>Raw-text blocks:</strong> <code>sql</code>, <code>rows</code>, and passage language tags (<code>en</code>, <code>pt</code>, <code>es</code>, <code>fr</code>, <code>de</code>, <code>ja</code>, <code>zh</code>) capture subsequent lines indented by 4+ spaces verbatim.</li>
+          <li><strong>Comments &amp; numbers:</strong> <code>#</code> starts line comments outside strings/raw blocks; underscores group digits (<code>157_646_356</code>).</li>
+        </ul>
+
+        <h2 id="definitions">Vocabulary Blocks</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Block</th><th>Role</th><th>Required / Key Clauses</th></tr></thead>
+            <tbody>
+              <tr id="def-period"><td><code>period</code><a class="row-anchor" href="#def-period">#</a></td><td>Time span of a datum</td><td><code>covers DATE [to DATE]</code>, optional <code>data_as_of</code>, <code>name LANG "..."</code></td></tr>
+              <tr id="def-universe"><td><code>universe</code><a class="row-anchor" href="#def-universe">#</a></td><td>Closed entity set checked against row count</td><td><code>from "table"</code>, <code>key col</code>, <code>label col</code>, <code>size N</code>, optional <code>only</code>, <code>lacks</code></td></tr>
+              <tr id="def-measure"><td><code>measure</code><a class="row-anchor" href="#def-measure">#</a></td><td>Base column, ratio of sums, count, or leader</td><td><code>from</code>, <code>value</code> / <code>ratio</code> / <code>sum</code> / <code>count_rows</code> / <code>leader_of</code>, <code>unit</code>, <code>during [each]</code>, <code>rounded N</code>, <code>absent is 0 because</code></td></tr>
+              <tr id="def-derived"><td><code>measure … is …</code><a class="row-anchor" href="#def-derived">#</a></td><td>Derived measure over existing measures</td><td><code>share_of</code>, <code>/</code>, <code>-</code>, optional rolling window <code>over N col</code> (cycles rejected with <code>E209</code>)</td></tr>
+              <tr id="def-term"><td><code>term</code><a class="row-anchor" href="#def-term">#</a></td><td>Named reusable boolean condition</td><td><code>means cond_expr</code> (cites measures, never another term), <code>wording</code></td></tr>
+              <tr id="def-dataset"><td><code>database</code> / <code>dataset</code><a class="row-anchor" href="#def-dataset">#</a></td><td>Frozen snapshot metadata &amp; extraction SQL</td><td><code>frozen_on</code>, <code>rows N</code>, <code>sha256 PRINT</code>, raw <code>sql</code></td></tr>
+              <tr id="def-record"><td><code>record</code><a class="row-anchor" href="#def-record">#</a></td><td>Engine-generated provenance record</td><td>verdict, UTC <code>at</code>, <code>engine</code>, <code>result</code>, 4 SHA-256 <code>print</code>s, <code>signed</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="def-derived-example">Derived Measures &amp; Rolling Windows</h3>
+        <div class="code-block">
+          <div class="code-hd"><span>psefo · derived ratio &amp; rolling window</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">measure books_per_person
   is books / people
   unit "books per person"
-  name en "books per person"</code></pre>
+  name en "books per person"
+
+measure four_year_share
+  is enrolled over 4 year share_of population over 4 year
+  unit "%"
+  base "population"</code></pre>
         </div>
       </section>
 
-      <!-- 6. Statements -->
-      <section class="doc-section" id="statements">
-        <span class="section-eyebrow">Language Reference</span>
-        <h2>Claim Statements</h2>
-        <p>Every claim asserts a single decidable proposition over a defined universe or entity.</p>
+      <!-- PAGE 5: CLAIMS, SUMMARIES & FILTERS -->
+      <section class="doc-page" id="statements" data-group="Language Reference" data-title="Claims, Summaries &amp; Filters">
+        <div class="breadcrumb">Language Reference <span>/</span> Claims, Summaries &amp; Filters</div>
+        <h1 id="statements-top">Claim Statements, Summaries &amp; Filters</h1>
+        <p class="lead">Every claim asserts one decidable statement over a named universe or entity, using exact unrounded values and explicit tie, rounding, and weighting declarations.</p>
 
+        <h2 id="stmt-forms">All 12 Claim Statement Forms</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Statement Form</th><th>True When</th></tr></thead>
+            <thead><tr><th>Statement Syntax</th><th>Truth Condition</th></tr></thead>
             <tbody>
-              <tr><td><code>n of N … have c</code></td><td>Universe has <code>N</code> entities and exactly <code>n</code> satisfy <code>c</code> (supports <code>%</code> when total &gt; 0)</td></tr>
-              <tr><td><code>all N</code>, <code>some</code>, <code>no</code>, <code>most</code></td><td>All; at least one; none; strictly more than half (exact half is not <code>most</code>)</td></tr>
-              <tr><td><code>only A, B of N … have c</code></td><td>The set satisfying <code>c</code> is exactly <code>{A, B}</code></td></tr>
-              <tr><td><code>A is kth highest/lowest … by m</code></td><td>Rank <code>k = 1 +</code> entities strictly better, matching declared <code>without_ties</code> or <code>tied_with</code></td></tr>
-              <tr><td><code>A, B are top n … by m</code></td><td>First <code>n</code> entities by <code>m</code> are exactly <code>A, B</code> in order</td></tr>
-              <tr><td><code>q is bound</code></td><td>Quantity lies inside <code>bound</code> (exact or rounded once half-away-from-zero)</td></tr>
-              <tr><td><code>q is bound times q2</code></td><td>Exact ratio <code>q / q2</code> lies inside <code>bound</code></td></tr>
-              <tr><td><code>q is bound more_than q2</code></td><td><code>q &gt; q2</code> and exact difference <code>q - q2</code> lies inside <code>bound</code></td></tr>
-              <tr><td><code>q is bound share_of q2</code></td><td><code>100 · q / q2</code> lies inside <code>bound</code></td></tr>
-              <tr><td><code>q is 2026-11-18</code></td><td>Date column cell equals that exact ISO 8601 calendar day</td></tr>
-              <tr><td><code>m of p changes_by d from t1 to t2</code></td><td>Difference in declared basis (<code>points</code>, <code>percent</code>, or <code>units</code>) lies inside <code>d</code></td></tr>
-              <tr><td><code>rise/fall/change in m …</code></td><td>Movement between two points (or <code>from the previous col</code>, including <code>%</code>) matches</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- 7. Summaries -->
-      <section class="doc-section" id="summaries">
-        <span class="section-eyebrow">Language Reference</span>
-        <h2>Summaries, Exclusions &amp; Filters</h2>
-        <p>Aggregate quantities operate strictly over exact unrounded entity values. Ratio measures aggregate as the <em>ratio of sums</em> — never the average of ratios — unless you explicitly write <code>simple mean</code> or <code>mean weighted_by</code>.</p>
-
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Summary</th><th>Exact Rule</th></tr></thead>
-            <tbody>
-              <tr><td><code>total</code></td><td>Exact sum; for ratio measures, exact ratio of sums</td></tr>
-              <tr><td><code>simple mean</code></td><td>Unweighted mean (bare <code>mean</code> is refused with <code>E105</code>)</td></tr>
-              <tr><td><code>mean weighted_by w of m</code></td><td><code>sum(w · m) / sum(w)</code>; weights must be non-negative with non-zero sum</td></tr>
-              <tr><td><code>median</code></td><td>Middle sorted value (or exact mean of the two middle values for even <code>n</code>)</td></tr>
-              <tr><td><code>percentile p</code></td><td>Linear interpolation at position <code>1 + (n - 1) · p / 100</code> (SQL <code>quantile_cont</code>)</td></tr>
-              <tr><td><code>highest</code> / <code>lowest</code></td><td>Interval-sound maximum and minimum over the target set</td></tr>
+              <tr id="stmt-count"><td><code>n of N … have c</code><a class="row-anchor" href="#stmt-count">#</a></td><td>Universe has <code>N</code> entities and exactly <code>n</code> satisfy <code>c</code> (supports <code>%</code> when total &gt; 0).</td></tr>
+              <tr id="stmt-quant"><td><code>all N</code>, <code>some</code>, <code>no</code>, <code>most</code><a class="row-anchor" href="#stmt-quant">#</a></td><td>All; at least one; none; strictly more than half (exact half is not <code>most</code>).</td></tr>
+              <tr id="stmt-only"><td><code>only A, B of N … have c</code><a class="row-anchor" href="#stmt-only">#</a></td><td>The exact set satisfying <code>c</code> is <code>{A, B}</code>.</td></tr>
+              <tr id="stmt-rank"><td><code>A is kth highest/lowest … by m</code><a class="row-anchor" href="#stmt-rank">#</a></td><td>Rank <code>k = 1 +</code> entities strictly better; ties MUST match <code>without_ties</code> or <code>tied_with</code>.</td></tr>
+              <tr id="stmt-top"><td><code>A, B are top n … by m</code><a class="row-anchor" href="#stmt-top">#</a></td><td>First <code>n</code> entities by <code>m</code> are exactly <code>A, B</code> in order.</td></tr>
+              <tr id="stmt-bound"><td><code>q is bound</code><a class="row-anchor" href="#stmt-bound">#</a></td><td>Quantity falls inside <code>bound</code> (exact or rounded once at declared decimals).</td></tr>
+              <tr id="stmt-times"><td><code>q is bound times q2</code><a class="row-anchor" href="#stmt-times">#</a></td><td>Exact ratio <code>q / q2</code> lies inside <code>bound</code>.</td></tr>
+              <tr id="stmt-more"><td><code>q is bound more_than q2</code><a class="row-anchor" href="#stmt-more">#</a></td><td><code>q &gt; q2</code> and exact difference <code>q - q2</code> lies inside <code>bound</code> (larger side comes first).</td></tr>
+              <tr id="stmt-share"><td><code>q is bound share_of q2</code><a class="row-anchor" href="#stmt-share">#</a></td><td><code>100 · q / q2</code> lies inside <code>bound</code> (part must lie inside whole, <code>E206</code>).</td></tr>
+              <tr id="stmt-date"><td><code>q is 2026-11-18</code><a class="row-anchor" href="#stmt-date">#</a></td><td>Date cell equals that exact ISO 8601 calendar day.</td></tr>
+              <tr id="stmt-change"><td><code>m of p changes_by d from t1 to t2</code><a class="row-anchor" href="#stmt-change">#</a></td><td>Change in declared basis (<code>points</code>, <code>percent</code>, or <code>units</code>) lies inside <code>d</code>.</td></tr>
+              <tr id="stmt-moved"><td><code>rise/fall/change in m …</code><a class="row-anchor" href="#stmt-moved">#</a></td><td>Movement between two points or <code>from the previous col</code> (including <code>%</code>) matches.</td></tr>
             </tbody>
           </table>
         </div>
 
-        <p>Universes and quantities support <code>except "Entity"</code> exclusions, <code>where cond</code> filters (with Kleene <code>and</code>, <code>or</code>, <code>not</code>, and parenthesized groups), and subset selectors <code>top n … by m</code> / <code>bottom n … by m</code>.</p>
-      </section>
+        <h2 id="summaries">Aggregate Summaries</h2>
+        <p>Ratio measures aggregate as the <strong>ratio of sums</strong> — never the mean of ratios — unless explicitly declared with <code>simple mean</code> or <code>mean weighted_by</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Summary</th><th>Exact Definition</th></tr></thead>
+            <tbody>
+              <tr id="sum-total"><td><code>total</code><a class="row-anchor" href="#sum-total">#</a></td><td>Exact sum; for ratio measures, exact ratio of sums.</td></tr>
+              <tr id="sum-simple"><td><code>simple mean</code><a class="row-anchor" href="#sum-simple">#</a></td><td>Unweighted mean (bare <code>mean</code> fails statically with <code>E105</code>).</td></tr>
+              <tr id="sum-weighted"><td><code>mean weighted_by w of m</code><a class="row-anchor" href="#sum-weighted">#</a></td><td><code>sum(w · m) / sum(w)</code>; weights must be non-negative with non-zero sum.</td></tr>
+              <tr id="sum-median"><td><code>median</code><a class="row-anchor" href="#sum-median">#</a></td><td>Middle sorted value (or exact average of the middle pair for even <code>n</code>).</td></tr>
+              <tr id="sum-pct"><td><code>percentile p</code><a class="row-anchor" href="#sum-pct">#</a></td><td>Linear interpolation at position <code>1 + (n - 1) · p / 100</code> (SQL <code>quantile_cont</code>).</td></tr>
+              <tr id="sum-ext"><td><code>highest</code> / <code>lowest</code><a class="row-anchor" href="#sum-ext">#</a></td><td>Interval-sound maximum and minimum over the set.</td></tr>
+            </tbody>
+          </table>
+        </div>
 
-      <!-- 8. Movements -->
-      <section class="doc-section" id="movements">
-        <span class="section-eyebrow">Language Reference</span>
-        <h2>Time Series &amp; Movements</h2>
-        <p>Declare a series measure with <code>during each year</code> (where <code>year</code> is a column). Every use must specify a point (<code>enrolled for year 2021</code>) or a movement (<code>rise in</code> / <code>fall in</code> / <code>change in</code>) — summing across years silently is statically refused.</p>
-
+        <h2 id="filters">Exclusions, Filters &amp; Subsets</h2>
         <div class="code-block">
-          <div class="code-hd"><span>psefo · series movement &amp; previous-period condition</span><button type="button" class="copy-btn">Copy</button></div>
+          <div class="code-hd"><span>psefo · except, where, top/bottom n, Kleene or</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">claim top.share
+  population of top 3 cities except "Delta" by population
+  is &gt; 60% share_of population of all cities
+
+claim risk.filter
+  2 of 4 cities
+  where (reading &lt; 45% or people &gt;= 100)
+  have reading &lt;= 50%</code></pre>
+        </div>
+      </section>
+
+      <!-- PAGE 6: TIME SERIES, PASSAGES & DATES -->
+      <section class="doc-page" id="series-passages" data-group="Language Reference" data-title="Time Series, Passages &amp; Dates">
+        <div class="breadcrumb">Language Reference <span>/</span> Time Series, Passages &amp; Dates</div>
+        <h1 id="series-passages-top">Time Series, Passages &amp; Dates</h1>
+        <p class="lead">Write inter-annual movements cleanly, bind verified slots to multilingual editorial prose, and validate ISO-8601 dates across locales.</p>
+
+        <h2 id="movements">Time Series &amp; Movements</h2>
+        <p>Declare a series measure with <code>during each year</code>. Every reference MUST name a point (<code>enrolled for year 2021</code>) or a movement (<code>rise in</code> / <code>fall in</code> / <code>change in</code>), preventing silent summation across years.</p>
+        <div class="code-block">
+          <div class="code-hd"><span>psefo · movement &amp; previous-period percentage</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="psefo">claim drop
   fall in population from year 2024 to year 2025 is 5045
 
-claim surge.share
+claim growth.prev
   3 of 4 cities
   have rise in population from the previous year &gt;= 10%</code></pre>
         </div>
-      </section>
 
-      <!-- 9. Passages -->
-      <section class="doc-section" id="passages">
-        <span class="section-eyebrow">Language Reference</span>
-        <h2>Multilingual Passages (<code>psefo</code> Blocks)</h2>
-        <p>Bind one verified claim to translated editorial prose across any number of locales. Static rules <code>E301</code>–<code>E305</code> reject unknown slots, unused claims, mismatched paragraph counts across translations, and unbacked literal numbers written outside <code>{slot}</code> bindings.</p>
-
+        <h2 id="passages">Multilingual Passages (<code>psefo</code> Blocks)</h2>
+        <p>Bind one verified claim to translated sentences in any number of languages. Rules <code>E301</code>–<code>E305</code> enforce slot integrity, paragraph parity across translations, and forbid bare unbacked numbers outside verified <code>{slot}</code> placeholders.</p>
         <div class="code-block">
-          <div class="code-hd"><span>psefo · multilingual passage</span><button type="button" class="copy-btn">Copy</button></div>
+          <div class="code-hd"><span>psefo · multilingual passage with {drop} slot</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="psefo">psefo plateau
   claim drop
     fall in population from year 2024 to year 2025 is 5045
@@ -1021,15 +1061,13 @@ claim surge.share
   pt
     Entre 2024 e 2025, a população caiu em {drop}.
   es
-    Entre 2024 y 2025, la población cayó en {drop}.</code></pre>
+    Entre 2024 y 2025, la población cayó en {drop}.
+  fr
+    Entre 2024 et 2025, la population a diminué de {drop}.</code></pre>
         </div>
-      </section>
 
-      <!-- 10. Dates -->
-      <section class="doc-section" id="dates">
-        <span class="section-eyebrow">Language Reference</span>
-        <h2>Dates &amp; Locale Formatting</h2>
-        <p>Calendar dates MUST use ISO 8601 extended format (<code>YYYY-MM-DD</code>). Impossible dates such as <code>2026-02-30</code> are rejected statically (<code>E003</code>); ambiguous data cells such as <code>04/10/2026</code> evaluate to <code>unproven</code>. Localized display formatting is provided by <code>psefo::day::print</code> and <code>day()</code> in WebAssembly:</p>
+        <h2 id="dates">ISO-8601 Calendar Dates &amp; Locale Printing</h2>
+        <p>Calendar dates MUST use <code>YYYY-MM-DD</code>. Non-existent dates like <code>2026-02-30</code> are refused statically (<code>E003</code>); ambiguous data cells like <code>04/10/2026</code> evaluate to <code>unproven</code>. Formatted display via <code>psefo::day::print</code> and <code>day()</code> in WASM:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Locale</th><th>Formatted <code>2026-11-13</code></th></tr></thead>
@@ -1042,30 +1080,49 @@ claim surge.share
         </div>
       </section>
 
-      <!-- 11. Standard RFC -->
-      <section class="doc-section" id="standard">
-        <span class="section-eyebrow">Formal Specification</span>
-        <h2>Normative Standard (<code>psefo/1</code> · RFC 2119)</h2>
-        <p>The key words <strong>MUST</strong>, <strong>MUST NOT</strong>, <strong>REQUIRED</strong>, <strong>SHALL</strong>, <strong>SHOULD</strong>, and <strong>MAY</strong> are interpreted per RFC 2119 and RFC 8179.</p>
+      <!-- PAGE 7: NORMATIVE STANDARD (RFC) -->
+      <section class="doc-page" id="standard" data-group="Formal Specification" data-title="Normative Standard (RFC)">
+        <div class="breadcrumb">Formal Specification <span>/</span> Normative Standard</div>
+        <h1 id="standard-top">Normative Standard (<code>psefo/1</code> · RFC 2119)</h1>
+        <p class="lead">Normative requirements for any engine claiming Level-1, Level-2, or Level-3 conformance with <code>psefo/1</code> (Apache-2.0). Key words <strong>MUST</strong>, <strong>MUST NOT</strong>, <strong>REQUIRED</strong>, <strong>SHOULD</strong>, and <strong>MAY</strong> follow RFC 2119 / RFC 8179.</p>
+
+        <h2 id="rfc-encoding">1. Source Encoding &amp; Canonical Round-Trip</h2>
         <ol>
-          <li><strong>Canonical Round-Trip:</strong> for every valid document <code>D</code>, <code>parse(format(parse(D)))</code> MUST equal <code>parse(D)</code>.</li>
-          <li><strong>Pre-Data Static Gate:</strong> static validation (<code>E001</code>–<code>E401</code>) MUST run before reading any data row.</li>
-          <li><strong>Determinism &amp; Isolation:</strong> evaluators MUST NOT perform network I/O, live SQL execution, clock reads, or randomness, and MUST terminate on every finite input.</li>
-          <li><strong>Universe Size Integrity:</strong> if a frozen table's row count disagrees with its universe's declared <code>size</code>, claims over that universe MUST evaluate to <code>unproven</code>.</li>
-          <li><strong>Schema Versioning:</strong> breaking AST or semantic changes MUST increment the major version (<code>psefo/2</code>); additive extensions MAY ship within <code>psefo/1</code>.</li>
+          <li>Source files <strong>MUST</strong> be valid UTF-8 with Unix line endings (<code>\n</code>) and 2 ASCII spaces per indentation level in canonical form.</li>
+          <li>All strings participating in canonical SHA-256 prints <strong>MUST</strong> be normalized to Unicode NFC before lexicographic key sorting and hashing.</li>
+          <li><strong>Round-Trip Invariant:</strong> for every valid document <code>D</code>, <code>parse(format(parse(D)))</code> <strong>MUST</strong> produce an identical <code>psefo/1</code> AST to <code>parse(D)</code>.</li>
         </ol>
-        <div class="callout">
-          <strong>Machine-readable spec resources</strong>
-          AI agents connected to <code>psefo mcp</code> can read the raw normative RFC, language spec, EBNF grammar, and JSON Schemas directly via MCP resources (<code>psefo://spec/standard</code>, <code>psefo://spec/language</code>, <code>psefo://spec/grammar</code>, <code>psefo://spec/schema</code>, <code>psefo://spec/check-schema</code>).
+
+        <h2 id="rfc-determinism">2. Determinism, Totality &amp; Isolation</h2>
+        <ol>
+          <li>A conforming evaluator <strong>MUST NOT</strong> open network connections, execute SQL, read the system clock during evaluation, or invoke randomness.</li>
+          <li>Every valid finite input <strong>MUST</strong> terminate (no loops, recursion, or user functions; cyclic derived measures are rejected statically with <code>E209</code>).</li>
+          <li>Identical <code>.psefo</code> source and frozen JSONL rows <strong>MUST</strong> yield bit-identical verdicts, results, and SHA-256 prints across operating systems and CPU architectures.</li>
+        </ol>
+
+        <h2 id="rfc-conformance">3. Conformance Levels</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Level</th><th>Normative Requirement</th></tr></thead>
+            <tbody>
+              <tr id="level-1"><td><strong>Level 1 — Syntax &amp; Tree</strong><a class="row-anchor" href="#level-1">#</a></td><td>Passes all <code>format</code> and parser refusal cases in <code>conformance/cases.json</code> and emits trees valid against <code>spec/psefo-1.schema.json</code>.</td></tr>
+              <tr id="level-2"><td><strong>Level 2 — Verifier</strong><a class="row-anchor" href="#level-2">#</a></td><td>Level 1 + passes all <strong>156/156</strong> core cases in <code>conformance/cases.json</code> matching <code>spec/psefo-check-1.schema.json</code>.</td></tr>
+              <tr id="level-3"><td><strong>Level 3 — Full Engine</strong><a class="row-anchor" href="#level-3">#</a></td><td>Level 2 + frozen table SHA-256 pinning, <code>record</code> generation, staleness detection, and all <strong>42/42</strong> cases in <code>conformance/recheck.json</code> including <code>E501</code> drift.</td></tr>
+            </tbody>
+          </table>
         </div>
+
+        <h2 id="rfc-versioning">4. Schema Versioning</h2>
+        <p>Every serialized tree <strong>MUST</strong> declare <code>"version": "psefo/1"</code>. Breaking changes to syntax, semantics, or AST structure <strong>MUST</strong> increment the major identifier (<code>psefo/2</code>). Additive backward-compatible extensions <strong>MAY</strong> ship within <code>psefo/1</code>.</p>
       </section>
 
-      <!-- 12. Diagnostics E001-E501 -->
-      <section class="doc-section" id="diagnostics">
-        <span class="section-eyebrow">Formal Specification</span>
-        <h2>Diagnostic Codes (<code>E001</code>–<code>E501</code>)</h2>
-        <p>All 28 diagnostic codes are stable identifiers enforced by <code>src/codes.rs</code> and <code>src/rules.rs</code>. Once assigned, a code's meaning never changes within <code>psefo/1</code>.</p>
+      <!-- PAGE 8: DIAGNOSTIC CODES (E001-E501) -->
+      <section class="doc-page" id="diagnostics" data-group="Formal Specification" data-title="Diagnostic Codes (E001–E501)">
+        <div class="breadcrumb">Formal Specification <span>/</span> Diagnostic Codes</div>
+        <h1 id="diagnostics-top">All 28 Diagnostic Codes (<code>E001</code>–<code>E501</code>)</h1>
+        <p class="lead">Every static diagnostic runs <strong>before reading a single data row</strong>. Click any <code>#</code> link beside a code (e.g. <code>#e101</code>, <code>#e213</code>, <code>#e305</code>, <code>#e501</code>) to copy its direct permanent anchor URL.</p>
 
+        <h2 id="diag-table">Complete Filterable Reference</h2>
         <div class="filter-bar" role="toolbar" aria-label="Filter diagnostics">
           <button type="button" class="filter-pill active" data-diag-filter="all">All 28</button>
           <button type="button" class="filter-pill" data-diag-filter="Lexical">Lexical (3)</button>
@@ -1082,105 +1139,158 @@ claim surge.share
             <tbody id="diagBody"></tbody>
           </table>
         </div>
+
+        <h2 id="diag-format">Diagnostic Message Format &amp; Mechanical Fixes</h2>
+        <p>Every diagnostic follows <code>file:line CODE: what is wrong — what to write</code> and is also emitted structurally with a mechanical <code>suggested_fix</code> by <code>psefo mcp</code> (<code>psefo_diagnose</code>) and <code>psefo lsp</code> (<code>codeAction</code>):</p>
+        <div class="code-block">
+          <div class="code-hd"><span>diagnostic · E101 missing universe</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>north.psefo:3 E101: "lowest" of which set?
+  Write: of 40 districts in region "North"</code></pre>
+        </div>
       </section>
 
-      <!-- 13. Semantics -->
-      <section class="doc-section" id="semantics">
-        <span class="section-eyebrow">Formal Specification</span>
-        <h2>Exact Rational Arithmetic, Intervals &amp; Kleene K3</h2>
-        <p>The symbolic kernel (<code>src/value.rs</code>, <code>src/eval.rs</code>) implements arbitrary-precision unsigned integers (<code>BigUint</code> in base 2³² limbs) and signed reduced fractions (<code>Rat</code>) with zero external arithmetic crates.</p>
-        <ul>
-          <li><strong>Zero IEEE-754 drift:</strong> <code>0.1 + 0.2 == 0.3</code> is exact (<code>3/10 == 3/10</code>), 17-digit financial sums in cents never lose precision beyond 2⁵³, and <code>499_999_999_999 / 1e12 &lt; 50%</code> evaluates strictly <code>true</code>.</li>
-          <li><strong>Single-point rounding:</strong> decimal rounding (strictly <em>half away from zero</em>) happens at most once, at the comparison boundary declared by the claim (<code>exact</code> vs <code>decimals N</code>).</li>
-          <li><strong>Pre-rounded intervals:</strong> a column frozen rounded to <code>N</code> decimals is evaluated as the closed rational interval <code>[v - 1/(2·10^N), v + 1/(2·10^N)]</code> across signed <code>+</code>, <code>-</code>, <code>*</code>, and zero-free <code>/</code>. Any threshold falling inside the uncertainty interval returns <code>unproven</code>.</li>
-          <li><strong>Strong Kleene K3:</strong> <code>false ∧ unproven = false</code>, <code>true ∨ unproven = true</code>, <code>¬unproven = unproven</code>.</li>
-        </ul>
-      </section>
+      <!-- PAGE 9: EXACT RATIONALS & KLEENE K3 -->
+      <section class="doc-page" id="semantics" data-group="Formal Specification" data-title="Exact Rationals &amp; Kleene K3">
+        <div class="breadcrumb">Formal Specification <span>/</span> Exact Rationals &amp; Kleene K3</div>
+        <h1 id="semantics-top">Exact Rational Arithmetic, Intervals &amp; Kleene K3</h1>
+        <p class="lead">The symbolic kernel (<code>src/value.rs</code>, <code>src/eval.rs</code>) implements zero-dependency arbitrary-precision unsigned integers (<code>BigUint</code> in base 2³² limbs) and reduced signed fractions (<code>Rat</code>).</p>
 
-      <!-- 14. Prints & Recheck -->
-      <section class="doc-section" id="recheck">
-        <span class="section-eyebrow">Formal Specification</span>
-        <h2>SHA-256 Prints, Causal Recheck &amp; Engine Drift</h2>
-        <p>Every recorded verdict pins four independent lowercase 64-hex SHA-256 prints of canonical sorted NFC JSON, plus a composite <code>proof</code> print hashing <code>(claim, measures, data, engine)</code>.</p>
-
+        <h2 id="sem-ieee754">Exactness vs. IEEE-754 Floating-Point</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Print</th><th>Covers</th><th>Ignores</th></tr></thead>
+            <thead><tr><th>Boundary Expression</th><th>IEEE-754 <code>f64</code></th><th>Psefo (<code>BigUint</code>/<code>Rat</code>)</th></tr></thead>
             <tbody>
-              <tr><td><code>claim</code></td><td>Canonical AST of the statement (including <code>exact</code> / <code>decimals</code>)</td><td>Claim identifier &amp; source formatting</td></tr>
-              <tr><td><code>measures</code></td><td>Transitive closure of referenced vocabulary definitions</td><td>Display names &amp; localized labels</td></tr>
-              <tr><td><code>data</code></td><td>SHA-256 digests of frozen JSONL tables read by the claim</td><td>Unreferenced tables</td></tr>
-              <tr><td><code>written</code> (<code>text</code>)</td><td>Localized prose sentence paired with its canonical reading</td><td>Other language branches</td></tr>
-              <tr><td><code>proof</code></td><td>Composite SHA-256 of <code>claim</code> + <code>measures</code> + <code>data</code> + <code>engine</code></td><td>Non-deterministic wall-clock metadata</td></tr>
+              <tr id="trap-01"><td><code>0.1 + 0.2 == 0.3</code><a class="row-anchor" href="#trap-01">#</a></td><td><code>false</code> (<code>0.30000000000000004</code>)</td><td><strong><code>true</code></strong> (<code>3/10 == 3/10</code>)</td></tr>
+              <tr id="trap-trillion"><td><code>999_999_999_999_999.01 + 0.02</code><a class="row-anchor" href="#trap-trillion">#</a></td><td>Precision lost beyond 2⁵³</td><td><strong><code>true</code></strong> (exact 17-digit cents)</td></tr>
+              <tr id="trap-eps"><td><code>499_999_999_999 / 1e12 &lt; 50%</code><a class="row-anchor" href="#trap-eps">#</a></td><td>Collapses under 10⁻⁹ epsilon</td><td><strong><code>true</code></strong> (exact strict inequality)</td></tr>
+              <tr id="trap-round"><td>Half-away-from-zero on <code>0.15</code> (1 dec.)<a class="row-anchor" href="#trap-round">#</a></td><td>Binary <code>0.15 &lt; 3/20</code> rounds to <code>0.1</code></td><td><strong>Exact <code>0.2</code></strong></td></tr>
             </tbody>
           </table>
         </div>
 
-        <p><code>psefo recheck</code> classifies every archived <code>record</code> across the <strong>10-status causal lattice</strong> (<code>same</code>, <code>moved</code>, <code>broken</code>, <code>unsettled</code>, <code>fixed</code>, <code>newly_unproven</code>, <code>stale_only</code>, <code>drift</code>, <code>missing_data</code>, <code>no_record</code>), flagging <code>E501</code> whenever all four prints and the engine string match yet the fresh verdict diverges.</p>
+        <h2 id="sem-intervals">Pre-Rounded Interval Propagation</h2>
+        <p>When a frozen column arrives already rounded to <code>N</code> decimal places (<code>rounded N</code>), Psefo treats each cell <code>v</code> as the exact closed rational interval <code>[v - 1/(2·10^N), v + 1/(2·10^N)]</code> and propagates bounds across signed <code>+</code>, <code>-</code>, <code>*</code>, and zero-free <code>/</code> (<code>Interval::over</code>). Whenever a claim threshold falls inside the propagated interval, Psefo refuses to guess and emits <code>unproven</code>.</p>
+
+        <h2 id="sem-kleene">Strong Kleene Three-Valued Logic (K3)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Operator</th><th><code>true</code> &amp; <code>unproven</code></th><th><code>false</code> &amp; <code>unproven</code></th><th><code>unproven</code> &amp; <code>unproven</code></th></tr></thead>
+            <tbody>
+              <tr><td><code>and</code> (∧)</td><td><code>unproven</code></td><td><strong><code>false</code></strong></td><td><code>unproven</code></td></tr>
+              <tr><td><code>or</code> (∨)</td><td><strong><code>true</code></strong></td><td><code>unproven</code></td><td><code>unproven</code></td></tr>
+              <tr><td><code>not</code> (¬)</td><td colspan="3"><code>¬true = false</code> · <code>¬false = true</code> · <code>¬unproven = unproven</code></td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
-      <!-- 15. Grammar -->
-      <section class="doc-section" id="grammar">
-        <span class="section-eyebrow">Formal Specification</span>
-        <h2>Concrete Grammar (ISO/IEC 14977 EBNF)</h2>
-        <p>Complete concrete grammar loaded directly from <code>spec/grammar.ebnf</code>:</p>
+      <!-- PAGE 10: PRINTS, RECHECK & DRIFT -->
+      <section class="doc-page" id="recheck" data-group="Formal Specification" data-title="Prints, Recheck &amp; E501 Drift">
+        <div class="breadcrumb">Formal Specification <span>/</span> Prints, Recheck &amp; Drift</div>
+        <h1 id="recheck-top">SHA-256 Prints, 10-Status Recheck &amp; Engine Drift</h1>
+        <p class="lead">Every archived <code>record</code> captures four independent lowercase 64-hex SHA-256 prints of canonical sorted NFC JSON plus a composite <code>proof</code> print, enabling deterministic causal staleness attribution.</p>
+
+        <h2 id="recheck-prints">Four Independent Prints + Composite Proof</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Print</th><th>Covers</th><th>Ignores</th></tr></thead>
+            <tbody>
+              <tr id="print-claim"><td><code>claim</code><a class="row-anchor" href="#print-claim">#</a></td><td>Canonical AST of the statement (including <code>exact</code> / <code>decimals</code>)</td><td>Claim ID &amp; source whitespace</td></tr>
+              <tr id="print-measures"><td><code>measures</code><a class="row-anchor" href="#print-measures">#</a></td><td>Transitive closure of referenced definitions</td><td>Display names &amp; localized labels</td></tr>
+              <tr id="print-data"><td><code>data</code><a class="row-anchor" href="#print-data">#</a></td><td>SHA-256 digests of frozen JSONL tables read by the claim</td><td>Unreferenced tables</td></tr>
+              <tr id="print-written"><td><code>written</code> (<code>text</code>)<a class="row-anchor" href="#print-written">#</a></td><td>Language-specific sentence paired with canonical reading</td><td>Other language branches</td></tr>
+              <tr id="print-proof"><td><code>proof</code><a class="row-anchor" href="#print-proof">#</a></td><td>Composite SHA-256 of <code>(claim, measures, data, engine)</code></td><td>Non-deterministic timestamps</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="recheck-lattice">10-Status Causal Recheck Lattice</h2>
+        <p><code>psefo recheck</code> compares each archived record against a fresh evaluation and attributes exact cause across <code>{claim, measures, data, engine, unknown}</code>:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Condition</th><th>Editorial Action</th></tr></thead>
+            <tbody>
+              <tr><td><code>same</code></td><td>Verdict and result unchanged</td><td>No revision needed</td></tr>
+              <tr><td><code>stale_only</code></td><td>Prints changed, verdict &amp; result unchanged</td><td>Re-record prints via <code>psefo record</code></td></tr>
+              <tr><td><code>moved</code></td><td>Still <code>true</code>, exact value or ranking shifted</td><td>Revise prose wording if narrative affected</td></tr>
+              <tr><td><code>broken</code></td><td>Previously <code>true</code>, now <code>false</code></td><td><strong>Must revise prose or claim</strong></td></tr>
+              <tr><td><code>unsettled</code></td><td>Previously decisive, now <code>unproven</code></td><td>Investigate missing/pre-rounded rows</td></tr>
+              <tr><td><code>fixed</code></td><td>Previously <code>false</code>/<code>unproven</code>, now <code>true</code></td><td>Record verified verdict</td></tr>
+              <tr><td><code>newly_unproven</code></td><td>New or unrecorded claim evaluates <code>unproven</code></td><td>Check data completeness</td></tr>
+              <tr><td><code>drift</code> (<code>E501</code>)</td><td>All 4 prints &amp; engine match, verdict diverged</td><td><strong>Compiler regression alarm!</strong></td></tr>
+              <tr><td><code>missing_data</code></td><td>Referenced JSONL table absent</td><td>Restore frozen snapshot</td></tr>
+              <tr><td><code>no_record</code></td><td>Claim has never been recorded</td><td>Run <code>psefo record</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PAGE 11: GRAMMAR & SCHEMAS -->
+      <section class="doc-page" id="grammar" data-group="Formal Specification" data-title="Grammar (EBNF) &amp; Schemas">
+        <div class="breadcrumb">Formal Specification <span>/</span> Grammar &amp; Schemas</div>
+        <h1 id="grammar-top">Concrete Grammar (EBNF) &amp; JSON Schemas</h1>
+        <p class="lead">Complete ISO/IEC 14977 concrete grammar (<code>spec/grammar.ebnf</code>) and generated Draft 2020-12 JSON Schemas validated on every commit by <code>tests/contract.rs</code>.</p>
+
+        <h2 id="schemas">Draft 2020-12 JSON Schemas</h2>
+        <div class="card-grid">
+          <a class="doc-card" href="schema-check.html?schema=ast">
+            <div class="doc-card-title">AST Tree Schema (<code>psefo-1.schema.json</code>) <span>→</span></div>
+            <div class="doc-card-desc">Validate any <code>psefo tree</code> JSON output live in JavaScript.</div>
+          </a>
+          <a class="doc-card" href="schema-check.html?schema=check">
+            <div class="doc-card-title">Check Output Schema (<code>psefo-check-1.schema.json</code>) <span>→</span></div>
+            <div class="doc-card-desc">Validate any <code>psefo check --json</code> verdict map live in JavaScript.</div>
+          </a>
+        </div>
+
+        <h2 id="grammar-ebnf">Full EBNF Concrete Grammar</h2>
         <div class="code-block">
           <div class="code-hd"><span>spec/grammar.ebnf</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code id="grammarCode" data-lang="ebnf">Loading spec/grammar.ebnf…</code></pre>
         </div>
       </section>
 
-      <!-- 16. Schemas & Conformance -->
-      <section class="doc-section" id="schemas">
-        <span class="section-eyebrow">Formal Specification</span>
-        <h2>JSON Schemas &amp; Conformance Levels</h2>
-        <p>Both Draft 2020-12 JSON Schemas are generated directly from the Rust AST and evaluation types (verified in CI by <code>tests/contract.rs</code>):</p>
-        <ul>
-          <li><strong>AST Tree Schema (<code>spec/psefo-1.schema.json</code>):</strong> validates <code>psefo tree</code> JSON output — <a href="schema-check.html?schema=ast">Open Live AST Validator →</a></li>
-          <li><strong>Check Output Schema (<code>spec/psefo-check-1.schema.json</code>):</strong> validates <code>psefo check --json</code> verdicts — <a href="schema-check.html?schema=check">Open Live Check Validator →</a></li>
-        </ul>
+      <!-- PAGE 12: CLI REFERENCE -->
+      <section class="doc-page" id="cli" data-group="Tools &amp; Protocols" data-title="CLI Reference">
+        <div class="breadcrumb">Tools &amp; Protocols <span>/</span> CLI Reference</div>
+        <h1 id="cli-top">CLI Reference (<code>psefo</code>)</h1>
+        <p class="lead">One zero-dependency native Rust binary covers verification, provenance recording, incremental recheck, canonical formatting, AST export, SQL rendering, MCP, and LSP.</p>
+
+        <h2 id="cli-commands">All 9 Subcommands</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Level</th><th>Requirements</th></tr></thead>
+            <thead><tr><th>Command</th><th>Purpose &amp; Flags</th></tr></thead>
             <tbody>
-              <tr><td><strong>Level 1 — Syntax &amp; Tree</strong></td><td>Passes all format &amp; parser refusal cases in <code>conformance/cases.json</code> and emits valid <code>psefo-1.schema.json</code> trees.</td></tr>
-              <tr><td><strong>Level 2 — Verifier</strong></td><td>Level 1 + passes all <strong>156/156</strong> core cases in <code>conformance/cases.json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
-              <tr><td><strong>Level 3 — Full Engine</strong></td><td>Level 2 + frozen SHA-256 pinning, <code>record</code> generation, and all <strong>42/42</strong> cases in <code>conformance/recheck.json</code> including <code>E501</code> drift.</td></tr>
+              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims against <code>--data &lt;dir&gt;</code>; optional <code>--json</code> output matching <code>psefo-check-1.schema.json</code>.</td></tr>
+              <tr id="cli-record"><td><code>psefo record</code><a class="row-anchor" href="#cli-record">#</a></td><td>Write/update <code>record</code> blocks with verdicts, UTC timestamp, engine version, and 4 SHA-256 prints.</td></tr>
+              <tr id="cli-recheck"><td><code>psefo recheck</code><a class="row-anchor" href="#cli-recheck">#</a></td><td>Compare archived records vs fresh evaluation across the 10-status lattice + multilingual revision plan (<code>--json</code>).</td></tr>
+              <tr id="cli-tree"><td><code>psefo tree</code><a class="row-anchor" href="#cli-tree">#</a></td><td>Emit canonical <code>psefo/1</code> JSON AST (works without <code>--data</code>; <code>--published</code> strips internal author/issue metadata).</td></tr>
+              <tr id="cli-fmt"><td><code>psefo fmt</code><a class="row-anchor" href="#cli-fmt">#</a></td><td>Canonical 2-space formatter (<code>--write</code> in-place or <code>--check</code> for CI).</td></tr>
+              <tr id="cli-sql"><td><code>psefo sql</code><a class="row-anchor" href="#cli-sql">#</a></td><td>Print frozen dataset SQL query with <code>{{PARAMETERS}}</code> substituted.</td></tr>
+              <tr id="cli-schema"><td><code>psefo schema</code><a class="row-anchor" href="#cli-schema">#</a></td><td>Print Draft 2020-12 AST JSON Schema (or <code>--check</code> for evaluation output schema).</td></tr>
+              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (10 tools, 5 resources, 3 prompts).</td></tr>
+              <tr id="cli-lsp"><td><code>psefo lsp</code><a class="row-anchor" href="#cli-lsp">#</a></td><td>Start stdio multi-file UTF-16 Language Server Protocol server.</td></tr>
             </tbody>
           </table>
         </div>
-      </section>
 
-      <!-- 17. CLI -->
-      <section class="doc-section" id="cli">
-        <span class="section-eyebrow">Tools &amp; Protocols</span>
-        <h2>CLI Reference (<code>psefo</code>)</h2>
-        <div class="code-block">
-          <div class="code-hd"><span>shell · all subcommands</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="cli">psefo check   &lt;files...&gt; --data &lt;dir&gt; [--json]       # verify claims (0=true, 1=false/unproven, 2=error)
-psefo record  &lt;files...&gt; --data &lt;dir&gt;                # write/update record blocks with 4 SHA-256 prints
-psefo recheck &lt;files...&gt; --data &lt;dir&gt; [--json]       # compare archived vs fresh verdicts + revision plan
-psefo tree    &lt;files...&gt; [--published]               # emit canonical psefo/1 JSON AST (works without data)
-psefo fmt     &lt;files...&gt; [--write | --check]         # canonical 2-space formatter
-psefo sql     &lt;dataset&gt; &lt;file&gt;                       # print frozen dataset SQL with {{PARAMETERS}}
-psefo schema  [--check]                              # print Draft 2020-12 JSON Schema
-psefo mcp                                            # start stdio JSON-RPC 2.0 MCP server
-psefo lsp                                            # start stdio LSP language server</code></pre>
-        </div>
-      </section>
-
-      <!-- 18. MCP -->
-      <section class="doc-section" id="mcp">
-        <span class="section-eyebrow">Tools &amp; Protocols</span>
-        <h2>Model Context Protocol Server (<code>psefo mcp</code>)</h2>
-        <p>Built into the single native Rust binary over stdio JSON-RPC 2.0, enabling AI agents to parse, diagnose, repair, verify, and record claims in a deterministic closed loop:</p>
+        <h2 id="cli-exits">Deterministic Exit Codes</h2>
         <ul>
-          <li><strong>10 Tools:</strong> <code>psefo_check</code>, <code>psefo_diagnose</code> (returns structured <code>suggested_fix</code> repair hints), <code>psefo_recheck</code>, <code>psefo_record</code>, <code>psefo_tree</code>, <code>psefo_fmt</code>, <code>psefo_sql</code>, <code>psefo_schema</code>, <code>psefo_codes</code>, and <code>psefo_day</code> — with recursive <code>import</code> resolution.</li>
-          <li><strong>5 Resources:</strong> <code>psefo://spec/standard</code>, <code>psefo://spec/language</code>, <code>psefo://spec/grammar</code>, <code>psefo://spec/schema</code>, <code>psefo://spec/check-schema</code>.</li>
-          <li><strong>3 Prompts:</strong> <code>formalize_claim</code>, <code>repair_diagnostics</code>, and <code>audit_passage_alignment</code>.</li>
+          <li><code>0</code> — All claims verified <code>true</code> (or check/format succeeded).</li>
+          <li><code>1</code> — At least one claim evaluated <code>false</code> or <code>unproven</code> (or <code>fmt --check</code> found drift).</li>
+          <li><code>2</code> — Static error (<code>E001</code>–<code>E401</code>), missing file, or invalid CLI arguments.</li>
         </ul>
+      </section>
+
+      <!-- PAGE 13: MCP, LSP & WASM -->
+      <section class="doc-page" id="mcp-lsp" data-group="Tools &amp; Protocols" data-title="MCP, LSP &amp; WebAssembly">
+        <div class="breadcrumb">Tools &amp; Protocols <span>/</span> MCP, LSP &amp; WebAssembly</div>
+        <h1 id="mcp-lsp-top">MCP Server, LSP Server &amp; WebAssembly</h1>
+        <p class="lead">Attach Psefo directly to AI coding agents via MCP, IDEs via LSP, or browsers via WebAssembly — all running the exact same symbolic Rust kernel.</p>
+
+        <h2 id="mcp">Model Context Protocol (<code>psefo mcp</code>)</h2>
         <div class="code-block">
-          <div class="code-hd"><span>mcp.json · client configuration</span><button type="button" class="copy-btn">Copy</button></div>
+          <div class="code-hd"><span>mcp.json · Claude Desktop / Cursor / Windsurf / Antigravity</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="json">{
   "mcpServers": {
     "psefo": {
@@ -1190,63 +1300,103 @@ psefo lsp                                            # start stdio LSP language 
   }
 }</code></pre>
         </div>
-      </section>
 
-      <!-- 19. LSP -->
-      <section class="doc-section" id="lsp">
-        <span class="section-eyebrow">Tools &amp; Protocols</span>
-        <h2>Language Server Protocol (<code>psefo lsp</code>)</h2>
-        <p>Zero-dependency multi-file Language Server with UTF-16 offset conversion, workspace <code>import</code> indexing, and a 16 MiB frame guard:</p>
-        <ul>
-          <li>Live <code>E001</code>–<code>E501</code> diagnostics as you type</li>
-          <li>Mechanical quick-fix <code>textDocument/codeAction</code> repairs</li>
-          <li>Cross-file hover, go-to-definition, and vocabulary completion</li>
-          <li><code>documentSymbol</code> outline, <code>semanticTokens/full</code> highlighting, and canonical <code>formatting</code></li>
-        </ul>
-      </section>
-
-      <!-- 20. WASM -->
-      <section class="doc-section" id="wasm">
-        <span class="section-eyebrow">Tools &amp; Protocols</span>
-        <h2>WebAssembly Kernel (<code>psefo-wasm</code>)</h2>
-        <p>Compiles the identical Rust compiler and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>11 browser bindings</strong> (<code>parse</code>, <code>check</code>, <code>check_full</code>, <code>diagnose</code>, <code>recheck</code>, <code>fmt</code>, <code>day</code>, <code>codes</code>, <code>schema</code>, <code>check_schema</code>, and <code>verify_receipt</code>) — powering both the <a href="index.html">Hero Workbench</a> and the <a href="schema-check.html?schema=receipt">Offline Receipt Verifier</a>.</p>
-      </section>
-
-      <!-- 21. psefo-neural -->
-      <section class="doc-section" id="neural">
-        <span class="section-eyebrow">Ecosystem Crates</span>
-        <h2>Neuro-Symbolic RLVR (<code>psefo-neural</code>)</h2>
-        <p>The verification kernel remains <strong>100% symbolic</strong>. Around it, <a href="https://crates.io/crates/psefo-neural" target="_blank" rel="noopener"><code>psefo-neural</code></a> provides three pure-Rust interface layers linking to <code>psefo</code> in-process:</p>
-
+        <h3 id="mcp-tools">All 10 MCP Tools</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Layer</th><th>Modules</th><th>Capabilities</th></tr></thead>
+            <thead><tr><th>Tool Name</th><th>Role</th></tr></thead>
             <tbody>
-              <tr><td><strong>L1 · Claim Detection</strong></td><td><code>detector</code>, <code>nn</code></td><td>Multilingual claim-span detector (<code>en</code>, <code>pt</code>, <code>es</code>, <code>fr</code>, <code>de</code>), prose coverage audit, trainable pure-Rust sparse-embedding <code>BinaryMlp</code> with Adam.</td></tr>
-              <tr><td><strong>L2 · RLVR Oracle</strong></td><td><code>reward</code>, <code>formalizer</code></td><td>In-process <code>PsefoOracle::score</code> at <strong>144.2 µs median</strong> (6,759 evals/s on Apple M4 Pro): <code>parse +0.20</code>, <code>type +0.30</code>, <code>eval +0.50/-0.20</code>, <code>canonical +0.10</code> + pluggable <code>GenerationBackend</code> repair loop.</td></tr>
-              <tr><td><strong>L3 · Alignment &amp; Export</strong></td><td><code>alignment</code>, <code>dataset</code></td><td>Canonical reading synthesizer from <code>psefo/1</code> ASTs, 5-way hard-negative drift generator, pair classifier, and JSONL corpus export for GRPO/RLVR training.</td></tr>
+              <tr id="mcp-psefo_check"><td><code>psefo_check</code><a class="row-anchor" href="#mcp-psefo_check">#</a></td><td>Evaluate claims against frozen JSONL rows with recursive <code>import</code> support.</td></tr>
+              <tr id="mcp-psefo_diagnose"><td><code>psefo_diagnose</code><a class="row-anchor" href="#mcp-psefo_diagnose">#</a></td><td>Return structured <code>E001</code>–<code>E501</code> diagnostics with mechanical <code>suggested_fix</code> repair hints.</td></tr>
+              <tr id="mcp-psefo_recheck"><td><code>psefo_recheck</code><a class="row-anchor" href="#mcp-psefo_recheck">#</a></td><td>Run Level-3 10-status causal recheck and multilingual passage revision analysis.</td></tr>
+              <tr id="mcp-psefo_record"><td><code>psefo_record</code><a class="row-anchor" href="#mcp-psefo_record">#</a></td><td>Generate/update canonical <code>record</code> blocks with 4 SHA-256 prints.</td></tr>
+              <tr id="mcp-psefo_tree"><td><code>psefo_tree</code><a class="row-anchor" href="#mcp-psefo_tree">#</a></td><td>Parse and emit canonical <code>psefo/1</code> JSON AST.</td></tr>
+              <tr id="mcp-psefo_fmt"><td><code>psefo_fmt</code><a class="row-anchor" href="#mcp-psefo_fmt">#</a></td><td>Format <code>.psefo</code> source into lossless canonical form.</td></tr>
+              <tr id="mcp-psefo_sql"><td><code>psefo_sql</code><a class="row-anchor" href="#mcp-psefo_sql">#</a></td><td>Render parameterized frozen dataset SQL query.</td></tr>
+              <tr id="mcp-psefo_schema"><td><code>psefo_schema</code><a class="row-anchor" href="#mcp-psefo_schema">#</a></td><td>Return Draft 2020-12 AST or check JSON Schema.</td></tr>
+              <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 28 stable diagnostic codes and descriptions.</td></tr>
+              <tr id="mcp-psefo_day"><td><code>psefo_day</code><a class="row-anchor" href="#mcp-psefo_day">#</a></td><td>Format ISO-8601 calendar dates into locale strings.</td></tr>
             </tbody>
           </table>
         </div>
 
+        <h3 id="mcp-resources">5 MCP Resources &amp; 3 Prompts</h3>
+        <ul>
+          <li><strong>Resources:</strong> <code>psefo://spec/standard</code>, <code>psefo://spec/language</code>, <code>psefo://spec/grammar</code>, <code>psefo://spec/schema</code>, <code>psefo://spec/check-schema</code>.</li>
+          <li id="mcp-prompts"><strong>Prompts:</strong> <code>formalize_claim</code>, <code>repair_diagnostics</code>, <code>audit_passage_alignment</code>.</li>
+        </ul>
+
+        <h2 id="lsp">Language Server Protocol (<code>psefo lsp</code>)</h2>
+        <p>Zero-dependency multi-file UTF-16 LSP server with workspace <code>import</code> indexing and a 16 MiB frame limit: live <code>E001</code>–<code>E501</code> diagnostics, quick-fix <code>textDocument/codeAction</code>, cross-file hover &amp; go-to-definition, completion, <code>documentSymbol</code>, <code>semanticTokens/full</code>, and canonical formatting.</p>
+
+        <h2 id="wasm">WebAssembly Target (<code>psefo-wasm</code>)</h2>
+        <p id="wasm-bindings">Compiles both the symbolic kernel and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>11 browser bindings</strong>: <code>parse</code>, <code>check</code>, <code>check_full</code>, <code>diagnose</code>, <code>recheck</code>, <code>fmt</code>, <code>day</code>, <code>codes</code>, <code>schema</code>, <code>check_schema</code>, and <code>verify_receipt</code>.</p>
+      </section>
+
+      <!-- PAGE 14: PSEFO-NEURAL -->
+      <section class="doc-page" id="neural" data-group="Ecosystem Crates" data-title="Neuro-Symbolic RLVR (psefo-neural)">
+        <div class="breadcrumb">Ecosystem Crates <span>/</span> psefo-neural</div>
+        <h1 id="neural-top">Neuro-Symbolic RLVR (<code>psefo-neural</code>)</h1>
+        <p class="lead">The verification kernel stays <strong>100% symbolic</strong>. Around it, <a href="https://crates.io/crates/psefo-neural" target="_blank" rel="noopener"><code>psefo-neural</code></a> ships three pure-Rust interface layers linking to <code>psefo</code> in-process at <strong>144.2 µs median</strong> per candidate.</p>
+
+        <h2 id="neural-layers">Three Pure-Rust Layers</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Layer</th><th>Modules</th><th>Capabilities</th></tr></thead>
+            <tbody>
+              <tr id="neural-l1"><td><strong>L1 · Claim Detection</strong><a class="row-anchor" href="#neural-l1">#</a></td><td><code>detector</code>, <code>nn</code></td><td>Multilingual claim-span detector (<code>en</code>, <code>pt</code>, <code>es</code>, <code>fr</code>, <code>de</code>), prose coverage audit, trainable pure-Rust sparse-embedding <code>BinaryMlp</code> with analytic backprop &amp; Adam.</td></tr>
+              <tr id="neural-l2"><td><strong>L2 · RLVR Oracle</strong><a class="row-anchor" href="#neural-l2">#</a></td><td><code>reward</code>, <code>formalizer</code></td><td>Microsecond in-process <code>PsefoOracle::score</code> (<strong>144.2 µs median</strong>, 6,759 evals/s on Apple M4 Pro) + closed-loop repair engine behind pluggable <code>GenerationBackend</code> trait.</td></tr>
+              <tr id="neural-l3"><td><strong>L3 · Alignment &amp; Export</strong><a class="row-anchor" href="#neural-l3">#</a></td><td><code>alignment</code>, <code>dataset</code></td><td>Canonical reading synthesizer from <code>psefo/1</code> ASTs, 5-way hard-negative semantic-drift generator, pair alignment classifier, and JSONL corpus exporter.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="neural-reward">Exact Verifiable RLVR Reward Function</h2>
+        <ul>
+          <li><code>R_parse = +0.20</code> — candidate parses cleanly without <code>E001</code>–<code>E003</code>.</li>
+          <li><code>R_type  = +0.30</code> — all static completeness, unit, period, and rounding checks (<code>E101</code>–<code>E213</code>) pass.</li>
+          <li><code>R_eval  = +0.50</code> — verdict matches ground truth (<code>-0.20</code> for spurious <code>unproven</code>/refused; <code>0.00</code> on false mismatch).</li>
+          <li><code>R_fmt   = +0.10</code> — bonus when candidate already matches canonical <code>psefo fmt</code>.</li>
+        </ul>
+
+        <h2 id="neural-cli">CLI Commands</h2>
         <div class="code-block">
           <div class="code-hd"><span>shell · psefo-neural</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="cli">psefo-neural detect manuscript.txt --lang pt
+          <pre><code data-lang="cli">cargo install psefo-neural
+
+psefo-neural detect prose.txt --lang pt
+psefo-neural train-detector detection.jsonl --out detector.json --epochs 25
 psefo-neural reward candidate.psefo --vocab vocab.psefo --data data/ --expected true
 psefo-neural align  --sentence "..." --vocab vocab.psefo --claim claim.psefo --id id
-psefo-neural export book/ --out dataset/</code></pre>
+psefo-neural train-align alignment.jsonl --out align.json --epochs 30
+psefo-neural export book1/ book2/ --out dataset/</code></pre>
         </div>
       </section>
 
-      <!-- 22. psefo-ledger -->
-      <section class="doc-section" id="ledger">
-        <span class="section-eyebrow">Ecosystem Crates</span>
-        <h2>Cryptographic Claim Ledger (<code>psefo-ledger</code>)</h2>
-        <p><a href="https://crates.io/crates/psefo-ledger" target="_blank" rel="noopener"><code>psefo-ledger</code></a> anchors Psefo's deterministic SHA-256 prints into an append-only <strong>RFC 6962 / RFC 9162 domain-separated Merkle tree</strong> (<code>0x00</code> leaves, <code>0x01</code> interior nodes) with <strong>Ed25519 signed checkpoints</strong> and self-contained offline <code>psefo-receipt/1</code> proofs verifiable natively or in browser WebAssembly.</p>
+      <!-- PAGE 15: PSEFO-LEDGER -->
+      <section class="doc-page" id="ledger" data-group="Ecosystem Crates" data-title="Claim Ledger (psefo-ledger)">
+        <div class="breadcrumb">Ecosystem Crates <span>/</span> psefo-ledger</div>
+        <h1 id="ledger-top">Cryptographic Claim Ledger (<code>psefo-ledger</code>)</h1>
+        <p class="lead"><a href="https://crates.io/crates/psefo-ledger" target="_blank" rel="noopener"><code>psefo-ledger</code></a> anchors Psefo's canonical SHA-256 prints into an append-only <strong>RFC 6962 / RFC 9162 domain-separated Merkle tree</strong> with <strong>Ed25519 signed checkpoints</strong> and self-contained offline receipts verifiable in native Rust or WebAssembly.</p>
 
+        <h2 id="ledger-formats">Three Open JSON Formats</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Format</th><th>Structure &amp; Cryptographic Binding</th></tr></thead>
+            <tbody>
+              <tr id="ledger-entry"><td><code>psefo-ledger/1</code><a class="row-anchor" href="#ledger-entry">#</a></td><td>Append-only JSONL entry binding claim ID, verdict, exact result, UTC timestamp, engine, prints, and RFC 6962 leaf hash <code>SHA-256(0x00 || canonical_json(core))</code>.</td></tr>
+              <tr id="ledger-checkpoint"><td><code>psefo-checkpoint/1</code><a class="row-anchor" href="#ledger-checkpoint">#</a></td><td>Ed25519-signed tree head: <code>origin</code>, <code>tree_size</code>, <code>root_hash</code>, <code>timestamp</code>, <code>public_key</code>, <code>signature</code>.</td></tr>
+              <tr id="ledger-receipt"><td><code>psefo-receipt/1</code><a class="row-anchor" href="#ledger-receipt">#</a></td><td>Self-contained offline proof (<code>entry</code>, <code>checkpoint</code>, O(log N) <code>inclusion_proof</code>) verifiable with zero network calls and only the publisher's public key.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="ledger-cli">All 6 CLI Commands</h2>
         <div class="code-block">
           <div class="code-hd"><span>shell · psefo-ledger</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="cli">psefo-ledger keygen  --out publisher.key.json
+          <pre><code data-lang="cli">cargo install psefo-ledger
+
+psefo-ledger keygen  --out publisher.key.json
 psefo-ledger init    --dir ledger/ --origin "example.org/psefo-log"
 psefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json
 psefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json
@@ -1255,15 +1405,17 @@ psefo-ledger inspect --ledger ledger/</code></pre>
         </div>
 
         <div class="callout ok">
-          <strong>Verify receipts offline in the browser</strong>
-          Paste any <code>psefo-receipt/1</code> JSON into the <a href="schema-check.html?schema=receipt">Offline Claim Receipt Verifier (WASM)</a> to verify the Ed25519 checkpoint signature and RFC 6962 Merkle inclusion proof locally with zero server calls.
+          <strong>Try offline verification right now</strong>
+          Open the <a href="schema-check.html?schema=receipt">Browser WASM Receipt Verifier</a> to test real Ed25519 + RFC 6962 inclusion proof verification and tamper detection client-side.
         </div>
       </section>
 
+      <!-- Dynamic Previous / Next Page Pager -->
+      <nav class="pager" id="pager" aria-label="Page pagination"></nav>
     </article>
   </main>
 
-  <!-- Right "On This Page" Sticky TOC -->
+  <!-- Right "On This Page" Sticky TOC (Scoped to Active Page) -->
   <aside class="toc" aria-label="On this page">
     <div class="toc-title">On this page</div>
     <ul class="toc-list" id="tocList"></ul>
@@ -1283,12 +1435,14 @@ psefo-ledger inspect --ledger ledger/</code></pre>
   <div class="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
     <div class="search-modal-hd">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" id="searchInput" placeholder="Search sections, E001–E501, MCP, LSP, Merkle…" autocomplete="off">
+      <input type="search" id="searchInput" placeholder="Search pages, #anchors, E001–E501, CLI, MCP…" autocomplete="off">
       <span class="kbd">ESC</span>
     </div>
     <div class="search-results" id="searchResults"></div>
   </div>
 </div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
@@ -1329,6 +1483,25 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  // Toast feedback when copying anchors
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
+  }
+
+  function copyAnchorUrl(id) {
+    const url = location.origin + location.pathname + '#' + id;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(function () {});
+    }
+    showToast('Copied link #' + id);
+  }
+
+  // Syntax highlighters
   function highlightPsefo(src) {
     const kw = /\b(import|period|covers|to|data_as_of|name|universe|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|claim|psefo|section|contains|figure|shows|over|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|share_of|higher_than|lower_than|equal_to|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|record|at|engine|result|print|signed|true|false|unproven|en|pt|es|fr|de|ja|zh)\b/g;
     return src.split('\n').map(function (line) {
@@ -1347,8 +1520,8 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       const code = idx >= 0 ? line.slice(0, idx) : line;
       const cmt = idx >= 0 ? '<span class="tok-cmt">' + escHtml(line.slice(idx)) + '</span>' : '';
       const styled = escHtml(code)
-        .replace(/^(\s*)(cargo|psefo-neural|psefo-ledger|psefo|cd)\b/, '$1<span class="tok-cmd">$2</span>')
-        .replace(/\b(install|check|record|recheck|tree|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect)\b/g, '<span class="tok-sub">$1</span>')
+        .replace(/^(\s*)(cargo|psefo-neural|psefo-ledger|psefo|cd|git)\b/, '$1<span class="tok-cmd">$2</span>')
+        .replace(/\b(install|check|record|recheck|tree|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect|test|clone|train-detector|train-align)\b/g, '<span class="tok-sub">$1</span>')
         .replace(/(--[a-z-]+|\b-[a-z]\b)/g, '<span class="tok-key">$1</span>')
         .replace(/("[^"]*")/g, '<span class="tok-str">$1</span>');
       return styled + cmt;
@@ -1371,7 +1544,6 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     }).join('\n');
   }
 
-  // Highlight static code blocks
   document.querySelectorAll('pre code[data-lang]').forEach(function (el) {
     const lang = el.getAttribute('data-lang');
     const raw = el.textContent;
@@ -1394,7 +1566,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     });
   }
 
-  // Copy buttons
+  // Copy buttons for code blocks
   document.querySelectorAll('.code-block .copy-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       const code = btn.closest('.code-block').querySelector('pre code');
@@ -1406,7 +1578,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     });
   });
 
-  // Diagnostic table rendering + filtering
+  // Render diagnostic codes with individual #e001..#e501 anchors
   const diagBody = document.getElementById('diagBody');
   const diagSearch = document.getElementById('diagSearch');
   let diagClass = 'all';
@@ -1419,7 +1591,8 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       return d[0].toLowerCase().includes(q) || d[1].toLowerCase().includes(q) || d[2].toLowerCase().includes(q);
     });
     diagBody.innerHTML = rows.map(function (d) {
-      return '<tr><td><span class="code-badge">' + d[0] + '</span></td><td><span class="cls-badge">' + escHtml(d[1]) + '</span></td><td>' + escHtml(d[2]) + '</td></tr>';
+      const id = d[0].toLowerCase();
+      return '<tr id="' + id + '"><td><span class="code-badge">' + d[0] + '</span><a class="row-anchor" href="#' + id + '" title="Copy link #' + id + '">#</a></td><td><span class="cls-badge">' + escHtml(d[1]) + '</span></td><td>' + escHtml(d[2]) + '</td></tr>';
     }).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--ty-ink-3)">No diagnostic codes matched.</td></tr>';
   }
 
@@ -1433,30 +1606,137 @@ psefo-ledger inspect --ledger ledger/</code></pre>
   diagSearch.addEventListener('input', renderDiagnostics);
   renderDiagnostics();
 
-  // Build right-side TOC and wire scroll-spy for both sidebars
-  const sections = Array.from(document.querySelectorAll('.doc-section'));
+  // Inject clickable # anchor links on EVERY h1, h2, h3 across all 15 pages
+  document.querySelectorAll('.doc-page h1[id], .doc-page h2[id], .doc-page h3[id]').forEach(function (h) {
+    const a = document.createElement('a');
+    a.className = 'anchor-link';
+    a.href = '#' + h.id;
+    a.textContent = '#';
+    a.title = 'Copy link #' + h.id;
+    a.setAttribute('aria-label', 'Copy anchor link to ' + h.textContent);
+    h.appendChild(a);
+  });
+
+  // Multi-page Router + Deep Anchor Resolver
+  const pages = Array.from(document.querySelectorAll('.doc-page'));
+  const pageMap = {};
+  pages.forEach(function (p, i) { pageMap[p.id] = { el: p, idx: i, title: p.dataset.title, group: p.dataset.group }; });
+
   const tocList = document.getElementById('tocList');
-  tocList.innerHTML = sections.map(function (sec) {
-    const h = sec.querySelector('h1, h2');
-    return '<li><a href="#' + sec.id + '">' + escHtml(h ? h.textContent : sec.id) + '</a></li>';
-  }).join('');
+  const pagerEl = document.getElementById('pager');
+  const leftLinks = Array.from(document.querySelectorAll('.sidebar a[data-nav-page]'));
+  let activePageId = 'overview';
+  let tocObserver = null;
 
-  const leftLinks = Array.from(document.querySelectorAll('.sidebar a[href^="#"]'));
-  const rightLinks = Array.from(tocList.querySelectorAll('a[href^="#"]'));
-
-  function setActive(id) {
-    leftLinks.forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + id); });
-    rightLinks.forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + id); });
+  function findPageForHash(rawHash) {
+    const id = (rawHash || '').replace(/^#/, '').trim();
+    if (!id) return { pageId: 'overview', targetId: null };
+    if (pageMap[id]) return { pageId: id, targetId: null };
+    const lower = id.toLowerCase();
+    if (pageMap[lower]) return { pageId: lower, targetId: null };
+    const el = document.getElementById(id) || document.getElementById(lower);
+    if (el) {
+      const parentPage = el.closest('.doc-page');
+      if (parentPage) return { pageId: parentPage.id, targetId: el.id };
+    }
+    return { pageId: 'overview', targetId: null };
   }
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (en.isIntersecting) setActive(en.target.id); });
-    }, { rootMargin: '-80px 0px -70% 0px', threshold: 0 });
-    sections.forEach(function (s) { io.observe(s); });
-  }
-  setActive(location.hash ? location.hash.slice(1) : 'overview');
 
-  // Theme sync (shared with index.html, architecture.html, schema-check.html)
+  function buildTocForPage(pageEl) {
+    const headings = Array.from(pageEl.querySelectorAll('h2[id], h3[id]'));
+    tocList.innerHTML = headings.map(function (h) {
+      const label = h.textContent.replace(/#$/, '').trim();
+      return '<li class="' + (h.tagName === 'H3' ? 'sub' : '') + '"><a href="#' + h.id + '">' + escHtml(label) + '</a></li>';
+    }).join('');
+    if (tocObserver) tocObserver.disconnect();
+    const links = Array.from(tocList.querySelectorAll('a'));
+    if (links.length) links[0].classList.add('active');
+    if ('IntersectionObserver' in window && headings.length) {
+      tocObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) {
+            links.forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id); });
+          }
+        });
+      }, { rootMargin: '-84px 0px -68% 0px', threshold: 0 });
+      headings.forEach(function (h) { tocObserver.observe(h); });
+    }
+  }
+
+  function buildPager(idx) {
+    const prev = idx > 0 ? pages[idx - 1] : null;
+    const next = idx < pages.length - 1 ? pages[idx + 1] : null;
+    let html = '';
+    if (prev) {
+      html += '<a class="pager-card prev" href="#' + prev.id + '"><span class="pager-lbl">← Previous</span><span class="pager-title">' + escHtml(prev.dataset.title) + '</span></a>';
+    }
+    if (next) {
+      html += '<a class="pager-card next" href="#' + next.id + '"><span class="pager-lbl">Next →</span><span class="pager-title">' + escHtml(next.dataset.title) + '</span></a>';
+    }
+    pagerEl.innerHTML = html;
+  }
+
+  function activateRoute(rawHash, shouldScroll) {
+    const rawId = (rawHash || '').replace(/^#/, '').trim();
+    // If targeting a diagnostic code, make sure filter shows it
+    if (/^e\d{3}$/i.test(rawId) && (diagClass !== 'all' || diagSearch.value)) {
+      diagClass = 'all';
+      diagSearch.value = '';
+      document.querySelectorAll('[data-diag-filter]').forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-diag-filter') === 'all'); });
+      renderDiagnostics();
+    }
+    const route = findPageForHash(rawHash);
+    activePageId = route.pageId;
+    pages.forEach(function (p) { p.classList.toggle('active', p.id === activePageId); });
+    leftLinks.forEach(function (a) { a.classList.toggle('active', a.getAttribute('data-nav-page') === activePageId); });
+
+    const info = pageMap[activePageId];
+    document.title = info.title + ' — Psefo Documentation';
+    buildTocForPage(info.el);
+    buildPager(info.idx);
+
+    if (shouldScroll !== false) {
+      if (route.targetId) {
+        const target = document.getElementById(route.targetId);
+        if (target) {
+          target.scrollIntoView({ behavior: 'instant', block: 'start' });
+          target.classList.remove('anchor-flash');
+          void target.offsetWidth;
+          target.classList.add('anchor-flash');
+          return;
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }
+
+  // Intercept anchor clicks to copy URL on # icon click and handle hash routing cleanly
+  document.addEventListener('click', function (e) {
+    const anchor = e.target.closest('a.anchor-link, a.row-anchor');
+    if (anchor) {
+      e.preventDefault();
+      const id = anchor.getAttribute('href').slice(1);
+      history.pushState(null, '', '#' + id);
+      activateRoute('#' + id, true);
+      copyAnchorUrl(id);
+      return;
+    }
+    const hashLink = e.target.closest('a[href^="#"]');
+    if (hashLink && !hashLink.closest('#searchResults')) {
+      const h = hashLink.getAttribute('href');
+      if (h && h.length > 1) {
+        e.preventDefault();
+        history.pushState(null, '', h);
+        activateRoute(h, true);
+        setDrawer(false);
+      }
+    }
+  });
+
+  window.addEventListener('hashchange', function () { activateRoute(location.hash, true); });
+  window.addEventListener('popstate', function () { activateRoute(location.hash, true); });
+
+  // Theme sync
   const themeBtn = document.getElementById('themeToggle');
   const themeIcon = document.getElementById('themeIcon');
   const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
@@ -1491,50 +1771,55 @@ psefo-ledger inspect --ledger ledger/</code></pre>
   }
   document.getElementById('menuBtn').addEventListener('click', function () { setDrawer(!sidebar.classList.contains('open')); });
   drawerBg.addEventListener('click', function () { setDrawer(false); });
-  leftLinks.forEach(function (a) { a.addEventListener('click', function () { setDrawer(false); }); });
 
-  // Command palette search (⌘K / /)
+  // Full Command Palette Search indexing pages, h2/h3 anchors, diagnostics, CLI & MCP tools
   const searchBtn = document.getElementById('searchBtn');
   const searchBg = document.getElementById('searchBackdrop');
   const searchInput = document.getElementById('searchInput');
   const searchResults = document.getElementById('searchResults');
 
-  const INDEX = sections.map(function (sec) {
-    const h = sec.querySelector('h1, h2');
-    const eb = sec.querySelector('.section-eyebrow');
-    return {
-      href: '#' + sec.id,
-      title: h ? h.textContent : sec.id,
-      sub: (eb ? eb.textContent + ' · ' : '') + (sec.textContent || '').replace(/\s+/g, ' ').slice(0, 140)
-    };
-  }).concat(DIAGNOSTICS.map(function (d) {
-    return { href: '#diagnostics', diagCode: d[0], title: d[0] + ' (' + d[1] + ')', sub: d[2] };
-  }));
+  const INDEX = [];
+  pages.forEach(function (p) {
+    INDEX.push({ href: '#' + p.id, title: p.dataset.title, sub: p.dataset.group, tag: 'page' });
+    p.querySelectorAll('h2[id], h3[id]').forEach(function (h) {
+      INDEX.push({ href: '#' + h.id, title: h.textContent.replace(/#$/, '').trim(), sub: p.dataset.title, tag: '#' + h.id });
+    });
+    p.querySelectorAll('tr[id]').forEach(function (tr) {
+      if (/^e\d{3}$/i.test(tr.id)) return;
+      const first = tr.querySelector('td');
+      if (first) {
+        INDEX.push({ href: '#' + tr.id, title: first.textContent.replace(/#$/, '').trim(), sub: p.dataset.title, tag: '#' + tr.id });
+      }
+    });
+  });
+  DIAGNOSTICS.forEach(function (d) {
+    INDEX.push({ href: '#' + d[0].toLowerCase(), title: d[0] + ' — ' + d[1], sub: d[2], tag: '#' + d[0].toLowerCase() });
+  });
 
   let selIdx = 0;
   function renderSearch() {
     const q = (searchInput.value || '').trim().toLowerCase();
     const hits = INDEX.filter(function (it) {
-      return !q || it.title.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q);
-    }).slice(0, 10);
+      return !q || it.title.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q) || it.tag.toLowerCase().includes(q);
+    }).slice(0, 12);
     selIdx = Math.min(selIdx, Math.max(0, hits.length - 1));
     if (!hits.length) {
-      searchResults.innerHTML = '<div class="search-empty">No matching sections or diagnostic codes.</div>';
+      searchResults.innerHTML = '<div class="search-empty">No matching pages, anchors, or diagnostic codes.</div>';
       return;
     }
     searchResults.innerHTML = hits.map(function (it, idx) {
-      return '<a class="search-item' + (idx === selIdx ? ' sel' : '') + '" href="' + it.href + '"' + (it.diagCode ? ' data-diag="' + it.diagCode + '"' : '') + '>'
+      return '<a class="search-item' + (idx === selIdx ? ' sel' : '') + '" href="' + it.href + '">'
         + '<div><div class="search-item-title">' + escHtml(it.title) + '</div>'
-        + '<div class="search-item-sub">' + escHtml(it.sub.slice(0, 96)) + '</div></div></a>';
+        + '<div class="search-item-sub">' + escHtml(it.sub.slice(0, 92)) + '</div></div>'
+        + '<span class="search-item-tag">' + escHtml(it.tag) + '</span></a>';
     }).join('');
     searchResults.querySelectorAll('.search-item').forEach(function (a) {
-      a.addEventListener('click', function () {
-        if (a.dataset.diag) {
-          diagClass = 'all';
-          diagSearch.value = a.dataset.diag;
-          renderDiagnostics();
-        }
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        const h = a.getAttribute('href');
         closeSearch();
+        history.pushState(null, '', h);
+        activateRoute(h, true);
       });
     });
   }
@@ -1563,6 +1848,9 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       else if (e.key === 'Enter') { e.preventDefault(); items[selIdx].click(); }
     }
   });
+
+  // Boot initial route
+  activateRoute(location.hash || '#overview', !!location.hash);
 })();
 </script>
 </body>
