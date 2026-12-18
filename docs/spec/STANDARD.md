@@ -1,10 +1,10 @@
 # Psefo/1 Standard
 
-**Version:** `psefo/1` (Draft 0.1)  
+**Version:** `psefo/1` (`v0.1.0`)  
 **Status:** Open Specification  
 **License:** Apache-2.0
 
-This document defines the normative standard for **Psefo**, a domain-neutral language and deterministic verification model for checking factual claims against frozen tabular data.
+This document defines the normative standard for **Psefo**, a total, domain-neutral declarative language and deterministic verification model for checking factual claims against frozen tabular data.
 
 The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **SHOULD**, **SHOULD NOT**, **RECOMMENDED**, **MAY**, and **OPTIONAL** in this document are to be interpreted as described in RFC 2119 and RFC 8179.
 
@@ -12,22 +12,22 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 
 ## 1. Normative Artifacts
 
-A `psefo/1` specification release consists of five normative artifacts:
+A `psefo/1` specification release consists of five normative artifacts plus optional companion protocols:
 
 | Artifact | Path | Role |
 |---|---|---|
-| Language Semantics | `spec/language.md` | Meaning of definitions, claims, three-valued evaluation, and prints |
-| Formal Grammar | `spec/grammar.ebnf` | Concrete syntax of `.psefo` source files |
+| Language Semantics | `spec/language.md` | Statement definitions, type rules, three-valued evaluation, and prints |
+| Formal Grammar | `spec/grammar.ebnf` | ISO/IEC 14977 concrete syntax of `.psefo` source files |
 | Tree Schema | `spec/psefo-1.schema.json` | JSON Schema (Draft 2020-12) for the canonical `psefo/1` AST and record tree |
 | Check Schema | `spec/psefo-check-1.schema.json` | JSON Schema (Draft 2020-12) for evaluation output (`psefo check --json`) |
-| Conformance Suite | `conformance/cases.json`, `conformance/recheck.json` | Machine-verifiable test vectors for any conforming engine |
+| Conformance Suite | `conformance/cases.json`, `conformance/recheck.json` | Machine-verifiable test vectors (`156 + 42` cases) for any conforming engine |
 
 ---
 
 ## 2. Source Encoding and Canonical Form
 
 1. Source files MUST be encoded in UTF-8.
-2. String values participating in canonical prints MUST be normalized to Unicode NFC before hashing.
+2. String values participating in canonical prints MUST be normalized to Unicode NFC before sorting and hashing.
 3. Indentation in canonical form MUST be two ASCII spaces (`0x20 0x20`) per nesting level, with Unix line endings (`\n`).
 4. Round-trip invariant: for every valid `.psefo` document `D`, parsing `format(parse(D))` MUST produce an identical `psefo/1` tree to `parse(D)`.
 
@@ -38,40 +38,49 @@ A `psefo/1` specification release consists of five normative artifacts:
 A conforming evaluator:
 
 1. MUST NOT open network connections, execute SQL, read the system clock during evaluation, or use randomness.
-2. MUST terminate on every finite input (the language has no loops, recursion, or user-defined functions).
-3. MUST produce the exact same verdict and result string given the same `.psefo` source and frozen JSONL rows, across platforms and runs.
+2. MUST terminate on every finite input (the language has no loops, recursion, or user-defined functions; cyclic derived measures are rejected statically with `E209`).
+3. MUST produce the exact same verdict and result string given the same `.psefo` source and frozen JSONL rows across platforms and runs.
 
 ---
 
-## 4. Type Checking and Diagnostic Codes
+## 4. Type Checking and Diagnostic Codes (`E001`–`E501`)
 
-1. Static validation MUST run before any row is read.
-2. A conforming parser/checker MUST reject any claim that omits required context (universe, ranking tie policy, change unit basis, mean weighting, or series point).
-3. Diagnostic codes (`E001`–`E501`) are stable identifiers covering lexical/syntax (`E001`–`E003`), statement completeness (`E101`–`E105`), static type/domain/rounding rules (`E201`–`E213`), multilingual passage prose integrity (`E301`–`E305`), numeric bounds (`E401`), and engine-drift detection (`E501`). Once assigned, a code's meaning MUST NOT change within `psefo/1`.
+1. Static validation MUST run before any data row is read.
+2. A conforming checker MUST reject any claim that omits required context (comparison universe, ranking tie policy, change unit basis, mean weighting, or series point).
+3. The 28 diagnostic codes (`E001`–`E501`) are stable identifiers whose meanings MUST NOT change within `psefo/1`:
+   - **Lexical & Syntax (`E001`–`E003`):** off-side indentation, malformed literals, missing/invalid imports, invalid Gregorian calendar dates (`E003`).
+   - **Statement Completeness (`E101`–`E105`):** missing universe (`E101`), undeclared tie policy (`E102`), missing claim assertion (`E103`), missing change unit basis (`E104`), unweighted/ambiguous mean (`E105`).
+   - **Static Type, Domain & Rounding (`E201`–`E213`):** unit/base mismatch (`E201`), period mismatch (`E202`), undefined identifier (`E203`), duplicate definition (`E204`), vacuous bound (`E205`), invalid `share_of` containment (`E206`), percent-on-percentage change (`E207`), grain mismatch (`E208`), invalid arithmetic/zero divisor/derived-measure cycle (`E209`), unsupported formula shape (`E210`), invalid scope/selector (`E211`), duplicate/self tie entity (`E212`), undeclared pre-rounded comparison (`E213`).
+   - **Multilingual Passage Integrity (`E301`–`E305`):** unknown or duplicate `{slot}` bindings, unused claims, paragraph parity mismatches, and unbacked prose numbers outside verified slots (`E305`).
+   - **Numeric Bounds (`E401`):** unsupported numeric range/exponent overflow.
+   - **Engine Drift (`E501`):** Level-3 regression alarm when all recorded prints and engine version match yet the fresh verdict diverges.
 
 ---
 
-## 5. Three-Valued Evaluation Semantics
+## 5. Exact Rational Arithmetic, Intervals, and Kleene Three-Valued Logic
 
 Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 
-1. **Exact arithmetic:** calculations MUST be performed on exact (unrounded) row values; rounding (half away from zero) applies only when comparing against a printed number.
-2. **Kleene three-valued logic:** in conjunction (`and`), `false` dominates `unproven`; in disjunction (`or`), `true` dominates `unproven`.
-3. **Missing values:** a missing row, `null` cell, or zero denominator MUST evaluate to unknown (`unproven`), never silently to zero, unless the measure explicitly declares `absent is 0 because "…"`.
-4. **Declared universe size:** if the number of frozen rows for a universe differs from its declared `size`, claims over that universe MUST evaluate to `unproven`.
-5. **Dates:** calendar dates MUST be written in ISO 8601 extended form (`YYYY-MM-DD`). Non-existent calendar dates MUST be refused (`E003`), and ambiguous formats in data cells (e.g. `04/10/2026`) MUST evaluate to `unproven`.
+1. **Exact rational arithmetic:** all totals, ratios, shares, rolling windows, and movements MUST be computed over exact reduced rationals (`BigUint`/`Rat`), never binary IEEE-754 floating point (`f64`). Decimal rounding (half away from zero) applies at most once, at the comparison boundary declared by the claim.
+2. **Pre-rounded interval propagation:** a column declared `rounded` to `N` decimals MUST be represented as the closed rational interval `v ± 1 / (2 · 10^N)` across signed arithmetic (`+`, `-`, `*`, `/` over zero-free intervals). If the resulting interval straddles the claim boundary, the verdict MUST be `unproven`.
+3. **Strong Kleene three-valued logic:** in conjunction (`and`), `false` dominates `unproven`; in disjunction (`or`), `true` dominates `unproven`.
+4. **Missing values:** a missing row, `null` cell, or zero denominator MUST evaluate to `unproven`, never silently to zero, unless the measure explicitly declares `absent is 0 because "…"`.
+5. **Declared universe size:** if the number of frozen rows for a universe differs from its declared `size`, claims over that universe MUST evaluate to `unproven`.
+6. **Dates:** calendar dates MUST use ISO 8601 extended form (`YYYY-MM-DD`). Non-existent dates MUST be refused (`E003`), and ambiguous formats in data cells (e.g. `04/10/2026`) MUST evaluate to `unproven`.
 
 ---
 
-## 6. Cryptographic Prints and Staleness
+## 6. Cryptographic Prints, Proof Digest, and Level-3 Recheck
 
-1. A **print** is the lowercase hexadecimal SHA-256 digest (64 characters) of canonical JSON (object keys sorted lexicographically, no insignificant whitespace, UTF-8 NFC).
-2. Four independent prints track change provenance:
-   - `claim`: canonical tree of the statement (excluding identifier and formatting).
+1. A **print** is the lowercase 64-character hexadecimal SHA-256 digest of canonical JSON (keys sorted lexicographically after Unicode NFC normalization, no insignificant whitespace).
+2. Four independent provenance prints track exactly what changed:
+   - `claim`: canonical AST of the statement (excluding identifier and source layout).
    - `measures`: transitive closure of referenced definitions (excluding display labels).
-   - `data`: SHA-256 digests of frozen datasets referenced by the claim.
-   - `text`: language-specific sentence paired with the canonical reading.
-3. When any recorded print no longer matches the current source or frozen dataset hash, the record state MUST be reported as `stale`, and its previous verdict/check/signatures MUST NOT be surfaced as current.
+   - `data`: SHA-256 digests of frozen JSONL tables read by the claim.
+   - `written` (paired `text` print): language-specific prose sentence paired with its canonical reading.
+3. The composite **`proof` print** (`SHA-256` of `claim`, `measures`, `data`, and `engine`) uniquely identifies a reproducible evaluation.
+4. When any recorded print diverges from the current source or frozen table digest, the record MUST be classified as `stale` and its archived verdict MUST NOT be surfaced as current.
+5. Level-3 `psefo recheck` classifies every archived record into the 10-status causal lattice (`same`, `moved`, `broken`, `unsettled`, `fixed`, `newly_unproven`, `stale_only`, `drift`, `missing_data`, `no_record`) and identifies which multilingual passage branches require editorial revision.
 
 ---
 
@@ -87,6 +96,17 @@ Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 
 An implementation may claim conformance at one of three levels:
 
-- **Level 1 — Syntax & Tree:** passes all `format` and parser `refused` cases in `conformance/cases.json` and produces trees valid under `spec/psefo-1.schema.json`.
-- **Level 2 — Verifier:** satisfies Level 1 and passes all `verdict` and type-rule `refused` cases in `conformance/cases.json` (156/156), matching `spec/psefo-check-1.schema.json`.
-- **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 verification, `record` generation, staleness detection, and all 42 `recheck`, `prints`, and `revise` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust engine in this repository conforms at **Level 3**.
+- **Level 1 — Syntax & Tree:** passes all `format` and parser `refused` cases in `conformance/cases.json` and emits trees valid under `spec/psefo-1.schema.json`.
+- **Level 2 — Verifier:** satisfies Level 1 and passes all `156/156` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
+- **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 pinning, `record` generation, staleness detection, and all `42/42` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust compiler (`psefo 0.1.0`) conforms at **Level 3**.
+
+---
+
+## 9. Companion Protocols & Reference Workspace (`v0.1.0`)
+
+Around the normative `psefo/1` core, the reference Rust workspace provides four interoperable components:
+
+- **Agentic & Editor Protocols (`psefo mcp`, `psefo lsp`):** built directly into the single `psefo` binary — a 10-tool / 5-resource / 3-prompt Model Context Protocol server (`psefo_diagnose` with mechanical `suggested_fix`, `psefo_recheck`, `psefo_record`, `psefo_sql`, recursive `import`) and a multi-file UTF-16 Language Server (`codeAction`, `documentSymbol`, `semanticTokens/full`, cross-file hover/definition/completion).
+- **Cryptographic Claim Ledger (`psefo-ledger`, `psefo-receipt/1`):** append-only RFC 6962/9162 domain-separated Merkle tree with inclusion & consistency proofs and Ed25519 signed checkpoints, verifiable completely offline in native Rust and WebAssembly.
+- **WebAssembly Kernel (`psefo-wasm`):** 11 browser bindings compiling the identical Rust compiler, diagnostic engine, `recheck`, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.
+- **Neuro-Symbolic Companion (`psefo-neural`):** pure-Rust three-layer pipeline for multilingual claim-span detection (L1), microsecond in-process RLVR reward scoring (L2), and prose-to-claim alignment verification (L3).
