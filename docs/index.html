@@ -1322,6 +1322,64 @@ button {
   max-height: none;
 }
 
+.docs-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.docs-hub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 22px;
+  border: 1px solid var(--ty-line);
+  border-radius: 10px;
+  background: var(--ty-surface-raised);
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.docs-hub-card:hover {
+  border-color: var(--ty-brand);
+  transform: translateY(-2px);
+  box-shadow: var(--ty-shadow);
+  text-decoration: none;
+}
+.docs-hub-tag {
+  font-family: var(--ty-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ty-brand);
+}
+.docs-hub-card h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ty-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.docs-hub-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ty-ink-3);
+}
+.docs-hub-cta {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+@media (max-width: 960px) {
+  .docs-hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .docs-hub-grid { grid-template-columns: 1fr; }
+}
+
 .spec-md {
   padding: 28px 34px;
   background: var(--ty-surface);
@@ -1581,7 +1639,7 @@ button {
       <a href="#idea" data-i18n="nav.idea">The idea</a>
       <a href="#architecture" data-i18n="nav.arch">Architecture</a>
       <a href="#neural" data-i18n="nav.neural">Neural + RLVR</a>
-      <a href="#standard" data-i18n="nav.standard">Standard</a>
+      <a href="docs.html">Docs</a>
       <a href="schema-check.html" data-i18n="nav.checker">Schema Checker</a>
       <a href="#quickstart" data-i18n="nav.spec">Quickstart</a>
     </nav>
@@ -1934,41 +1992,51 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     </div>
   </section>
 
-  <!-- Section 5.5: Inline Normative Standard, Language, Grammar, and Schemas (#standard) -->
+  <!-- Section 5.5: Documentation Hub (#standard) -->
   <section class="section" id="standard">
     <div class="container reveal">
       <div class="section-hd">
-        <span class="eyebrow" data-i18n="std.eyebrow">Normative specification</span>
-        <h2 data-i18n="std.title">Standard, language, EBNF grammar, and JSON Schemas.</h2>
-        <p data-i18n="std.sub">Inspect the normative psefo/1 standard, statement semantics, concrete grammar, and generated Draft 2020-12 JSON Schemas directly on this page or open the full files on GitHub.</p>
+        <span class="eyebrow" data-i18n="std.eyebrow">Documentation &amp; specification</span>
+        <h2 data-i18n="std.title">Full reference site for language, RFC standard, diagnostics, and crates.</h2>
+        <p data-i18n="std.sub">Explore the dedicated searchable documentation portal covering psefo/1 syntax, all 28 diagnostic codes, exact-rational Kleene K3 semantics, EBNF grammar, CLI/MCP/LSP protocols, and ecosystem crates.</p>
       </div>
 
-      <div class="spec-explorer">
-        <div class="spec-bar">
-          <div class="spec-tabs" role="tablist" aria-label="Specification documents">
-            <button type="button" class="wb-tab" role="tab" aria-selected="true" data-spec-tab="standard" data-i18n="std.tabStd">Standard (RFC)</button>
-            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="language" data-i18n="std.tabLang">Language</button>
-            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="grammar" data-i18n="std.tabEbnf">Grammar (EBNF)</button>
-            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="astSchema" data-i18n="std.tabAst">AST Schema</button>
-            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="checkSchema" data-i18n="std.tabCheck">Check Schema</button>
-            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-spec-tab="neural" data-i18n="std.tabNeural">Neural Notes</button>
-          </div>
-          <div class="spec-bar-actions">
-            <button type="button" class="copy-btn" id="specViewToggle" data-i18n="std.rawView">Raw</button>
-            <button type="button" class="copy-btn" id="specExpandToggle" data-i18n="std.expand">Full height</button>
-            <button type="button" class="copy-btn" id="specCopy" data-i18n="ui.copy">Copy</button>
-            <a class="chrome-link" id="specValidateLink" href="schema-check.html?schema=ast" data-i18n="std.validateJs">Validate in JS</a>
-            <a class="chrome-link" id="specGhLink" href="https://github.com/psefias/psefo/blob/main/docs/spec/STANDARD.md" target="_blank" rel="noopener">
-              <span data-i18n="std.openGh">GitHub</span>
-            </a>
-          </div>
-        </div>
-        <div class="spec-meta">
-          <code id="specFilePath">docs/spec/STANDARD.md</code>
-          <span id="specFileRole">psefo/1 · Normative RFC · Apache-2.0</span>
-        </div>
-        <article class="spec-md" id="specMd" hidden></article>
-        <pre class="spec-pre" id="specPre"></pre>
+      <div class="docs-hub-grid">
+        <a class="docs-hub-card" href="docs.html#statements">
+          <span class="docs-hub-tag">Language Reference</span>
+          <h3>Statements, Summaries &amp; Passages <span>→</span></h3>
+          <p>Vocabulary blocks, exact summaries, time-series movements, filters, exclusions, and multilingual passages.</p>
+        </a>
+        <a class="docs-hub-card" href="docs.html#standard">
+          <span class="docs-hub-tag">Normative RFC</span>
+          <h3>psefo/1 Standard &amp; Semantics <span>→</span></h3>
+          <p>RFC 2119 determinism rules, exact BigUint/Rat intervals, Kleene K3 truth tables, and Level-3 conformance.</p>
+        </a>
+        <a class="docs-hub-card" href="docs.html#diagnostics">
+          <span class="docs-hub-tag">Static Gate</span>
+          <h3>28 Diagnostic Codes (E001–E501) <span>→</span></h3>
+          <p>Filterable reference for every lexical, completeness, type, rounding, passage, and drift error code.</p>
+        </a>
+        <a class="docs-hub-card" href="docs.html#grammar">
+          <span class="docs-hub-tag">ISO/IEC 14977</span>
+          <h3>Formal EBNF Grammar &amp; Schemas <span>→</span></h3>
+          <p>Syntax-highlighted concrete grammar plus Draft 2020-12 JSON Schemas for AST trees and check verdicts.</p>
+        </a>
+        <a class="docs-hub-card" href="docs.html#mcp">
+          <span class="docs-hub-tag">Tools &amp; Agents</span>
+          <h3>CLI, MCP (10 Tools), LSP &amp; WASM <span>→</span></h3>
+          <p>Single native binary powering CI, coding agents over stdio JSON-RPC, UTF-16 editors, and browser WASM.</p>
+        </a>
+        <a class="docs-hub-card" href="docs.html#neural">
+          <span class="docs-hub-tag">Ecosystem Crates</span>
+          <h3>psefo-neural &amp; psefo-ledger <span>→</span></h3>
+          <p>144 µs pure-Rust RLVR oracle &amp; alignment layers plus RFC 6962 Merkle + Ed25519 offline receipts.</p>
+        </a>
+      </div>
+
+      <div class="docs-hub-cta">
+        <a class="btn-primary" href="docs.html">Open Full Documentation →</a>
+        <a class="btn-secondary" href="schema-check.html?schema=ast">Live Schema &amp; Receipt Checker</a>
       </div>
     </div>
   </section>
@@ -2043,6 +2111,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       <span><strong>psefo</strong> - Apache-2.0 Open Standard</span>
     </div>
     <div class="footer-links">
+      <a href="docs.html">Documentation</a>
       <a href="architecture.html" data-i18n="footer.flow">Interactive diagram</a>
       <a href="schema-check.html" data-i18n="nav.checker">Schema Checker</a>
       <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-i18n="footer.paper">arXiv paper (PDF)</a>
@@ -2691,9 +2760,9 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
 
   function renderSpecContent(id, text) {
     const doc = SPEC_DOCS[id];
-    if (!doc) return;
     const pre = document.getElementById('specPre');
     const mdEl = document.getElementById('specMd');
+    if (!doc || !pre || !mdEl) return;
     const viewBtn = document.getElementById('specViewToggle');
     const valLink = document.getElementById('specValidateLink');
     const isMd = doc.kind === 'md';
@@ -2722,8 +2791,9 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
   function renderSpecTab(id) {
     currentSpecTab = id;
     const doc = SPEC_DOCS[id];
-    if (!doc) return;
-    document.getElementById('specFilePath').textContent = doc.path;
+    const pathEl = document.getElementById('specFilePath');
+    if (!doc || !pathEl) return;
+    pathEl.textContent = doc.path;
     document.getElementById('specFileRole').textContent = doc.role;
     document.getElementById('specGhLink').setAttribute('href', doc.url);
     document.querySelectorAll('[data-spec-tab]').forEach(function (el) {
