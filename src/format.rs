@@ -273,13 +273,13 @@ impl Writer<'_> {
             Condition::Row { row } => {
                 format!("some row ({})", row.iter().map(|m| self.measured(m)).collect::<Vec<_>>().join(" and "))
             }
-            Condition::Previous { direction: dir, scalar: s, previous, bounds, decimals: d } => {
+            Condition::Previous { direction: dir, scalar: s, previous, bounds, percent: pct, decimals: d } => {
                 format!(
                     "{} in {} from the previous {} {}{}",
                     direction(*dir),
                     scalar(s),
                     column(previous),
-                    self.signed(bounds, ""),
+                    self.signed(bounds, if *pct { "%" } else { "" }),
                     decimals(*d)
                 )
             }
@@ -303,10 +303,9 @@ impl Writer<'_> {
         }
         let u = percent(unit);
         if let Some(ex) = &e.exact {
-            return Some(match e.decimals {
-                None => format!("{}{u} exact", digits(ex)),
-                Some(_) => format!("{}{u}", digits(ex)),
-            });
+            let Some(d) = e.decimals else { return Some(format!("{}{u} exact", digits(ex))) };
+            let frac_digits = ex.split_once('.').map_or(0, |(_, f)| f.len() as u32);
+            return Some(if frac_digits == d { format!("{}{u}", digits(ex)) } else { format!("{}{u} decimals {d}", digits(ex)) });
         }
         let v = e.number()?;
         let Some(d) = e.decimals else { return Some(format!("{}{u} exact", digits(&Num(v).to_string()))) };

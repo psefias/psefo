@@ -170,38 +170,66 @@ fn push_trimmed(src: &str, start: usize, end: usize, out: &mut Vec<(String, usiz
     out.push((trimmed.to_owned(), abs_start, abs_start + trimmed.len()));
 }
 
-/// Extract `{{id}}` or `{{=id1, id2}}` claim markers from a sentence.
+fn is_valid_slot_body(inner: &str) -> bool {
+    let trimmed = inner.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let body = trimmed.strip_prefix('=').unwrap_or(trimmed).trim();
+    !body.is_empty() && body.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-' | ',' | ' '))
+}
+
+/// Extract `{id}`, `{=id1 id2}`, `{{id}}`, or `{{=id1, id2}}` claim markers from a sentence.
 pub fn extract_linked_ids(sentence: &str) -> Vec<String> {
     let mut ids = Vec::new();
-    let mut rest = sentence;
-    while let Some(a) = rest.find("{{") {
-        rest = &rest[a + 2..];
-        let Some(b) = rest.find("}}") else { break };
-        let inner = rest[..b].trim().trim_start_matches('=');
-        for part in inner.split(',') {
-            let cid = part.trim();
-            if !cid.is_empty() {
-                ids.push(cid.to_owned());
+    let bytes = sentence.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'{' {
+            let double = i + 1 < bytes.len() && bytes[i + 1] == b'{';
+            let open_len = if double { 2 } else { 1 };
+            let close = if double { "}}" } else { "}" };
+            if let Some(rel) = sentence[i + open_len..].find(close) {
+                let inner = &sentence[i + open_len..i + open_len + rel];
+                if is_valid_slot_body(inner) {
+                    let body = inner.trim().trim_start_matches('=');
+                    for part in body.split(|c: char| c == ',' || c.is_whitespace()) {
+                        let cid = part.trim();
+                        if !cid.is_empty() {
+                            ids.push(cid.to_owned());
+                        }
+                    }
+                    i += open_len + rel + close.len();
+                    continue;
+                }
             }
         }
-        rest = &rest[b + 2..];
+        i += 1;
     }
     ids
 }
 
 fn strip_markers(sentence: &str) -> String {
     let mut out = String::with_capacity(sentence.len());
-    let mut rest = sentence;
-    while let Some(a) = rest.find("{{") {
-        out.push_str(&rest[..a]);
-        rest = &rest[a + 2..];
-        if let Some(b) = rest.find("}}") {
-            rest = &rest[b + 2..];
-        } else {
-            break;
+    let bytes = sentence.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'{' {
+            let double = i + 1 < bytes.len() && bytes[i + 1] == b'{';
+            let open_len = if double { 2 } else { 1 };
+            let close = if double { "}}" } else { "}" };
+            if let Some(rel) = sentence[i + open_len..].find(close) {
+                let inner = &sentence[i + open_len..i + open_len + rel];
+                if is_valid_slot_body(inner) {
+                    i += open_len + rel + close.len();
+                    continue;
+                }
+            }
         }
+        let ch = sentence[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
     }
-    out.push_str(rest);
     out
 }
 

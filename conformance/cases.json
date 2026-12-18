@@ -888,7 +888,7 @@
       "id": "type.movement_unit",
       "kind": "refused",
       "claim": "claim t\n  rise in share from year 2019 to year 2021 is 1.8%",
-      "error": "E104",
+      "error": "E207",
       "says": [
         "points"
       ],
@@ -1199,7 +1199,7 @@
       "id": "type.top_all",
       "kind": "refused",
       "claim": "claim t\n  population of top 3 cities in state \"X\" by population\n  is 9_500",
-      "error": "E201",
+      "error": "E208",
       "says": [
         "all of them"
       ],
@@ -1334,7 +1334,7 @@
       "id": "series.no_year",
       "kind": "refused",
       "claim": "claim t\n  enrolled of state \"X\"\n  is 410",
-      "error": "E202",
+      "error": "E208",
       "by": "rules",
       "why": "410 adds up four years: which one?"
     },
@@ -1583,7 +1583,7 @@
       "id": "type.date_as_number",
       "kind": "refused",
       "claim": "claim t\n  report_day of region \"North\"\n  is 2026",
-      "error": "E201",
+      "error": "E209",
       "by": "rules",
       "why": "a date is not a number"
     },
@@ -1591,7 +1591,7 @@
       "id": "type.number_as_date",
       "kind": "refused",
       "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 2026-11-13",
-      "error": "E201",
+      "error": "E209",
       "by": "rules",
       "why": ""
     }

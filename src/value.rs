@@ -346,7 +346,11 @@ impl Rat {
             let val: u32 = std::str::from_utf8(chunk).ok()?.parse().ok()?;
             num = num.mul_u32(10u32.pow(chunk.len() as u32)).add_u32(val);
         }
-        let net_exp = exp - frac_len;
+        const MAX_DEC_EXP: u32 = 10_000;
+        let net_exp = exp.checked_sub(frac_len)?;
+        if net_exp.unsigned_abs() > MAX_DEC_EXP {
+            return None;
+        }
         if net_exp >= 0 {
             Some(Self::from_parts(neg, num.mul(&BigUint::pow10(net_exp as u32)), BigUint::one()))
         } else {
@@ -543,12 +547,15 @@ impl Exact {
             }
         }
     }
-    /// Exact division of a non-negative `Exact` by a strictly positive `Exact`.
+    /// Exact division of any signed `Exact` by a strictly positive `Exact` (`other > 0`).
     pub fn div_pos(&self, other: &Self) -> Self {
         match (self, other) {
-            (Self::Fin(a), Self::Fin(b)) => a.div(b).map_or(Self::PosInf, Self::Fin),
+            (Self::Fin(a), Self::Fin(b)) => {
+                a.div(b).map_or_else(|| if a.is_neg() { Self::NegInf } else { Self::PosInf }, Self::Fin)
+            }
             (Self::Fin(_), Self::PosInf) => Self::Fin(Rat::zero()),
-            (Self::PosInf, Self::Fin(_)) => Self::PosInf,
+            (Self::PosInf, Self::Fin(_)) | (Self::PosInf, Self::PosInf) => Self::PosInf,
+            (Self::NegInf, Self::Fin(_)) | (Self::NegInf, Self::PosInf) => Self::NegInf,
             _ => Self::PosInf,
         }
     }
@@ -593,13 +600,25 @@ impl Interval {
     pub fn minus(&self, b: &Self) -> Self {
         Self { lo: self.lo.sub(&b.hi), hi: self.hi.sub(&b.lo) }
     }
-    /// For a strictly positive `b` and a non-negative `self`.
+    /// Exact signed interval division `self / b` whenever `0` is not in `[b.lo, b.hi]`.
     pub fn over(&self, b: &Self) -> Option<Self> {
         let zero = Exact::Fin(Rat::zero());
-        if b.lo <= zero || self.lo < zero {
-            return None;
+        if b.lo > zero {
+            if b.lo.is_infinite() {
+                return None;
+            }
+            let lo = if self.lo < zero { self.lo.div_pos(&b.lo) } else { self.lo.div_pos(&b.hi) };
+            let hi = if self.hi < zero { self.hi.div_pos(&b.hi) } else { self.hi.div_pos(&b.lo) };
+            Some(Self { lo, hi })
+        } else if b.hi < zero {
+            if b.hi.is_infinite() {
+                return None;
+            }
+            let neg_one = Rat::from_i64(-1);
+            self.scale(&neg_one).over(&b.scale(&neg_one))
+        } else {
+            None
         }
-        Some(Self { lo: self.lo.div_pos(&b.hi), hi: self.hi.div_pos(&b.lo) })
     }
     pub fn scale(&self, k: &Rat) -> Self {
         if k.is_neg() {

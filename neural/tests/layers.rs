@@ -1,23 +1,130 @@
 //! End-to-end integration tests for all 3 pure-Rust neuro-symbolic layers in `psefo-neural`.
+//! Uses self-contained inline fixtures so `cargo package -p psefo-neural` verifies cleanly standalone.
 use psefo::Verdict;
 use psefo_neural::{
-    alignment::{AlignmentChecker, generate_hard_negatives},
+    alignment::{AlignmentChecker, canonical_reading, generate_hard_negatives},
     dataset::export_corpus,
-    detector::ClaimDetector,
+    detector::{ClaimDetector, extract_linked_ids},
     formalizer::{Autoformalizer, GenerationBackend, Message},
-    nn::{BinaryMlp, TrainConfig},
+    nn::{BinaryMlp, TrainConfig, featurize_pair, featurize_text},
     reward::{FrozenData, PsefoOracle},
 };
-use std::{collections::HashSet, fs, path::Path};
+use std::{
+    collections::HashSet,
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
-fn library_dir() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/library")
+const BOOK_PSEFO: &str = r#"book library
+  written_in en
+
+database "loans@2026-11-18"
+  frozen_on 2026-11-18
+
+dataset "loans"
+  source "City libraries, yearly report"
+  database "loans@2026-11-18"
+  rows 4
+  sha256 "21ec694eb0e00a7e5004e07353693b5066e9fd16800b3fb71831ad312e0b6f46"
+  sql
+    select id, city, people, readers, loans, closed_on
+    from library_report
+    where year = 2026
+
+period y2026
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "loans"
+  key id
+  label city
+  size 4
+  name en "cities"
+
+measure reading
+  from "loans"
+  ratio readers / people
+  unit "%"
+  base "people of the city"
+  during y2026
+  name en "people who borrowed a book"
+
+measure loans
+  from "loans"
+  value loans
+  unit "loans"
+  during y2026
+  name en "books lent"
+
+measure closed_on
+  from "loans"
+  value closed_on
+  unit "date"
+  during y2026
+  name en "the day the library sent its numbers"
+"#;
+
+const CHAPTER_PSEFO: &str = r#"# In Beta, 62.0% of the people borrowed a book in 2026, the highest share of the four cities.
+claim beta.share
+  reading of "Beta" in cities
+  is 62.0%
+
+claim beta.first
+  "Beta" is 1st highest
+  of 4 cities
+  by reading
+  without_ties
+
+# In half of the cities, fewer than 40% did.
+claim low.half
+  2 of 4 cities
+  have reading < 40%
+
+# Alfa lent 9,100 books more than Beta.
+claim alfa.margin
+  loans of "Alfa" in cities
+  is 9100 more_than
+  loans of "Beta" in cities
+
+claim beta.day
+  closed_on of "Beta" in cities
+  is 2026-11-10
+
+psefo summary
+  claim beta.loans
+    loans of "Beta" in cities
+    is 9100
+  en
+    Beta lent {beta.loans} books.
+
+    Libraries remain important public gathering spaces.
+"#;
+
+const LOANS_JSONL: &str = "{\"id\":1,\"city\":\"Alfa\",\"people\":9000,\"readers\":4500,\"loans\":18200,\"closed_on\":\"2026-11-03\"}\n{\"id\":2,\"city\":\"Beta\",\"people\":2000,\"readers\":1240,\"loans\":9100,\"closed_on\":\"2026-11-10\"}\n{\"id\":3,\"city\":\"Gama\",\"people\":3000,\"readers\":900,\"loans\":2700,\"closed_on\":\"2026-11-04\"}\n{\"id\":4,\"city\":\"Delta\",\"people\":6000,\"readers\":1500,\"loans\":5200,\"closed_on\":\"2026-11-05\"}\n";
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+fn make_fixture_book() -> PathBuf {
+    let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("psefo-neural-fixture-{}-{id}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("data")).unwrap();
+    fs::write(dir.join("book.psefo"), BOOK_PSEFO).unwrap();
+    fs::write(dir.join("chapter.psefo"), CHAPTER_PSEFO).unwrap();
+    fs::write(dir.join("data/loans.jsonl"), LOANS_JSONL).unwrap();
+    dir
 }
 
 #[test]
-fn layer1_baseline_detector_and_neural_training() {
+fn layer1_baseline_detector_single_brace_and_neural_training() {
+    // Supports BOTH Psefo/1 single-brace `{id}` / `{=id1 id2}` AND legacy `{{...}}`
+    assert_eq!(extract_linked_ids("In Beta, {beta.share} borrowed a book.{=beta.first}"), vec!["beta.share", "beta.first"]);
+    assert_eq!(extract_linked_ids("In Beta, 62.0% borrowed.{{=beta.share, beta.first}}"), vec!["beta.share", "beta.first"]);
+
     let prose = "# Report\n\n\
-        In Beta, 62.0% of the people borrowed a book in 2026, the highest share of the four cities.{{=beta.share, beta.first}}\n\
+        In Beta, 62.0% of the people borrowed a book in 2026, the highest share of the four cities.{=beta.share beta.first}\n\
         This introductory note contains no numbers.\n\
         Beta had 1_041 more loans than Alfa in 2026.\n";
 
@@ -29,7 +136,15 @@ fn layer1_baseline_detector_and_neural_training() {
     assert_eq!(audit.uncovered.len(), 1);
     assert!(audit.uncovered[0].sentence.contains("1_041"));
 
-    // Train a real pure-Rust neural claim detector and verify convergence + save/load!
+    // Guard zero-bucket featurization and malformed model loading
+    assert!(featurize_text("hello 123", 0).is_empty());
+    assert!(featurize_pair("a", "b", 0).is_empty());
+    let bad_path = std::env::temp_dir().join(format!("psefo-neural-bad-model-{}.json", std::process::id()));
+    fs::write(&bad_path, r#"{"buckets":4,"hidden_dim":2,"w1":[0.0],"b1":[0.0,0.0],"w2":[0.0,0.0],"b2":0.0}"#).unwrap();
+    assert!(BinaryMlp::load(&bad_path).is_err());
+    let _ = fs::remove_file(&bad_path);
+
+    // Train a real pure-Rust neural claim detector and verify convergence + save/load
     let training = vec![
         ("In Beta, 62.0% of residents borrowed a book.".into(), true),
         ("Beta ranked 1st highest among four cities.".into(), true),
@@ -66,25 +181,28 @@ impl GenerationBackend for ScriptedBackend {
 
 #[test]
 fn layer2_rlvr_oracle_and_closed_loop_autoformalizer() {
-    let dir = library_dir();
-    let vocab = fs::read_to_string(dir.join("book.psefo")).unwrap();
+    let dir = make_fixture_book();
     let data = FrozenData::from_dir(&dir.join("data")).unwrap();
     let oracle = PsefoOracle;
 
     // 1. Syntax error -> reward 0.0
-    let r_bad = oracle.score("claim x\n  ???", &vocab, Some(&data), Verdict::True);
+    let r_bad = oracle.score("claim x\n  ???", BOOK_PSEFO, Some(&data), Verdict::True);
     assert_eq!(r_bad.total, 0.0);
     assert!(!r_bad.parsed);
 
     // 2. Type error (missing universe on superlative -> E101) -> reward 0.20
-    let r_type =
-        oracle.score("claim x\n  \"Beta\" is 1st highest\n  by reading\n  without_ties\n", &vocab, Some(&data), Verdict::True);
+    let r_type = oracle.score(
+        "claim x\n  \"Beta\" is 1st highest\n  by reading\n  without_ties\n",
+        BOOK_PSEFO,
+        Some(&data),
+        Verdict::True,
+    );
     assert_eq!(r_type.total, 0.20);
     assert!(r_type.parsed && !r_type.typed);
 
     // 3. Valid & true & canonical -> maximum reward 1.10
     let good = "claim beta.share\n  reading of \"Beta\" in cities\n  is 62.0%";
-    let r_good = oracle.score(good, &vocab, Some(&data), Verdict::True);
+    let r_good = oracle.score(good, BOOK_PSEFO, Some(&data), Verdict::True);
     assert_eq!(r_good.total, 1.10, "r_good={r_good:?}");
     assert_eq!(r_good.verdicts["beta.share"], Verdict::True);
 
@@ -95,19 +213,37 @@ fn layer2_rlvr_oracle_and_closed_loop_autoformalizer() {
     ]);
     let mut auto = Autoformalizer::new(backend, 3);
     let res = auto
-        .formalize("Beta has the highest reading share among the 4 cities.", &vocab, "beta.first", Some(&data), Verdict::True)
+        .formalize("Beta has the highest reading share among the 4 cities.", BOOK_PSEFO, "beta.first", Some(&data), Verdict::True)
         .unwrap();
     assert!(res.success);
     assert_eq!(res.attempts.len(), 2);
     assert_eq!(res.reward.total, 1.10);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn layer3_alignment_hard_negatives_neural_training_and_export() {
-    let dir = library_dir();
-    let vocab = fs::read_to_string(dir.join("book.psefo")).unwrap();
-    let chapter = fs::read_to_string(dir.join("chapter.psefo")).unwrap();
-    let tree = PsefoOracle.tree(vec![("book.psefo".into(), vocab), ("chapter.psefo".into(), chapter)]).unwrap();
+fn layer3_alignment_canonical_readings_and_export() {
+    let dir = make_fixture_book();
+    let tree =
+        PsefoOracle.tree(vec![("book.psefo".into(), BOOK_PSEFO.into()), ("chapter.psefo".into(), CHAPTER_PSEFO.into())]).unwrap();
+
+    // Verify canonical_reading uses real `psefo/1` AST fields (no `claim ():` fallback!)
+    let r_rank = canonical_reading(&tree["numbers"]["beta.first"]);
+    assert!(
+        r_rank.contains("#1 highest")
+            && r_rank.contains("cities")
+            && r_rank.contains("reading")
+            && r_rank.contains("without ties"),
+        "r_rank={r_rank}"
+    );
+    let r_val = canonical_reading(&tree["numbers"]["beta.share"]);
+    assert!(r_val.contains("reading") && r_val.contains("62"), "r_val={r_val}");
+    let r_diff = canonical_reading(&tree["numbers"]["alfa.margin"]);
+    assert!(r_diff.contains("exceeds") && r_diff.contains("9100"), "r_diff={r_diff}");
+    let r_day = canonical_reading(&tree["numbers"]["beta.day"]);
+    assert!(r_day.contains("date 2026-11-10"), "r_day={r_day}");
+    let r_cnt = canonical_reading(&tree["numbers"]["low.half"]);
+    assert!(r_cnt.contains("2") && r_cnt.contains("cities"), "r_cnt={r_cnt}");
 
     let good_claim = "claim beta.first\n  \"Beta\" is 1st highest\n  of 4 cities\n  by reading\n  without_ties";
     let checker = AlignmentChecker::structural();
@@ -123,12 +259,17 @@ fn layer3_alignment_hard_negatives_neural_training_and_export() {
         checker.check("Beta has the highest reading share among the 4 cities.", &flipped.psefo, &tree["numbers"]["beta.first"]);
     assert!(!bad.aligned);
 
-    // Export full training dataset from examples/library and train pure-Rust Layer 3 pair neural net!
+    // Export full training dataset including nested `psefo` claim and negative prose sample
     let out = std::env::temp_dir().join(format!("psefo-neural-export-{}", std::process::id()));
     let _ = fs::remove_dir_all(&out);
-    let stats = export_corpus(&[dir], &out).unwrap();
-    assert!(stats.autoformalization >= 5);
+    let stats = export_corpus(std::slice::from_ref(&dir), &out).unwrap();
+    assert_eq!(stats.autoformalization, 6, "should include 5 top-level + 1 nested psefo claim");
     assert!(stats.alignment > stats.autoformalization, "hard negatives must expand alignment set");
+
+    let detect_raw = fs::read_to_string(out.join("detection.jsonl")).unwrap();
+    let has_pos = detect_raw.lines().any(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["label"] == 1);
+    let has_neg = detect_raw.lines().any(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["label"] == 0);
+    assert!(has_pos && has_neg, "detection.jsonl must contain both positive and negative samples");
 
     let align_raw = fs::read_to_string(out.join("alignment.jsonl")).unwrap();
     let pairs: Vec<(String, String, bool)> = align_raw
@@ -142,4 +283,5 @@ fn layer3_alignment_hard_negatives_neural_training_and_export() {
     let (_neural_checker, metrics) = AlignmentChecker::train(&pairs, &cfg);
     assert!(metrics.train_accuracy >= 0.85, "metrics={metrics:?}");
     let _ = fs::remove_dir_all(&out);
+    let _ = fs::remove_dir_all(&dir);
 }
