@@ -1,131 +1,29 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass{psefia-paper}
 
-% XeLaTeX + Psefia Typography (arXiv Submission System 1.5 compatible via 00README.json)
-\usepackage{fontspec}
-\usepackage[margin=1in]{geometry}
-\usepackage{microtype}
-\usepackage{amsmath,amssymb,amsthm}
-\usepackage{mathtools}
-\usepackage{booktabs}
-\usepackage{array}
-\usepackage{tabularx}
-\usepackage{float}
-\usepackage[section]{placeins}
-\usepackage{caption}
-\usepackage{titlesec}
-\usepackage[htt]{hyphenat}
-\usepackage{graphicx}
-\usepackage{xcolor}
-\usepackage{listings}
-\usepackage{enumitem}
-\usepackage[numbers,sort&compress]{natbib}
-\usepackage[colorlinks=true,linkcolor=psefoBlue,citecolor=psefoBlue,urlcolor=psefoBlue]{hyperref}
-
-% Official Psefia Fonts loaded by filename for arXiv portability
-\setmainfont{PsefiaSerif-Regular.ttf}[
-  Path=./fonts/,
-  BoldFont=PsefiaSerif-SemiBold.ttf,
-  ItalicFont=PsefiaSerif-Italic.ttf,
-  BoldItalicFont=PsefiaSerif-Italic.ttf
-]
-\setsansfont{PsefiaSans-Regular.ttf}[
-  Path=./fonts/,
-  BoldFont=PsefiaSans-Bold.ttf,
-  ItalicFont=PsefiaSans-Regular.ttf,
-  BoldItalicFont=PsefiaSans-SemiBold.ttf
-]
-\setmonofont{PsefiaMono-Regular.ttf}[
-  Path=./fonts/,
-  Scale=0.82,
-  BoldFont=PsefiaMono-Bold.ttf,
-  ItalicFont=PsefiaMono-Italic.ttf
-]
-
-% Editorial palette harmonised with Psefia UI
-\definecolor{psefoBlue}{HTML}{1F3F8F}
-\definecolor{psefoInk}{HTML}{1C1A17}
-\definecolor{psefoMuted}{HTML}{5D574F}
-\definecolor{psefoCodeBg}{HTML}{F7F4EE}
-\definecolor{psefoRule}{HTML}{D8D2C6}
-\definecolor{psefoGreen}{HTML}{155E38}
-\definecolor{psefoOchre}{HTML}{985A0B}
-\definecolor{psefoTerracotta}{HTML}{9C2B21}
-
-% Crisp Psefia Sans section hierarchy
-\titleformat{\section}{\sffamily\Large\bfseries\color{psefoInk}}{\thesection}{0.75em}{}
-\titleformat{\subsection}{\sffamily\large\bfseries\color{psefoInk}}{\thesubsection}{0.65em}{}
-\titleformat{\paragraph}[runin]{\sffamily\normalsize\bfseries\color{psefoInk}}{}{0pt}{}[.]
-
-\captionsetup[table]{position=top,skip=7pt,font={small,sf},labelfont=bf}
-\captionsetup[figure]{position=bottom,skip=8pt,font={small,sf},labelfont=bf}
-\renewcommand{\arraystretch}{1.16}
-\setlength{\parskip}{0.2em}
-\emergencystretch=1.8em
-\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-
-\newtheorem{definition}{Definition}
-\newtheorem{theorem}{Theorem}
-\newtheorem{proposition}{Proposition}
-
-% Helper macro for formal typing & operational semantics inference rules
-\newcommand{\infrule}[3]{%
-  \begin{array}{@{}c@{}}
-    \textsc{\scriptsize #1}\\[2pt]
-    \dfrac{\displaystyle #2}{\displaystyle #3}
-  \end{array}%
-}
-
-\lstdefinelanguage{psefo}{
-  morekeywords={psefo,claim,measure,period,universe,record,section,figure,import,
-    covers,name,from,key,label,size,sum,value,count,unit,during,each,rounded,absent,because,
-    is,of,by,in,to,for,across,total,share_of,over,rise,fall,change,previous,
-    highest,lowest,bottom,top,without_ties,tied_with,except,where,and,or,not,
-    at,engine,result,print,true,false,unproven,en,pt,es,fr,de,ja,zh},
-  sensitive=true,
-  morecomment=[l]{\#},
-  morecomment=[l]{//},
-  morestring=[b]"
-}
-
-\lstset{
-  basicstyle=\ttfamily\small\color{psefoInk},
-  backgroundcolor=\color{psefoCodeBg},
-  frame=single,
-  rulecolor=\color{psefoRule},
-  frameround=tttt,
-  xleftmargin=0.6em,
-  xrightmargin=0.6em,
-  aboveskip=0.9em,
-  belowskip=0.9em,
-  keywordstyle=\bfseries\color{psefoBlue},
-  stringstyle=\color{psefoGreen},
-  commentstyle=\itshape\color{psefoMuted},
-  showstringspaces=false,
-  breaklines=true,
-  columns=fullflexible,
-  literate={ç}{{\c{c}}}1 {ã}{{\~a}}1 {á}{{\'a}}1 {é}{{\'e}}1 {ó}{{\'o}}1 {í}{{\'i}}1 {ú}{{\'u}}1 {ê}{{\^e}}1
-}
-
-\title{\sffamily\bfseries\color{psefoInk} Psefo: A Total Declarative Language and Exact-Rational Symbolic Kernel for Verifying Factual Claims Against Frozen Tabular Data}
-
-\author{
-  {\sffamily\bfseries Natalia Mesquita}\thanks{Independent researcher and creator of Psefo (\url{https://github.com/psefias/psefo}).} \\
-  \texttt{psefias}
-  \and
-  {\sffamily\bfseries Guilherme Baufaker R\^{e}go}\thanks{Co-author. ORCID: \href{https://orcid.org/0009-0001-3687-4653}{0009-0001-3687-4653}.} \\
-  \small\sffamily ORCID: \href{https://orcid.org/0009-0001-3687-4653}{\texttt{0009-0001-3687-4653}}
-}
-
-\date{\sffamily 2026}
+\psefiakicker{PSEFIA RESEARCH · OPEN SPECIFICATION · APACHE-2.0}
+\psefiasubtitle{A formal compiler, exact-rational interval kernel, cryptographic provenance lattice, and pure-Rust RLVR verifier for quantitative prose.}
 
 \begin{document}
-\maketitle
 
-\begin{abstract}
-Published prose---including reference books, civic reports, policy briefs, and summaries drafted by large language models (LLMs)---routinely embeds numerical statements such as rankings, totals, shares, and inter-annual movements whose provenance is detached from the tables that justify them. Whenever source snapshots are updated, rounding rules change, or text is translated into another language, prose silently drifts from evidence. We present \textbf{Psefo} (\texttt{psefo/1}), a total, deterministic declarative specification language and self-contained Rust compiler designed to decouple \emph{what a sentence states} from \emph{the frozen tabular rows that prove it}. Psefo enforces five structural guarantees: (1)~a lossless dual notation between indentation-sensitive \texttt{.psefo} text and a canonical JSON Abstract Syntax Tree (AST); (2)~a unified static type and completeness checker with 28 stable diagnostic codes (\texttt{E001}--\texttt{E501}) that rejects missing universes, undeclared tie policies, dimensional mismatches, undeclared pre-rounding, and unbacked prose numbers before reading a single data row; (3)~arbitrary-precision reduced rational arithmetic (\texttt{BigUint}/\texttt{Rat}, implemented with zero external crates in base $2^{32}$ limbs) with exact pre-rounded interval propagation ($\pm \frac{1}{2 \cdot 10^N}$) and single-point decimal rounding, eliminating IEEE-754 floating-point drift; (4)~strong Kleene three-valued evaluation ($\{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$); and (5)~Level-3 cryptographic provenance via canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, and \texttt{written}) supporting causal incremental \texttt{recheck} across a 10-status lattice and engine-drift detection (\texttt{E501}). Around this strictly symbolic kernel, we introduce \texttt{psefo-neural}, a companion pure-Rust three-layer neuro-symbolic crate providing multilingual claim detection, an in-process RLVR reward oracle (median \textbf{144.2\,$\mu$s} per candidate evaluation on Apple~M4~Pro), and prose-to-claim alignment tooling. Our reference compiler passes \textbf{156/156} normative core conformance cases and \textbf{42/42} Level-3 recheck cases, ships as a single native Rust binary embedding Model Context Protocol (MCP) and Language Server Protocol (LSP) servers with zero external runtime dependencies, and has been deployed across an operational catalog of 46 regional volumes (81 \texttt{.psefo} files, 1,509 verified claims).
-\end{abstract}
+\makeEditorialTitle%
+  {Psefo: A Total Declarative Language and Exact-Rational Symbolic Kernel for Verifying Factual Claims Against Frozen Tabular Data}%
+  {%
+    \begin{tabularx}{\textwidth}{@{}XX@{}}
+      {\sffamily\bfseries\normalsize Natalia Mesquita} \newline
+      {\sffamily\small\textcolor{psefiaMuted}{Independent researcher · Creator of Psefo}} \newline
+      {\sffamily\footnotesize\href{https://github.com/psefias/psefo}{\texttt{github.com/psefias/psefo}}} &
+      {\sffamily\bfseries\normalsize Guilherme Baufaker R\^{e}go} \newline
+      {\sffamily\small\textcolor{psefiaMuted}{Co-author}} \newline
+      {\sffamily\footnotesize ORCID: \href{https://orcid.org/0009-0001-3687-4653}{\texttt{0009-0001-3687-4653}}}
+    \end{tabularx}%
+  }%
+  {PSEFO/1 · 2026}
 
-\noindent\textbf{\sffamily Keywords:} Domain-Specific Languages, Fact Verification, Exact Rational Arithmetic, Interval Analysis, Kleene Three-Valued Logic, Cryptographic Provenance, Neuro-Symbolic RLVR.
+\begin{psefiaabstract}
+Published prose---including reference books, civic reports, policy briefs, and summaries drafted by large language models (LLMs)---routinely embeds numerical statements such as rankings, totals, shares, and inter-annual movements whose provenance is detached from the tables that justify them. Whenever source snapshots are updated, rounding rules change, or text is translated into another language, prose silently drifts from evidence. We present \textbf{Psefo} (\texttt{psefo/1}), a total, deterministic declarative specification language and self-contained Rust compiler designed to decouple \emph{what a sentence states} from \emph{the frozen tabular rows that prove it}. Psefo enforces five structural guarantees: (1)~a lossless dual notation between indentation-sensitive \texttt{.psefo} text and a canonical JSON Abstract Syntax Tree (AST); (2)~a unified static type, dimensional, and completeness checker with 28 stable diagnostic codes (\texttt{E001}--\texttt{E501}) that rejects missing universes, undeclared tie policies, dimensional mismatches, undeclared pre-rounding, and unbacked prose numbers before reading a single data row; (3)~arbitrary-precision reduced rational arithmetic (\texttt{BigUint}/\texttt{Rat}, implemented with zero external crates in base $2^{32}$ limbs) with exact pre-rounded interval propagation ($\pm \frac{1}{2 \cdot 10^N}$) and single-point decimal rounding, eliminating IEEE-754 floating-point drift; (4)~strong Kleene three-valued evaluation ($\{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$); and (5)~Level-3 cryptographic provenance via canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, and \texttt{written}) supporting causal incremental \texttt{recheck} across a 10-status lattice and engine-drift detection (\texttt{E501}). Around this strictly symbolic kernel, we introduce \texttt{psefo-neural}, a companion pure-Rust three-layer neuro-symbolic crate providing multilingual claim detection, an in-process RLVR reward oracle (median \textbf{144.2\,$\mu$s} per candidate evaluation on Apple~M4~Pro), and prose-to-claim alignment tooling. Our reference compiler passes \textbf{156/156} normative core conformance cases and \textbf{42/42} Level-3 recheck cases, ships as a single native Rust binary embedding Model Context Protocol (MCP) and Language Server Protocol (LSP) servers with zero external runtime dependencies, and has been deployed across an operational catalog of 46 regional volumes (81 \texttt{.psefo} files, 1,509 verified claims).
+\end{psefiaabstract}
+
+\noindent{\sffamily\small\textbf{\textcolor{psefiaCobalt}{Keywords:}} Domain-Specific Languages · Fact Verification · Exact Rational Arithmetic · Interval Analysis · Kleene Three-Valued Logic · Cryptographic Provenance · Neuro-Symbolic RLVR.}
 
 \section{Introduction}
 \label{sec:intro}
@@ -142,20 +40,57 @@ A large fraction of non-fiction publishing, public-sector reporting, data journa
 
 Literate programming~\cite{knuth1984literate} and computational notebooks couple prose with Turing-complete code, making static completeness checks undecidable and exposing builds to live database state, wall-clock nondeterminism, and mutable runtime environments. Conversely, neural table fact-checking benchmarks such as FEVER~\cite{thorne2018fever} and TabFact~\cite{chen2020tabfact} treat verification as probabilistic classification rather than exact deduction, offering neither soundness guarantees nor cryptographic audit trails.
 
-\paragraph{Our contribution} We present \textbf{Psefo} (\texttt{psefo/1}), an open-source (Apache-2.0) total declarative language and pure-Rust Level-3 compiler for verifiable quantitative claims against frozen tabular snapshots. Psefo makes five technical contributions:
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily,
+  panel/.style={rounded corners=4pt, draw=#1!55!psefiaRule, fill=#1!8!white, line width=0.8pt, inner sep=7pt, text width=3.22cm, minimum height=2.75cm, align=left},
+  badge/.style={rounded corners=2.5pt, fill=#1, text=white, font=\sffamily\tiny\bfseries, inner xsep=5pt, inner ysep=2.5pt, minimum height=0pt, text width=, align=center},
+  arr/.style={-{Stealth[length=6pt,width=4.5pt]}, line width=1.1pt, color=psefiaSlate}
+]
+  \node[panel=psefiaOchre] (p1) at (0,0) {
+    \tikz\node[badge=psefiaOchreDark]{PANEL A · FRONT-END};\\[5pt]
+    {\scriptsize\bfseries\color{psefiaInk}Off-Side Lexer \& AST}\\[3pt]
+    {\tiny\color{psefiaMuted}9 token classes (\texttt{lexer.rs}) + LL(1/2) parser produce lossless canonical \texttt{psefo/1} JSON AST.\\[3pt]
+    \texttt{parse(format(T)) == T}}
+  };
+  \node[panel=psefiaTerracotta] (p2) at (3.92,0) {
+    \tikz\node[badge=psefiaTerracotta]{PANEL B · STATIC GATE};\\[5pt]
+    {\scriptsize\bfseries\color{psefiaInk}28 Codes \texttt{E001}--\texttt{E501}}\\[3pt]
+    {\tiny\color{psefiaMuted}Checks $\Gamma \vdash D : \mathsf{ok}$ \emph{before} touching rows: universes (\texttt{E101}), ties (\texttt{E102}), units (\texttt{E201}), rounding (\texttt{E213}), prose (\texttt{E305}).}
+  };
+  \node[panel=psefiaEmerald] (p3) at (7.84,0) {
+    \tikz\node[badge=psefiaEmerald]{PANEL C · EXACT KERNEL};\\[5pt]
+    {\scriptsize\bfseries\color{psefiaInk}Rationals \& Kleene $\mathbb{K}_3$}\\[3pt]
+    {\tiny\color{psefiaMuted}Zero \texttt{f64}: exact \texttt{BigUint}/\texttt{Rat} (base $2^{32}$), pre-rounded intervals $\pm\frac{1}{2\cdot 10^N}$, verdicts in $\{\mathsf{T},\mathsf{F},\mathsf{U}\}$.}
+  };
+  \node[panel=psefiaCobalt] (p4) at (11.76,0) {
+    \tikz\node[badge=psefiaCobalt]{PANEL D · PROVENANCE};\\[5pt]
+    {\scriptsize\bfseries\color{psefiaInk}4 Prints \& Interfaces}\\[3pt]
+    {\tiny\color{psefiaMuted}SHA-256 (\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{written}), 10-status \texttt{recheck}, CLI/MCP/LSP + 144\,$\mu$s RLVR oracle.}
+  };
+  \draw[arr] (p1.east) -- (p2.west);
+  \draw[arr] (p2.east) -- (p3.west);
+  \draw[arr] (p3.east) -- (p4.west);
+\end{tikzpicture}
+\caption{Four-panel visual overview of the Psefo Level-3 verification pipeline, from declarative \texttt{.psefo} source to cryptographic provenance and pure-Rust neuro-symbolic RLVR.}
+\label{fig:pipeline-panels}
+\end{figure}
+
+\paragraph{Our contribution} We present \textbf{Psefo} (\texttt{psefo/1}), an open-source (Apache-2.0) total declarative language and pure-Rust Level-3 compiler for verifiable quantitative claims against frozen tabular snapshots (Figure~\ref{fig:pipeline-panels}). Psefo makes five technical contributions:
 
 \begin{itemize}[leftmargin=1.6em,itemsep=2pt]
-  \item \textbf{Total, dual-notation claim language (Section~\ref{sec:lang}).} An indentation-sensitive concrete syntax (\texttt{.psefo}) paired losslessly with a schema-validated canonical JSON AST (\texttt{psefo/1}), covering vocabularies, derived measures, rankings, quantifiers, exclusions, series movements, Kleene disjunctions, and multilingual \texttt{psefo} passages over arbitrary BCP-47 language tags.
-  \item \textbf{Pre-data static type and completeness discipline (Section~\ref{sec:static}).} A unified static checker enforcing 28 stable diagnostic codes (\texttt{E001}--\texttt{E501}) prior to reading any data row, including dimensional unit/period checks inspired by dimension types~\cite{kennedy1994dimension}.
-  \item \textbf{Exact rational, pre-rounded interval, and Kleene $\mathbb{K}_3$ semantics (Section~\ref{sec:semantics}).} A zero-external-crate arbitrary-precision rational kernel (\texttt{BigUint}/\texttt{Rat}) combined with exact intervals~\cite{moore1966interval,ieee1788_2015} for pre-rounded columns and Kleene strong three-valued logic~\cite{kleene1952introduction} for honest \texttt{unproven} verdicts.
-  \item \textbf{Level-3 cryptographic provenance and causal \texttt{recheck} (Section~\ref{sec:recheck}).} Canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, and \texttt{written}) enabling deterministic staleness attribution, a 10-status recheck lattice, engine-drift detection (\texttt{E501}), and targeted multilingual revision propagation.
-  \item \textbf{Single-binary tooling, benchmarks, and pure-Rust neuro-symbolic RLVR (Sections~\ref{sec:arch}--\ref{sec:eval}).} One self-contained native Rust executable with zero external runtime dependencies serving CLI workflows, Model Context Protocol (\texttt{psefo mcp})~\cite{mcp_spec}, and Language Server Protocol (\texttt{psefo lsp})~\cite{lsp_spec}, complemented by \texttt{psefo-neural}, a pure-Rust companion crate providing a measured 144\,$\mu$s in-process RLVR oracle~\cite{deepseek2025r1}.
+  \item \textbf{Total, dual-notation claim language (Section~\ref{sec:lang}).} Formal lexical specification, LL(1/2) off-side concrete syntax (\texttt{.psefo}), core abstract grammar, and schema-validated canonical JSON AST (\texttt{psefo/1}) with a lossless round-trip invariant.
+  \item \textbf{Formal static type, dimensional, and completeness semantics (Section~\ref{sec:static}).} Static inference rules enforcing 28 stable diagnostic codes (\texttt{E001}--\texttt{E501}) prior to reading any data row, inspired by dimension types~\cite{kennedy1994dimension}.
+  \item \textbf{Exact rational, pre-rounded interval, and Kleene $\mathbb{K}_3$ semantics (Section~\ref{sec:semantics}).} A zero-external-crate arbitrary-precision rational kernel (\texttt{BigUint}/\texttt{Rat}) combined with exact intervals~\cite{moore1966interval,ieee1788_2015}, big-step operational semantics, Kleene $\mathbb{K}_3$~\cite{kleene1952introduction}, and a Type Soundness theorem.
+  \item \textbf{Level-3 cryptographic provenance and causal \texttt{recheck} (Section~\ref{sec:recheck}).} Four canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, and \texttt{written}) enabling deterministic staleness attribution, a 10-status recheck lattice, engine-drift detection (\texttt{E501}), and multilingual revision propagation.
+  \item \textbf{Single-binary tooling, benchmarks, and pure-Rust neuro-symbolic RLVR (Sections~\ref{sec:arch}--\ref{sec:eval}).} One self-contained native Rust executable with zero external runtime dependencies serving CLI, MCP~\cite{mcp_spec}, and LSP~\cite{lsp_spec}, complemented by \texttt{psefo-neural} running at a measured 144.2\,$\mu$s per RLVR candidate~\cite{deepseek2025r1}.
 \end{itemize}
 
 \section{The Psefo/1 Language, Lexical Structure, and Formal Grammar}
 \label{sec:lang}
 
-Psefo separates a verification project into two strictly isolated artefacts: (i)~one or more \texttt{.psefo} source files defining the analytical vocabulary, claims, multilingual passages, and archived records; and (ii)~a directory of frozen tabular snapshots in JSON Lines (\texttt{*.jsonl}) format. The compiler follows a classic multi-phase architecture tailored to a total declarative DSL: \emph{lexical analysis} (\texttt{src/lexer.rs}) $\to$ \emph{LL(1/2) recursive-descent parsing} (\texttt{src/parse.rs}) $\to$ \emph{canonical AST/IR} (\texttt{src/model.rs}, governed by \texttt{psefo-1.schema.json}) $\to$ \emph{static type, dimension, and completeness checking} (\texttt{src/rules.rs}) $\to$ \emph{exact rational/interval evaluation and SHA-256 provenance} (\texttt{src/value.rs}, \texttt{src/eval.rs}, \texttt{src/prints.rs}) $\to$ \emph{multi-target back-ends} (CLI/JSON, canonical formatter, MCP, LSP, and WebAssembly). Because Psefo is intentionally non-Turing-complete, the canonical AST itself serves as the compiler's intermediate representation rather than an SSA/register-allocated machine IR.
+Psefo separates a verification project into two strictly isolated artefacts: (i)~one or more \texttt{.psefo} source files defining the analytical vocabulary, claims, multilingual passages, and archived records; and (ii)~a directory of frozen tabular snapshots in JSON Lines (\texttt{*.jsonl}) format. The compiler follows a classic multi-phase pipeline tailored to a total declarative DSL: \emph{lexical analysis} (\texttt{src/lexer.rs}) $\to$ \emph{LL(1/2) recursive-descent parsing} (\texttt{src/parse.rs}) $\to$ \emph{canonical AST/IR} (\texttt{src/model.rs}, governed by \texttt{psefo-1.schema.json}) $\to$ \emph{static type, dimension, and completeness checking} (\texttt{src/rules.rs}) $\to$ \emph{exact rational/interval evaluation and SHA-256 provenance} (\texttt{src/value.rs}, \texttt{src/eval.rs}, \texttt{src/prints.rs}) $\to$ \emph{multi-target back-ends} (CLI/JSON, canonical formatter, MCP, LSP, and WebAssembly). Because Psefo is intentionally non-Turing-complete, the canonical AST itself serves as the compiler's intermediate representation rather than an SSA/register-allocated machine IR.
 
 \subsection{Lexical Structure and Off-Side Indentation}
 
@@ -229,8 +164,7 @@ The concrete grammar (\texttt{spec/grammar.ebnf}) is LL(1/2) with deterministic 
 
 \begin{figure}[H]
 \centering
-\fcolorbox{psefoRule}{psefoCodeBg}{%
-\begin{minipage}{0.95\textwidth}
+\begin{psefiapanel}[psefiaSlate]{Core Abstract Syntax \& Dimensional Type Language (\texttt{spec/grammar.ebnf}, \texttt{src/model.rs})}
 \small
 \[\begin{array}{@{}r@{\;\;}c@{\;\;}l@{}}
   D &\Coloneqq& \overline{\mathit{decl}} \qquad\text{(document)} \\[2pt]
@@ -246,8 +180,8 @@ The concrete grammar (\texttt{spec/grammar.ebnf}) is LL(1/2) with deterministic 
   \bowtie \;\in\; \{=, <, \le, >, \ge\} \\[2pt]
   \tau &\Coloneqq& \langle \mathsf{unit}\; \mu,\; \mathsf{base}\; \beta,\; \mathsf{period}\; p,\; \mathsf{rounded}\; N_\bot \rangle \qquad (N_\bot \in \mathbb{Z}_{\ge 0} \cup \{\bot\})
 \end{array}\]
-\end{minipage}}
-\caption{Core abstract syntax and dimensional type language of \texttt{psefo/1} (\texttt{spec/grammar.ebnf}, \texttt{src/model.rs}).}
+\end{psefiapanel}
+\caption{Core abstract syntax and dimensional type language of \texttt{psefo/1}.}
 \label{fig:bnf}
 \end{figure}
 
@@ -274,8 +208,7 @@ A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a 
 
 \begin{figure}[H]
 \centering
-\fcolorbox{psefoRule}{psefoCodeBg}{%
-\begin{minipage}{0.95\textwidth}
+\begin{psefiapanel}[psefiaTerracotta]{Static Typing, Dimensional \& Completeness Rules (\texttt{src/rules.rs}, \texttt{src/codes.rs})}
 \footnotesize
 \[
 \infrule{T-Sub / E201, E202}{
@@ -321,8 +254,8 @@ A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a 
   \Gamma \vdash \mathsf{psefo}\; g\,(\overline{c}, \overline{\ell \mapsto w_\ell}) : \mathsf{ok}
 }
 \]
-\end{minipage}}
-\caption{Selected static typing, dimensional, completeness, and passage-safety inference rules enforced before reading tabular data (\texttt{src/rules.rs}, \texttt{src/codes.rs}). Here $\max(N_1, N_2)$ preserves $\bot$ iff $N_1 = N_2 = \bot$.}
+\end{psefiapanel}
+\caption{Selected static typing, dimensional, completeness, and passage-safety inference rules enforced before reading tabular data. Here $\max(N_1, N_2)$ preserves $\bot$ iff $N_1 = N_2 = \bot$.}
 \label{fig:typing}
 \end{figure}
 
@@ -382,9 +315,66 @@ Arithmetic operations lift monotonically to closed rational intervals $[a,b]$ an
 \end{align*}
 For division (\texttt{Interval::over}), if $a < 0$ or $c \le 0$---or if required rows are absent without an explicit \texttt{absent is} declaration---the operator returns \texttt{None}, propagating an indeterminate outcome (\texttt{unproven}) rather than coercing missingness or invalid denominators to zero. Single-point decimal rounding lifts to intervals via $\mathrm{round}_d([a,b]) = [\mathrm{round}_d(a),\, \mathrm{round}_d(b)]$, which is exact because half-away-from-zero rounding is monotonically non-decreasing ($x \le y \implies \mathrm{round}_d(x) \le \mathrm{round}_d(y)$).
 
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily]
+  % Panel A: Exact Interval Number Lines (Left, 9.8cm)
+  \node[rounded corners=4pt, draw=psefiaOchre!60!psefiaRule, fill=psefiaCream, line width=0.7pt, minimum width=9.6cm, minimum height=4.45cm, anchor=north west] (pa) at (0,0) {};
+  \node[rounded corners=2pt, fill=psefiaOchreDark, text=white, font=\sffamily\scriptsize\bfseries, anchor=north west, inner xsep=5pt, inner ysep=2pt] at (0.25,-0.22) {PANEL A · PRE-ROUNDED INTERVALS ($\pm 0.05$ AT \texttt{rounded 1})};
+
+  % Number line 1: Overlapping -> UNPROVEN
+  \node[anchor=west, font=\sffamily\scriptsize\bfseries, color=psefiaInk] at (0.35,-0.98) {Case 1: Reported $12.4$ vs $12.5$ \;(boundary touches at $12.45$)};
+  \draw[psefiaSlate, line width=0.7pt] (0.5,-1.65) -- (7.4,-1.65);
+  \foreach \x/\lbl in {1.1/12.2, 2.6/12.3, 4.1/12.4, 5.6/12.5, 7.1/12.6} {
+    \draw[psefiaSlate] (\x,-1.72) -- (\x,-1.58);
+    \node[below, font=\ttfamily\tiny, color=psefiaMuted] at (\x,-1.72) {\lbl};
+  }
+  \fill[psefiaCobalt!28, draw=psefiaCobalt, line width=0.9pt, rounded corners=1.5pt] (3.35,-1.54) rectangle (4.85,-1.30);
+  \node[font=\tiny\bfseries, color=psefiaCobalt] at (4.10,-1.42) {$[12.35, 12.45]$};
+  \fill[psefiaOchre!35, draw=psefiaOchreDark, line width=0.9pt, rounded corners=1.5pt] (4.85,-1.54) rectangle (6.35,-1.30);
+  \node[font=\tiny\bfseries, color=psefiaOchreDark] at (5.60,-1.42) {$[12.45, 12.55]$};
+  \draw[psefiaTerracotta, densely dashed, line width=0.9pt] (4.85,-1.22) -- (4.85,-1.76);
+  \node[rounded corners=2.5pt, fill=psefiaOchreSoft, draw=psefiaOchreDark, text=psefiaOchreDark, font=\ttfamily\scriptsize\bfseries, anchor=west] at (7.65,-1.48) {unproven};
+
+  % Number line 2: Separated -> TRUE
+  \node[anchor=west, font=\sffamily\scriptsize\bfseries, color=psefiaInk] at (0.35,-2.52) {Case 2: Reported $12.2$ vs $12.5$ \;(strict separation $12.25 < 12.45$)};
+  \draw[psefiaSlate, line width=0.7pt] (0.5,-3.22) -- (7.4,-3.22);
+  \foreach \x/\lbl in {1.1/12.2, 2.6/12.3, 4.1/12.4, 5.6/12.5, 7.1/12.6} {
+    \draw[psefiaSlate] (\x,-3.29) -- (\x,-3.15);
+    \node[below, font=\ttfamily\tiny, color=psefiaMuted] at (\x,-3.29) {\lbl};
+  }
+  \fill[psefiaCobalt!28, draw=psefiaCobalt, line width=0.9pt, rounded corners=1.5pt] (0.35,-3.11) rectangle (1.85,-2.87);
+  \node[font=\tiny\bfseries, color=psefiaCobalt] at (1.10,-2.99) {$[12.15, 12.25]$};
+  \fill[psefiaEmerald!25, draw=psefiaEmerald, line width=0.9pt, rounded corners=1.5pt] (4.85,-3.11) rectangle (6.35,-2.87);
+  \node[font=\tiny\bfseries, color=psefiaEmerald] at (5.60,-2.99) {$[12.45, 12.55]$};
+  \draw[{Stealth[length=4pt]}-{Stealth[length=4pt]}, psefiaEmerald, line width=0.9pt] (1.92,-2.99) -- (4.78,-2.99) node[midway, above, font=\tiny\bfseries, color=psefiaEmerald]{strict gap};
+  \node[rounded corners=2.5pt, fill=psefiaEmeraldSoft, draw=psefiaEmerald, text=psefiaEmerald, font=\ttfamily\scriptsize\bfseries, anchor=west] at (7.65,-3.05) {true};
+
+  \node[anchor=west, font=\sffamily\tiny, color=psefiaMuted] at (0.35,-4.04) {Exact \texttt{BigUint}/\texttt{Rat}: $0.1 + 0.2 = \tfrac{3}{10}$ exactly; zero \texttt{f64} drift at 17-digit cents.};
+
+  % Panel B: Strong Kleene K3 Information Lattice (Right, 5.4cm)
+  \node[rounded corners=4pt, draw=psefiaCobalt!55!psefiaRule, fill=psefiaCream, line width=0.7pt, minimum width=5.35cm, minimum height=4.45cm, anchor=north west] (pb) at (9.95,0) {};
+  \node[rounded corners=2pt, fill=psefiaCobalt, text=white, font=\sffamily\scriptsize\bfseries, anchor=north west, inner xsep=5pt, inner ysep=2pt] at (10.20,-0.22) {PANEL B · KLEENE $\mathbb{K}_3$ LATTICE};
+
+  \node[rounded corners=3pt, fill=psefiaEmeraldSoft, draw=psefiaEmerald, text=psefiaEmerald, line width=1pt, font=\ttfamily\scriptsize\bfseries, minimum width=1.6cm] (kt) at (11.45,-1.45) {true ($\mathsf{T}$)};
+  \node[rounded corners=3pt, fill=psefiaTerracottaSoft, draw=psefiaTerracotta, text=psefiaTerracotta, line width=1pt, font=\ttfamily\scriptsize\bfseries, minimum width=1.6cm] (kf) at (13.80,-1.45) {false ($\mathsf{F}$)};
+  \node[rounded corners=3pt, fill=psefiaOchreSoft, draw=psefiaOchreDark, text=psefiaOchreDark, line width=1pt, font=\ttfamily\scriptsize\bfseries, minimum width=2.2cm] (ku) at (12.62,-2.95) {unproven ($\mathsf{U}$)};
+
+  \draw[-{Stealth[length=5pt]}, psefiaEmerald, line width=0.9pt] (ku.north west) -- (kt.south) node[midway, left, font=\tiny, color=psefiaMuted]{$\sqsubseteq$};
+  \draw[-{Stealth[length=5pt]}, psefiaTerracotta, line width=0.9pt] (ku.north east) -- (kf.south) node[midway, right, font=\tiny, color=psefiaMuted]{$\sqsubseteq$};
+
+  \node[font=\sffamily\tiny, color=psefiaInk, align=center, text width=4.8cm] at (12.62,-3.85) {
+    $\mathsf{F} \wedge \mathsf{U} = \mathsf{F}$ \;(refutation wins \texttt{and})\\[2pt]
+    $\mathsf{T} \vee \mathsf{U} = \mathsf{T}$ \;(witness wins \texttt{or})
+  };
+\end{tikzpicture}
+\caption{Visual semantics of Psefo's exact kernel: (A)~pre-rounded interval separation versus boundary overlap on the rational line; (B)~the Strong Kleene $\mathbb{K}_3$ information ordering $\mathsf{U} \sqsubseteq \mathsf{T}, \mathsf{F}$.}
+\label{fig:interval-kleene}
+\end{figure}
+
 \subsection{Strong Kleene Three-Valued Logic}
 
-Given two rational intervals $X = [x_-, x_+]$ and $Y = [y_-, y_+]$, atomic comparison predicates evaluate into Kleene's strong three-valued truth domain $\mathbb{K}_3 = \{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$~\cite{kleene1952introduction}:
+Given two rational intervals $X = [x_-, x_+]$ and $Y = [y_-, y_+]$, atomic comparison predicates evaluate into Kleene's strong three-valued truth domain $\mathbb{K}_3 = \{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$~\cite{kleene1952introduction} (illustrated in Figure~\ref{fig:interval-kleene}):
 \[
   [\![ X > Y ]\!] \;=\;
   \begin{cases}
@@ -437,9 +427,8 @@ Let $\mathbb{I}_{\mathbb{Q}} = \{[a,b] \mid a,b \in \mathbb{Q},\, a \le b\}$ den
 
 \begin{figure}[H]
 \centering
-\fcolorbox{psefoRule}{psefoCodeBg}{%
-\begin{minipage}{0.95\textwidth}
-\small
+\begin{psefiapanel}[psefiaEmerald]{Big-Step Operational Semantics (\texttt{src/value.rs}, \texttt{src/eval.rs})}
+\footnotesize
 \[
 \infrule{E-Base}{
   \mathcal{S}(t, x, k) = v \in \mathbb{Q} \quad
@@ -471,8 +460,8 @@ Let $\mathbb{I}_{\mathbb{Q}} = \{[a,b] \mid a,b \in \mathbb{Q},\, a \le b\}$ den
   \mathcal{S}, \Gamma \vdash \mathsf{cmp}(e_1, \bowtie, e_2, d) \Downarrow \mathsf{unproven}
 }
 \]
-\end{minipage}}
-\caption{Core big-step operational semantics of \texttt{psefo/1} (\texttt{src/value.rs}, \texttt{src/eval.rs}), where $I(v, \bot) = [v, v]$ and $\mathrm{round}_\bot$ is the identity.}
+\end{psefiapanel}
+\caption{Core big-step operational semantics of \texttt{psefo/1}, where $I(v, \bot) = [v, v]$ and $\mathrm{round}_\bot$ is the identity.}
 \label{fig:opsem}
 \end{figure}
 
@@ -508,7 +497,56 @@ When \texttt{psefo record} verifies a claim $c$, it writes a structured \texttt{
   \item \texttt{print written}: SHA-256 over the canonical written/queried specification (including query text and prelude) for directly queried or cited entries, paired with passage-level revision tracking across multilingual \texttt{psefo} blocks.
 \end{enumerate}
 
-During incremental maintenance, \texttt{psefo recheck} compares each archived \texttt{record} against a fresh evaluation and classifies every claim into an exhaustive \textbf{10-status causal lattice} (\texttt{RecheckStatus} in \texttt{src/recheck.rs}, Table~\ref{tab:recheck}), attributing exact causal provenance across \{\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{engine}, \texttt{unknown}\}. In particular, if all recorded prints and the engine string remain identical yet the fresh verdict diverges, Psefo emits status \texttt{drift} with diagnostic \texttt{E501}, flagging a compiler regression rather than blaming the author or dataset. When a claim moves, breaks, or becomes unsettled, \texttt{recheck::revise} automatically identifies which multilingual \texttt{psefo} passages and language branches require editorial revision.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily]
+  % Panel A: 4 SHA-256 Prints -> Causal Recheck Lattice
+  \node[rounded corners=4pt, draw=psefiaCobalt!55!psefiaRule, fill=psefiaCream, line width=0.7pt, minimum width=8.55cm, minimum height=4.4cm, anchor=north west] at (0,0) {};
+  \node[rounded corners=2pt, fill=psefiaCobalt, text=white, font=\sffamily\scriptsize\bfseries, anchor=north west, inner xsep=5pt, inner ysep=2pt] at (0.22,-0.22) {PANEL A · 4 SHA-256 PRINTS $\to$ CAUSAL RECHECK};
+
+  \node[rounded corners=2.5pt, fill=psefiaOchreSoft, draw=psefiaOchreDark, font=\ttfamily\tiny\bfseries, minimum width=2.2cm, align=center] (pr1) at (1.45,-1.10) {print claim};
+  \node[rounded corners=2.5pt, fill=psefiaCobaltSoft, draw=psefiaCobalt, font=\ttfamily\tiny\bfseries, minimum width=2.2cm, align=center] (pr2) at (1.45,-1.85) {print measures};
+  \node[rounded corners=2.5pt, fill=psefiaEmeraldSoft, draw=psefiaEmerald, font=\ttfamily\tiny\bfseries, minimum width=2.2cm, align=center] (pr3) at (1.45,-2.60) {print data};
+  \node[rounded corners=2.5pt, fill=psefiaSlateSoft, draw=psefiaSlate, font=\ttfamily\tiny\bfseries, minimum width=2.2cm, align=center] (pr4) at (1.45,-3.35) {print written};
+
+  \node[rounded corners=3pt, fill=white, draw=psefiaCobalt, line width=0.9pt, font=\sffamily\scriptsize\bfseries, text width=1.6cm, align=center, minimum height=1.3cm] (diff) at (4.35,-2.22) {Causal Diff\\{\tiny\color{psefiaMuted}old vs fresh}};
+
+  \foreach \p in {pr1,pr2,pr3,pr4} {
+    \draw[-{Stealth[length=4pt]}, psefiaSlate, line width=0.75pt] (\p.east) -- (diff.west);
+  }
+
+  \node[rounded corners=2pt, fill=psefiaEmeraldSoft, draw=psefiaEmerald, text=psefiaEmerald, font=\ttfamily\tiny\bfseries, minimum width=2.1cm] (st1) at (7.15,-1.05) {same / repaired};
+  \node[rounded corners=2pt, fill=psefiaOchreSoft, draw=psefiaOchreDark, text=psefiaOchreDark, font=\ttfamily\tiny\bfseries, minimum width=2.1cm] (st2) at (7.15,-1.80) {moved / unsettled};
+  \node[rounded corners=2pt, fill=psefiaTerracottaSoft, draw=psefiaTerracotta, text=psefiaTerracotta, font=\ttfamily\tiny\bfseries, minimum width=2.1cm] (st3) at (7.15,-2.55) {broken / refused};
+  \node[rounded corners=2pt, fill=psefiaTerracotta, text=white, font=\ttfamily\tiny\bfseries, minimum width=2.1cm] (st4) at (7.15,-3.30) {drift (E501)};
+
+  \foreach \s in {st1,st2,st3,st4} {
+    \draw[-{Stealth[length=4pt]}, psefiaCobalt, line width=0.75pt] (diff.east) -- (\s.west);
+  }
+  \node[anchor=west, font=\sffamily\tiny, color=psefiaMuted] at (0.30,-4.02) {Plus \texttt{still\_failing}, \texttt{new}, and \texttt{gone} complete the 10-status lattice (\texttt{src/recheck.rs}).};
+
+  % Panel B: Verified Slot -> 7 Multilingual Passages
+  \node[rounded corners=4pt, draw=psefiaEmerald!55!psefiaRule, fill=psefiaCream, line width=0.7pt, minimum width=6.4cm, minimum height=4.4cm, anchor=north west] at (8.90,0) {};
+  \node[rounded corners=2pt, fill=psefiaEmerald, text=white, font=\sffamily\scriptsize\bfseries, anchor=north west, inner xsep=5pt, inner ysep=2pt] at (9.12,-0.22) {PANEL B · ONE CLAIM $\to$ 7 LOCALES (\texttt{E305})};
+
+  \node[rounded corners=3pt, fill=psefiaEmeraldSoft, draw=psefiaEmerald, line width=0.9pt, font=\ttfamily\scriptsize\bfseries, text=psefiaEmerald] (slot) at (12.10,-1.12) {\{drop\} = 5045  [verified true]};
+
+  \node[rounded corners=2pt, fill=white, draw=psefiaRule, font=\sffamily\tiny, text width=5.65cm, align=left, inner sep=4pt] (langs) at (12.10,-2.72) {
+    \textcolor{psefiaCobalt}{\texttt{\textbf{en}}} \;Between 2024 and 2025, population fell by \textcolor{psefiaEmerald}{\textbf{5,045}}.\\[1.5pt]
+    \textcolor{psefiaCobalt}{\texttt{\textbf{pt}}} \;Entre 2024 e 2025, a população caiu em \textcolor{psefiaEmerald}{\textbf{5.045}}.\\[1.5pt]
+    \textcolor{psefiaCobalt}{\texttt{\textbf{es}}} \;Entre 2024 y 2025, la población cayó en \textcolor{psefiaEmerald}{\textbf{5.045}}.\\[1.5pt]
+    \textcolor{psefiaCobalt}{\texttt{\textbf{fr}}} \;Entre 2024 et 2025, la population a diminué de \textcolor{psefiaEmerald}{\textbf{5\,045}}.\\[1.5pt]
+    \textcolor{psefiaCobalt}{\texttt{\textbf{de}}} \;Zwischen 2024 und 2025 sank die Bevölkerung um \textcolor{psefiaEmerald}{\textbf{5.045}}.\\[1.5pt]
+    \textcolor{psefiaCobalt}{\texttt{\textbf{ja / zh}}} \;Formatted automatically for any BCP-47 locale tag.
+  };
+  \draw[-{Stealth[length=5pt]}, psefiaEmerald, line width=0.9pt] (slot.south) -- (langs.north);
+  \node[anchor=west, font=\sffamily\tiny, color=psefiaTerracotta] at (9.15,-4.12) {\textbf{E305 Guard:} loose prose numbers outside \texttt{\{slot\}} fail build.};
+\end{tikzpicture}
+\caption{Level-3 provenance and multilingual publishing: (A)~four canonical SHA-256 prints drive causal \texttt{recheck} classification and \texttt{E501} engine-drift detection; (B)~a single verified claim binds prose across arbitrary locales while \texttt{E305} eliminates transcription drift.}
+\label{fig:recheck-panels}
+\end{figure}
+
+During incremental maintenance, \texttt{psefo recheck} compares each archived \texttt{record} against a fresh evaluation and classifies every claim into an exhaustive \textbf{10-status causal lattice} (\texttt{RecheckStatus} in \texttt{src/recheck.rs}, Table~\ref{tab:recheck} and Figure~\ref{fig:recheck-panels}), attributing exact causal provenance across \{\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{engine}, \texttt{unknown}\}. In particular, if all recorded prints and the engine string remain identical yet the fresh verdict diverges, Psefo emits status \texttt{drift} with diagnostic \texttt{E501}, flagging a compiler regression rather than blaming the author or dataset. When a claim moves, breaks, or becomes unsettled, \texttt{recheck::revise} automatically identifies which multilingual \texttt{psefo} passages and language branches require editorial revision.
 
 \begin{table}[H]
 \centering
@@ -539,8 +577,11 @@ Figure~\ref{fig:architecture} illustrates the complete end-to-end architecture o
 
 \begin{figure}[tbp]
   \centering
-  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}\fcolorbox{psefoRule}{white}{\includegraphics[width=0.82\textwidth,height=0.58\textheight,keepaspectratio]{figures/architecture.png}}}
-  \caption{End-to-end architecture of Psefo (\texttt{psefo/1}) and the pure-Rust \texttt{psefo-neural} RLVR loop. Declarative \texttt{.psefo} claims and frozen JSONL snapshots converge inside a deterministic exact-rational (\texttt{BigUint}/\texttt{Rat}) and Kleene three-valued kernel, emitting canonical SHA-256 prints and serving CLI, MCP, and LSP from one native Rust binary. Diagram rendered via the interactive Architecture Diagram MCP Server~\cite{arch_mcp_2025}; an explorable multilingual walkthrough is hosted at \url{https://psefias.github.io/psefo/architecture.html}.}
+  \begin{psefiapanel}[psefiaSlate]{End-to-End Architecture: Level-3 Compiler \& Pure-Rust Neuro-Symbolic Loop}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.55\textheight,keepaspectratio]{figures/architecture.png}
+  \end{psefiapanel}
+  \caption{End-to-end architecture of Psefo (\texttt{psefo/1}) and the pure-Rust \texttt{psefo-neural} RLVR loop. Declarative \texttt{.psefo} claims and frozen JSONL snapshots converge inside a deterministic exact-rational (\texttt{BigUint}/\texttt{Rat}) and Kleene three-valued kernel, emitting canonical SHA-256 prints and serving CLI, MCP, and LSP from one native Rust binary. Diagram rendered via the interactive Architecture Diagram MCP Server~\cite{arch_mcp_2025}; an explorable 7-language walkthrough is hosted at \url{https://psefias.github.io/psefo/architecture.html}.}
   \label{fig:architecture}
 \end{figure}
 
@@ -607,7 +648,47 @@ Table~\ref{tab:conformance} summarizes the automated test suite executed continu
 
 \subsection{Reproducible Microsecond Latency Benchmarks}
 
-To substantiate the microsecond RLVR claim empirically, Table~\ref{tab:bench} reports single-threaded latencies measured via the reproducible workspace benchmark (\texttt{cargo run --release -p psefo-neural --example bench}) compiled with LTO on an Apple~M4~Pro (\texttt{rustc 1.98.1}, macOS, 2,000 timed iterations after 50 warmup iterations per kernel; 200 full-suite passes for the 156-case conformance corpus).
+To substantiate the microsecond RLVR claim empirically, Table~\ref{tab:bench} and Figure~\ref{fig:rlvr-bench} report single-threaded latencies measured via the reproducible workspace benchmark (\texttt{cargo run --release -p psefo-neural --example bench}) compiled with LTO on an Apple~M4~Pro (\texttt{rustc 1.98.1}, macOS, 2,000 timed iterations after 50 warmup iterations per kernel; 200 full-suite passes for the 156-case conformance corpus).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily]
+  % Panel A: RLVR Graded Reward Staircase
+  \node[rounded corners=4pt, draw=psefiaOchre!60!psefiaRule, fill=psefiaCream, line width=0.7pt, minimum width=7.3cm, minimum height=4.45cm, anchor=north west] at (0,0) {};
+  \node[rounded corners=2pt, fill=psefiaOchreDark, text=white, font=\sffamily\scriptsize\bfseries, anchor=north west, inner xsep=5pt, inner ysep=2pt] at (0.22,-0.22) {PANEL A · RLVR GRADED REWARD LADDER};
+
+  \foreach \y/\col/\val/\lbl in {
+    -1.08/psefiaEmerald/+1.10/Exact match + canonical format,
+    -1.66/psefiaEmerald!80!psefiaCobalt/+1.00/Parsed + typed + matches $v^\star$,
+    -2.24/psefiaCobalt/+0.50/Parsed + static rules pass,
+    -2.82/psefiaOchreDark/+0.20/Syntax valid; static error,
+    -3.40/psefiaSlate/0.00/Syntax failure (\texttt{E001}--\texttt{E003}),
+    -3.98/psefiaTerracotta/-0.20/Eval penalty (unproven / empty)
+  } {
+    \node[rounded corners=2pt, fill=\col, text=white, font=\ttfamily\tiny\bfseries, minimum width=1.05cm, anchor=west] at (0.32,\y) {\val};
+    \node[anchor=west, font=\sffamily\tiny, color=psefiaInk] at (1.55,\y) {\lbl};
+  }
+
+  % Panel B: Measured Microsecond Latency Bar Chart (Apple M4 Pro)
+  \node[rounded corners=4pt, draw=psefiaCobalt!55!psefiaRule, fill=psefiaCream, line width=0.7pt, minimum width=7.65cm, minimum height=4.45cm, anchor=north west] at (7.65,0) {};
+  \node[rounded corners=2pt, fill=psefiaCobalt, text=white, font=\sffamily\scriptsize\bfseries, anchor=north west, inner xsep=5pt, inner ysep=2pt] at (7.87,-0.22) {PANEL B · MEASURED p50 LATENCY ($\mu$s, M4 PRO)};
+
+  % Bars scaled: 250us -> 4.2cm
+  \foreach \y/\w/\col/\val/\lbl in {
+    -1.20/0.70/psefiaEmerald/41.5\,\mu\text{s}/parse + format (5 claims),
+    -1.95/2.42/psefiaOchreDark/144.2\,\mu\text{s}/RLVR oracle score (1 cand.),
+    -2.70/3.43/psefiaSlate/204.2\,\mu\text{s}/parse + static rules (5 claims),
+    -3.45/4.04/psefiaCobalt/240.2\,\mu\text{s}/full psefo check (5 claims)
+  } {
+    \node[anchor=west, font=\sffamily\tiny\bfseries, color=psefiaInk] at (7.92,\y+0.26) {\lbl};
+    \fill[\col, rounded corners=1.5pt] (7.92,\y-0.14) rectangle ({7.92+\w},\y+0.12);
+    \node[anchor=west, font=\ttfamily\tiny\bfseries, color=\col] at ({8.02+\w},\y-0.01) {$\val$};
+  }
+  \node[anchor=west, font=\sffamily\tiny, color=psefiaMuted] at (7.92,-4.08) {Single-threaded \texttt{--release} (LTO): 6,759 RLVR evals/s · 20,602 claims/s.};
+\end{tikzpicture}
+\caption{Neuro-symbolic RLVR reward structure and empirical latency: (A)~sequentially gated reward values in \texttt{PsefoOracle::score}; (B)~measured single-threaded median latencies on Apple~M4~Pro.}
+\label{fig:rlvr-bench}
+\end{figure}
 
 \begin{table}[H]
 \centering
@@ -673,7 +754,7 @@ Psefo intentionally restricts its scope to verifiable quantitative claims over f
   \item \textbf{Semantic prose-to-claim gap.} While \texttt{E305} prevents unbacked numbers inside a \texttt{psefo} passage, a symbolic compiler alone cannot guarantee that the natural-language wording around a \texttt{\{slot\}} faithfully paraphrases the underlying claim (e.g., writing ``rose by \texttt{\{drop\}}'' when the claim computed a fall). Layer~3 of \texttt{psefo-neural} provides reference alignment and hard-negative tooling; systematic precision/recall/F1 evaluation of Layer~1 and Layer~3 across large multilingual benchmarks remains future work.
   \item \textbf{Non-negative interval division domain.} \texttt{Interval::over} currently restricts exact interval division to non-negative numerators and strictly positive denominators ($a \ge 0, c > 0$), returning \texttt{unproven} on signed interval ratios; extending to general zero-free signed intervals is straightforward future work.
   \item \textbf{Statistical inference beyond descriptive aggregates.} Psefo verifies exact deterministic statements (totals, ratios, shares, rankings, rolling windows, movements). Inferential statistics (confidence intervals from sampling designs, regressions, causal estimators) are outside \texttt{psefo/1} and intentionally left to specialized statistical frameworks.
-  \item \textbf{Data acquisition provenance.} Psefo pins frozen JSONL snapshots via \texttt{print data} (table-level SHA-256) and documents extraction queries via \texttt{psefo sql}, but assumes upstream collection fidelity of the frozen snapshot itself.
+  \item \textbf{Data acquisition provenance and append-only claim ledgers.} Psefo pins frozen JSONL snapshots via \texttt{print data} (table-level SHA-256) and documents extraction queries via \texttt{psefo sql}, assuming upstream collection fidelity. Anchoring Psefo's four SHA-256 prints and signed verdicts into an append-only cryptographic transparency log (Merkle claim ledger) is a natural extension for public non-repudiation.
 \end{enumerate}
 
 \section{Conclusion}
