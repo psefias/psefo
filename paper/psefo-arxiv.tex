@@ -311,9 +311,12 @@ Arithmetic operations lift monotonically to closed rational intervals $[a,b]$ an
   [a,b] + [c,d] &= [a+c,\, b+d], &
   [a,b] - [c,d] &= [a-d,\, b-c], \\
   k \cdot [a,b] &= \begin{cases}[ka,\, kb] & k \ge 0,\\ [kb,\, ka] & k < 0,\end{cases} &
-  [a,b] \div [c,d] &= \left[\frac{a}{d},\, \frac{b}{c}\right] \quad (a \ge 0,\; c > 0).
+  [a,b] \div [c,d] &= \begin{cases}
+    \left[\min\!\left(\frac{a}{c},\frac{a}{d}\right),\; \max\!\left(\frac{b}{c},\frac{b}{d}\right)\right] & c > 0,\\
+    [-b,-a] \div [-d,-c] & d < 0.
+  \end{cases}
 \end{align*}
-For division (\texttt{Interval::over}), if $a < 0$ or $c \le 0$---or if required rows are absent without an explicit \texttt{absent is} declaration---the operator returns \texttt{None}, propagating an indeterminate outcome (\texttt{unproven}) rather than coercing missingness or invalid denominators to zero. Single-point decimal rounding lifts to intervals via $\mathrm{round}_d([a,b]) = [\mathrm{round}_d(a),\, \mathrm{round}_d(b)]$, which is exact because half-away-from-zero rounding is monotonically non-decreasing ($x \le y \implies \mathrm{round}_d(x) \le \mathrm{round}_d(y)$).
+For division (\texttt{Interval::over}), whenever $0 \notin [c,d]$ ($c > 0$ or $d < 0$) exact signed interval division computes tight reduced-rational endpoints; if $0 \in [c,d]$---or if required rows are absent without an explicit \texttt{absent is} declaration---the operator returns \texttt{None}, propagating an indeterminate outcome (\texttt{unproven}) rather than coercing missingness or zero-crossing denominators to zero. Single-point decimal rounding lifts to intervals via $\mathrm{round}_d([a,b]) = [\mathrm{round}_d(a),\, \mathrm{round}_d(b)]$, which is exact because half-away-from-zero rounding is monotonically non-decreasing ($x \le y \implies \mathrm{round}_d(x) \le \mathrm{round}_d(y)$).
 
 \begin{figure}[H]
 \centering
@@ -440,9 +443,9 @@ Let $\mathbb{I}_{\mathbb{Q}} = \{[a,b] \mid a,b \in \mathbb{Q},\, a \le b\}$ den
 \infrule{E-Div}{
   \mathcal{S}, \Gamma \vdash e_1 \Downarrow [a,b] \quad
   \mathcal{S}, \Gamma \vdash e_2 \Downarrow [c,d] \quad
-  a \ge 0,\; c > 0
+  0 \notin [c,d]
 }{
-  \mathcal{S}, \Gamma \vdash e_1 / e_2 \Downarrow [a/d,\, b/c]
+  \mathcal{S}, \Gamma \vdash e_1 / e_2 \Downarrow [a,b] \div [c,d]
 }
 \]
 \[
@@ -590,7 +593,7 @@ Figure~\ref{fig:architecture} illustrates the complete end-to-end architecture o
 The root crate (\texttt{psefo}, relying only on five core Rust crates for JSON serialization, ordered maps, SHA-256, and Unicode NFC normalization, with zero external runtime dependencies) compiles to a single native binary exposing:
 \begin{itemize}[leftmargin=1.6em,itemsep=2pt]
   \item \textbf{CLI (\texttt{check}, \texttt{record}, \texttt{recheck}, \texttt{fmt}, \texttt{tree}, \texttt{sql}, \texttt{schema}):} Deterministic exit codes (\texttt{0} = all true, \texttt{1} = false/unproven, \texttt{2} = static/syntax error) for CI gating and reproducible publishing.
-  \item \textbf{Built-in MCP Server (\texttt{psefo mcp}):} Custom zero-external-crate JSON-RPC~2.0 stdio server exposing \texttt{psefo\_check}, \texttt{psefo\_recheck}, \texttt{psefo\_fmt}, \texttt{psefo\_tree}, \texttt{psefo\_sql}, and \texttt{psefo\_schema} directly to coding and writing agents~\cite{mcp_spec}.
+  \item \textbf{Built-in MCP Server (\texttt{psefo mcp}):} Custom zero-external-crate JSON-RPC~2.0 stdio server exposing six tools (\texttt{psefo\_check}, \texttt{psefo\_tree}, \texttt{psefo\_fmt}, \texttt{psefo\_day}, \texttt{psefo\_codes}, \texttt{psefo\_standard}) and five read-only \texttt{psefo://spec/*} specification resources directly to coding and writing agents~\cite{mcp_spec}.
   \item \textbf{Built-in LSP Server (\texttt{psefo lsp}):} Custom zero-external-crate Language Server Protocol server providing live \texttt{E001}--\texttt{E501} diagnostics, hover documentation, go-to-definition, completion, and canonical formatting inside editors~\cite{lsp_spec}.
   \item \textbf{WebAssembly Target (\texttt{psefo-wasm}):} Compiles the identical symbolic kernel to \texttt{wasm32} for client-side verification, complemented by a standalone client-side Draft~2020-12 JSON Schema validator hosted with the specification.
 \end{itemize}
@@ -625,7 +628,7 @@ Table~\ref{tab:conformance} summarizes the automated test suite executed continu
 
 \begin{table}[H]
 \centering
-\caption{Exact verification coverage of the reference \texttt{psefo 0.1.0} workspace (\texttt{cargo test --workspace --all-features}, 49 integration/unit test functions executing 156 + 42 normative cases).}
+\caption{Exact verification coverage of the reference \texttt{psefo 0.1.0} workspace (\texttt{cargo test --workspace --all-features}, 59 integration/unit test functions executing 156 + 42 normative cases and explicit triggers for all 28 diagnostic codes).}
 \label{tab:conformance}
 \small
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.8cm}Yr@{}}
@@ -636,11 +639,13 @@ Table~\ref{tab:conformance} summarizes the automated test suite executed continu
 \texttt{conformance/recheck.json} & Level-3 \texttt{recheck} (24), prints (12), passage revisions (6), \texttt{E501} drift & 42 / 42 \\
 \texttt{tests/cli.rs} & End-to-end CLI subcommands, deterministic exit codes, JSON output & 12 / 12 \\
 \texttt{tests/put.rs} \& \texttt{tests/day.rs} & Record edits, calendar date validation (leap years, impossible dates) & 12 / 12 \\
+\texttt{tests/error\_codes\_complete.rs} & Explicit triggers for all 28/28 codes (\texttt{E001}--\texttt{E501}), signed intervals, cycles & 8 / 8 \\
 \texttt{tests/grammar\_complete.rs} & Derived measures, rolling windows, movements, multilingual passages & 5 / 5 \\
 \texttt{tests/contract.rs} & JSON Schema parity (\texttt{psefo-1} AST + \texttt{psefo-check-1}), 28-code registry & 5 / 5 \\
 \texttt{tests/exact\_arithmetic.rs} & \texttt{BigUint}/\texttt{Rat} exactness, trillion cents, sub-$10^{-9}$ ratios, rounding & 4 / 4 \\
 \texttt{tests/mcp.rs} \& \texttt{tests/lsp.rs} & Built-in stdio MCP JSON-RPC tools (3) \& LSP diagnostics/hover/fmt (1) & 4 / 4 \\
-\texttt{neural/tests/layers.rs} & Pure-Rust Layer~1 detector, Layer~2 RLVR oracle, Layer~3 alignment & 3 / 3 \\
+\texttt{neural/tests/\{layers,cli\}.rs} & Pure-Rust L1 detector, L2 RLVR oracle, L3 alignment, and all 6 CLI subcommands & 4 / 4 \\
+\texttt{wasm/tests/bindings.rs} & All 6 \texttt{psefo-wasm} JavaScript bindings (\texttt{tree}, \texttt{check}, \texttt{put}, \texttt{day}, \texttt{schema}, \texttt{codes}) & 1 / 1 \\
 \texttt{tests/prints.rs} \& \texttt{src/lib.rs} & SHA-256 print sensitivity and core unit sanity & 2 / 2 \\
 \bottomrule
 \end{tabularx}
@@ -752,7 +757,7 @@ To stress-test expressiveness beyond synthetic conformance cases, we deployed Ps
 Psefo intentionally restricts its scope to verifiable quantitative claims over frozen tabular snapshots. Four boundaries merit explicit discussion:
 \begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
   \item \textbf{Semantic prose-to-claim gap.} While \texttt{E305} prevents unbacked numbers inside a \texttt{psefo} passage, a symbolic compiler alone cannot guarantee that the natural-language wording around a \texttt{\{slot\}} faithfully paraphrases the underlying claim (e.g., writing ``rose by \texttt{\{drop\}}'' when the claim computed a fall). Layer~3 of \texttt{psefo-neural} provides reference alignment and hard-negative tooling; systematic precision/recall/F1 evaluation of Layer~1 and Layer~3 across large multilingual benchmarks remains future work.
-  \item \textbf{Non-negative interval division domain.} \texttt{Interval::over} currently restricts exact interval division to non-negative numerators and strictly positive denominators ($a \ge 0, c > 0$), returning \texttt{unproven} on signed interval ratios; extending to general zero-free signed intervals is straightforward future work.
+  \item \textbf{Zero-crossing interval division and dependency widening.} While \texttt{Interval::over} handles all zero-free signed intervals ($c > 0$ or $d < 0$), division by an interval spanning zero ($0 \in [c,d]$) conservatively yields \texttt{unproven} rather than two-ray extended intervals, and standard interval arithmetic over-approximates correlated occurrences of the same pre-rounded variable (Moore's dependency effect).
   \item \textbf{Statistical inference beyond descriptive aggregates.} Psefo verifies exact deterministic statements (totals, ratios, shares, rankings, rolling windows, movements). Inferential statistics (confidence intervals from sampling designs, regressions, causal estimators) are outside \texttt{psefo/1} and intentionally left to specialized statistical frameworks.
   \item \textbf{Data acquisition provenance and append-only claim ledgers.} Psefo pins frozen JSONL snapshots via \texttt{print data} (table-level SHA-256) and documents extraction queries via \texttt{psefo sql}, assuming upstream collection fidelity. Anchoring Psefo's four SHA-256 prints and signed verdicts into an append-only cryptographic transparency log (Merkle claim ledger) is a natural extension for public non-repudiation.
 \end{enumerate}

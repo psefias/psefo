@@ -29,9 +29,26 @@ jobs:
       - name: Doc
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --no-deps --all-features
-      - name: Verify crate package
-        run: cargo package --locked
+        run: cargo doc --workspace --no-deps --all-features
+      - name: Verify crate packages
+        run: |
+          cargo package --locked
+          cargo package --locked --list -p psefo-neural
+      - name: Verify spec and paper parity
+        run: |
+          for f in STANDARD.md language.md grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do
+            diff -u "spec/$f" "docs/spec/$f"
+          done
+          cmp -s paper/psefo-arxiv.pdf docs/paper/psefo-arxiv.pdf
+
+  msrv:
+    name: MSRV 1.88 check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - name: Check workspace on MSRV
+        run: cargo check --locked --workspace --all-targets --all-features
 
   wasm:
     name: WebAssembly target check

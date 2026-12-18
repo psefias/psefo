@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://psefo.psefia.com/sitemap.xml

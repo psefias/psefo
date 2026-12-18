@@ -54,7 +54,7 @@ If a claim omits required context (*highest of which set?*, *percentage of what 
 | **Deterministic & Total** | No loops, recursion, user functions, wall-clock reads, randomness, SQL execution, or network calls. Every check terminates and returns the exact same verdict across platforms. |
 | **Exact Rational & Interval Arithmetic** | Every calculation uses arbitrary-precision exact rationals (zero IEEE-754 floating-point drift, exact even for trillion-scale accounting in cents). Rounding (half away from zero) happens once at comparison time. Pre-rounded columns (`rounded N`) and missing rows propagate exact intervals—if a bound falls inside uncertainty, the verdict is `unproven`. |
 | **Kleene Three-Valued Logic** | `false` dominates `unproven` in `and`; `true` dominates `unproven` in `or`. Missing rows, `null`, and zero denominators are never silently coerced to zero unless explicitly declared (`absent is 0 because "…"`). |
-| **Cryptographic Provenance** | Four canonical SHA-256 prints (`claim`, `measures`, `data`, `text`) detect staleness, attribute exact causes on `recheck`, catch engine drift (`E501`), and compute which passages/languages need revision. |
+| **Cryptographic Provenance** | Four canonical SHA-256 prints (`claim`, `measures`, `data`, `written`) detect staleness, attribute exact causes on `recheck`, catch engine drift (`E501`), and compute which passages/languages need revision. |
 | **Canonical Round-Trip** | `parse(format(parse(doc))) == parse(doc)` is a tested normative invariant; `.psefo` text and `psefo/1` JSON AST are lossless dual notations. |
 
 ---
@@ -70,17 +70,17 @@ If a claim omits required context (*highest of which set?*, *percentage of what 
 <p align="center">
   <a href="https://psefias.github.io/psefo/"><strong>Product Page &amp; Live Flow</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://psefias.github.io/psefo/architecture.html">Fullscreen Interactive Diagram</a>
+  <a href="https://psefias.github.io/psefo/architecture.html">Interactive Diagram</a>
   &nbsp;·&nbsp;
-  <a href="docs/architecture.html">Offline HTML</a>
+  <a href="https://psefias.github.io/psefo/schema-check.html">Browser Schema Checker</a>
   &nbsp;·&nbsp;
-  Generated with <a href="https://github.com/aws-samples/sample-architecture-diagram-mcp-server">sample-architecture-diagram-mcp-server</a>
+  <a href="https://psefias.github.io/psefo/paper/psefo-arxiv.pdf">Research Paper (PDF)</a>
 </p>
 
 | Crate / Component | Purpose |
 |---|---|
 | `psefo` (root crate & CLI) | Full Level-3 Rust compiler, evaluator, recheck engine, formatter, JSON Schema generator, zero-dependency **MCP** (`psefo mcp`) and **LSP** (`psefo lsp`) servers. |
-| `neural/` (`psefo-neural`) | **100% pure-Rust, zero-Python** 3-layer neuro-symbolic crate: claim detection (Layer 1), in-process RLVR reward oracle & autoformalizer (Layer 2), and prose↔claim alignment verifier & dataset exporter (Layer 3). |
+| `neural/` (`psefo-neural`) | **100% pure-Rust** 3-layer neuro-symbolic crate: claim detection (Layer 1), in-process RLVR reward oracle (144.2 µs median on Apple M4 Pro, Layer 2), and prose↔claim alignment verifier & dataset exporter (Layer 3). |
 
 ---
 
@@ -228,7 +228,7 @@ Zero-dependency stdio LSP server built into the same binary for VS Code, Neovim,
 
 ## Pure-Rust Neuro-Symbolic Layers (`psefo-neural`)
 
-Psefo keeps its verification kernel 100% symbolic and deterministic, while [`neural/`](neural/) pairs it with three **pure-Rust, zero-Python** neuro-symbolic layers:
+Psefo keeps its verification kernel 100% symbolic and deterministic, while [`neural/`](neural/) pairs it with three **100% pure-Rust** neuro-symbolic layers (reproducible benchmark: `cargo run --release -p psefo-neural --example bench` — **144.2 µs** median per RLVR candidate on Apple M4 Pro):
 
 - **Layer 1 (`psefo_neural::detector`):** Multilingual claim-span detection (`en`, `pt`, `es`, `fr`, `de`), prose coverage audit, and trainable sparse-embedding MLP (`psefo-neural train-detector` / `detect`).
 - **Layer 2 (`psefo_neural::reward`, `psefo_neural::formalizer`):** Microsecond in-process RLVR verifier reward (`parse + type + eval + canonical`) and closed-loop autoformalizer with pluggable `GenerationBackend` trait.
