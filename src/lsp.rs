@@ -332,7 +332,7 @@ fn code_actions_for(uri: &str, text: &str, ambient: &Vocabulary, req_start_line:
     let mut actions = Vec::new();
     for p in problems {
         let line0 = p.line.saturating_sub(1);
-        if line0 < req_start_line.saturating_sub(1) || line0 > req_end_line + 1 {
+        if line0 < req_start_line.saturating_sub(1) || line0 > req_end_line.saturating_add(1) {
             continue;
         }
         let Some(fix) = suggested_fix(&p, text) else { continue };

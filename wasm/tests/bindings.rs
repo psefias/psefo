@@ -129,4 +129,9 @@ fn wasm_all_eleven_bindings_work() {
     // Error paths
     assert!(psefo_wasm::tree("not-json", false).is_err());
     assert!(psefo_wasm::check(&texts, "{bad").is_err());
+
+    // 2-pass diagnose works even when chapter precedes vocabulary file
+    let reversed = json!({ "chapter.psefo": CHAPTER, "book.psefo": BOOK }).to_string();
+    let rev_diag: Value = serde_json::from_str(&psefo_wasm::diagnose(&reversed).unwrap()).unwrap();
+    assert_eq!(rev_diag["ok"], true, "rev_diag={rev_diag}");
 }

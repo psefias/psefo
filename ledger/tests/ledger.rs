@@ -244,3 +244,48 @@ fn cli_all_six_ledger_subcommands() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn security_hardening_checkpoint_keyfile_and_reinit_guards() {
+    let dir = tmp_dir("sec");
+    let ledger_dir = dir.join("ledger");
+    let key_path = dir.join("secret.key.json");
+
+    let kp = KeyPair::from_seed([42u8; 32]);
+    kp.save(&key_path).unwrap();
+
+    // KeyFile Debug must redact secret_key
+    let kf: psefo_ledger::signing::KeyFile = serde_json::from_str(&fs::read_to_string(&key_path).unwrap()).unwrap();
+    assert!(!format!("{kf:?}").contains(&kf.secret_key));
+    assert!(format!("{kf:?}").contains("<redacted>"));
+
+    // Unix permissions must be 0600
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&key_path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+    }
+
+    // Wrong algorithm rejected on load
+    let bad_key = dir.join("bad.key.json");
+    let mut bad_kf = kf;
+    bad_kf.algorithm = "rsa".into();
+    fs::write(&bad_key, serde_json::to_string(&bad_kf).unwrap()).unwrap();
+    assert!(KeyPair::load(&bad_key).is_err());
+
+    // Origin with newline or re-init rejected
+    let store = LedgerStore::open(&ledger_dir);
+    assert!(store.init("bad\norigin").is_err());
+    store.init("psefia.com/sec").unwrap();
+    assert!(store.init("psefia.com/overwrite").is_err());
+
+    // Checkpoint with injected newline in origin/timestamp or non-canonical uppercase root_hash rejected
+    let bad_cp = kp.sign_checkpoint("bad\norigin", 1, &[0u8; 32], "2026-12-18T00:00:00Z");
+    assert!(psefo_ledger::signing::verify_checkpoint(&bad_cp, None).is_err());
+    let mut upper_cp = kp.sign_checkpoint("psefia.com/sec", 1, &[0xABu8; 32], "2026-12-18T00:00:00Z");
+    upper_cp.root_hash = upper_cp.root_hash.to_uppercase();
+    assert!(psefo_ledger::signing::verify_checkpoint(&upper_cp, None).is_err());
+
+    let _ = fs::remove_dir_all(&dir);
+}

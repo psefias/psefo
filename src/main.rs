@@ -79,9 +79,16 @@ impl Folder {
 }
 impl Frozen for Folder {
     fn sha(&self, data: &str) -> Option<String> {
-        self.files
-            .get(data)
-            .map(|(_, sha)| sha.get_or_init(|| fs::read(self.path(data)).map(|b| prints::sha256(&b)).unwrap_or_default()).clone())
+        self.files.get(data).and_then(|(_, sha)| {
+            let s = sha.get_or_init(|| match fs::read(self.path(data)) {
+                Ok(b) => prints::sha256(&b),
+                Err(e) => {
+                    self.fail(format!("{}: {e}", self.path(data).display()));
+                    String::new()
+                }
+            });
+            (!s.is_empty()).then(|| s.clone())
+        })
     }
 }
 impl Rows for Folder {

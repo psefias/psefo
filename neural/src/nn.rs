@@ -203,10 +203,11 @@ impl BinaryMlp {
     pub fn init(cfg: &TrainConfig) -> Self {
         let buckets = cfg.buckets.max(1);
         let hidden_dim = cfg.hidden_dim.max(1);
+        let w1_len = buckets.checked_mul(hidden_dim).expect("BinaryMlp weight dimensions overflow usize");
         let mut rng = Rng::new(cfg.seed);
         let scale1 = (2.0 / (buckets as f64)).sqrt();
         let scale2 = (2.0 / (hidden_dim as f64)).sqrt();
-        let w1 = (0..buckets * hidden_dim).map(|_| rng.uniform_signed() * scale1).collect();
+        let w1 = (0..w1_len).map(|_| rng.uniform_signed() * scale1).collect();
         let b1 = vec![0.0; hidden_dim];
         let w2 = (0..hidden_dim).map(|_| rng.uniform_signed() * scale2).collect();
         Self { buckets, hidden_dim, w1, b1, w2, b2: 0.0 }
@@ -240,11 +241,11 @@ impl BinaryMlp {
     fn forward_hidden(&self, feats: &[(usize, f64)]) -> (Vec<f64>, f64) {
         let mut h = self.b1.clone();
         for &(idx, val) in feats {
-            if idx >= self.buckets {
+            if idx >= self.buckets || !val.is_finite() {
                 continue;
             }
-            let row = idx * self.hidden_dim;
-            if row + self.hidden_dim > self.w1.len() {
+            let Some(row) = idx.checked_mul(self.hidden_dim) else { continue };
+            if row.saturating_add(self.hidden_dim) > self.w1.len() {
                 continue;
             }
             for (hj, &w) in h.iter_mut().zip(&self.w1[row..row + self.hidden_dim]) {
@@ -291,6 +292,8 @@ impl BinaryMlp {
         let (mut m_b2, mut v_b2) = (0.0, 0.0);
 
         let (beta1, beta2, eps) = (0.9_f64, 0.999_f64, 1e-8_f64);
+        let lr = if cfg.lr.is_finite() && cfg.lr >= 0.0 { cfg.lr } else { 0.0 };
+        let weight_decay = if cfg.weight_decay.is_finite() && cfg.weight_decay >= 0.0 { cfg.weight_decay } else { 0.0 };
         let mut step = 0u64;
         let mut order: Vec<usize> = (0..samples.len()).collect();
         let mut rng = Rng::new(cfg.seed ^ 0x517c_c1b7_2722_0a95);
@@ -314,37 +317,43 @@ impl BinaryMlp {
                 // Output bias update
                 m_b2 = beta1 * m_b2 + (1.0 - beta1) * d_logit;
                 v_b2 = beta2 * v_b2 + (1.0 - beta2) * d_logit * d_logit;
-                model.b2 -= cfg.lr * (m_b2 / bc1) / ((v_b2 / bc2).sqrt() + eps);
+                model.b2 -= lr * (m_b2 / bc1) / ((v_b2 / bc2).sqrt() + eps);
 
                 // Backprop into hidden layer & output weights
                 let mut d_h = vec![0.0; model.hidden_dim];
                 for j in 0..model.hidden_dim {
-                    let g2 = d_logit * h[j] + cfg.weight_decay * model.w2[j];
+                    let g2 = d_logit * h[j] + weight_decay * model.w2[j];
                     let w2_old = model.w2[j];
                     m_w2[j] = beta1 * m_w2[j] + (1.0 - beta1) * g2;
                     v_w2[j] = beta2 * v_w2[j] + (1.0 - beta2) * g2 * g2;
-                    model.w2[j] -= cfg.lr * (m_w2[j] / bc1) / ((v_w2[j] / bc2).sqrt() + eps);
+                    model.w2[j] -= lr * (m_w2[j] / bc1) / ((v_w2[j] / bc2).sqrt() + eps);
 
                     if h[j] > 0.0 {
                         d_h[j] = d_logit * w2_old;
                         m_b1[j] = beta1 * m_b1[j] + (1.0 - beta1) * d_h[j];
                         v_b1[j] = beta2 * v_b1[j] + (1.0 - beta2) * d_h[j] * d_h[j];
-                        model.b1[j] -= cfg.lr * (m_b1[j] / bc1) / ((v_b1[j] / bc2).sqrt() + eps);
+                        model.b1[j] -= lr * (m_b1[j] / bc1) / ((v_b1[j] / bc2).sqrt() + eps);
                     }
                 }
 
                 // Sparse update for active input rows only
                 for &(idx, val) in feats {
-                    let row = idx * model.hidden_dim;
+                    if idx >= model.buckets || !val.is_finite() {
+                        continue;
+                    }
+                    let Some(row) = idx.checked_mul(model.hidden_dim) else { continue };
+                    if row.saturating_add(model.hidden_dim) > model.w1.len() {
+                        continue;
+                    }
                     for (j, &dh) in d_h.iter().enumerate() {
                         if dh == 0.0 {
                             continue;
                         }
                         let k = row + j;
-                        let g1 = dh * val + cfg.weight_decay * model.w1[k];
+                        let g1 = dh * val + weight_decay * model.w1[k];
                         m_w1[k] = beta1 * m_w1[k] + (1.0 - beta1) * g1;
                         v_w1[k] = beta2 * v_w1[k] + (1.0 - beta2) * g1 * g1;
-                        model.w1[k] -= cfg.lr * (m_w1[k] / bc1) / ((v_w1[k] / bc2).sqrt() + eps);
+                        model.w1[k] -= lr * (m_w1[k] / bc1) / ((v_w1[k] / bc2).sqrt() + eps);
                     }
                 }
             }

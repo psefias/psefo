@@ -153,20 +153,26 @@ impl<'a> Parser<'a> {
         if self.token().kind != T::Number {
             return self.fail("E002", format!("expected {what}, found {}", self.seen()));
         }
-        match self.token().text.replace('_', "").parse() {
+        match self.token().text.replace('_', "").parse::<f64>() {
+            Ok(n) if n.is_finite() => {
+                self.next();
+                Ok(n)
+            }
+            _ => self.fail("E002", format!("{} is not a number", self.seen())),
+        }
+    }
+    fn integer(&mut self, what: &str) -> Read<u64> {
+        if self.token().kind != T::Number {
+            return self.fail("E002", format!("expected {what}, found {}", self.seen()));
+        }
+        let t = self.token().clone();
+        match t.text.replace('_', "").parse::<u64>() {
             Ok(n) => {
                 self.next();
                 Ok(n)
             }
-            Err(_) => self.fail("E002", format!("{} is not a number", self.seen())),
+            Err(_) => Self::fail_at("E002", format!("expected {what}, a whole number"), &t),
         }
-    }
-    fn integer(&mut self, what: &str) -> Read<u64> {
-        let (t, n) = (self.token().clone(), self.number(what)?);
-        if n.fract() != 0.0 || n < 0.0 {
-            return Self::fail_at("E002", format!("expected {what}, a whole number"), &t);
-        }
-        Ok(n as u64)
     }
     fn places(&mut self) -> Read<u32> {
         Ok(self.integer("the decimals")?.min(15) as u32)
@@ -1233,8 +1239,8 @@ impl<'a> Parser<'a> {
         let scalar = self.scalar()?;
         let over = if self.word("over") {
             let n = self.integer("the window size")?;
-            if n == 0 {
-                return self.fail("E401", "a window covers at least 1 period");
+            if n == 0 || n > crate::rules::MAX_WINDOW {
+                return self.fail("E401", format!("a window covers between 1 and {} periods", crate::rules::MAX_WINDOW));
             }
             Some((n, self.name("a column")?))
         } else {

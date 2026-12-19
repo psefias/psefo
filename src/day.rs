@@ -26,6 +26,29 @@ pub fn problem(s: &str) -> Option<String> {
     };
     (year == 0 || day == 0 || day > last).then(|| format!("there is no day {s} in the calendar"))
 }
+/// Validate a UTC moment (`2026-12-16T13:58:19Z` or `2026-12-16T13:58:19.026Z`) and its calendar date.
+pub fn moment_problem(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let two = |at: usize, mark: u8, most: u8| -> bool {
+        b.get(at) == Some(&mark)
+            && b.get(at + 1).is_some_and(u8::is_ascii_digit)
+            && b.get(at + 2).is_some_and(u8::is_ascii_digit)
+            && (b[at + 1] - b'0') * 10 + (b[at + 2] - b'0') <= most
+    };
+    let ok_len = (b.len() == 20 && b[19] == b'Z')
+        || (b.len() == 24 && b[19] == b'.' && b[20..23].iter().all(u8::is_ascii_digit) && b[23] == b'Z');
+    if !ok_len
+        || !b[0..4].iter().all(u8::is_ascii_digit)
+        || !two(4, b'-', 12)
+        || !two(7, b'-', 31)
+        || !two(10, b'T', 23)
+        || !two(13, b':', 59)
+        || !two(16, b':', 59)
+    {
+        return Some(format!("\"{s}\" is not a valid UTC moment (expected 2026-12-16T13:58:19Z)"));
+    }
+    problem(&s[..10])
+}
 /// The day as a language prints it: 13/11/2026 in pt, es and fr, 13.11.2026 in de, Nov. 13, 2026 in en.
 pub fn print(day: &str, language: &str) -> Result<String, String> {
     if let Some(why) = problem(day) {

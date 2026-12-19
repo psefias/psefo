@@ -72,17 +72,34 @@ pub fn fmt(texts: &str) -> Result<String, String> {
 #[wasm_bindgen]
 pub fn diagnose(texts: &str) -> Result<String, String> {
     let files = read::<Texts>("texts", texts)?;
-    let mut vocab = Vocabulary::default();
+    let mut parsed_files: Vec<_> = files.values().map(|t| parse_without_rows(t, &Vocabulary::default())).collect();
+    for _ in 0..if files.len() > 1 { 2 } else { 0 } {
+        let own: Vec<Vocabulary> = parsed_files.iter().map(|p| p.document.vocabulary()).collect();
+        parsed_files = files
+            .values()
+            .enumerate()
+            .map(|(i, t)| {
+                let mut outer = Vocabulary::default();
+                for (k, v) in own.iter().enumerate() {
+                    if k != i {
+                        outer.extend(v);
+                    }
+                }
+                parse_without_rows(t, &outer)
+            })
+            .collect();
+    }
+    let own: Vec<Vocabulary> = parsed_files.iter().map(|p| p.document.vocabulary()).collect();
     let mut diags = Vec::new();
-    for (file, text) in &files {
-        let parsed = parse_without_rows(text, &vocab);
+    for (i, ((file, _), parsed)) in files.iter().zip(parsed_files).enumerate() {
+        let mut outer = Vocabulary::default();
+        for (k, v) in own.iter().enumerate() {
+            if k != i {
+                outer.extend(v);
+            }
+        }
         let mut problems = parsed.problems;
-        problems.extend(rules::check_document(&parsed.document, &vocab));
-        let v = parsed.document.vocabulary();
-        vocab.periods.extend(v.periods);
-        vocab.universes.extend(v.universes);
-        vocab.measures.extend(v.measures);
-        vocab.terms.extend(v.terms);
+        problems.extend(rules::check_document(&parsed.document, &outer));
         for p in problems {
             diags.push(json!({
                 "file": file,

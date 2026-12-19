@@ -4,17 +4,27 @@ use crate::{
     merkle::{Hash32, verify_inclusion},
     schema::{CHECKPOINT_SCHEMA, ClaimReceipt, LEDGER_SCHEMA, RECEIPT_SCHEMA, SignedCheckpoint, VerifyReport},
 };
-use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use psefo::prints;
 use serde::{Deserialize, Serialize};
-use std::{fs, path::Path};
+use std::{fmt, fs, io::Write, path::Path};
 
 /// JSON-serializable Ed25519 publisher keypair.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct KeyFile {
     pub algorithm: String,
     pub public_key: String,
     pub secret_key: String,
+}
+
+impl fmt::Debug for KeyFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("KeyFile")
+            .field("algorithm", &self.algorithm)
+            .field("public_key", &self.public_key)
+            .field("secret_key", &"<redacted>")
+            .finish()
+    }
 }
 
 /// In-memory Ed25519 signing keypair.
@@ -45,6 +55,9 @@ impl KeyPair {
     pub fn load(path: &Path) -> Result<Self, String> {
         let raw = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let kf: KeyFile = serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
+        if kf.algorithm != "ed25519" {
+            return Err(format!("{}: unsupported key algorithm {:?} (expected \"ed25519\")", path.display(), kf.algorithm));
+        }
         let kp = Self::from_secret_hex(&kf.secret_key)?;
         if kp.public_hex() != kf.public_key.to_lowercase() {
             return Err(format!("{}: public_key does not match secret_key", path.display()));
@@ -52,11 +65,30 @@ impl KeyPair {
         Ok(kp)
     }
 
-    /// Save this keypair as a `KeyFile` JSON on disk.
+    /// Save this keypair as a `KeyFile` JSON on disk (with `0600` permissions on Unix).
     pub fn save(&self, path: &Path) -> Result<(), String> {
         let kf = KeyFile { algorithm: "ed25519".to_owned(), public_key: self.public_hex(), secret_key: self.secret_hex() };
         let body = serde_json::to_string_pretty(&kf).map_err(|e| e.to_string())?;
-        fs::write(path, format!("{body}\n")).map_err(|e| format!("{}: {e}", path.display()))
+        let payload = format!("{body}\n");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+            let mut f = fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(path)
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            f.write_all(payload.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
+            fs::set_permissions(path, fs::Permissions::from_mode(0o600)).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+        #[cfg(not(unix))]
+        {
+            let mut f = fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            f.write_all(payload.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+        Ok(())
     }
 
     pub fn public_hex(&self) -> String {
@@ -95,6 +127,16 @@ pub fn verify_checkpoint(cp: &SignedCheckpoint, pinned_pubkey: Option<&str>) -> 
     if cp.schema != CHECKPOINT_SCHEMA {
         return Err(format!("unexpected checkpoint schema: {:?} (expected {:?})", cp.schema, CHECKPOINT_SCHEMA));
     }
+    if cp.origin.trim().is_empty() || cp.origin.contains('\n') || cp.origin.contains('\r') {
+        return Err("invalid checkpoint origin: must be non-empty single-line text".into());
+    }
+    if cp.timestamp.trim().is_empty() || cp.timestamp.contains('\n') || cp.timestamp.contains('\r') {
+        return Err("invalid checkpoint timestamp: must be non-empty single-line text".into());
+    }
+    let root_bytes = decode_hex_32(&cp.root_hash)?;
+    if cp.root_hash != encode_hex(&root_bytes) {
+        return Err("invalid checkpoint root_hash: must be canonical 64-char lowercase hex".into());
+    }
     if let Some(expected) = pinned_pubkey
         && expected.trim().to_lowercase() != cp.public_key.trim().to_lowercase()
     {
@@ -102,9 +144,12 @@ pub fn verify_checkpoint(cp: &SignedCheckpoint, pinned_pubkey: Option<&str>) -> 
     }
     let pk_bytes = decode_hex_32(&cp.public_key)?;
     let vk = VerifyingKey::from_bytes(&pk_bytes).map_err(|e| format!("invalid Ed25519 public key: {e}"))?;
+    if vk.is_weak() {
+        return Err("weak Ed25519 public key rejected".into());
+    }
     let sig_bytes = decode_hex_64(&cp.signature)?;
     let sig = Signature::from_bytes(&sig_bytes);
-    vk.verify(cp.signing_payload().as_bytes(), &sig).map_err(|_| "invalid Ed25519 checkpoint signature".to_owned())
+    vk.verify_strict(cp.signing_payload().as_bytes(), &sig).map_err(|_| "invalid Ed25519 checkpoint signature".to_owned())
 }
 
 /// Fully verify a self-contained offline `ClaimReceipt` (`psefo-receipt/1`).
@@ -140,13 +185,10 @@ pub fn verify_receipt(receipt: &ClaimReceipt, pinned_pubkey: Option<&str>) -> Re
     // 3. RFC 6962 Merkle inclusion proof check
     let expected_root = decode_hex_32(&receipt.checkpoint.root_hash)?;
     let proof_nodes: Vec<Hash32> = receipt.inclusion_proof.iter().map(|h| decode_hex_32(h)).collect::<Result<Vec<_>, _>>()?;
-    let inclusion_valid = verify_inclusion(
-        &computed_leaf,
-        receipt.entry.index as usize,
-        receipt.checkpoint.tree_size as usize,
-        &proof_nodes,
-        &expected_root,
-    );
+    let inclusion_valid = match (usize::try_from(receipt.entry.index), usize::try_from(receipt.checkpoint.tree_size)) {
+        (Ok(idx), Ok(size)) => verify_inclusion(&computed_leaf, idx, size, &proof_nodes, &expected_root),
+        _ => false,
+    };
 
     // 4. Ed25519 checkpoint signature + optional pubkey pin
     let sig_res = verify_checkpoint(&receipt.checkpoint, pinned_pubkey);

@@ -285,3 +285,44 @@ fn layer3_alignment_canonical_readings_and_export() {
     let _ = fs::remove_dir_all(&out);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn neural_audit_regressions_oracle_type_gate_decimals_and_nan_guards() {
+    // 1. PsefoOracle catches static rules errors (e.g., E201 unit mismatch / E202 period mismatch) as typed: false
+    let vocab = r#"
+period y2026
+  covers 2026
+  name en "2026"
+
+measure a
+  from "t"
+  value a
+  unit "people"
+  during y2026
+  name en "a"
+
+measure b
+  from "t"
+  value b
+  unit "USD"
+  during y2026
+  name en "b"
+"#;
+    let bad_units = "claim mismatch\n  a of id 1\n  is higher_than\n  b of id 1\n";
+    let score = PsefoOracle.score(bad_units, vocab, None, Verdict::True);
+    assert!(score.parsed && !score.typed, "score={score:?}");
+    assert_eq!(score.total, 0.20);
+    assert!(score.diagnostics.iter().any(|d| d.contains("E201")), "{:?}", score.diagnostics);
+
+    // 2. BinaryMlp::train ignores out-of-bounds indices & non-finite values safely without panicking
+    let cfg = TrainConfig { buckets: 16, hidden_dim: 4, epochs: 3, lr: 0.05, ..Default::default() };
+    let samples = vec![(vec![(0, 1.0), (999, 1.0), (1, f64::NAN)], true), (vec![(2, 1.0)], false)];
+    let (model, _metrics) = psefo_neural::nn::BinaryMlp::train(&samples, &cfg);
+    assert!(model.validate().is_ok());
+
+    // 3. AlignmentChecker parses "0.125" as 0.125 (not 125.0)
+    let tree = serde_json::json!({ "kind": "number", "value": 0.125, "claim": { "op": "value" } });
+    let rep =
+        AlignmentChecker::structural().check("The ratio is 0.125 across the cohort.", "claim x\n  r at id 1\n  is 0.125", &tree);
+    assert!(rep.aligned, "issues={:?}", rep.structural_issues);
+}
