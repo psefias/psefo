@@ -687,10 +687,10 @@ button {
   cursor: pointer;
 }
 .wb-btn:hover { border-color: var(--ty-brand); color: var(--ty-brand); }
-.wb-btn.primary { background: var(--ty-brand); border-color: var(--ty-brand); color: #fff; }
+.wb-btn.primary { background: var(--ty-brand); border-color: var(--ty-brand); color: var(--ty-on-brand); }
 .wb-textarea {
   width: 100%;
-  min-height: 126px;
+  min-height: 146px;
   border: 0;
   padding: 10px 12px;
   background: var(--ty-code-bg);
@@ -698,6 +698,9 @@ button {
   font-family: var(--ty-font-mono);
   font-size: 12px;
   line-height: 1.55;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-y: auto;
   resize: vertical;
   outline: none;
 }
@@ -1755,6 +1758,7 @@ h2:hover .sec-anchor,
             <div class="wb-actions">
               <span class="wb-wasm-pill" id="wbWasmPill">WASM loading…</span>
               <button type="button" class="wb-btn" id="wbEditBtn">Edit live</button>
+              <button type="button" class="wb-btn" id="wbFmtBtn" hidden>Format</button>
               <button type="button" class="wb-btn primary" id="wbRunBtn" hidden>Verify (WASM)</button>
             </div>
           </div>
@@ -1762,12 +1766,12 @@ h2:hover .sec-anchor,
             <div class="wb-pane">
               <div class="wb-pane-hd"><span>claim.psefo</span><span>psefo/1</span></div>
               <pre id="wbPsefo"></pre>
-              <textarea id="wbPsefoEdit" class="wb-textarea" spellcheck="false" hidden aria-label="Edit claim.psefo"></textarea>
+              <textarea id="wbPsefoEdit" class="wb-textarea" wrap="off" spellcheck="false" hidden aria-label="Edit claim.psefo"></textarea>
             </div>
             <div class="wb-pane">
-              <div class="wb-pane-hd"><span>snapshot.jsonl</span><span>SHA-256</span></div>
+              <div class="wb-pane-hd"><span>snapshot.jsonl</span><span id="wbFormula">reading = readers / people (%)</span></div>
               <pre id="wbData"></pre>
-              <textarea id="wbDataEdit" class="wb-textarea" spellcheck="false" hidden aria-label="Edit snapshot.jsonl"></textarea>
+              <textarea id="wbDataEdit" class="wb-textarea" wrap="off" spellcheck="false" hidden aria-label="Edit snapshot.jsonl"></textarea>
             </div>
           </div>
           <div class="wb-verdict">
@@ -2362,24 +2366,28 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
   const WASM_PRESETS = {
     rank: {
       table: 'loans',
+      formula: 'reading = readers / people (%)',
       vocab: 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse cities\n  from "loans"\n  key id\n  label city\n  size 4\n  name en "cities"\n\nmeasure reading\n  from "loans"\n  ratio readers / people\n  unit "%"\n  base "people"\n  during y2026\n  name en "reading share"\n',
       claim: 'claim beta.first\n  "Beta" is 1st highest\n  of 4 cities\n  by reading\n  without_ties',
       data: '{"id":1,"city":"Alfa","people":9000,"readers":4500}\n{"id":2,"city":"Beta","people":2000,"readers":1240}\n{"id":3,"city":"Gama","people":3000,"readers":900}\n{"id":4,"city":"Delta","people":6000,"readers":1500}'
     },
     rounded: {
       table: 'rates',
+      formula: 'rate = rate % (rounded 1 -> ±0.05)',
       vocab: 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse cities\n  from "rates"\n  key id\n  label city\n  size 2\n  name en "cities"\n\nmeasure rate\n  from "rates"\n  value rate\n  unit "%"\n  base "total"\n  during y2026\n  rounded 1\n  name en "rate"\n',
       claim: 'claim overlap.test\n  rate of "North" in cities\n  is higher_than\n  rate of "South" in cities',
       data: '{"id":1,"city":"North","rate":12.5}\n{"id":2,"city":"South","rate":12.4}'
     },
     error: {
       table: 'loans',
+      formula: 'static gate (before rows)',
       vocab: 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse cities\n  from "loans"\n  key id\n  label city\n  size 4\n  name en "cities"\n\nmeasure reading\n  from "loans"\n  ratio readers / people\n  unit "%"\n  base "people"\n  during y2026\n  name en "reading share"\n',
       claim: 'claim bad.superlative\n  "Beta" is 1st highest\n  by reading\n  without_ties',
       data: '{"id":1,"city":"Alfa","people":9000,"readers":4500}\n{"id":2,"city":"Beta","people":2000,"readers":1240}\n{"id":3,"city":"Gama","people":3000,"readers":900}\n{"id":4,"city":"Delta","people":6000,"readers":1500}'
     },
     cents: {
       table: 'ledger',
+      formula: 'balance = sum(amount) USD (exact)',
       vocab: 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse accounts\n  from "ledger"\n  key id\n  label name\n  size 2\n  name en "accounts"\n\nmeasure balance\n  from "ledger"\n  sum amount\n  unit "USD"\n  during y2026\n  name en "balance"\n',
       claim: 'claim exact.trillion\n  balance of all accounts\n  is 999999999999999.03 exact',
       data: '{"id":1,"name":"Reserve","amount":"999999999999999.01"}\n{"id":2,"name":"Fee","amount":"0.02"}'
@@ -2426,7 +2434,8 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       badge.className = 'v-badge ' + (v.verdict === 'true' ? 'ok' : (v.verdict === 'false' ? 'err' : 'warn'));
       const extra = (v.reasons && v.reasons.length ? ' — ' + v.reasons[0] : (v.evidence && v.evidence.length ? ' — ' + v.evidence[0] : ''));
       detail.textContent = id + ': ' + v.result + extra;
-      printEl.textContent = p.claim ? ('sha256 ' + p.claim.slice(0, 10) + '… · ' + ms + ' ms') : ('WASM · ' + ms + ' ms');
+      const hash = p.proof || p.data || p.claim;
+      printEl.textContent = hash ? ('proof ' + hash.slice(0, 10) + '… · ' + ms + ' ms') : ('WASM · ' + ms + ' ms');
       return true;
     } catch (err) {
       badge.textContent = 'error';
@@ -2443,12 +2452,14 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     const preD = document.getElementById('wbData');
     const edP = document.getElementById('wbPsefoEdit');
     const edD = document.getElementById('wbDataEdit');
+    const fmtBtn = document.getElementById('wbFmtBtn');
     const runBtn = document.getElementById('wbRunBtn');
     const editBtn = document.getElementById('wbEditBtn');
     preP.hidden = on;
     preD.hidden = on;
     edP.hidden = !on;
     edD.hidden = !on;
+    if (fmtBtn) fmtBtn.hidden = !on;
     runBtn.hidden = !on;
     editBtn.textContent = on ? 'View highlighted' : 'Edit live';
     if (!on) {
@@ -2464,6 +2475,8 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     const preset = WASM_PRESETS[id];
     const claimSrc = preset ? preset.claim : c.psefo;
     const dataSrc = preset ? preset.data : c.data;
+    const formulaEl = document.getElementById('wbFormula');
+    if (formulaEl && preset && preset.formula) formulaEl.textContent = preset.formula;
     document.getElementById('wbSentence').textContent = t.sentence;
     document.getElementById('wbPsefo').innerHTML = highlightPsefo(claimSrc);
     document.getElementById('wbData').innerHTML = highlightJsonl(dataSrc);
@@ -2486,6 +2499,28 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
   });
   document.getElementById('wbRunBtn').addEventListener('click', function () {
     runWasmWorkbench(currentCase, document.getElementById('wbPsefoEdit').value, document.getElementById('wbDataEdit').value);
+  });
+  const wbFmtBtn = document.getElementById('wbFmtBtn');
+  if (wbFmtBtn) {
+    wbFmtBtn.addEventListener('click', function () {
+      if (!psefoWasm) return;
+      const edP = document.getElementById('wbPsefoEdit');
+      try {
+        edP.value = psefoWasm.fmt(edP.value).trim();
+        runWasmWorkbench(currentCase, edP.value, document.getElementById('wbDataEdit').value);
+      } catch (err) {
+        runWasmWorkbench(currentCase, edP.value, document.getElementById('wbDataEdit').value);
+      }
+    });
+  }
+  let wbDebounce = null;
+  ['wbPsefoEdit', 'wbDataEdit'].forEach(function (elId) {
+    document.getElementById(elId).addEventListener('input', function () {
+      clearTimeout(wbDebounce);
+      wbDebounce = setTimeout(function () {
+        runWasmWorkbench(currentCase, document.getElementById('wbPsefoEdit').value, document.getElementById('wbDataEdit').value);
+      }, 220);
+    });
   });
 
   import('./wasm/psefo_wasm.js').then(function (mod) {
