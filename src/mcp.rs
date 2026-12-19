@@ -559,17 +559,34 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
         }
         "psefo_diagnose" => {
             let texts = read_inputs(args)?;
-            let mut vocab = Vocabulary::default();
+            let mut parsed_files: Vec<_> = texts.iter().map(|(_, t)| parse_without_rows(t, &Vocabulary::default())).collect();
+            for _ in 0..if texts.len() > 1 { 2 } else { 0 } {
+                let own: Vec<Vocabulary> = parsed_files.iter().map(|p| p.document.vocabulary()).collect();
+                parsed_files = texts
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (_, t))| {
+                        let mut outer = Vocabulary::default();
+                        for (k, v) in own.iter().enumerate() {
+                            if k != i {
+                                outer.extend(v);
+                            }
+                        }
+                        parse_without_rows(t, &outer)
+                    })
+                    .collect();
+            }
+            let own: Vec<Vocabulary> = parsed_files.iter().map(|p| p.document.vocabulary()).collect();
             let mut diags = Vec::new();
-            for (file, text) in &texts {
-                let parsed = parse_without_rows(text, &vocab);
+            for (i, ((file, text), parsed)) in texts.iter().zip(parsed_files).enumerate() {
+                let mut outer = Vocabulary::default();
+                for (k, v) in own.iter().enumerate() {
+                    if k != i {
+                        outer.extend(v);
+                    }
+                }
                 let mut problems = parsed.problems;
-                problems.extend(rules::check_document(&parsed.document, &vocab));
-                let next_v = parsed.document.vocabulary();
-                vocab.periods.extend(next_v.periods);
-                vocab.universes.extend(next_v.universes);
-                vocab.measures.extend(next_v.measures);
-                vocab.terms.extend(next_v.terms);
+                problems.extend(rules::check_document(&parsed.document, &outer));
                 for p in problems {
                     let fix = suggested_fix(&p, text);
                     diags.push(json!({

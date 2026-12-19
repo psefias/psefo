@@ -238,6 +238,9 @@ pub struct Recorded {
 /// its moment, so recording twice changes nothing. A signature stands while the claim is true and neither it nor what it
 /// measures changed.
 pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, String> {
+    if let Some(why) = crate::day::moment_problem(at) {
+        return Err(why);
+    }
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, folder);
     for (id, d) in b.all.datasets() {

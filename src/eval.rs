@@ -90,8 +90,13 @@ struct Member<'a> {
 }
 struct Members<'a> {
     list: Vec<Member<'a>>,
-    lacking: Vec<String>,
+    lacking: Vec<(String, String)>,
     problem: Option<String>,
+}
+impl<'a> Members<'a> {
+    fn lacking_names(&self) -> Vec<String> {
+        self.lacking.iter().map(|(_, name)| name.clone()).collect()
+    }
 }
 type Groups<'a> = HashMap<(String, String), Rc<HashMap<String, Vec<&'a Row>>>>;
 
@@ -335,9 +340,11 @@ impl<'a> Evaluator<'a> {
                 })
             })
             .collect();
-        let lacking: Vec<String> = lacks.iter().filter(|l| !found.contains_key(&text(&l.key))).map(|l| l.name.clone()).collect();
-        let expected = u.expected(scope).unwrap_or(0) as usize;
-        let problem = (found.len() + lacking.len() != expected).then(|| {
+        let lacking: Vec<(String, String)> =
+            lacks.iter().filter(|l| !found.contains_key(&text(&l.key))).map(|l| (text(&l.key), l.name.clone())).collect();
+        let expected = u.expected(scope).unwrap_or(0);
+        let actual = (found.len() + lacking.len()) as u64;
+        let problem = (actual != expected).then(|| {
             format!(
                 "universe \"{name}\"{} has {} entities in {}, expected {expected}{}",
                 scope.map(|s| format!(" in {}", json(s))).unwrap_or_default(),
@@ -411,6 +418,9 @@ impl<'a> Evaluator<'a> {
             }
         }
         if let Some((n, col)) = &part.over {
+            if *n == 0 || *n > crate::rules::MAX_WINDOW {
+                return Found::Nothing(format!("window over {col} must be between 1 and {}", crate::rules::MAX_WINDOW));
+            }
             // Rolling window over n consecutive points of `col` ending at `key` (or at `only[col]`).
             let cur_val = only
                 .get(col)
@@ -424,16 +434,17 @@ impl<'a> Evaluator<'a> {
                 let pt = cur_num - offset as f64;
                 let mut f = only.clone();
                 f.insert(col.clone(), Num(pt).json());
-                let s = Scalar { measure: part.scalar.measure.clone(), only: Some(f) };
                 let u = self.universe(universe);
                 let found = if u.key == *col {
+                    f.shift_remove(col);
                     self.at_depth(
-                        &Scalar { measure: part.scalar.measure.clone(), only: part.scalar.only.clone() },
+                        &Scalar { measure: part.scalar.measure.clone(), only: (!f.is_empty()).then_some(f) },
                         universe,
                         &Num(pt).to_string(),
                         depth,
                     )
                 } else {
+                    let s = Scalar { measure: part.scalar.measure.clone(), only: Some(f) };
                     self.at_depth(&s, universe, key, depth)
                 };
                 match found.range() {
@@ -467,6 +478,9 @@ impl<'a> Evaluator<'a> {
             }
         }
         if let Some((n, col)) = &part.over {
+            if *n == 0 || *n > crate::rules::MAX_WINDOW {
+                return Found::Nothing(format!("window over {col} must be between 1 and {}", crate::rules::MAX_WINDOW));
+            }
             let cur_val = base.at.as_ref().and_then(|f| f.get(col)).or_else(|| only.get(col)).cloned();
             let Some(cur_num) = cur_val.as_ref().and_then(number) else {
                 return Found::Nothing(format!("window over {col} needs a point for {col}"));
@@ -474,17 +488,24 @@ impl<'a> Evaluator<'a> {
             let mut total = Interval::point(Rat::zero());
             for offset in 0..*n {
                 let pt = Num(cur_num - offset as f64).json();
-                let mut at = base.at.clone().unwrap_or_default();
-                at.insert(col.clone(), pt);
+                let mut q_only = only.clone();
+                let q_at = if base.over.is_some() {
+                    q_only.insert(col.clone(), pt);
+                    base.at.clone()
+                } else {
+                    let mut at = base.at.clone().unwrap_or_default();
+                    at.insert(col.clone(), pt);
+                    Some(at)
+                };
                 let q = Quantity {
                     summary: None,
-                    scalar: Scalar { measure: part.scalar.measure.clone(), only: (!only.is_empty()).then_some(only.clone()) },
-                    at: Some(at),
-                    over: None,
-                    scope: None,
-                    except: vec![],
-                    subset: vec![],
-                    top: None,
+                    scalar: Scalar { measure: part.scalar.measure.clone(), only: (!q_only.is_empty()).then_some(q_only) },
+                    at: q_at,
+                    over: base.over.clone(),
+                    scope: base.scope.clone(),
+                    except: base.except.clone(),
+                    subset: base.subset.clone(),
+                    top: base.top.clone(),
                 };
                 match self.quantity_depth(&q, depth).range() {
                     Some(iv) => total = total.plus(&iv),
@@ -509,13 +530,11 @@ impl<'a> Evaluator<'a> {
         if !except.is_empty() {
             let excl: HashSet<String> = except.iter().map(text).collect();
             x.list.retain(|m| !excl.contains(&m.key));
-            let excl_lacking_names: HashSet<String> =
-                self.universe(over).lacks.iter().filter(|l| excl.contains(&text(&l.key))).map(|l| l.name.clone()).collect();
-            x.lacking.retain(|name| !excl_lacking_names.contains(name));
+            x.lacking.retain(|(k, _)| !excl.contains(k));
         }
         if !subset.is_empty() {
             if !x.lacking.is_empty() {
-                return Err(format!("missing {} for where filter", list(&x.lacking)));
+                return Err(format!("missing {} for where filter", list(&x.lacking_names())));
             }
             let mut kept = vec![];
             let mut open = vec![];
@@ -578,7 +597,7 @@ impl<'a> Evaluator<'a> {
             return self.summary(s, &q.scalar, over, &x);
         }
         if !x.lacking.is_empty() {
-            return Found::Nothing(format!("missing {}", list(&x.lacking)));
+            return Found::Nothing(format!("missing {}", list(&x.lacking_names())));
         }
         let column = self.universe(over).key_in(&m.data);
         let keys: HashSet<&str> = x.list.iter().map(|m| m.key.as_str()).collect();
@@ -606,12 +625,15 @@ impl<'a> Evaluator<'a> {
     }
     /// Leaves the first (or last) n: the cut has to be clear, a tie across it has no top/bottom n.
     fn keep_top(&self, x: &mut Members<'a>, top: &Top, over: &str) -> Result<(), String> {
-        let n = top.n as usize;
+        let Ok(n) = usize::try_from(top.n) else {
+            return Err(format!("the top/bottom count {} is too large", top.n));
+        };
         if n == 0 {
             return Err("the top/bottom count must be at least 1".into());
         }
         let which = if top.bottom { "bottom" } else { "top" };
-        let mut open = std::mem::take(&mut x.lacking);
+        let mut open = x.lacking_names();
+        x.lacking.clear();
         let mut all = vec![];
         for m in std::mem::take(&mut x.list) {
             match self.at(&top.by, over, &m.key).range() {
@@ -621,6 +643,9 @@ impl<'a> Evaluator<'a> {
         }
         if !open.is_empty() {
             return Err(format!("no {} for {}: the {which} {n} is open", top.by.measure, list(&open)));
+        }
+        if all.len() < n {
+            return Err(format!("only {} entities available for {which} {n}", all.len()));
         }
         if top.bottom {
             all.sort_by(|a, b| a.0.lo.cmp(&b.0.lo));
@@ -649,7 +674,7 @@ impl<'a> Evaluator<'a> {
     }
     /// The entities without a value widen the answer: they may fall anywhere.
     fn summary(&self, s: &Summary, scalar: &Scalar, over: &str, x: &Members) -> Found {
-        let (mut values, mut missing) = (vec![], x.lacking.clone());
+        let (mut values, mut missing) = (vec![], x.lacking_names());
         for m in &x.list {
             match self.at(scalar, over, &m.key).range() {
                 Some(v) => values.push((v, m)),
@@ -785,11 +810,31 @@ impl<'a> Evaluator<'a> {
         )
     }
     fn condition(&self, c: &Condition, universe: &str, key: &str) -> Tri {
+        let mut visiting = HashSet::new();
+        self.condition_inner(c, universe, key, &mut visiting)
+    }
+    fn condition_inner<'b>(&self, c: &'b Condition, universe: &str, key: &str, visiting: &mut HashSet<&'b str>) -> Tri
+    where
+        'a: 'b,
+    {
         match c {
-            Condition::Not { not } => self.condition(not, universe, key).map(|t| !t),
-            Condition::And { and } => all(and.iter().map(|c| self.condition(c, universe, key))),
-            Condition::Or { or } => any(or.iter().map(|c| self.condition(c, universe, key))),
-            Condition::Term { term } => all(self.v.terms[term].conditions.iter().map(|c| self.condition(c, universe, key))),
+            Condition::Not { not } => self.condition_inner(not, universe, key, visiting).map(|t| !t),
+            Condition::And { and } => all(and.iter().map(|c| self.condition_inner(c, universe, key, visiting))),
+            Condition::Or { or } => any(or.iter().map(|c| self.condition_inner(c, universe, key, visiting))),
+            Condition::Term { term } => {
+                if !visiting.insert(term.as_str()) {
+                    return None;
+                }
+                let res = all(self
+                    .v
+                    .terms
+                    .get(term)
+                    .map_or(&[][..], |t| &t.conditions)
+                    .iter()
+                    .map(|c| self.condition_inner(c, universe, key, visiting)));
+                visiting.remove(term.as_str());
+                res
+            }
             Condition::Row { row } => {
                 let Some(first_row) = row.first() else {
                     return Some(true);
@@ -820,8 +865,10 @@ impl<'a> Evaluator<'a> {
                     .map(|v| (number(v), text(v)))
                     .collect();
                 pts.sort_by(|a, b| match (a.0, b.0) {
-                    (Some(x), Some(y)) => x.total_cmp(&y),
-                    _ => a.1.cmp(&b.1),
+                    (Some(x), Some(y)) => x.total_cmp(&y).then_with(|| a.1.cmp(&b.1)),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) => a.1.cmp(&b.1),
                 });
                 pts.dedup_by(|a, b| a.1 == b.1);
                 let pos = pts.iter().position(|(_, k)| k == key)?;
@@ -831,16 +878,22 @@ impl<'a> Evaluator<'a> {
                 let prev_key = &pts[pos - 1].1;
                 let a = self.at(scalar, universe, prev_key).printed(*decimals)?;
                 let b = self.at(scalar, universe, key).printed(*decimals)?;
+                let dir_ok = match direction {
+                    Direction::Rise => b.greater(&a),
+                    Direction::Fall => a.greater(&b),
+                    Direction::Change => Some(true),
+                };
                 let delta = match direction {
                     Direction::Fall => a.minus(&b),
                     Direction::Rise | Direction::Change => b.minus(&a),
                 };
-                if *percent {
+                let mag_ok = if *percent {
                     let pct = delta.over(&a)?.scale(&Rat::from_u64(100));
                     self.bounded(&pct, bounds, "%")
                 } else {
                     self.bounded(&delta, bounds, &self.of(scalar).unit)
-                }
+                };
+                all([dir_ok, mag_ok])
             }
             Condition::Change { from, to, bounds, decimals } => {
                 self.bounded(&self.change(from, to, universe, key, *decimals)?, bounds, &self.of(from).unit)
@@ -902,7 +955,7 @@ impl<'a> Evaluator<'a> {
     ) -> Evaluation {
         let shown = stored
             .as_ref()
-            .filter(|s| entry.decimals.is_none_or(|d| d == s.decimals))
+            .filter(|s| entry.decimals.is_some_and(|d| d == s.decimals))
             .map_or_else(|| x.clone(), |s| Interval::point(s.value.clone()));
         let t = all([
             bounds.map_or(Some(true), |b| self.bounded(&x, b, unit)),
@@ -1079,7 +1132,7 @@ impl<'a> Evaluator<'a> {
                 e
             }
             Claim::CompareMovements { left, right, is, decimals } => {
-                let eval_one = |m: &Movement| -> Result<Interval, Evaluation> {
+                let eval_one = |m: &Movement| -> Result<(Interval, Tri), Evaluation> {
                     let (a, b) = self.movement_endpoints(m);
                     let x = a
                         .printed(*decimals)
@@ -1087,30 +1140,41 @@ impl<'a> Evaluator<'a> {
                     let y = b
                         .printed(*decimals)
                         .ok_or_else(|| Evaluation::blocked(format!("{} at {}: no value", m.scalar.measure, json(&m.to))))?;
-                    Ok(match m.direction {
+                    let dir_ok = match m.direction {
+                        Direction::Rise => y.greater(&x),
+                        Direction::Fall => x.greater(&y),
+                        Direction::Change => Some(true),
+                    };
+                    let delta = match m.direction {
                         Direction::Fall => x.minus(&y),
                         Direction::Rise | Direction::Change => y.minus(&x),
-                    })
+                    };
+                    Ok((delta, dir_ok))
                 };
-                let x = match eval_one(left) {
+                let (x, dir_l) = match eval_one(left) {
                     Ok(v) => v,
                     Err(e) => return e,
                 };
-                let y = match eval_one(right) {
+                let (y, dir_r) = match eval_one(right) {
                     Ok(v) => v,
                     Err(e) => return e,
                 };
-                let t = match is {
+                let rel_ok = match is {
                     Relation::Equal => x.equal(&y),
                     Relation::Greater => x.greater(&y),
                     Relation::Less => y.greater(&x),
                 };
-                Evaluation::new(
-                    t,
-                    format!("{} against {}", span(&x, *decimals), span(&y, *decimals)),
-                    vec![],
-                    if t.is_none() { vec!["the two ranges overlap".into()] } else { vec![] },
-                )
+                let t = all([dir_l, dir_r, rel_ok]);
+                let reasons = if t.is_none() {
+                    if rel_ok.is_none() {
+                        vec!["the two ranges overlap".into()]
+                    } else {
+                        vec!["the data give a range that does not decide the direction".into()]
+                    }
+                } else {
+                    vec![]
+                };
+                Evaluation::new(t, format!("{} against {}", span(&x, *decimals), span(&y, *decimals)), vec![], reasons)
             }
             Claim::Count { set, conditions, .. }
             | Claim::Every { set, conditions }
@@ -1141,6 +1205,9 @@ impl<'a> Evaluator<'a> {
         let total = x.list.len() + x.lacking.len();
         let key = text(who);
         let Some(me) = x.list.iter().find(|m| m.key == key) else {
+            if let Some((_, name)) = x.lacking.iter().find(|(k, _)| *k == key) {
+                return Evaluation::blocked(format!("missing {name}"));
+            }
             return Evaluation::refused(vec![format!("{key} is not in the universe \"{}\"", set.over)]);
         };
         let value = |m: &Member| match by {
@@ -1148,7 +1215,7 @@ impl<'a> Evaluator<'a> {
             By::Value(s) => self.at(s, &set.over, &m.key).printed(decimals),
         };
         let Some(mine) = value(me) else { return Evaluation::blocked(format!("no value for {}", me.name)) };
-        let (mut better, mut tied, mut open) = (vec![], vec![], x.lacking);
+        let (mut better, mut tied, mut open) = (vec![], vec![], x.lacking_names());
         for m in x.list.iter().filter(|m| m.key != key) {
             let Some(v) = value(m) else {
                 open.push(m.name.clone());
@@ -1218,7 +1285,7 @@ impl<'a> Evaluator<'a> {
             return Evaluation::blocked(why);
         }
         let total = x.list.len() + x.lacking.len();
-        let (mut yes, mut no, mut open) = (vec![], vec![], x.lacking);
+        let (mut yes, mut no, mut open) = (vec![], vec![], x.lacking_names());
         for m in &x.list {
             match all(conditions.iter().map(|c| self.condition(c, &set.over, &m.key))) {
                 None => open.push(m.name.clone()),
@@ -1314,7 +1381,9 @@ impl<'a> Evaluator<'a> {
             }
             Claim::Only { who, .. } => {
                 let want: BTreeSet<String> = who.iter().map(text).collect();
-                let strangers: Vec<&String> = want.iter().filter(|k| !x.list.iter().any(|m| m.key == **k)).collect();
+                let lacking_keys: HashSet<&str> = x.lacking.iter().map(|(k, _)| k.as_str()).collect();
+                let strangers: Vec<&String> =
+                    want.iter().filter(|k| !x.list.iter().any(|m| m.key == **k) && !lacking_keys.contains(k.as_str())).collect();
                 let others: Vec<&Member> = yes.iter().copied().filter(|m| !want.contains(&m.key)).collect();
                 let out: Vec<&Member> = no.iter().copied().filter(|m| want.contains(&m.key)).collect();
                 let mut evidence = vec![];

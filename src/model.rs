@@ -75,7 +75,7 @@ impl Universe {
             && let (Some(a), Some(b)) = (o.get("from").and_then(Value::as_i64), o.get("to").and_then(Value::as_i64))
             && b >= a
         {
-            return Some((b - a + 1) as u64);
+            return b.abs_diff(a).checked_add(1);
         }
         if v.is_array() || v.is_object() {
             return None;

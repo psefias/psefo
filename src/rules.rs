@@ -2,7 +2,20 @@
 //! universe of unknown size, two sides in different units, bases or periods, a change that does not go forward in time.
 use crate::lexer::Problem;
 use crate::model::*;
+use crate::value::Rat;
 use indexmap::{IndexMap, IndexSet};
+
+/// Upper bound on rolling-window size (`over N col`) to guarantee polynomial evaluation time.
+pub const MAX_WINDOW: u64 = 10_000;
+/// Upper bound on decimal precision for `decimals` and `rounded` declarations.
+pub const MAX_DECIMALS: u32 = 15;
+
+fn period_not_before(a: &str, b: &str) -> bool {
+    match (Rat::parse_decimal(a), Rat::parse_decimal(b)) {
+        (Some(ra), Some(rb)) => ra >= rb,
+        _ => a >= b,
+    }
+}
 
 /// One static semantic diagnostic with its stable error code and human-readable message.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
@@ -51,6 +64,9 @@ pub fn invalid(body: &Body) -> Option<String> {
             }
             if m.rounded.is_some() && m.column.is_none() {
                 return Some("\"rounded\" is for a column".into());
+            }
+            if m.rounded.is_some_and(|d| d > MAX_DECIMALS) {
+                return Some(format!("\"rounded\" must be at most {MAX_DECIMALS}"));
             }
             names(&m.name)
         }
@@ -228,13 +244,26 @@ impl<'a> Check<'a> {
     }
     /// The time of a value; the reason when it is a series and nobody said which point of it.
     fn time(&self, s: Site) -> Result<Time, String> {
-        let m = self.measure(s.scalar);
-        let column = match &m.period {
-            When::Named(p) => {
-                let p = &self.v.periods[p];
+        let mut m = self.measure(s.scalar);
+        let mut seen = IndexSet::new();
+        while let When::Named(p) = &m.period {
+            if !p.is_empty() {
+                let p = self.v.periods.get(p).ok_or_else(|| format!("unknown period \"{p}\""))?;
                 return Ok(Time::Fixed { covers: p.covers.clone(), as_of: p.data_as_of.clone() });
             }
-            When::Each { each } => each,
+            let Some(d) = &m.derived else {
+                return Err(format!("measure \"{}\": unknown period \"\"", s.scalar.measure));
+            };
+            if !seen.insert(d.left.scalar.measure.as_str()) {
+                return Err(format!("measure \"{}\": derived measure cycle", s.scalar.measure));
+            }
+            let Some(next) = self.v.measures.get(&d.left.scalar.measure) else {
+                return Err(format!("unknown measure \"{}\"", d.left.scalar.measure));
+            };
+            m = next;
+        }
+        let When::Each { each: column } = &m.period else {
+            return Err(format!("measure \"{}\": unknown period", s.scalar.measure));
         };
         match [s.scalar.only.as_ref(), s.at, m.only.as_ref()].into_iter().flatten().find_map(|f| f.get(column)) {
             Some(v) if !v.is_array() => Ok(Time::Fixed { covers: crate::rows::text(v), as_of: None }),
@@ -276,7 +305,7 @@ impl<'a> Check<'a> {
     fn forward(&mut self, a: Site, b: Site, what: &str) {
         self.pair(a, b, what, false);
         let (Ok(Time::Fixed { covers: x, .. }), Ok(Time::Fixed { covers: y, .. })) = (self.time(a), self.time(b)) else { return };
-        if x >= y {
+        if period_not_before(&x, &y) {
             self.bad("E202", format!("{what}: \"from\" ({x}) must come before \"to\" ({y})"))
         }
     }
@@ -322,6 +351,11 @@ impl<'a> Check<'a> {
             self.numeric(w, "a weight");
             self.timed(Site::each(w, q.over.as_deref()))
         }
+        if let Some(Summary::Percentile(p)) = &q.summary
+            && (!p.0.is_finite() || !(0.0..=100.0).contains(&p.0))
+        {
+            self.bad("E401", format!("{what}: percentile must be between 0 and 100"));
+        }
         if let Some(t) = &q.top {
             if t.n == 0 {
                 self.bad("E401", format!("{what}: the {} 0 is nobody", if t.bottom { "bottom" } else { "top" }));
@@ -355,22 +389,32 @@ impl<'a> Check<'a> {
         }
     }
     fn condition(&mut self, c: &Condition) {
+        let mut visiting = IndexSet::new();
+        self.condition_inner(c, &mut visiting);
+    }
+    fn condition_inner(&mut self, c: &Condition, visiting: &mut IndexSet<&'a str>) {
         match c {
-            Condition::Not { not } => self.condition(not),
+            Condition::Not { not } => self.condition_inner(not, visiting),
             Condition::And { and } => {
                 for b in and {
-                    self.condition(b);
+                    self.condition_inner(b, visiting);
                 }
             }
             Condition::Or { or } => {
                 for b in or {
-                    self.condition(b);
+                    self.condition_inner(b, visiting);
                 }
             }
             Condition::Term { term } => {
-                for c in &self.v.terms[term].conditions {
-                    self.condition(c)
+                let Some((k, t)) = self.v.terms.get_key_value(term) else { return };
+                if !visiting.insert(k.as_str()) {
+                    self.bad("E209", format!("term \"{term}\": cyclic term definition"));
+                    return;
                 }
+                for c in &t.conditions {
+                    self.condition_inner(c, visiting)
+                }
+                visiting.shift_remove(k.as_str());
             }
             Condition::Row { row } => {
                 if row.is_empty() {
@@ -446,15 +490,26 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         match v.measures.get(m) {
             None => k.bad("E203", format!("unknown measure \"{m}\"")),
             Some(x) => {
-                if x.derived.is_none()
-                    && let Some(p) = x.period.named().filter(|p| !v.periods.contains_key(*p))
+                if let Some(p) = x.period.named()
+                    && !(x.derived.is_some() && p.is_empty())
+                    && !v.periods.contains_key(p)
                 {
                     k.bad("E203", format!("measure \"{m}\": unknown period \"{p}\""))
+                }
+                if x.rounded.is_some_and(|d| d > MAX_DECIMALS) {
+                    k.bad("E401", format!("measure \"{m}\": rounded must be at most {MAX_DECIMALS}"))
                 }
                 if x.unit == "%" && x.base.is_none() {
                     k.bad("E201", format!("measure \"{m}\": a percentage needs its base"))
                 }
                 if let Some(d) = &x.derived {
+                    for part in [&d.left, &d.right] {
+                        if let Some((n, col)) = &part.over
+                            && (*n == 0 || *n > MAX_WINDOW)
+                        {
+                            k.bad("E401", format!("measure \"{m}\": window over {col} must be between 1 and {MAX_WINDOW}"))
+                        }
+                    }
                     fn has_cycle<'m>(
                         start: &'m str,
                         cur: &'m str,
@@ -496,6 +551,9 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         if entries.get(n).and_then(Entry::number).is_none() {
             k.bad("E203", format!("\"{n}\" is not a number of the text"))
         }
+    }
+    if entry.decimals.is_some_and(|d| d > MAX_DECIMALS) {
+        k.bad("E401", format!("decimals must be at most {MAX_DECIMALS}"))
     }
     if !k.out.is_empty() {
         return k.out.into_iter().collect();
@@ -674,7 +732,7 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             }
             if let (Some((_, fv)), Some((_, tv))) = (movement.from.first(), movement.to.first()) {
                 let (a, b) = (crate::rows::text(fv), crate::rows::text(tv));
-                if a >= b {
+                if period_not_before(&a, &b) {
                     k.bad("E202", format!("movement: \"from\" ({a}) must come before \"to\" ({b})"));
                 }
             }
@@ -688,7 +746,7 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             for mv in [left, right] {
                 if let (Some((_, fv)), Some((_, tv))) = (mv.from.first(), mv.to.first()) {
                     let (a, b) = (crate::rows::text(fv), crate::rows::text(tv));
-                    if a >= b {
+                    if period_not_before(&a, &b) {
                         k.bad("E202", format!("movement: \"from\" ({a}) must come before \"to\" ({b})"));
                     }
                 }

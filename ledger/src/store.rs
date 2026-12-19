@@ -2,7 +2,7 @@
 use crate::{
     encoding::{decode_hex_32, encode_hex},
     merkle::{Hash32, consistency_proof, inclusion_proof, merkle_root, verify_consistency},
-    schema::{ClaimReceipt, LedgerEntry, RECEIPT_SCHEMA, SignedCheckpoint},
+    schema::{ClaimReceipt, LEDGER_SCHEMA, LedgerEntry, RECEIPT_SCHEMA, SignedCheckpoint},
     signing::{KeyPair, verify_checkpoint},
 };
 use psefo::{
@@ -114,8 +114,11 @@ impl LedgerStore {
 
     /// Initialize an empty ledger directory with a declared origin identifier.
     pub fn init(&self, origin: &str) -> Result<(), String> {
-        if origin.trim().is_empty() {
-            return Err("ledger origin must not be empty".into());
+        if origin.trim().is_empty() || origin.contains('\n') || origin.contains('\r') {
+            return Err("ledger origin must be non-empty single-line text".into());
+        }
+        if self.meta_path().exists() {
+            return Err(format!("{}: ledger already initialized", self.dir.display()));
         }
         fs::create_dir_all(&self.dir).map_err(|e| format!("{}: {e}", self.dir.display()))?;
         let meta = LedgerMeta { schema: "psefo-ledger-meta/1".to_owned(), origin: origin.to_owned() };
@@ -144,7 +147,7 @@ impl LedgerStore {
             }
             let entry: LedgerEntry =
                 serde_json::from_str(line).map_err(|e| format!("{}:{}: {e}", self.log_path().display(), i + 1))?;
-            if entry.index as usize != out.len() {
+            if entry.index != out.len() as u64 {
                 return Err(format!("ledger index discontinuity at line {}: got {}, expected {}", i + 1, entry.index, out.len()));
             }
             out.push(entry);
@@ -170,7 +173,13 @@ impl LedgerStore {
         key: &KeyPair,
         timestamp: &str,
     ) -> Result<CommitSummary, String> {
+        if timestamp.trim().is_empty() || timestamp.contains('\n') || timestamp.contains('\r') {
+            return Err("checkpoint timestamp must be non-empty single-line text".into());
+        }
         let meta = self.load_meta()?;
+        if meta.origin.trim().is_empty() || meta.origin.contains('\n') || meta.origin.contains('\r') {
+            return Err("ledger origin must be non-empty single-line text".into());
+        }
         let mut entries = self.load_entries()?;
         let old_size = entries.len();
         let old_leaves: Vec<Hash32> = entries.iter().map(LedgerEntry::compute_leaf_hash).collect();
@@ -190,10 +199,12 @@ impl LedgerStore {
             let measures_p = prints::measures(v, claim);
             let tables = prints::tables(v, claim);
             let data_p = prints::data(&tables, |t| data.sha(t)).unwrap_or_else(|| prints::sha256(b"{}"));
-            let block_doc =
-                psefo::Document { blocks: b.all.blocks.iter().filter(|blk| blk.id == *cid).cloned().collect(), trailing: vec![] };
-            let written_p =
-                (!block_doc.blocks.is_empty()).then(|| prints::sha256(psefo::format(&block_doc, v, Some(data)).as_bytes()));
+            let written_p = b
+                .all
+                .blocks
+                .iter()
+                .find(|blk| blk.id == *cid && matches!(blk.body, psefo::model::Body::Entry(_)))
+                .and_then(|blk| blk.written.clone());
             let idx = (entries.len() + new_entries.len()) as u64;
             new_entries.push(LedgerEntry::build(
                 idx,
@@ -236,8 +247,13 @@ impl LedgerStore {
 
         let checkpoint = key.sign_checkpoint(&meta.origin, entries.len() as u64, &new_root, timestamp);
         let cp_body = serde_json::to_string_pretty(&checkpoint).map_err(|e| e.to_string())?;
-        fs::write(self.checkpoint_path(), format!("{cp_body}\n"))
-            .map_err(|e| format!("{}: {e}", self.checkpoint_path().display()))?;
+        let cp_tmp = self.dir.join(".checkpoint.json.tmp");
+        {
+            let mut tmp_f = fs::File::create(&cp_tmp).map_err(|e| format!("{}: {e}", cp_tmp.display()))?;
+            tmp_f.write_all(format!("{cp_body}\n").as_bytes()).map_err(|e| format!("{}: {e}", cp_tmp.display()))?;
+            tmp_f.sync_all().map_err(|e| format!("{}: {e}", cp_tmp.display()))?;
+        }
+        fs::rename(&cp_tmp, self.checkpoint_path()).map_err(|e| format!("{}: {e}", self.checkpoint_path().display()))?;
 
         Ok(CommitSummary {
             origin: meta.origin,
@@ -255,6 +271,10 @@ impl LedgerStore {
         let entries = self.load_entries()?;
         let checkpoint = self.load_checkpoint()?.ok_or("ledger has no signed checkpoint yet")?;
         let leaves: Vec<Hash32> = entries.iter().map(LedgerEntry::compute_leaf_hash).collect();
+        let root_hex = encode_hex(&merkle_root(&leaves));
+        if checkpoint.tree_size != entries.len() as u64 || checkpoint.root_hash != root_hex {
+            return Err("checkpoint does not match current ledger state".into());
+        }
 
         let idx = if let Ok(i) = claim_id_or_index.parse::<usize>()
             && i < entries.len()
@@ -284,7 +304,8 @@ impl LedgerStore {
         let mut leaves = Vec::with_capacity(entries.len());
         for e in &entries {
             let leaf = e.compute_leaf_hash();
-            if decode_hex_32(&e.leaf_hash).ok() != Some(leaf) {
+            let expected_proof = prints::proof(&e.prints.claim, &e.prints.measures, &e.prints.data, &e.engine);
+            if e.schema != LEDGER_SCHEMA || e.prints.proof != expected_proof || decode_hex_32(&e.leaf_hash).ok() != Some(leaf) {
                 entries_valid = false;
             }
             leaves.push(leaf);

@@ -156,6 +156,27 @@ impl PsefoOracle {
         };
 
         let parse_reward = 0.20;
+
+        // Step 1b: Static semantic/type checking (E101-E401) before evaluation
+        let mut type_diags = Vec::new();
+        for prob in psefo::rules::check_document(&parsed_book.read[1].document, &parsed_book.vocabulary) {
+            type_diags.push(format!("{} (line {}): {}", prob.code, prob.line, prob.message));
+        }
+        if !type_diags.is_empty() {
+            return RewardBreakdown {
+                total: parse_reward,
+                parse_reward,
+                type_reward: 0.0,
+                eval_reward: 0.0,
+                canonical_bonus: 0.0,
+                parsed: true,
+                typed: false,
+                canonical: false,
+                verdicts: IndexMap::new(),
+                diagnostics: type_diags,
+            };
+        }
+
         let type_reward = 0.30;
 
         // Step 2: Canonical formatting check

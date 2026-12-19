@@ -595,10 +595,26 @@ impl Interval {
         Self { lo: self.lo.round(decimals), hi: self.hi.round(decimals) }
     }
     pub fn plus(&self, b: &Self) -> Self {
-        Self { lo: self.lo.add(&b.lo), hi: self.hi.add(&b.hi) }
+        let lo = match (&self.lo, &b.lo) {
+            (Exact::PosInf, Exact::NegInf) | (Exact::NegInf, Exact::PosInf) => Exact::NegInf,
+            _ => self.lo.add(&b.lo),
+        };
+        let hi = match (&self.hi, &b.hi) {
+            (Exact::PosInf, Exact::NegInf) | (Exact::NegInf, Exact::PosInf) => Exact::PosInf,
+            _ => self.hi.add(&b.hi),
+        };
+        Self { lo, hi }
     }
     pub fn minus(&self, b: &Self) -> Self {
-        Self { lo: self.lo.sub(&b.hi), hi: self.hi.sub(&b.lo) }
+        let lo = match (&self.lo, &b.hi) {
+            (Exact::PosInf, Exact::PosInf) | (Exact::NegInf, Exact::NegInf) => Exact::NegInf,
+            _ => self.lo.sub(&b.hi),
+        };
+        let hi = match (&self.hi, &b.lo) {
+            (Exact::PosInf, Exact::PosInf) | (Exact::NegInf, Exact::NegInf) => Exact::PosInf,
+            _ => self.hi.sub(&b.lo),
+        };
+        Self { lo, hi }
     }
     /// Exact signed interval division `self / b` whenever `0` is not in `[b.lo, b.hi]`.
     pub fn over(&self, b: &Self) -> Option<Self> {

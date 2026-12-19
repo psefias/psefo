@@ -285,8 +285,9 @@ pub fn generate_hard_negatives(claim_psefo: &str) -> Vec<HardNegative> {
     }
 
     // 4. Shift rank position (1st -> 2nd, 2nd -> 3rd, etc.)
-    if let Some((start, end, n)) = find_ordinal(text) {
-        let nxt = n + 1;
+    if let Some((start, end, n)) = find_ordinal(text)
+        && let Some(nxt) = n.checked_add(1)
+    {
         let suffix = match nxt % 100 {
             11..=13 => "th",
             _ => match nxt % 10 {
@@ -310,7 +311,7 @@ pub fn generate_hard_negatives(claim_psefo: &str) -> Vec<HardNegative> {
         let perturbed = if let Some((_, frac)) = clean.split_once('.') {
             clean.parse::<f64>().ok().map(|v| format!("{:.*}", frac.len(), v + 1.0))
         } else {
-            clean.parse::<i64>().ok().map(|v| (v + 1).to_string())
+            clean.parse::<i64>().ok().and_then(|v| v.checked_add(1)).map(|v| v.to_string())
         };
         if let Some(p) = perturbed {
             out.push(HardNegative {
@@ -401,7 +402,11 @@ fn parse_localized_number(tok: &str) -> Option<f64> {
         if parts.len() == 2 && parts[1].len() != 3 { clean.replace(',', ".") } else { clean.replace(',', "") }
     } else if clean.contains('.') {
         let parts: Vec<&str> = clean.split('.').collect();
-        if parts.len() >= 2 && parts[1..].iter().all(|p| p.len() == 3) { clean.replace('.', "") } else { clean }
+        if parts.len() >= 2 && parts[0] != "0" && parts[1..].iter().all(|p| p.len() == 3) {
+            clean.replace('.', "")
+        } else {
+            clean
+        }
     } else {
         clean
     };
@@ -513,7 +518,7 @@ impl AlignmentChecker {
             (p * 10_000.0).round() / 10_000.0
         });
         if let Some(p) = neural_score
-            && p < self.threshold
+            && (!p.is_finite() || p < self.threshold)
         {
             issues.push(format!("neural alignment score {p:.3} below threshold {:.2}", self.threshold));
         }

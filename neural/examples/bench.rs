@@ -1,4 +1,4 @@
-use psefo::{MemoryRows, Row, Verdict, book, parse};
+use psefo::{Evaluator, MemoryRows, Row, Verdict, book, parse, rules};
 use psefo_neural::reward::{FrozenData, PsefoOracle};
 use std::collections::HashMap;
 use std::fs;
@@ -36,13 +36,18 @@ fn main() {
     let candidate = "claim beta.first\n  \"Beta\" is 1st highest\n  of 4 cities\n  by reading\n  without_ties\n";
     let oracle = PsefoOracle;
 
-    // 1. Parse + static check on single candidate (with vocab)
+    // 1. Parse + static type checking on 5-claim book (with vocab)
     let files_book = vec![("book.psefo".into(), vocab.clone()), ("chapter.psefo".into(), chap.clone())];
     let (p50, p95, p99, mean) = bench(2000, || {
         let b = book::book(files_book.clone(), Some(&frozen), false).unwrap();
-        std::hint::black_box(b);
+        let mut probs = 0usize;
+        for r in &b.read {
+            probs += rules::check_document(&r.document, &b.vocabulary).len();
+        }
+        assert_eq!(probs, 0);
+        std::hint::black_box((b, probs));
     });
-    println!("parse+type (5 claims):       p50={p50:.1}us p95={p95:.1}us p99={p99:.1}us mean={mean:.1}us");
+    println!("parse+type (5 claims):        p50={p50:.1}us p95={p95:.1}us p99={p99:.1}us mean={mean:.1}us");
 
     // 2. Full check (parse + static + exact BigUint/Rat eval, 5 claims)
     let (p50, p95, p99, mean) = bench(2000, || {
@@ -51,7 +56,7 @@ fn main() {
         std::hint::black_box(res);
     });
     println!(
-        "full check (5 claims):       p50={p50:.1}us p95={p95:.1}us p99={p99:.1}us mean={mean:.1}us ({:.0} claims/s)",
+        "full check (5 claims):        p50={p50:.1}us p95={p95:.1}us p99={p99:.1}us mean={mean:.1}us ({:.0} claims/s)",
         5.0 * 1_000_000.0 / mean
     );
 
@@ -62,7 +67,7 @@ fn main() {
         std::hint::black_box(r);
     });
     println!(
-        "RLVR oracle score (1 cand):  p50={p50:.1}us p95={p95:.1}us p99={p99:.1}us mean={mean:.1}us ({:.0} evals/s)",
+        "RLVR oracle score (1 cand):   p50={p50:.1}us p95={p95:.1}us p99={p99:.1}us mean={mean:.1}us ({:.0} evals/s)",
         1_000_000.0 / mean
     );
 
@@ -74,9 +79,9 @@ fn main() {
         let txt = psefo::format(&d.document, &parsed_book.vocabulary, Some(&frozen));
         std::hint::black_box(txt);
     });
-    println!("parse+format round-trip:     p50={p50:.1}us p95={p95:.1}us p99={p99:.1}us mean={mean:.1}us");
+    println!("parse+format round-trip:      p50={p50:.1}us p95={p95:.1}us p99={p99:.1}us mean={mean:.1}us");
 
-    // 5. All 156 core conformance cases (parse + type + eval)
+    // 5. All 156 core conformance cases (parse + type + exact eval)
     #[derive(serde::Deserialize)]
     struct Suite {
         vocabulary: String,
@@ -94,11 +99,20 @@ fn main() {
     let (p50, p95, p99, mean) = bench(200, || {
         for c in &suite.cases {
             let p = parse(&c.claim, &base_v, Some(&rows));
+            if p.problems.is_empty() {
+                let mut v = base_v.clone();
+                v.extend(&p.document.vocabulary());
+                let entries = p.document.entries();
+                let ev = Evaluator::new(&v, &entries, &rows);
+                for entry in entries.values().filter(|e| e.claim.is_some()) {
+                    std::hint::black_box(ev.evaluate(entry));
+                }
+            }
             std::hint::black_box(p);
         }
     });
     println!(
-        "conformance 156 cases parse: p50={:.2}ms p95={:.2}ms p99={:.2}ms mean={:.2}ms ({:.1}us/case)",
+        "conformance 156 full eval:    p50={:.2}ms p95={:.2}ms p99={:.2}ms mean={:.2}ms ({:.1}us/case)",
         p50 / 1000.0,
         p95 / 1000.0,
         p99 / 1000.0,
