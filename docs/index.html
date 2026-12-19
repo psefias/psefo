@@ -1576,15 +1576,18 @@ h2:hover .sec-anchor,
 
 .spec-path {
   font-family: var(--ty-font-mono);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ty-brand);
+  flex: none;
+  white-space: nowrap;
 }
 
 .spec-desc {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--ty-ink-3);
   text-align: right;
+  min-width: 0;
 }
 
 /* Footer */
@@ -1687,7 +1690,7 @@ h2:hover .sec-anchor,
       <a href="#idea" data-i18n="nav.idea">The idea</a>
       <a href="#architecture" data-i18n="nav.arch">Architecture</a>
       <a href="#neural" data-i18n="nav.neural">Neural + RLVR</a>
-      <a href="docs.html">Docs</a>
+      <a href="docs.html" data-i18n="nav.docs">Docs</a>
       <a href="schema-check.html" data-i18n="nav.checker">Schema Checker</a>
       <a href="#quickstart" data-i18n="nav.spec">Quickstart</a>
     </nav>
@@ -1757,9 +1760,9 @@ h2:hover .sec-anchor,
             <div class="wb-sentence" id="wbSentence" style="flex:1;min-width:200px;"></div>
             <div class="wb-actions">
               <span class="wb-wasm-pill" id="wbWasmPill">WASM loading…</span>
-              <button type="button" class="wb-btn" id="wbEditBtn">Edit live</button>
-              <button type="button" class="wb-btn" id="wbFmtBtn" hidden>Format</button>
-              <button type="button" class="wb-btn primary" id="wbRunBtn" hidden>Verify (WASM)</button>
+              <button type="button" class="wb-btn" id="wbEditBtn" data-i18n="wb.edit">Edit live</button>
+              <button type="button" class="wb-btn" id="wbFmtBtn" data-i18n="wb.format" hidden>Format</button>
+              <button type="button" class="wb-btn primary" id="wbRunBtn" data-i18n="wb.verify" hidden>Verify (WASM)</button>
             </div>
           </div>
           <div class="wb-code-grid">
@@ -2052,40 +2055,40 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
 
       <div class="docs-hub-grid">
         <a class="docs-hub-card" href="docs.html#statements">
-          <span class="docs-hub-tag">Language Reference</span>
-          <h3>Statements, Summaries &amp; Passages <span>→</span></h3>
-          <p>Vocabulary blocks, exact summaries, time-series movements, filters, exclusions, and multilingual passages.</p>
+          <span class="docs-hub-tag" data-i18n="hub.c1Tag">Language Reference</span>
+          <h3 data-i18n="hub.c1Title">Statements, Summaries &amp; Passages <span>→</span></h3>
+          <p data-i18n="hub.c1Desc">Vocabulary blocks, exact summaries, time-series movements, filters, exclusions, and multilingual passages.</p>
         </a>
         <a class="docs-hub-card" href="docs.html#standard">
-          <span class="docs-hub-tag">Normative RFC</span>
-          <h3>psefo/1 Standard &amp; Semantics <span>→</span></h3>
-          <p>RFC 2119 determinism rules, exact BigUint/Rat intervals, Kleene K3 truth tables, and Level-3 conformance.</p>
+          <span class="docs-hub-tag" data-i18n="hub.c2Tag">Normative RFC</span>
+          <h3 data-i18n="hub.c2Title">psefo/1 Standard &amp; Semantics <span>→</span></h3>
+          <p data-i18n="hub.c2Desc">RFC 2119 determinism rules, exact BigUint/Rat intervals, Kleene K3 truth tables, and Level-3 conformance.</p>
         </a>
         <a class="docs-hub-card" href="docs.html#diagnostics">
-          <span class="docs-hub-tag">Static Gate</span>
-          <h3>28 Diagnostic Codes (E001–E501) <span>→</span></h3>
-          <p>Filterable reference for every lexical, completeness, type, rounding, passage, and drift error code.</p>
+          <span class="docs-hub-tag" data-i18n="hub.c3Tag">Static Gate</span>
+          <h3 data-i18n="hub.c3Title">28 Diagnostic Codes (E001–E501) <span>→</span></h3>
+          <p data-i18n="hub.c3Desc">Filterable reference for every lexical, completeness, type, rounding, passage, and drift error code.</p>
         </a>
         <a class="docs-hub-card" href="docs.html#grammar">
-          <span class="docs-hub-tag">ISO/IEC 14977</span>
-          <h3>Formal EBNF Grammar &amp; Schemas <span>→</span></h3>
-          <p>Syntax-highlighted concrete grammar plus Draft 2020-12 JSON Schemas for AST trees and check verdicts.</p>
+          <span class="docs-hub-tag" data-i18n="hub.c4Tag">ISO/IEC 14977</span>
+          <h3 data-i18n="hub.c4Title">Formal EBNF Grammar &amp; Schemas <span>→</span></h3>
+          <p data-i18n="hub.c4Desc">Syntax-highlighted concrete grammar plus Draft 2020-12 JSON Schemas for AST trees and check verdicts.</p>
         </a>
         <a class="docs-hub-card" href="docs.html#mcp">
-          <span class="docs-hub-tag">Tools &amp; Agents</span>
-          <h3>CLI, MCP (10 Tools), LSP &amp; WASM <span>→</span></h3>
-          <p>Single native binary powering CI, coding agents over stdio JSON-RPC, UTF-16 editors, and browser WASM.</p>
+          <span class="docs-hub-tag" data-i18n="hub.c5Tag">Tools &amp; Agents</span>
+          <h3 data-i18n="hub.c5Title">CLI, MCP (10 Tools), LSP &amp; WASM <span>→</span></h3>
+          <p data-i18n="hub.c5Desc">Single native binary powering CI, coding agents over stdio JSON-RPC, UTF-16 editors, and browser WASM.</p>
         </a>
         <a class="docs-hub-card" href="docs.html#neural">
-          <span class="docs-hub-tag">Ecosystem Crates</span>
-          <h3>psefo-neural &amp; psefo-ledger <span>→</span></h3>
-          <p>144 µs pure-Rust RLVR oracle &amp; alignment layers plus RFC 6962 Merkle + Ed25519 offline receipts.</p>
+          <span class="docs-hub-tag" data-i18n="hub.c6Tag">Ecosystem Crates</span>
+          <h3 data-i18n="hub.c6Title">psefo-neural &amp; psefo-ledger <span>→</span></h3>
+          <p data-i18n="hub.c6Desc">144 µs pure-Rust RLVR oracle &amp; alignment layers plus RFC 6962 Merkle + Ed25519 offline receipts.</p>
         </a>
       </div>
 
       <div class="docs-hub-cta">
-        <a class="btn-primary" href="docs.html">Open Full Documentation →</a>
-        <a class="btn-secondary" href="schema-check.html?schema=ast">Live Schema &amp; Receipt Checker</a>
+        <a class="btn-primary" href="docs.html" data-i18n="hub.ctaDocs">Open Full Documentation →</a>
+        <a class="btn-secondary" href="schema-check.html?schema=ast" data-i18n="hub.ctaChecker">Live Schema &amp; Receipt Checker</a>
       </div>
     </div>
   </section>
@@ -2114,38 +2117,42 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       </div>
 
       <div>
-        <span class="eyebrow">Tools, crates &amp; publication</span>
-        <h2 style="margin:0 0 14px;font-size:clamp(24px,2.6vw,32px);color:var(--ty-ink);letter-spacing:-0.02em;" data-i18n="qs.docsTitle">Self-contained tools &amp; packages.</h2>
-        <p style="margin:0 0 22px;color:var(--ty-ink-2);" data-i18n="qs.docsSub">Validate schemas and offline Merkle receipts in WebAssembly, read the arXiv paper, or install the published Rust crates directly from crates.io.</p>
+        <span class="eyebrow" data-i18n="qs.toolsEyebrow">Tools, crates &amp; publication</span>
+        <h2 style="margin:0 0 14px;font-size:clamp(24px,2.6vw,32px);color:var(--ty-ink);letter-spacing:-0.02em;" data-i18n="qs.docsTitle">Self-contained documentation &amp; tools.</h2>
+        <p style="margin:0 0 22px;color:var(--ty-ink-2);" data-i18n="qs.docsSub">Read every specification document, validate JSON Schemas live in JavaScript, or open the compiled arXiv PDF without leaving this site.</p>
 
         <div class="spec-links">
+          <a class="spec-link-row" href="docs.html">
+            <span class="spec-path" data-i18n="qs.t1Name">Full Documentation</span>
+            <span class="spec-desc" data-i18n="qs.t1Desc">15 pages · # anchors &amp; ⌘K search</span>
+          </a>
           <a class="spec-link-row" href="schema-check.html?schema=ast">
-            <span class="spec-path">Schema Validator (AST &amp; Check)</span>
-            <span class="spec-desc">Live Draft 2020-12 JS validator</span>
+            <span class="spec-path" data-i18n="qs.t2Name">Schema Validator</span>
+            <span class="spec-desc" data-i18n="qs.t2Desc">Draft 2020-12 AST &amp; Check in JS</span>
           </a>
           <a class="spec-link-row" href="schema-check.html?schema=receipt">
-            <span class="spec-path">Offline Claim Receipt Verifier</span>
-            <span class="spec-desc">WASM RFC 6962 Merkle + Ed25519</span>
+            <span class="spec-path" data-i18n="qs.t3Name">Receipt Verifier (WASM)</span>
+            <span class="spec-desc" data-i18n="qs.t3Desc">Offline RFC 6962 Merkle + Ed25519</span>
           </a>
           <a class="spec-link-row" href="architecture.html">
-            <span class="spec-path">Interactive Architecture Player</span>
-            <span class="spec-desc">7-language compiler &amp; RLVR walkthrough</span>
+            <span class="spec-path" data-i18n="qs.t4Name">Architecture Player</span>
+            <span class="spec-desc" data-i18n="qs.t4Desc">7-language compiler &amp; RLVR flow</span>
           </a>
           <a class="spec-link-row" href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener">
-            <span class="spec-path">Scientific Paper (PDF)</span>
-            <span class="spec-desc">Formal semantics, proofs &amp; benchmarks</span>
+            <span class="spec-path" data-i18n="qs.t5Name">Scientific Paper (PDF)</span>
+            <span class="spec-desc" data-i18n="qs.t5Desc">Formal semantics, proofs &amp; benchmarks</span>
           </a>
           <a class="spec-link-row" href="https://crates.io/crates/psefo" target="_blank" rel="noopener">
-            <span class="spec-path">crates.io / psefo · v0.1.0</span>
-            <span class="spec-desc">Core Level-3 compiler, CLI, MCP &amp; LSP</span>
+            <span class="spec-path" data-i18n="qs.t6Name">psefo · v0.1.0</span>
+            <span class="spec-desc" data-i18n="qs.t6Desc">crates.io · Compiler, CLI, MCP &amp; LSP</span>
           </a>
           <a class="spec-link-row" href="https://crates.io/crates/psefo-neural" target="_blank" rel="noopener">
-            <span class="spec-path">crates.io / psefo-neural · v0.1.0</span>
-            <span class="spec-desc">Pure-Rust 3-layer RLVR &amp; alignment crate</span>
+            <span class="spec-path" data-i18n="qs.t7Name">psefo-neural · v0.1.0</span>
+            <span class="spec-desc" data-i18n="qs.t7Desc">crates.io · 3-layer pure-Rust RLVR</span>
           </a>
           <a class="spec-link-row" href="https://crates.io/crates/psefo-ledger" target="_blank" rel="noopener">
-            <span class="spec-path">crates.io / psefo-ledger · v0.1.0</span>
-            <span class="spec-desc">RFC 6962 Merkle + Ed25519 claim ledger</span>
+            <span class="spec-path" data-i18n="qs.t8Name">psefo-ledger · v0.1.0</span>
+            <span class="spec-desc" data-i18n="qs.t8Desc">crates.io · Merkle + Ed25519 ledger</span>
           </a>
         </div>
       </div>
@@ -2160,7 +2167,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       <span><strong>psefo</strong> - Apache-2.0 Open Standard</span>
     </div>
     <div class="footer-links">
-      <a href="docs.html">Documentation</a>
+      <a href="docs.html" data-i18n="footer.docs">Documentation</a>
       <a href="architecture.html" data-i18n="footer.flow">Interactive diagram</a>
       <a href="schema-check.html" data-i18n="nav.checker">Schema Checker</a>
       <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-i18n="footer.paper">arXiv paper (PDF)</a>
@@ -2461,7 +2468,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     edD.hidden = !on;
     if (fmtBtn) fmtBtn.hidden = !on;
     runBtn.hidden = !on;
-    editBtn.textContent = on ? 'View highlighted' : 'Edit live';
+    editBtn.textContent = on ? (I18N[lang]['wb.view'] || 'View highlighted') : (I18N[lang]['wb.edit'] || 'Edit live');
     if (!on) {
       preP.innerHTML = highlightPsefo(edP.value);
       preD.innerHTML = highlightJsonl(edD.value);
