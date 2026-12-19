@@ -1,9 +1,18 @@
-\begin{thebibliography}{18}
+\begin{thebibliography}{36}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
   \providecommand{\doi}[1]{doi: #1}\else
   \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Aly et~al.(2021)Aly, Guo, Schlichtkrull, Thorne, Vlachos,
+  Christodoulopoulos, Cocarascu, and Mittal]{aly2021feverous}
+Rami Aly, Zhijiang Guo, Michael~Sejr Schlichtkrull, James Thorne, Andreas
+  Vlachos, Christos Christodoulopoulos, Oana Cocarascu, and Arpit Mittal.
+\newblock {FEVEROUS}: Fact extraction and {VERification} over unstructured and
+  structured information.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)
+  Datasets and Benchmarks Track}, 2021.
 
 \bibitem[Chen et~al.(2020)Chen, Wang, Chen, Zhang, Wang, Li, Zhou, and
   Wang]{chen2020tabfact}
@@ -19,6 +28,34 @@ James Cheney, Laura Chiticariu, and Wang-Chiew Tan.
 \newblock \emph{Foundations and Trends in Databases}, 1\penalty0 (4):\penalty0
   379--474, 2009.
 \newblock \doi{10.1561/1900000006}.
+
+\bibitem[Cheng et~al.(2023)Cheng, Xie, Shi, Li, Nadkarni, Hu, Xiong, Radev,
+  Ostendorf, Zettlemoyer, Smith, and Yu]{cheng2023binder}
+Zhoujun Cheng, Tianbao Xie, Peng Shi, Chengzu Li, Rahul Nadkarni, Yushi Hu,
+  Caiming Xiong, Dragomir Radev, Mari Ostendorf, Luke Zettlemoyer, Noah~A.
+  Smith, and Tao Yu.
+\newblock Binding language models in symbolic languages.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2023.
+
+\bibitem[Codd(1979)]{codd1979rmt}
+Edgar~F. Codd.
+\newblock Extending the database relational model to capture more meaning.
+\newblock \emph{ACM Transactions on Database Systems}, 4\penalty0 (4):\penalty0
+  397--434, 1979.
+\newblock \doi{10.1145/320107.320109}.
+
+\bibitem[Cowlishaw(2003)]{cowlishaw2003decimal}
+Michael~F. Cowlishaw.
+\newblock Decimal floating-point: Algorism for computers.
+\newblock In \emph{Proceedings of the 16th {IEEE} Symposium on Computer
+  Arithmetic ({ARITH}-16)}, pages 104--111. IEEE Computer Society, 2003.
+
+\bibitem[Crosby and Wallach(2009)]{crosby2009tamper}
+Scott~A. Crosby and Dan~S. Wallach.
+\newblock Efficient data structures for tamper-evident logging.
+\newblock In \emph{Proceedings of the 18th {USENIX} Security Symposium}, pages
+  317--334, 2009.
 
 \bibitem[de~Moura and Ullrich(2021)]{demoura2021lean4}
 Leonardo de~Moura and Sebastian Ullrich.
@@ -40,6 +77,21 @@ David Goldberg.
 \newblock \emph{ACM Computing Surveys}, 23\penalty0 (1):\penalty0 5--48, 1991.
 \newblock \doi{10.1145/103162.103163}.
 
+\bibitem[Green et~al.(2007)Green, Karvounarakis, and
+  Tannen]{green2007provenance}
+Todd~J. Green, Grigoris Karvounarakis, and Val Tannen.
+\newblock Provenance semirings.
+\newblock In \emph{Proceedings of the 26th {ACM SIGMOD-SIGACT-SIGART} Symposium
+  on Principles of Database Systems ({PODS})}, pages 31--40, 2007.
+\newblock \doi{10.1145/1265530.1265535}.
+
+\bibitem[Hickey et~al.(2001)Hickey, Ju, and van Emden]{hickey2001interval}
+Timothy Hickey, Qun Ju, and Maarten~H. van Emden.
+\newblock Interval arithmetic: From principles to implementation.
+\newblock \emph{Journal of the ACM}, 48\penalty0 (5):\penalty0 1038--1068,
+  2001.
+\newblock \doi{10.1145/502102.502106}.
+
 \bibitem[{IEEE}(2015)]{ieee1788_2015}
 {IEEE}.
 \newblock {IEEE} standard for interval arithmetic.
@@ -49,6 +101,11 @@ David Goldberg.
 {IEEE}.
 \newblock {IEEE} standard for floating-point arithmetic.
 \newblock IEEE Std 754-2019, 2019.
+
+\bibitem[Josefsson and Liusvaara(2017)]{josefsson2017rfc8032}
+Simon Josefsson and Ilari Liusvaara.
+\newblock Edwards-curve digital signature algorithm ({EdDSA}).
+\newblock IETF RFC 8032, 2017.
 
 \bibitem[Kennedy(1994)]{kennedy1994dimension}
 Andrew Kennedy.
@@ -69,6 +126,18 @@ Donald~E. Knuth.
 \newblock \emph{The Computer Journal}, 27\penalty0 (2):\penalty0 97--111, 1984.
 \newblock \doi{10.1093/comjnl/27.2.97}.
 
+\bibitem[Lambert et~al.(2024)Lambert, Morrison, Pyatkin, Huang, Ivison,
+  Brahman, Miranda, Liu, Dziri, Lyu, Gu, Malik, Graf, Hwang, Yang, Bras,
+  Tafjord, Wilhelm, Soldaini, Smith, Wang, Dasigi, and
+  Hajishirzi]{lambert2024tulu3}
+Nathan Lambert, Jacob Morrison, Valentina Pyatkin, Shengyi Huang, Hamish
+  Ivison, Faeze Brahman, Lester James~V. Miranda, Alisa Liu, Nouha Dziri, Shane
+  Lyu, Yuling Gu, Saumya Malik, Victoria Graf, Jena~D. Hwang, Jiangjiang Yang,
+  Ronan~Le Bras, Oyvind Tafjord, Chris Wilhelm, Luca Soldaini, Noah~A. Smith,
+  Yizhong Wang, Pradeep Dasigi, and Hannaneh Hajishirzi.
+\newblock {T\"{u}lu 3}: Pushing frontiers in open language model post-training.
+\newblock \emph{arXiv preprint arXiv:2411.15124}, 2024.
+
 \bibitem[Landin(1966)]{landin1966next700}
 Peter~J. Landin.
 \newblock The next 700 programming languages.
@@ -76,10 +145,37 @@ Peter~J. Landin.
   1966.
 \newblock \doi{10.1145/365230.365257}.
 
+\bibitem[Laurie et~al.(2013)Laurie, Langley, and Kasper]{laurie2013rfc6962}
+Ben Laurie, Adam Langley, and Emilia Kasper.
+\newblock Certificate transparency.
+\newblock IETF RFC 6962, 2013.
+
+\bibitem[Laurie et~al.(2021)Laurie, Messeri, and Stradling]{laurie2021rfc9162}
+Ben Laurie, Eran Messeri, and Rob Stradling.
+\newblock Certificate transparency version 2.0.
+\newblock IETF RFC 9162, 2021.
+
+\bibitem[Libkin(2016)]{libkin2016sql3vl}
+Leonid Libkin.
+\newblock {SQL}'s three-valued logic and certain answers.
+\newblock \emph{ACM Transactions on Database Systems}, 41\penalty0
+  (1):\penalty0 1:1--1:28, 2016.
+\newblock \doi{10.1145/2877206}.
+
 \bibitem[{Microsoft Corporation}(2022)]{lsp_spec}
 {Microsoft Corporation}.
 \newblock Language server protocol specification (version 3.17).
 \newblock \url{https://microsoft.github.io/language-server-protocol/}, 2022.
+
+\bibitem[Min et~al.(2023)Min, Krishna, Lyu, Lewis, tau Yih, Koh, Iyyer,
+  Zettlemoyer, and Hajishirzi]{min2023factscore}
+Sewon Min, Kalpesh Krishna, Xinxi Lyu, Mike Lewis, Wen tau Yih, Pang~Wei Koh,
+  Mohit Iyyer, Luke Zettlemoyer, and Hannaneh Hajishirzi.
+\newblock {FActScore}: Fine-grained atomic evaluation of factual precision in
+  long form text generation.
+\newblock In \emph{Proceedings of the 2023 Conference on Empirical Methods in
+  Natural Language Processing ({EMNLP})}, pages 12076--12100, 2023.
+\newblock \doi{10.18653/v1/2023.emnlp-main.741}.
 
 \bibitem[{Model Context Protocol}(2024)]{mcp_spec}
 {Model Context Protocol}.
@@ -96,13 +192,36 @@ Ramon~E. Moore.
 \newblock Secure hash standard ({SHS}).
 \newblock FIPS PUB 180-4, 2015.
 
-\bibitem[R{\^e}go and {AWS Samples Contributors}(2025)]{arch_mcp_2025}
-Guilherme~Baufaker R{\^e}go and {AWS Samples Contributors}.
-\newblock Architecture diagram {MCP} server: Interactive self-contained
-  architecture and dataflow diagrams.
-\newblock
-  \url{https://github.com/aws-samples/sample-architecture-diagram-mcp-server},
-  2025.
+\bibitem[Pan et~al.(2023)Pan, Wu, Lu, Luu, Wang, Kan, and
+  Nakov]{pan2023programfc}
+Liangming Pan, Xiaobao Wu, Xinyuan Lu, Anh~Tuan Luu, William~Yang Wang, Min-Yen
+  Kan, and Preslav Nakov.
+\newblock Fact-checking complex claims with program-guided reasoning.
+\newblock In \emph{Proceedings of the 61st Annual Meeting of the Association
+  for Computational Linguistics ({ACL})}, pages 6981--7004, 2023.
+\newblock \doi{10.18653/v1/2023.acl-long.386}.
+
+\bibitem[Rondon et~al.(2008)Rondon, Kawaguchi, and Jhala]{rondon2008liquid}
+Patrick~M. Rondon, Ming Kawaguchi, and Ranjit Jhala.
+\newblock Liquid types.
+\newblock In \emph{Proceedings of the 29th {ACM SIGPLAN} Conference on
+  Programming Language Design and Implementation ({PLDI})}, pages 159--169,
+  2008.
+\newblock \doi{10.1145/1375581.1375602}.
+
+\bibitem[Rundgren et~al.(2020)Rundgren, Jordan, and
+  Erdtman]{rundgren2020rfc8785}
+Anders Rundgren, Bret Jordan, and Samuel Erdtman.
+\newblock {JSON} canonicalization scheme ({JCS}).
+\newblock IETF RFC 8785, 2020.
+
+\bibitem[Shao et~al.(2024)Shao, Wang, Zhu, Xu, Song, Bi, Zhang, Zhang, Li, Wu,
+  and Guo]{shao2024deepseekmath}
+Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei
+  Zhang, Mingchuan Zhang, Y.~K. Li, Y.~Wu, and Daya Guo.
+\newblock {DeepSeekMath}: Pushing the limits of mathematical reasoning in open
+  language models.
+\newblock \emph{arXiv preprint arXiv:2402.03300}, 2024.
 
 \bibitem[Thorne et~al.(2018)Thorne, Vlachos, Christodoulopoulos, and
   Mittal]{thorne2018fever}
@@ -114,6 +233,13 @@ James Thorne, Andreas Vlachos, Christos Christodoulopoulos, and Arpit Mittal.
   Technologies (NAACL-HLT)}, pages 809--819, 2018.
 \newblock \doi{10.18653/v1/N18-1074}.
 
+\bibitem[Wright and Felleisen(1994)]{wright1994soundness}
+Andrew~K. Wright and Matthias Felleisen.
+\newblock A syntactic approach to type soundness.
+\newblock \emph{Information and Computation}, 115\penalty0 (1):\penalty0
+  38--94, 1994.
+\newblock \doi{10.1006/inco.1994.1093}.
+
 \bibitem[Wu et~al.(2022)Wu, Jiang, Li, Rabe, Staats, Jamnik, and
   Szegedy]{wu2022autoformalization}
 Yuhuai Wu, Albert~Q. Jiang, Wenda Li, Markus~N. Rabe, Charles Staats, Mateja
@@ -121,5 +247,15 @@ Yuhuai Wu, Albert~Q. Jiang, Wenda Li, Markus~N. Rabe, Charles Staats, Mateja
 \newblock Autoformalization with large language models.
 \newblock In \emph{Advances in Neural Information Processing Systems
   (NeurIPS)}, volume~35, pages 32353--32368, 2022.
+
+\bibitem[Xin et~al.(2025)Xin, Ren, Song, Shao, Zhao, Wang, Liu, Zhang, Lu, Du,
+  Gao, Zhu, Yang, Gou, Wu, Luo, and Ruan]{xin2024deepseekprover}
+Huajian Xin, Z.~Z. Ren, Junxiao Song, Zhihong Shao, Wanjia Zhao, Haocheng Wang,
+  Bo~Liu, Liyue Zhang, Xuan Lu, Qiushi Du, Wenjun Gao, Qihao Zhu, Dejian Yang,
+  Zhibin Gou, Z.~F. Wu, Fuli Luo, and Chong Ruan.
+\newblock {DeepSeek-Prover-V1.5}: Harnessing proof assistant feedback for
+  reinforcement learning and {Monte-Carlo} tree search.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2025.
 
 \end{thebibliography}

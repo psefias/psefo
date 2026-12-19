@@ -6,7 +6,7 @@
 \LoadClass[11pt,a4paper]{article}
 
 \RequirePackage{fontspec}
-\RequirePackage[top=0.95in,bottom=0.95in,left=0.92in,right=0.92in,headheight=15pt]{geometry}
+\RequirePackage[top=0.95in,bottom=0.95in,left=0.92in,right=0.92in,headheight=22pt]{geometry}
 \RequirePackage{microtype}
 \RequirePackage{amsmath,amssymb,amsthm}
 \RequirePackage{mathtools}
