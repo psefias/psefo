@@ -1,3 +1,4 @@
+<!-- mcp-name: io.github.psefias/psefo -->
 # psefo
 
 Native Rust bindings (`PyO3`) for **Psefo** — the total, exact-rational verification compiler, microsecond RLVR reward oracle (`psefo-neural`), and offline RFC 6962 + Ed25519 receipt verifier (`psefo-ledger`).
