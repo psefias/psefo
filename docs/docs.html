@@ -13,8 +13,20 @@
 <meta property="og:url" content="https://psefo.psefia.com/docs.html">
 <meta property="og:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Psefo LLM-friendly documentation">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Psefo Documentation — Complete psefo/1 Reference",
+  "url": "https://psefo.psefia.com/docs.html",
+  "about": "Declarative quantitative claim verification language and Rust compiler",
+  "author": { "@type": "Person", "name": "Natalia Mesquita" }
+}
+</script>
 <script src="site-state.js"></script>
 <style>
+html { scroll-padding-top: 76px; }
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/psefia-sans-normal-400.woff2') format('woff2'); }
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/psefia-sans-normal-500.woff2') format('woff2'); }
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/psefia-sans-normal-600.woff2') format('woff2'); }
@@ -716,8 +728,8 @@ td { color: var(--ty-ink-2); }
 
     <nav class="topbar-nav" aria-label="Primary">
       <a href="index.html" data-dt="navHome">Home</a>
+      <a href="index.html#architecture" data-dt="navArch">Architecture</a>
       <a href="docs.html" class="active" data-dt="navDocs">Docs</a>
-      <a href="architecture.html" data-dt="navArch">Architecture</a>
       <a href="schema-check.html" data-dt="navSchema">Schema &amp; Receipt</a>
       <a href="index.html#cloud" data-dt="navCloud">Cloud</a>
       <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-dt="navPaper">Paper</a>
@@ -1470,7 +1482,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     <div class="toc-box">
       <div class="toc-box-title" data-dt="interactiveTools">Interactive Tools</div>
       <a href="index.html" data-dt="tWorkbench">Live WASM Workbench →</a>
-      <a href="architecture.html" data-dt="tArch">Architecture Walkthrough →</a>
+      <a href="index.html#architecture" data-dt="tArch">Architecture Walkthrough →</a>
       <a href="schema-check.html?schema=ast" data-dt="tValidator">AST &amp; Check Validator →</a>
       <a href="schema-check.html?schema=receipt" data-dt="tReceipt">Receipt Verifier (WASM) →</a>
       <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-dt="tPaper">arXiv Paper (21 pp. PDF) →</a>

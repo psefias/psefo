@@ -1,0 +1,53 @@
+# Psefo (`psefo/1`)
+
+> Total, deterministic declarative specification language and pure-Rust Level-3 verification compiler that proves quantitative claims in prose against frozen tabular snapshots using exact rational arithmetic (`BigUint`/`Rat`), pre-rounded intervals (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), 28 static diagnostic codes (`E001`–`E501`), built-in MCP/LSP servers, a 158 µs in-process RLVR oracle (`psefo-neural`), and offline RFC 6962 + Ed25519 receipts (`psefo-ledger`).
+
+- Website & Live WASM Verifier: https://psefo.psefia.com/
+- Complete Documentation (15 pages, searchable `#anchors`): https://psefo.psefia.com/docs.html
+- Live Schema & Offline Receipt Verifier: https://psefo.psefia.com/schema-check.html
+- Source Code (Apache-2.0): https://github.com/psefias/psefo
+- Scientific Paper (21 pp. PDF): https://psefo.psefia.com/paper/psefo-arxiv.pdf
+- Psefo Cloud (Early Access — Hosted Verification API & Remote MCP): https://psefo.psefia.com/#cloud
+- Contact: nmesquita@psefia.com
+
+## Installation
+
+- **Rust CLI / MCP / LSP (`crates.io`):** `cargo install psefo`
+- **Rust companion crates:** `psefo-neural` (3-layer pure-Rust RLVR), `psefo-ledger` (RFC 6962 Merkle + Ed25519 receipts)
+- **Python (`PyO3`, `abi3-py39`, zero runtime deps):** `pip install psefo` (source in `python/`)
+- **TypeScript / JavaScript (`WASM`, Node 18+ / Browser / Edge):** `npm install psefo` (source in `ts/`)
+
+## Normative Machine-Readable Specifications
+
+- [Psefo/1 RFC Standard](https://psefo.psefia.com/spec/STANDARD.md): Normative RFC 2119 rules, determinism invariants, canonical SHA-256 prints, and conformance levels (Level 1–3).
+- [Language Semantics](https://psefo.psefia.com/spec/language.md): Complete statement forms, aggregations, time-series movements, filters, multilingual passages, and truth rules.
+- [Formal EBNF Grammar](https://psefo.psefia.com/spec/grammar.ebnf): ISO/IEC 14977 concrete syntax of `psefo/1`.
+- [AST JSON Schema (Draft 2020-12)](https://psefo.psefia.com/spec/psefo-1.schema.json): Canonical `psefo/1` AST schema.
+- [Check Verdict JSON Schema (Draft 2020-12)](https://psefo.psefia.com/spec/psefo-check-1.schema.json): Verdict output schema for `psefo check --json`.
+- [Neuro-Symbolic RLVR Architecture](https://psefo.psefia.com/neural-architecture.md): Why verification stays symbolic while neural layers handle claim detection, RLVR autoformalization, and semantic alignment.
+
+## Key Guarantees for AI Agents
+
+1. **Zero IEEE-754 floating-point drift:** All sums, ratios, percentages, and movements run on arbitrary-precision reduced rationals (`BigUint`/`Rat`). Example: `999_999_999_999_999.01 + 0.02 == 999_999_999_999_999.03` exact.
+2. **Pre-rounded interval soundness:** Columns declared `rounded N` carry exact closed intervals `[v - 0.5*10^-N, v + 0.5*10^-N]`. Overlapping intervals (e.g., `12.4` vs `12.5` at `rounded 1`) return `unproven` rather than false certainty.
+3. **Static compile-time gate (`E001`–`E501`):** Rejects missing comparison universes (`E101`), undeclared tie policies (`E102`), dimensional/unit mismatches (`E201`), undeclared pre-rounding (`E213`), unbacked literal numbers in prose (`E305`), and engine drift (`E501`) before reading a single row.
+4. **Built-in MCP server (`psefo mcp`):** 10 stdio JSON-RPC 2.0 tools (`psefo_check`, `psefo_diagnose`, `psefo_recheck`, `psefo_format`, `psefo_tree`, `psefo_schema`, `psefo_codes`, `psefo_verify_receipt`, `psefo_day`, `psefo_version`) with mechanical `suggested_fix` diagnostics for single-turn agent self-repair.
+5. **Level-3 causal `recheck` & offline receipts:** Compares Q1 vs Q2 across 10 causal statuses (`same`, `moved`, `broken`, `repaired`, etc.) and generates `psefo-receipt/1` proofs verified offline in WebAssembly.
+
+## Documentation Deep Anchors (`docs.html`)
+
+- Overview & Guarantees: https://psefo.psefia.com/docs.html#overview
+- Installation: https://psefo.psefia.com/docs.html#install
+- Quickstart Tutorial: https://psefo.psefia.com/docs.html#quickstart
+- Layout & Vocabulary: https://psefo.psefia.com/docs.html#syntax
+- Claims, Summaries & Filters: https://psefo.psefia.com/docs.html#statements
+- Time Series, Passages & Dates: https://psefo.psefia.com/docs.html#series-passages
+- Normative Standard (RFC): https://psefo.psefia.com/docs.html#standard
+- All 28 Diagnostic Codes (`#e001`–`#e501`): https://psefo.psefia.com/docs.html#diagnostics
+- Exact Rationals & Kleene K3: https://psefo.psefia.com/docs.html#semantics
+- Prints, Recheck & E501 Drift: https://psefo.psefia.com/docs.html#recheck
+- EBNF Grammar & Schemas: https://psefo.psefia.com/docs.html#grammar
+- CLI Reference: https://psefo.psefia.com/docs.html#cli
+- MCP, LSP & WebAssembly: https://psefo.psefia.com/docs.html#mcp-lsp
+- Neuro-Symbolic RLVR (`psefo-neural`): https://psefo.psefia.com/docs.html#neural
+- Claim Ledger (`psefo-ledger`): https://psefo.psefia.com/docs.html#ledger

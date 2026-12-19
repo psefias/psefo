@@ -19,8 +19,39 @@
 <meta name="twitter:description" content="Total declarative claims language and pure-Rust Level-3 compiler with exact rational arithmetic, Kleene three-valued logic, and built-in MCP/LSP servers.">
 <meta name="twitter:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Psefo LLM-friendly documentation">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Psefo",
+  "alternateName": "psefo/1",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows, WebAssembly",
+  "softwareVersion": "0.1.0",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "url": "https://psefo.psefia.com/",
+  "downloadUrl": "https://crates.io/crates/psefo",
+  "codeRepository": "https://github.com/psefias/psefo",
+  "description": "A total, deterministic declarative specification language and pure-Rust Level-3 verification compiler that checks quantitative claims in prose against frozen tabular snapshots using exact rational arithmetic (BigUint/Rat), pre-rounded intervals, Strong Kleene K3 logic, 28 static diagnostic codes (E001-E501), built-in MCP/LSP servers, and RFC 6962 + Ed25519 receipts.",
+  "author": {
+    "@type": "Person",
+    "name": "Natalia Mesquita",
+    "email": "mailto:nmesquita@psefia.com"
+  },
+  "offers": [
+    {
+      "@type": "Offer",
+      "name": "psefo Core (Apache-2.0)",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  ]
+}
+</script>
 <script src="site-state.js"></script>
 <style>
+html { scroll-padding-top: 76px; }
 /* Official self-hosted Psefia typography (Psefia Sans, Psefia Serif, Psefia Mono - SIL OFL 1.1) */
 @font-face {
   font-family: 'Psefia Sans';
@@ -2295,6 +2326,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
             <div class="cli-tab-group" role="tablist">
               <button type="button" class="wb-tab" role="tab" aria-selected="true" data-cli="cli">CLI</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="python">Python</button>
+              <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="ts">TypeScript</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="mcp">MCP</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="lsp">LSP</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="neural">psefo-neural</button>
@@ -2324,7 +2356,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
             <span class="spec-path" data-i18n="qs.t3Name">Receipt Verifier (WASM)</span>
             <span class="spec-desc" data-i18n="qs.t3Desc">Offline RFC 6962 Merkle + Ed25519</span>
           </a>
-          <a class="spec-link-row" href="architecture.html">
+          <a class="spec-link-row" href="#architecture">
             <span class="spec-path" data-i18n="qs.t4Name">Architecture Player</span>
             <span class="spec-desc" data-i18n="qs.t4Desc">7-language compiler &amp; RLVR flow</span>
           </a>
@@ -2423,9 +2455,10 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     <div class="footer-links">
       <a href="#cloud" data-i18n="nav.cloud">Cloud</a>
       <a href="docs.html" data-i18n="footer.docs">Documentation</a>
-      <a href="architecture.html" data-i18n="footer.flow">Interactive diagram</a>
+      <a href="#architecture" data-i18n="footer.flow">Interactive diagram</a>
       <a href="schema-check.html" data-i18n="nav.checker">Schema Checker</a>
       <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-i18n="footer.paper">arXiv paper (PDF)</a>
+      <a href="llms.txt">llms.txt</a>
       <a href="https://github.com/psefias/psefo" target="_blank" rel="noopener">GitHub</a>
       <a href="mailto:nmesquita@psefia.com" data-i18n="footer.contact">Contact</a>
     </div>
@@ -2455,7 +2488,8 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     lsp: '# Start the built-in multi-file UTF-16 LSP server for IDEs\npsefo lsp\n\n# Workspace import resolution, live E001-E501 diagnostics, quick-fix codeAction,\n# hover, cross-file go-to-definition, documentSymbol, semanticTokens & formatting',
     neural: 'cargo install --path neural\n\npsefo-neural detect prose.txt\npsefo-neural reward candidate.psefo --vocab book.psefo --data data/\npsefo-neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first',
     ledger: 'cargo install --path ledger\n\npsefo-ledger keygen  --out publisher.key.json\npsefo-ledger init    --dir ledger/ --origin "psefo.psefia.com/log"\npsefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json\npsefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json\npsefo-ledger verify  receipt.json',
-    python: 'pip install psefo  # native Rust (PyO3) wheel, zero Python deps\n\npython3 - <<\'PY\'\nimport psefo\nres = psefo.check(claim, {"loans": rows}, vocab=vocab)\nprint(res["ok"], res["verdicts"], res["prints"])\nscores = psefo.score_rlvr_batch(candidates, vocab, {"loans": rows})\nPY'
+    python: 'pip install psefo  # native Rust (PyO3) wheel, zero Python deps\n\npython3 - <<\'PY\'\nimport psefo\nres = psefo.check(claim, {"loans": rows}, vocab=vocab)\nprint(res["ok"], res["verdicts"], res["prints"])\nscores = psefo.score_rlvr_batch(candidates, vocab, {"loans": rows})\nPY',
+    ts: 'npm install psefo  # exact-rational WASM kernel for Node 18+, Browser & Edge\n\nimport { check, diagnose, verifyReceipt } from "psefo";\nconst res = await check(claim, { loans: rows }, { vocab });\nconsole.log(res.ok, res.verdicts, res.prints);'
   };
 
   const State = window.PsefoState;

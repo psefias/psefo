@@ -185,9 +185,8 @@
 </head>
 <body>
 <nav class="standalone-nav" id="standaloneNav" aria-label="Site navigation">
-  <a class="sn-brand" href="index.html"><img src="logo-mark.svg" alt="" width="16" height="16" style="border-radius:3px"><span>psefo</span></a>
+  <a class="sn-brand" href="index.html#architecture"><img src="logo-mark.svg" alt="" width="16" height="16" style="border-radius:3px"><span id="snHome">← Back to psefo</span></a>
   <span class="sn-sep"></span>
-  <a href="index.html" id="snHome">Home</a>
   <a href="docs.html" id="snDocs">Docs</a>
   <a href="schema-check.html" id="snChecker">Schema</a>
   <a href="index.html#cloud" id="snCloud">Cloud</a>
@@ -1018,14 +1017,14 @@ function applyArchLang(raw, broadcast){
     }
   }
   const SN_LABELS = {
-    en: ['Home', 'Docs', 'Schema', 'Cloud'],
-    pt: ['Início', 'Docs', 'Schema', 'Cloud'],
-    es: ['Inicio', 'Docs', 'Schema', 'Cloud'],
-    fr: ['Accueil', 'Docs', 'Schéma', 'Cloud'],
-    de: ['Start', 'Doku', 'Schema', 'Cloud'],
-    ja: ['ホーム', 'ドキュメント', 'スキーマ', 'Cloud'],
-    zh: ['首页', '文档', 'Schema', 'Cloud']
-  }[l] || ['Home', 'Docs', 'Schema', 'Cloud'];
+    en: ['← Back to psefo', 'Docs', 'Schema', 'Cloud'],
+    pt: ['← Voltar ao psefo', 'Docs', 'Schema', 'Cloud'],
+    es: ['← Volver a psefo', 'Docs', 'Schema', 'Cloud'],
+    fr: ['← Retour à psefo', 'Docs', 'Schéma', 'Cloud'],
+    de: ['← Zurück zu psefo', 'Doku', 'Schema', 'Cloud'],
+    ja: ['← psefo に戻る', 'ドキュメント', 'スキーマ', 'Cloud'],
+    zh: ['← 返回 psefo', '文档', 'Schema', 'Cloud']
+  }[l] || ['← Back to psefo', 'Docs', 'Schema', 'Cloud'];
   const snIds = ['snHome', 'snDocs', 'snChecker', 'snCloud'];
   snIds.forEach((id, i) => { const el = document.getElementById(id); if(el) el.textContent = SN_LABELS[i]; });
   render();
