@@ -80,7 +80,7 @@ Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
    - `written` (paired `text` print): language-specific prose sentence paired with its canonical reading.
 3. The composite **`proof` print** (`SHA-256` of `claim`, `measures`, `data`, and `engine`) uniquely identifies a reproducible evaluation.
 4. When any recorded print diverges from the current source or frozen table digest, the record MUST be classified as `stale` and its archived verdict MUST NOT be surfaced as current.
-5. Level-3 `psefo recheck` classifies every archived record into the 10-status causal lattice (`same`, `moved`, `broken`, `unsettled`, `fixed`, `newly_unproven`, `stale_only`, `drift`, `missing_data`, `no_record`) and identifies which multilingual passage branches require editorial revision.
+5. Level-3 `psefo recheck` classifies every archived record into the 10-status causal lattice (`same`, `moved`, `broken`, `unsettled`, `refused`, `repaired`, `still_failing`, `new`, `gone`, `drift`) and identifies which multilingual passage branches require editorial revision.
 
 ---
 
