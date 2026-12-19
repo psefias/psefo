@@ -1,4 +1,25 @@
+# Psefo (https://psefo.psefia.com) — Search engines and AI agents are explicitly welcome.
+# Machine-readable LLM index: https://psefo.psefia.com/llms.txt
+
 User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
 Allow: /
 
 Sitemap: https://psefo.psefia.com/sitemap.xml

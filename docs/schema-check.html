@@ -17,8 +17,10 @@
 <meta name="twitter:description" content="Client-side Draft 2020-12 JSON Schema validator for psefo/1 AST trees and psefo check --json verdicts.">
 <meta name="twitter:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" type="image/svg+xml" href="logo-mark.svg">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Psefo LLM-friendly documentation">
 <script src="site-state.js"></script>
 <style>
+html { scroll-padding-top: 76px; }
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/psefia-sans-normal-400.woff2') format('woff2'); }
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/psefia-sans-normal-600.woff2') format('woff2'); }
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/psefia-sans-normal-700.woff2') format('woff2'); }
@@ -246,8 +248,8 @@ textarea.code-editor {
     </a>
     <nav class="nav-links" aria-label="Navigation">
       <a href="index.html" data-t="navHome">Home</a>
+      <a href="index.html#architecture" data-t="navDiagram">Architecture</a>
       <a href="docs.html" data-t="navDocs">Docs</a>
-      <a href="architecture.html" data-t="navDiagram">Diagram</a>
       <a href="schema-check.html" class="active" data-t="navChecker">Schema Checker</a>
       <a href="index.html#cloud" data-t="navCloud">Cloud</a>
       <a href="paper/psefo-arxiv.pdf" data-t="navPaper">Paper (PDF)</a>
@@ -367,7 +369,7 @@ textarea.code-editor {
 
   const STRINGS = {
     en: {
-      navHome: 'Home', navSpec: 'Specification', navDiagram: 'Diagram', navChecker: 'Schema Checker', navPaper: 'Paper (PDF)',
+      navHome: 'Home', navSpec: 'Specification', navDiagram: 'Architecture', navChecker: 'Schema Checker', navPaper: 'Paper (PDF)',
       eyebrow: 'Client-Side JavaScript Validator · Draft 2020-12',
       title: 'Live Psefo Schema Checker',
       lead: 'Validate canonical <code>psefo/1</code> AST documents and <code>psefo check --json</code> verdicts directly in your browser with pure JavaScript — zero server round-trips, zero external dependencies.',
@@ -384,7 +386,7 @@ textarea.code-editor {
       noErrs: '0 errors'
     },
     pt: {
-      navHome: 'Início', navSpec: 'Especificação', navDiagram: 'Diagrama', navChecker: 'Validador de Schema', navPaper: 'Artigo (PDF)',
+      navHome: 'Início', navSpec: 'Especificação', navDiagram: 'Arquitetura', navChecker: 'Validador de Schema', navPaper: 'Artigo (PDF)',
       eyebrow: 'Validador JavaScript no Navegador · Draft 2020-12',
       title: 'Validador de Schema do Psefo',
       lead: 'Valide documentos AST <code>psefo/1</code> e veredictos <code>psefo check --json</code> diretamente no navegador com JavaScript puro — sem servidor e sem dependências externas.',
@@ -401,7 +403,7 @@ textarea.code-editor {
       noErrs: '0 erros'
     },
     es: {
-      navHome: 'Inicio', navSpec: 'Especificación', navDiagram: 'Diagrama', navChecker: 'Validador de Schema', navPaper: 'Artículo (PDF)',
+      navHome: 'Inicio', navSpec: 'Especificación', navDiagram: 'Arquitectura', navChecker: 'Validador de Schema', navPaper: 'Artículo (PDF)',
       eyebrow: 'Validador JavaScript en el Navegador · Draft 2020-12',
       title: 'Validador de Schema de Psefo',
       lead: 'Valida documentos AST <code>psefo/1</code> y veredictos <code>psefo check --json</code> directamente en tu navegador con JavaScript puro.',
@@ -418,7 +420,7 @@ textarea.code-editor {
       noErrs: '0 errores'
     },
     fr: {
-      navHome: 'Accueil', navSpec: 'Spécification', navDiagram: 'Diagramme', navChecker: 'Validateur de Schéma', navPaper: 'Article (PDF)',
+      navHome: 'Accueil', navSpec: 'Spécification', navDiagram: 'Architecture', navChecker: 'Validateur de Schéma', navPaper: 'Article (PDF)',
       eyebrow: 'Validateur JavaScript Client · Draft 2020-12',
       title: 'Validateur de Schéma Psefo',
       lead: 'Validez les documents AST <code>psefo/1</code> et les verdicts <code>psefo check --json</code> directement dans le navigateur en JavaScript pur.',
@@ -435,7 +437,7 @@ textarea.code-editor {
       noErrs: '0 erreur'
     },
     de: {
-      navHome: 'Start', navSpec: 'Spezifikation', navDiagram: 'Diagramm', navChecker: 'Schema-Prüfer', navPaper: 'Paper (PDF)',
+      navHome: 'Start', navSpec: 'Spezifikation', navDiagram: 'Architektur', navChecker: 'Schema-Prüfer', navPaper: 'Paper (PDF)',
       eyebrow: 'Clientseitiger JavaScript-Validator · Draft 2020-12',
       title: 'Live Psefo Schema-Prüfer',
       lead: 'Validieren Sie kanonische <code>psefo/1</code> AST-Dokumente und <code>psefo check --json</code>-Urteile direkt im Browser mit reinem JavaScript.',
