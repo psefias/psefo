@@ -41,9 +41,11 @@ jobs:
             diff -u "spec/$f" "docs/spec/$f"
           done
           cmp -s paper/psefo-arxiv.pdf docs/paper/psefo-arxiv.pdf
-          for asset in index.html docs.html architecture.html schema-check.html wasm/psefo_wasm.js wasm/psefo_wasm_bg.wasm; do
+          for asset in index.html docs.html architecture.html schema-check.html site-state.js wasm/psefo_wasm.js wasm/psefo_wasm_bg.wasm; do
             test -f "docs/$asset"
           done
+          node --check docs/site-state.js
+          node --check docs/i18n.js
           python3 - <<'PY'
           import re, subprocess, tempfile, sys
           for fn in ("docs/index.html", "docs/docs.html", "docs/architecture.html", "docs/schema-check.html"):
@@ -80,3 +82,25 @@ jobs:
         run: |
           cargo check --locked -p psefo-wasm --target wasm32-unknown-unknown
           cargo check --locked -p psefo-ledger --lib --target wasm32-unknown-unknown
+
+  python:
+    name: Python (PyO3 maturin build & test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Format & clippy python crate
+        run: |
+          cargo fmt --manifest-path python/Cargo.toml -- --check
+          cargo clippy --manifest-path python/Cargo.toml -- -D warnings
+      - name: Build native wheel & run Python test suite
+        run: |
+          python -m pip install --upgrade pip maturin
+          cd python
+          maturin develop --release
+          python -m unittest discover -s tests -v

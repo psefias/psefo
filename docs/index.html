@@ -19,6 +19,7 @@
 <meta name="twitter:description" content="Total declarative claims language and pure-Rust Level-3 compiler with exact rational arithmetic, Kleene three-valued logic, and built-in MCP/LSP servers.">
 <meta name="twitter:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+<script src="site-state.js"></script>
 <style>
 /* Official self-hosted Psefia typography (Psefia Sans, Psefia Serif, Psefia Mono - SIL OFL 1.1) */
 @font-face {
@@ -2293,6 +2294,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
           <div class="cli-tabs">
             <div class="cli-tab-group" role="tablist">
               <button type="button" class="wb-tab" role="tab" aria-selected="true" data-cli="cli">CLI</button>
+              <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="python">Python</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="mcp">MCP</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="lsp">LSP</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="neural">psefo-neural</button>
@@ -2452,31 +2454,13 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     mcp: '# Start the built-in zero-dependency stdio MCP server\npsefo mcp\n\n# 10 tools exposed to AI agents:\n# psefo_check, psefo_diagnose, psefo_recheck, psefo_record, psefo_sql,\n# psefo_tree, psefo_fmt, psefo_day, psefo_codes, psefo_standard\n# 5 spec resources + 3 repair/formalization prompts',
     lsp: '# Start the built-in multi-file UTF-16 LSP server for IDEs\npsefo lsp\n\n# Workspace import resolution, live E001-E501 diagnostics, quick-fix codeAction,\n# hover, cross-file go-to-definition, documentSymbol, semanticTokens & formatting',
     neural: 'cargo install --path neural\n\npsefo-neural detect prose.txt\npsefo-neural reward candidate.psefo --vocab book.psefo --data data/\npsefo-neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first',
-    ledger: 'cargo install --path ledger\n\npsefo-ledger keygen  --out publisher.key.json\npsefo-ledger init    --dir ledger/ --origin "psefo.psefia.com/log"\npsefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json\npsefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json\npsefo-ledger verify  receipt.json'
+    ledger: 'cargo install --path ledger\n\npsefo-ledger keygen  --out publisher.key.json\npsefo-ledger init    --dir ledger/ --origin "psefo.psefia.com/log"\npsefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json\npsefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json\npsefo-ledger verify  receipt.json',
+    python: 'pip install psefo  # native Rust (PyO3) wheel, zero Python deps\n\npython3 - <<\'PY\'\nimport psefo\nres = psefo.check(claim, {"loans": rows}, vocab=vocab)\nprint(res["ok"], res["verdicts"], res["prints"])\nscores = psefo.score_rlvr_batch(candidates, vocab, {"loans": rows})\nPY'
   };
 
-  let lang = (function () {
-    try {
-      const q = normalizeLang(new URLSearchParams(location.search).get('lang'));
-      if (q) return q;
-      const saved = normalizeLang(localStorage.getItem('psefo-site-lang'));
-      if (saved) return saved;
-    } catch (_) {}
-    const navList = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
-    for (let i = 0; i < navList.length; i++) {
-      const hit = normalizeLang(navList[i]);
-      if (hit) return hit;
-    }
-    return 'en';
-  })();
-
-  let mode = (function () {
-    try {
-      const saved = localStorage.getItem('psefo-theme') || localStorage.getItem('psefo-site-mode') || localStorage.getItem('flowdiag-theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-    } catch (_) {}
-    return 'light';
-  })();
+  const State = window.PsefoState;
+  let lang = State ? State.getLang() : 'en';
+  let mode = State ? State.getTheme() : 'light';
 
   let currentCase = 'rank';
   let currentCli = 'cli';
@@ -2526,7 +2510,8 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
 
   function applyMode(m, syncChild) {
     mode = m === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-ty-mode', mode);
+    if (State) State.setTheme(mode, { broadcast: false });
+    else document.documentElement.setAttribute('data-ty-mode', mode);
     const label = mode === 'dark' ? I18N[lang]['ui.toLight'] : I18N[lang]['ui.toDark'];
     themeBtn.setAttribute('aria-label', label);
     themeBtn.setAttribute('title', label);
@@ -2534,22 +2519,16 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     if (syncChild !== false) syncIframeTheme(mode);
   }
 
-  window.addEventListener('message', function (e) {
-    if (e && e.data && e.data.type === 'psefo-theme' && (e.data.mode === 'dark' || e.data.mode === 'light')) {
-      applyMode(e.data.mode, false);
-      if (openFlowWindow) openFlowWindow.setAttribute('href', 'architecture.html?theme=' + e.data.mode + '&lang=' + encodeURIComponent(lang));
-    }
-    if (e && e.data && e.data.type === 'psefo-lang' && e.data.lang) {
-      const n = normalizeLang(e.data.lang);
-      if (n && n !== lang) applyLang(n, false);
-    }
-  });
-
-  window.addEventListener('storage', function (e) {
-    if (e && (e.key === 'psefo-theme' || e.key === 'flowdiag-theme' || e.key === 'psefo-site-mode') && (e.newValue === 'dark' || e.newValue === 'light')) {
-      applyMode(e.newValue, true);
-    }
-  });
+  if (State) {
+    State.subscribe({
+      onTheme: function (m) {
+        if (m !== mode) applyMode(m, true);
+      },
+      onLang: function (l) {
+        if (l !== lang) applyLang(l, true);
+      }
+    });
+  }
 
   function escHtml(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -3168,8 +3147,11 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
   function applyLang(l, syncChild) {
     lang = I18N[l] ? l : 'en';
     const tag = LANG_TAGS[lang] || lang;
-    document.documentElement.setAttribute('lang', tag);
-    try { localStorage.setItem('psefo-site-lang', lang); } catch (_) {}
+    if (State) State.setLang(lang, { broadcast: false });
+    else {
+      document.documentElement.setAttribute('lang', tag);
+      try { localStorage.setItem('psefo-site-lang', lang); } catch (_) {}
+    }
     langCodeEl.textContent = tag;
     document.querySelectorAll('[data-set-lang]').forEach(function (el) {
       el.setAttribute('aria-pressed', el.getAttribute('data-set-lang') === lang ? 'true' : 'false');
@@ -3374,6 +3356,10 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     } catch (_) {}
   })();
   try { localStorage.setItem('flowdiag-theme', mode); } catch (_) {}
+  if (iframe) {
+    const desiredSrc = 'architecture.html?theme=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(lang);
+    if (iframe.getAttribute('src') !== desiredSrc) iframe.setAttribute('src', desiredSrc);
+  }
   applyLang(lang);
   renderCli(currentCli);
   renderSpecTab(currentSpecTab);

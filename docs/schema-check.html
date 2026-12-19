@@ -17,6 +17,7 @@
 <meta name="twitter:description" content="Client-side Draft 2020-12 JSON Schema validator for psefo/1 AST trees and psefo check --json verdicts.">
 <meta name="twitter:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" type="image/svg+xml" href="logo-mark.svg">
+<script src="site-state.js"></script>
 <style>
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/psefia-sans-normal-400.woff2') format('woff2'); }
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/psefia-sans-normal-600.woff2') format('woff2'); }
@@ -245,9 +246,10 @@ textarea.code-editor {
     </a>
     <nav class="nav-links" aria-label="Navigation">
       <a href="index.html" data-t="navHome">Home</a>
-      <a href="index.html#standard" data-t="navSpec">Specification</a>
+      <a href="docs.html" data-t="navDocs">Docs</a>
       <a href="architecture.html" data-t="navDiagram">Diagram</a>
       <a href="schema-check.html" class="active" data-t="navChecker">Schema Checker</a>
+      <a href="index.html#cloud" data-t="navCloud">Cloud</a>
       <a href="paper/psefo-arxiv.pdf" data-t="navPaper">Paper (PDF)</a>
     </nav>
     <div class="nav-actions">
@@ -489,18 +491,22 @@ textarea.code-editor {
   const SVG_MOON = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
   const SVG_SUN = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
 
-  let lang = (function () {
-    const q = new URLSearchParams(location.search).get('lang');
-    const saved = (function () { try { return localStorage.getItem('psefo-site-lang'); } catch (_) { return null; } })();
-    const raw = (q || saved || navigator.language || 'en').toLowerCase().split('-')[0];
-    return STRINGS[raw] ? raw : 'en';
-  })();
+  const State = window.PsefoState;
+  const NAV_EXTRA = {
+    en: { navDocs: 'Docs', navCloud: 'Cloud' },
+    pt: { navDocs: 'Documentação', navCloud: 'Cloud' },
+    es: { navDocs: 'Documentación', navCloud: 'Cloud' },
+    fr: { navDocs: 'Documentation', navCloud: 'Cloud' },
+    de: { navDocs: 'Dokumentation', navCloud: 'Cloud' },
+    ja: { navDocs: 'ドキュメント', navCloud: 'Cloud' },
+    zh: { navDocs: '文档', navCloud: 'Cloud' }
+  };
+  Object.keys(NAV_EXTRA).forEach(function (k) {
+    if (STRINGS[k]) Object.assign(STRINGS[k], NAV_EXTRA[k]);
+  });
 
-  let mode = (function () {
-    const q = new URLSearchParams(location.search).get('theme');
-    if (q === 'dark' || q === 'light') return q;
-    try { return localStorage.getItem('psefo-theme') || localStorage.getItem('psefo-site-mode') || 'light'; } catch (_) { return 'light'; }
-  })();
+  let lang = State ? State.getLang() : 'en';
+  let mode = State ? State.getTheme() : 'light';
 
   const schemas = { ast: null, check: null };
   const samples = {
@@ -542,18 +548,24 @@ textarea.code-editor {
 
   function applyTheme(m) {
     mode = m === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-mode', mode);
+    if (State) State.setTheme(mode, { broadcast: false });
+    else {
+      document.documentElement.setAttribute('data-mode', mode);
+      try { localStorage.setItem('psefo-theme', mode); localStorage.setItem('psefo-site-mode', mode); localStorage.setItem('flowdiag-theme', mode); } catch (_) {}
+    }
     const btn = document.getElementById('themeBtn');
     btn.innerHTML = mode === 'dark' ? SVG_SUN : SVG_MOON;
-    try { localStorage.setItem('psefo-theme', mode); localStorage.setItem('psefo-site-mode', mode); } catch (_) {}
   }
 
   function applyLang(l) {
     lang = STRINGS[l] ? l : 'en';
     const d = STRINGS[lang];
-    document.documentElement.setAttribute('lang', LANG_TAGS[lang] || lang);
+    if (State) State.setLang(lang, { broadcast: false });
+    else {
+      document.documentElement.setAttribute('lang', LANG_TAGS[lang] || lang);
+      try { localStorage.setItem('psefo-site-lang', lang); } catch (_) {}
+    }
     document.getElementById('langCode').textContent = LANG_TAGS[lang] || lang;
-    try { localStorage.setItem('psefo-site-lang', lang); } catch (_) {}
     document.querySelectorAll('[data-t]').forEach(function (el) {
       const k = el.getAttribute('data-t');
       if (typeof d[k] === 'string') el.innerHTML = d[k];
@@ -562,6 +574,13 @@ textarea.code-editor {
       el.setAttribute('aria-pressed', el.getAttribute('data-lang') === lang ? 'true' : 'false');
     });
     runValidation();
+  }
+
+  if (State) {
+    State.subscribe({
+      onTheme: function (m) { if (m !== mode) applyTheme(m); },
+      onLang: function (l) { if (l !== lang) applyLang(l); }
+    });
   }
 
   function esc(s) {

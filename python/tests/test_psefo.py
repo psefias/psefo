@@ -1,0 +1,194 @@
+"""Comprehensive test suite for the native Rust-backed `psefo` Python bindings."""
+
+from __future__ import annotations
+
+import json
+import unittest
+
+import psefo
+
+CITIES_VOCAB = """period y2026
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "loans"
+  key id
+  label city
+  size 4
+  name en "cities"
+
+measure reading
+  from "loans"
+  ratio readers / people
+  unit "%"
+  base "people of the city"
+  during y2026
+  name en "people who borrowed a book"
+"""
+
+CITIES_ROWS = [
+    {"id": 1, "city": "Alfa", "people": 9000, "readers": 5500},
+    {"id": 2, "city": "Beta", "people": 2000, "readers": 1240},
+    {"id": 3, "city": "Gama", "people": 3000, "readers": 900},
+    {"id": 4, "city": "Delta", "people": 1000, "readers": 100},
+]
+
+RANK_CLAIM = """claim beta.first
+  "Beta" is 1st highest
+  of 4 cities
+  by reading
+  without_ties
+"""
+
+
+class FakeDataFrame:
+    """Minimal pandas-style duck-typed DataFrame for testing zero-dependency support."""
+
+    def __init__(self, rows: list[dict]) -> None:
+        self._rows = rows
+
+    def to_dict(self, orient: str = "records") -> list[dict]:
+        assert orient == "records"
+        return list(self._rows)
+
+
+class TestPsefoBindings(unittest.TestCase):
+    def test_version_and_metadata(self) -> None:
+        self.assertEqual(psefo.__version__, "0.1.0")
+        c = psefo.codes()
+        self.assertIn("E101", c)
+        self.assertIn("E305", c)
+        self.assertIn("E501", c)
+        self.assertEqual(psefo.schema().get("$schema"), "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(psefo.check_schema().get("$schema"), "https://json-schema.org/draft/2020-12/schema")
+
+    def test_check_ranking_and_prints(self) -> None:
+        res = psefo.check(RANK_CLAIM, {"loans": CITIES_ROWS}, vocab=CITIES_VOCAB)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["verdicts"]["beta.first"]["verdict"], "true")
+        prints = res["prints"]["beta.first"]
+        for key in ("claim", "measures", "data", "proof"):
+            self.assertEqual(len(prints[key]), 64)
+
+    def test_check_dataframe_duck_typing(self) -> None:
+        df = FakeDataFrame(CITIES_ROWS)
+        res = psefo.check(RANK_CLAIM, {"loans": df}, vocab=CITIES_VOCAB)
+        self.assertTrue(res["ok"])
+
+    def test_exact_trillion_cents_no_float_drift(self) -> None:
+        vocab = """period p
+  covers 2026
+  name en "2026"
+
+universe items
+  from "ledger"
+  key id
+  size 2
+  name en "items"
+
+measure amount
+  from "ledger"
+  sum cents
+  unit "USD"
+  during p
+  name en "amount"
+"""
+        claim = """claim trillion.exact
+  amount of all items is 999_999_999_999_999.03 exact
+"""
+        # Pass exact decimal strings so Python float never truncates past 2^53.
+        rows = [{"id": 1, "cents": "999999999999999.01"}, {"id": 2, "cents": "0.02"}]
+        res = psefo.check(claim, {"ledger": rows}, vocab=vocab)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["verdicts"]["trillion.exact"]["verdict"], "true")
+
+    def test_prerounded_interval_returns_unproven(self) -> None:
+        vocab = """period p
+  covers 2026
+  name en "2026"
+
+universe funds
+  from "rates"
+  key id
+  label fund
+  size 2
+  name en "funds"
+
+measure irr
+  from "rates"
+  value irr
+  unit "%"
+  base "committed capital"
+  during p
+  rounded 1
+  name en "irr"
+"""
+        claim = """claim b.above.a
+  irr of "B" in funds
+  is higher_than
+  irr of "A" in funds
+"""
+        rows = [{"id": 1, "fund": "A", "irr": 12.4}, {"id": 2, "fund": "B", "irr": 12.5}]
+        res = psefo.check(claim, {"rates": rows}, vocab=vocab)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["verdicts"]["b.above.a"]["verdict"], "unproven")
+
+    def test_static_diagnose_catches_e101_without_data(self) -> None:
+        bad = """claim missing.universe
+  "Beta" is 1st highest
+  by reading
+  without_ties
+"""
+        diag = psefo.diagnose(bad, vocab=CITIES_VOCAB)
+        self.assertFalse(diag["ok"])
+        codes = {d["code"] for d in diag["diagnostics"]}
+        self.assertIn("E101", codes)
+
+    def test_format_and_tree_roundtrip(self) -> None:
+        formatted = psefo.format(RANK_CLAIM, vocab=CITIES_VOCAB)
+        self.assertIsInstance(formatted, dict)
+        self.assertIn("claim beta.first", formatted["claim.psefo"])
+        ast = psefo.tree(RANK_CLAIM, vocab=CITIES_VOCAB)
+        self.assertEqual(ast["version"], "psefo/1")
+        self.assertIn("beta.first", ast["numbers"])
+
+    def test_recheck_clean_new_claim(self) -> None:
+        report = psefo.recheck(RANK_CLAIM, {"loans": CITIES_ROWS}, vocab=CITIES_VOCAB)
+        self.assertTrue(report["clean"])
+        self.assertEqual(report["recheck"]["beta.first"]["status"], "new")
+
+    def test_rlvr_oracle_single_and_batch(self) -> None:
+        good = psefo.score_rlvr(RANK_CLAIM, CITIES_VOCAB, {"loans": CITIES_ROWS}, expected="true")
+        self.assertTrue(good["parsed"])
+        self.assertTrue(good["typed"])
+        self.assertGreaterEqual(good["total"], 0.9)
+
+        bad = "not_a_keyword ???"
+        batch = psefo.score_rlvr_batch([RANK_CLAIM, bad], CITIES_VOCAB, {"loans": CITIES_ROWS}, expected="true")
+        self.assertEqual(len(batch), 2)
+        self.assertGreater(batch[0]["total"], batch[1]["total"])
+        self.assertFalse(batch[1]["parsed"])
+
+    def test_detect_audit_alignment_and_helpers(self) -> None:
+        prose = "Beta ranked highest among 4 cities with 62% reading score. Today is sunny."
+        spans = psefo.detect_claims(prose)
+        self.assertGreaterEqual(len(spans), 1)
+        audit = psefo.audit_prose(prose)
+        self.assertGreaterEqual(audit["checkable_sentences"], 1)
+
+        align = psefo.check_alignment("Beta is 1st highest of 4 cities by reading.", RANK_CLAIM, CITIES_VOCAB)
+        self.assertTrue(align["aligned"])
+
+        extracted = psefo.extract_block("Here is your claim:\n```psefo\nclaim a\n  1 is 1\n```\nDone.")
+        self.assertEqual(extracted, "claim a\n  1 is 1")
+        self.assertEqual(psefo.format_day("2026-11-18", "pt"), "18/11/2026")
+        self.assertEqual(psefo.format_day("2026-11-18", "en"), "Nov. 18, 2026")
+
+    def test_invalid_receipt_raises_psefo_error(self) -> None:
+        with self.assertRaises(psefo.PsefoError):
+            psefo.verify_receipt(json.dumps({"bad": "receipt"}))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,6 +13,7 @@
 <meta property="og:url" content="https://psefo.psefia.com/docs.html">
 <meta property="og:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+<script src="site-state.js"></script>
 <style>
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/psefia-sans-normal-400.woff2') format('woff2'); }
 @font-face { font-family: 'Psefia Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/psefia-sans-normal-500.woff2') format('woff2'); }
@@ -658,6 +659,36 @@ td { color: var(--ty-ink-2); }
   .pager-card.next { grid-column: 1; text-align: left; }
   .filter-input { margin-left: 0; width: 100%; }
 }
+.lang-wrap { position: relative; }
+.lang-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 9px; border-radius: 7px;
+  border: 1px solid var(--ty-line); background: var(--ty-surface);
+  color: var(--ty-ink-2); font-family: var(--ty-font-mono); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: border-color 0.14s ease, color 0.14s ease;
+}
+.lang-btn:hover { border-color: var(--ty-brand); color: var(--ty-ink); }
+.lang-popover {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 90;
+  min-width: 170px; padding: 6px; border-radius: 10px;
+  border: 1px solid var(--ty-line-strong); background: var(--ty-surface-raised);
+  box-shadow: var(--ty-shadow); display: flex; flex-direction: column; gap: 2px;
+}
+.lang-popover[hidden] { display: none; }
+.lang-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--ty-ink-2); font-size: 13px; cursor: pointer; text-align: left;
+}
+.lang-opt:hover { background: var(--ty-paper-tint); color: var(--ty-ink); }
+.lang-opt[aria-pressed='true'] { background: var(--ty-brand-soft); color: var(--ty-brand); font-weight: 600; }
+.lang-opt code { font-family: var(--ty-font-mono); font-size: 11px; color: var(--ty-ink-3); }
+.lang-notice {
+  margin: 0 0 18px; padding: 9px 14px; border-radius: 8px;
+  border: 1px solid var(--ty-line); background: var(--ty-surface);
+  font-size: 12.8px; color: var(--ty-ink-2); line-height: 1.5;
+}
+.lang-notice[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -678,17 +709,33 @@ td { color: var(--ty-ink-2); }
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
       <span class="search-trigger-left">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <span>Search pages, #anchors, E001–E501…</span>
+        <span data-dt="searchPlaceholder">Search pages, #anchors, E001–E501…</span>
       </span>
       <span class="kbd">⌘K</span>
     </button>
 
     <nav class="topbar-nav" aria-label="Primary">
-      <a href="index.html">Home</a>
-      <a href="docs.html" class="active">Docs</a>
-      <a href="architecture.html">Architecture</a>
-      <a href="schema-check.html">Schema &amp; Receipt</a>
-      <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener">Paper</a>
+      <a href="index.html" data-dt="navHome">Home</a>
+      <a href="docs.html" class="active" data-dt="navDocs">Docs</a>
+      <a href="architecture.html" data-dt="navArch">Architecture</a>
+      <a href="schema-check.html" data-dt="navSchema">Schema &amp; Receipt</a>
+      <a href="index.html#cloud" data-dt="navCloud">Cloud</a>
+      <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-dt="navPaper">Paper</a>
+      <div class="lang-wrap">
+        <button type="button" class="lang-btn" id="langTrigger" aria-haspopup="true" aria-expanded="false" aria-label="Language" title="Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          <span id="langCode">en</span>
+        </button>
+        <div class="lang-popover" id="langPopover" role="dialog" aria-label="Language" hidden>
+          <button type="button" class="lang-opt" data-set-lang="en" aria-pressed="true"><span>English</span><code>en</code></button>
+          <button type="button" class="lang-opt" data-set-lang="pt" aria-pressed="false"><span>Português</span><code>pt-BR</code></button>
+          <button type="button" class="lang-opt" data-set-lang="es" aria-pressed="false"><span>Español</span><code>es</code></button>
+          <button type="button" class="lang-opt" data-set-lang="fr" aria-pressed="false"><span>Français</span><code>fr</code></button>
+          <button type="button" class="lang-opt" data-set-lang="de" aria-pressed="false"><span>Deutsch</span><code>de</code></button>
+          <button type="button" class="lang-opt" data-set-lang="ja" aria-pressed="false"><span>日本語</span><code>ja</code></button>
+          <button type="button" class="lang-opt" data-set-lang="zh" aria-pressed="false"><span>简体中文</span><code>zh-CN</code></button>
+        </div>
+      </div>
       <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
         <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
       </button>
@@ -703,7 +750,7 @@ td { color: var(--ty-ink-2); }
   <!-- Left Sidebar Navigation (15 Dedicated Pages) -->
   <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
     <div class="nav-group">
-      <div class="nav-group-title">Getting Started</div>
+      <div class="nav-group-title" data-dt="gStart">Getting Started</div>
       <ul class="nav-list">
         <li><a href="#overview" data-nav-page="overview">Overview &amp; Guarantees</a></li>
         <li><a href="#install" data-nav-page="install">Installation</a></li>
@@ -712,7 +759,7 @@ td { color: var(--ty-ink-2); }
     </div>
 
     <div class="nav-group">
-      <div class="nav-group-title">Language Reference</div>
+      <div class="nav-group-title" data-dt="gLang">Language Reference</div>
       <ul class="nav-list">
         <li><a href="#syntax" data-nav-page="syntax">Layout &amp; Vocabulary</a></li>
         <li><a href="#statements" data-nav-page="statements">Claims, Summaries &amp; Filters</a></li>
@@ -721,7 +768,7 @@ td { color: var(--ty-ink-2); }
     </div>
 
     <div class="nav-group">
-      <div class="nav-group-title">Formal Specification</div>
+      <div class="nav-group-title" data-dt="gSpec">Formal Specification</div>
       <ul class="nav-list">
         <li><a href="#standard" data-nav-page="standard">Normative Standard (RFC)</a></li>
         <li><a href="#diagnostics" data-nav-page="diagnostics">Diagnostic Codes (E001–E501)</a></li>
@@ -732,7 +779,7 @@ td { color: var(--ty-ink-2); }
     </div>
 
     <div class="nav-group">
-      <div class="nav-group-title">Tools &amp; Protocols</div>
+      <div class="nav-group-title" data-dt="gTools">Tools &amp; Protocols</div>
       <ul class="nav-list">
         <li><a href="#cli" data-nav-page="cli">CLI Reference</a></li>
         <li><a href="#mcp-lsp" data-nav-page="mcp-lsp">MCP, LSP &amp; WebAssembly</a></li>
@@ -740,7 +787,7 @@ td { color: var(--ty-ink-2); }
     </div>
 
     <div class="nav-group">
-      <div class="nav-group-title">Ecosystem Crates</div>
+      <div class="nav-group-title" data-dt="gCrates">Ecosystem Crates</div>
       <ul class="nav-list">
         <li><a href="#neural" data-nav-page="neural">Neuro-Symbolic RLVR (psefo-neural)</a></li>
         <li><a href="#ledger" data-nav-page="ledger">Claim Ledger (psefo-ledger)</a></li>
@@ -751,6 +798,7 @@ td { color: var(--ty-ink-2); }
   <!-- Main Multi-Page Content -->
   <main class="docs-main">
     <article class="docs-article" id="docsArticle">
+      <div class="lang-notice" id="langNotice" hidden></div>
 
       <!-- PAGE 1: OVERVIEW -->
       <section class="doc-page" id="overview" data-group="Getting Started" data-title="Overview &amp; Guarantees">
@@ -1417,15 +1465,15 @@ psefo-ledger inspect --ledger ledger/</code></pre>
 
   <!-- Right "On This Page" Sticky TOC (Scoped to Active Page) -->
   <aside class="toc" aria-label="On this page">
-    <div class="toc-title">On this page</div>
+    <div class="toc-title" data-dt="onThisPage">On this page</div>
     <ul class="toc-list" id="tocList"></ul>
     <div class="toc-box">
-      <div class="toc-box-title">Interactive Tools</div>
-      <a href="index.html">Live WASM Workbench →</a>
-      <a href="architecture.html">Architecture Walkthrough →</a>
-      <a href="schema-check.html?schema=ast">AST &amp; Check Validator →</a>
-      <a href="schema-check.html?schema=receipt">Receipt Verifier (WASM) →</a>
-      <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener">arXiv Paper (17 pp. PDF) →</a>
+      <div class="toc-box-title" data-dt="interactiveTools">Interactive Tools</div>
+      <a href="index.html" data-dt="tWorkbench">Live WASM Workbench →</a>
+      <a href="architecture.html" data-dt="tArch">Architecture Walkthrough →</a>
+      <a href="schema-check.html?schema=ast" data-dt="tValidator">AST &amp; Check Validator →</a>
+      <a href="schema-check.html?schema=receipt" data-dt="tReceipt">Receipt Verifier (WASM) →</a>
+      <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-dt="tPaper">arXiv Paper (21 pp. PDF) →</a>
     </div>
   </aside>
 </div>
@@ -1736,31 +1784,140 @@ psefo-ledger inspect --ledger ledger/</code></pre>
   window.addEventListener('hashchange', function () { activateRoute(location.hash, true); });
   window.addEventListener('popstate', function () { activateRoute(location.hash, true); });
 
-  // Theme sync
+  // Unified Theme + 7-Language sync via PsefoState
+  const State = window.PsefoState;
   const themeBtn = document.getElementById('themeToggle');
   const themeIcon = document.getElementById('themeIcon');
+  const langTrigger = document.getElementById('langTrigger');
+  const langPopover = document.getElementById('langPopover');
+  const langCodeEl = document.getElementById('langCode');
+  const langNotice = document.getElementById('langNotice');
   const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
   const MOON = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
-  let mode = (function () {
-    try {
-      const s = localStorage.getItem('psefo-site-mode') || localStorage.getItem('psefo-theme');
-      if (s === 'dark' || s === 'light') return s;
-    } catch (_) {}
-    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  })();
+
+  const DOCS_I18N = {
+    en: {
+      searchPlaceholder: 'Search pages, #anchors, E001–E501…',
+      navHome: 'Home', navDocs: 'Docs', navArch: 'Architecture', navSchema: 'Schema & Receipt', navCloud: 'Cloud', navPaper: 'Paper',
+      gStart: 'Getting Started', gLang: 'Language Reference', gSpec: 'Formal Specification', gTools: 'Tools & Protocols', gCrates: 'Ecosystem Crates',
+      onThisPage: 'On this page', interactiveTools: 'Interactive Tools',
+      tWorkbench: 'Live WASM Workbench →', tArch: 'Architecture Walkthrough →', tValidator: 'AST & Check Validator →', tReceipt: 'Receipt Verifier (WASM) →', tPaper: 'arXiv Paper (21 pp. PDF) →',
+      notice: ''
+    },
+    pt: {
+      searchPlaceholder: 'Buscar páginas, #âncoras, E001–E501…',
+      navHome: 'Início', navDocs: 'Documentação', navArch: 'Arquitetura', navSchema: 'Schema & Recibo', navCloud: 'Cloud', navPaper: 'Artigo',
+      gStart: 'Primeiros Passos', gLang: 'Referência da Linguagem', gSpec: 'Especificação Formal', gTools: 'Ferramentas & Protocolos', gCrates: 'Crates do Ecossistema',
+      onThisPage: 'Nesta página', interactiveTools: 'Ferramentas Interativas',
+      tWorkbench: 'Workbench WASM ao vivo →', tArch: 'Diagrama de Arquitetura →', tValidator: 'Validador AST & Check →', tReceipt: 'Verificador de Recibos (WASM) →', tPaper: 'Artigo arXiv (PDF 21 págs.) →',
+      notice: 'Idioma sincronizado (pt-BR). A navegação e ferramentas seguem seu idioma; o texto normativo do RFC psefo/1 é mantido em inglês técnico.'
+    },
+    es: {
+      searchPlaceholder: 'Buscar páginas, #anclas, E001–E501…',
+      navHome: 'Inicio', navDocs: 'Documentación', navArch: 'Arquitectura', navSchema: 'Schema y Recibo', navCloud: 'Cloud', navPaper: 'Artículo',
+      gStart: 'Primeros Pasos', gLang: 'Referencia del Lenguaje', gSpec: 'Especificación Formal', gTools: 'Herramientas y Protocolos', gCrates: 'Crates del Ecosistema',
+      onThisPage: 'En esta página', interactiveTools: 'Herramientas Interactivas',
+      tWorkbench: 'Workbench WASM en vivo →', tArch: 'Diagrama de Arquitectura →', tValidator: 'Validador AST y Check →', tReceipt: 'Verificador de Recibos (WASM) →', tPaper: 'Artículo arXiv (PDF 21 págs.) →',
+      notice: 'Idioma sincronizado (es). La navegación y herramientas siguen tu idioma; el texto normativo RFC psefo/1 se mantiene en inglés técnico.'
+    },
+    fr: {
+      searchPlaceholder: 'Rechercher pages, #ancres, E001–E501…',
+      navHome: 'Accueil', navDocs: 'Documentation', navArch: 'Architecture', navSchema: 'Schéma & Reçu', navCloud: 'Cloud', navPaper: 'Article',
+      gStart: 'Démarrage', gLang: 'Référence du Langage', gSpec: 'Spécification Formelle', gTools: 'Outils & Protocoles', gCrates: 'Crates Écosystème',
+      onThisPage: 'Sur cette page', interactiveTools: 'Outils Interactifs',
+      tWorkbench: 'Workbench WASM en direct →', tArch: 'Diagramme d’Architecture →', tValidator: 'Validateur AST & Check →', tReceipt: 'Vérificateur de Reçus (WASM) →', tPaper: 'Article arXiv (PDF 21 p.) →',
+      notice: 'Langue synchronisée (fr). La navigation suit votre langue ; le texte normatif RFC psefo/1 reste en anglais technique.'
+    },
+    de: {
+      searchPlaceholder: 'Seiten, #Anker, E001–E501 suchen…',
+      navHome: 'Start', navDocs: 'Dokumentation', navArch: 'Architektur', navSchema: 'Schema & Beleg', navCloud: 'Cloud', navPaper: 'Paper',
+      gStart: 'Einstieg', gLang: 'Sprachreferenz', gSpec: 'Formale Spezifikation', gTools: 'Werkzeuge & Protokolle', gCrates: 'Ökosystem-Crates',
+      onThisPage: 'Auf dieser Seite', interactiveTools: 'Interaktive Werkzeuge',
+      tWorkbench: 'Live WASM Workbench →', tArch: 'Architektur-Rundgang →', tValidator: 'AST- & Check-Validator →', tReceipt: 'Beleg-Prüfer (WASM) →', tPaper: 'arXiv Paper (21 S. PDF) →',
+      notice: 'Sprache synchronisiert (de). Navigation und Werkzeuge folgen Ihrer Sprache; der normative RFC-Text psefo/1 bleibt auf Englisch.'
+    },
+    ja: {
+      searchPlaceholder: 'ページ・#アンカー・E001–E501 を検索…',
+      navHome: 'ホーム', navDocs: 'ドキュメント', navArch: 'アーキテクチャ', navSchema: 'スキーマ・レシート', navCloud: 'Cloud', navPaper: '論文',
+      gStart: 'はじめに', gLang: '言語リファレンス', gSpec: '形式仕様', gTools: 'ツールとプロトコル', gCrates: 'エコシステム Crate',
+      onThisPage: 'このページの内容', interactiveTools: '対話型ツール',
+      tWorkbench: 'ライブ WASM ワークベンチ →', tArch: 'アーキテクチャ図 →', tValidator: 'AST & Check 検証 →', tReceipt: 'レシート検証 (WASM) →', tPaper: 'arXiv 論文 (21頁 PDF) →',
+      notice: '言語同期済み (ja)。ナビゲーションとツールは日本語表示、規範仕様 RFC psefo/1 本文は技術英語で提供されます。'
+    },
+    zh: {
+      searchPlaceholder: '搜索页面、#锚点、E001–E501…',
+      navHome: '首页', navDocs: '文档', navArch: '架构图', navSchema: 'Schema 与凭证', navCloud: 'Cloud', navPaper: '论文',
+      gStart: '快速开始', gLang: '语言参考', gSpec: '形式规范', gTools: '工具与协议', gCrates: '生态 Crate',
+      onThisPage: '本页目录', interactiveTools: '交互工具',
+      tWorkbench: '在线 WASM 验证台 →', tArch: '交互式架构演练 →', tValidator: 'AST 与校验结果验证器 →', tReceipt: '离线凭证验证 (WASM) →', tPaper: 'arXiv 论文 (21页 PDF) →',
+      notice: '已同步语言 (zh-CN)。导航与工具界面已切换为中文；psefo/1 规范 RFC 正文保持英文原文。'
+    }
+  };
+
+  let mode = State ? State.getTheme() : 'light';
+  let lang = State ? State.getLang() : 'en';
 
   function applyMode(m) {
     mode = m === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-ty-mode', mode);
+    if (State) State.setTheme(mode, { broadcast: false });
+    else {
+      document.documentElement.setAttribute('data-ty-mode', mode);
+      try {
+        localStorage.setItem('psefo-site-mode', mode);
+        localStorage.setItem('psefo-theme', mode);
+        localStorage.setItem('flowdiag-theme', mode);
+      } catch (_) {}
+    }
     themeIcon.innerHTML = mode === 'dark' ? SUN : MOON;
-    try {
-      localStorage.setItem('psefo-site-mode', mode);
-      localStorage.setItem('psefo-theme', mode);
-      localStorage.setItem('flowdiag-theme', mode);
-    } catch (_) {}
   }
+
+  function applyLang(l) {
+    lang = DOCS_I18N[l] ? l : 'en';
+    const d = DOCS_I18N[lang];
+    if (State) State.setLang(lang, { broadcast: false });
+    const tag = (State && State.LANG_TAGS[lang]) || lang;
+    langCodeEl.textContent = tag;
+    document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-set-lang') === lang ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-dt]').forEach(function (el) {
+      const k = el.getAttribute('data-dt');
+      if (d[k]) el.textContent = d[k];
+    });
+    if (langNotice) {
+      if (d.notice) { langNotice.textContent = d.notice; langNotice.hidden = false; }
+      else { langNotice.hidden = true; }
+    }
+  }
+
   themeBtn.addEventListener('click', function () { applyMode(mode === 'dark' ? 'light' : 'dark'); });
+  langTrigger.addEventListener('click', function (e) {
+    e.stopPropagation();
+    const open = langPopover.hidden;
+    langPopover.hidden = !open;
+    langTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      applyLang(b.getAttribute('data-set-lang'));
+      langPopover.hidden = true;
+      langTrigger.setAttribute('aria-expanded', 'false');
+    });
+  });
+  document.addEventListener('click', function (e) {
+    if (!langPopover.hidden && !langPopover.contains(e.target) && !langTrigger.contains(e.target)) {
+      langPopover.hidden = true;
+      langTrigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+  if (State) {
+    State.subscribe({
+      onTheme: function (m) { if (m !== mode) applyMode(m); },
+      onLang: function (l) { if (l !== lang) applyLang(l); }
+    });
+  }
   applyMode(mode);
+  applyLang(lang);
 
   // Mobile drawer
   const sidebar = document.getElementById('sidebar');

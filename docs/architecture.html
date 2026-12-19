@@ -17,6 +17,7 @@
 <meta name="twitter:description" content="Interactive 7-language walkthrough of the Psefo/1 compiler, exact rational intervals, and pure-Rust RLVR loop.">
 <meta name="twitter:image" content="https://psefo.psefia.com/og-card.png">
 <link rel="icon" type="image/svg+xml" href="logo-mark.svg">
+<script src="site-state.js"></script>
 <style>
   @font-face{font-family:'Psefia Sans';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/psefia-sans-normal-400.woff2') format('woff2')}
   @font-face{font-family:'Psefia Sans';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/psefia-sans-normal-600.woff2') format('woff2')}
@@ -174,9 +175,23 @@
   .seqsearch.on{display:flex}
   .seqsearch input{background:transparent;border:none;outline:none;color:var(--txt);font:inherit;font-size:13px;width:190px}
   .seqsearch .cnt{font-size:11px;color:var(--txt-muted);min-width:34px;text-align:right}
+  .standalone-nav{position:fixed;top:14px;left:16px;z-index:25;display:none;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:var(--card-bg);border:1px solid var(--border);box-shadow:0 4px 14px rgba(0,0,0,.10);font-size:12px;font-weight:600}
+  .standalone-nav.show{display:inline-flex}
+  .standalone-nav a{color:var(--txt);text-decoration:none;padding:3px 8px;border-radius:999px;transition:background .14s ease,color .14s ease}
+  .standalone-nav a:hover{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+  .standalone-nav .sn-brand{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+  .standalone-nav .sn-sep{width:1px;height:14px;background:var(--border)}
 </style>
 </head>
 <body>
+<nav class="standalone-nav" id="standaloneNav" aria-label="Site navigation">
+  <a class="sn-brand" href="index.html"><img src="logo-mark.svg" alt="" width="16" height="16" style="border-radius:3px"><span>psefo</span></a>
+  <span class="sn-sep"></span>
+  <a href="index.html" id="snHome">Home</a>
+  <a href="docs.html" id="snDocs">Docs</a>
+  <a href="schema-check.html" id="snChecker">Schema</a>
+  <a href="index.html#cloud" id="snCloud">Cloud</a>
+</nav>
 <div class="stage" id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
 
 <!-- top 4-pillar interactive stage bar -->
@@ -861,38 +876,29 @@ searchInput.addEventListener('keydown',e=>{
 
 // ── theme / zoom / fullscreen / download / collapse ──────────────────────────
 const root=document.documentElement, themeBtn=document.getElementById('theme');
+const State = window.PsefoState;
 const THEME_KEY='psefo-theme';
 const SVG_MOON='<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
 const SVG_SUN='<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
 function applyTheme(t, broadcast){
   const m = t === 'dark' ? 'dark' : 'light';
-  root.setAttribute('data-theme', m);
-  themeBtn.innerHTML = m === 'dark' ? SVG_SUN : SVG_MOON;
-  themeBtn.setAttribute('title', m === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-  themeBtn.setAttribute('aria-label', m === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-  try{ localStorage.setItem(THEME_KEY, m); localStorage.setItem('flowdiag-theme', m); localStorage.setItem('psefo-site-mode', m); }catch(_){}
-  if(broadcast && window.parent && window.parent !== window){
-    try{ window.parent.postMessage({ type: 'psefo-theme', mode: m }, '*'); }catch(_){}
+  if(State) State.setTheme(m, { broadcast: !!broadcast });
+  else {
+    root.setAttribute('data-theme', m);
+    try{ localStorage.setItem(THEME_KEY, m); localStorage.setItem('flowdiag-theme', m); localStorage.setItem('psefo-site-mode', m); }catch(_){}
+    if(broadcast && window.parent && window.parent !== window){
+      try{ window.parent.postMessage({ type: 'psefo-theme', mode: m }, '*'); }catch(_){}
+    }
   }
+  themeBtn.innerHTML = m === 'dark' ? SVG_SUN : SVG_MOON;
+  const activeLang = State ? State.getLang() : 'en';
+  const dict = (window.PSEFO_ARCH_I18N || {})[activeLang];
+  const tip = dict && dict.ui ? (m === 'dark' ? dict.ui.themeLight : dict.ui.themeDark) : (m === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  themeBtn.setAttribute('title', tip);
+  themeBtn.setAttribute('aria-label', tip);
 }
 themeBtn.onclick=()=>applyTheme(root.getAttribute('data-theme')==='dark'?'light':'dark', true);
-window.addEventListener('message', e => {
-  if(e && e.data && e.data.type === 'psefo-theme' && (e.data.mode === 'dark' || e.data.mode === 'light')){
-    applyTheme(e.data.mode, false);
-  }
-});
-window.addEventListener('storage', e => {
-  if(e && (e.key === THEME_KEY || e.key === 'psefo-site-mode' || e.key === 'flowdiag-theme') && (e.newValue === 'dark' || e.newValue === 'light')){
-    applyTheme(e.newValue, false);
-  }
-});
-const initTheme = (()=>{
-  try{
-    const q = new URLSearchParams(location.search).get('theme');
-    if(q === 'dark' || q === 'light') return q;
-    return localStorage.getItem(THEME_KEY) || localStorage.getItem('psefo-site-mode') || localStorage.getItem('flowdiag-theme');
-  }catch(_){ return null; }
-})() || 'light';
+const initTheme = State ? State.getTheme() : 'light';
 applyTheme(initTheme, false);
 
 // ── multilingual sync (7 languages) ──────────────────────────────────────────
@@ -1004,10 +1010,24 @@ function applyArchLang(raw, broadcast){
       b.setAttribute('title', p.tip || p.label);
     });
   }
-  try{ localStorage.setItem(LANG_KEY, l); }catch(_){}
-  if(broadcast && window.parent && window.parent !== window){
-    try{ window.parent.postMessage({ type: 'psefo-lang', lang: l }, '*'); }catch(_){}
+  if(State) State.setLang(l, { broadcast: !!broadcast });
+  else {
+    try{ localStorage.setItem(LANG_KEY, l); }catch(_){}
+    if(broadcast && window.parent && window.parent !== window){
+      try{ window.parent.postMessage({ type: 'psefo-lang', lang: l }, '*'); }catch(_){}
+    }
   }
+  const SN_LABELS = {
+    en: ['Home', 'Docs', 'Schema', 'Cloud'],
+    pt: ['Início', 'Docs', 'Schema', 'Cloud'],
+    es: ['Inicio', 'Docs', 'Schema', 'Cloud'],
+    fr: ['Accueil', 'Docs', 'Schéma', 'Cloud'],
+    de: ['Start', 'Doku', 'Schema', 'Cloud'],
+    ja: ['ホーム', 'ドキュメント', 'スキーマ', 'Cloud'],
+    zh: ['首页', '文档', 'Schema', 'Cloud']
+  }[l] || ['Home', 'Docs', 'Schema', 'Cloud'];
+  const snIds = ['snHome', 'snDocs', 'snChecker', 'snCloud'];
+  snIds.forEach((id, i) => { const el = document.getElementById(id); if(el) el.textContent = SN_LABELS[i]; });
   render();
 }
 
@@ -1030,23 +1050,13 @@ document.addEventListener('click', e => {
     langBtn.setAttribute('aria-expanded', 'false');
   }
 });
-window.addEventListener('message', e => {
-  if(e && e.data && e.data.type === 'psefo-lang' && e.data.lang){
-    applyArchLang(e.data.lang, false);
-  }
-});
-window.addEventListener('storage', e => {
-  if(e && e.key === LANG_KEY && e.newValue){
-    applyArchLang(e.newValue, false);
-  }
-});
-const initLang = (()=>{
-  try{
-    const q = new URLSearchParams(location.search).get('lang');
-    if(q && normLang(q)) return normLang(q);
-    return normLang(localStorage.getItem(LANG_KEY)) || normLang(navigator.language) || 'en';
-  }catch(_){ return 'en'; }
-})();
+if(State){
+  State.subscribe({
+    onTheme: m => { if(root.getAttribute('data-theme') !== m) applyTheme(m, false); },
+    onLang: l => { if(l !== curLang) applyArchLang(l, false); }
+  });
+}
+const initLang = State ? State.getLang() : 'en';
 
 document.querySelectorAll('#stagebar .sbtn').forEach(b => {
   b.onclick = () => {
@@ -1103,6 +1113,10 @@ document.getElementById('zfit').onclick=fit;
 addEventListener('resize',()=>frameStep(false));
 
 const IS_EMBEDDED = (()=>{ try{ return window.self !== window.top; }catch(_){ return true; } })();
+if(!IS_EMBEDDED){
+  const sn = document.getElementById('standaloneNav');
+  if(sn) sn.classList.add('show');
+}
 document.addEventListener('wheel',e=>{
   const onStage = !!(e.target && e.target.closest && e.target.closest('#stage'));
   // Pinch-to-zoom (ctrlKey on macOS trackpads) or Ctrl/Cmd+wheel zooms the diagram canvas.

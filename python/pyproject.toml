@@ -1,0 +1,54 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "psefo"
+version = "0.1.0"
+description = "Native Rust exact-rational verification compiler, RLVR reward oracle, and RFC 6962 receipt verifier for Python"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [
+  { name = "Natalia Mesquita", email = "nmesquita@psefia.com" },
+]
+keywords = [
+  "fact-checking",
+  "verification",
+  "formal-verification",
+  "rlvr",
+  "llm",
+  "exact-arithmetic",
+  "rust",
+  "mcp",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Financial and Insurance Industry",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Rust",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Compilers",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://psefo.psefia.com"
+Documentation = "https://psefo.psefia.com/docs.html"
+Repository = "https://github.com/psefias/psefo"
+Issues = "https://github.com/psefias/psefo/issues"
+
+[tool.maturin]
+python-source = "python"
+module-name = "psefo._psefo"
+features = ["pyo3/extension-module"]
+strip = true

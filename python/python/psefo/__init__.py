@@ -1,0 +1,217 @@
+"""Native Rust bindings for Psefo: exact-rational verification, RLVR oracle, and cryptographic receipts."""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Mapping, Sequence
+
+from . import _psefo
+
+__version__: str = _psefo.__version__
+__all__ = [
+    "__version__",
+    "PsefoError",
+    "check",
+    "diagnose",
+    "format",
+    "tree",
+    "recheck",
+    "verify_receipt",
+    "score_rlvr",
+    "score_rlvr_batch",
+    "detect_claims",
+    "audit_prose",
+    "check_alignment",
+    "extract_block",
+    "format_day",
+    "codes",
+    "schema",
+    "check_schema",
+]
+
+
+class PsefoError(ValueError):
+    """Raised when Psefo parsing, static rules, or receipt verification fails."""
+
+
+def _normalize_texts(source: str | Mapping[str, str], vocab: str | None = None) -> dict[str, str]:
+    texts: dict[str, str] = {}
+    if vocab is not None:
+        texts["vocab.psefo"] = vocab
+    if isinstance(source, str):
+        texts["claim.psefo"] = source
+    elif isinstance(source, Mapping):
+        for k, v in source.items():
+            texts[str(k)] = str(v)
+    else:
+        raise TypeError(f"source must be str or Mapping[str, str], got {type(source).__name__}")
+    return texts
+
+
+def _serialize_table(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    # Duck-type pandas DataFrame
+    if hasattr(value, "to_dict") and callable(value.to_dict):
+        try:
+            rows = value.to_dict(orient="records")
+        except TypeError:
+            rows = value.to_dict()
+        return "\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
+    # Duck-type polars DataFrame
+    if hasattr(value, "to_dicts") and callable(value.to_dicts):
+        rows = value.to_dicts()
+        return "\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
+    if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray)):
+        return "\n".join(json.dumps(r, ensure_ascii=False) for r in value)
+    raise TypeError(
+        f"table value must be JSONL str, sequence of row dicts, or pandas/polars DataFrame; got {type(value).__name__}"
+    )
+
+
+def _normalize_tables(tables: Mapping[str, Any]) -> str:
+    if not isinstance(tables, Mapping):
+        raise TypeError(f"tables must be Mapping[str, str | list[dict] | DataFrame], got {type(tables).__name__}")
+    encoded = {str(name): _serialize_table(val) for name, val in tables.items()}
+    return json.dumps(encoded, ensure_ascii=False)
+
+
+def _call(fn: Any, *args: Any) -> Any:
+    try:
+        return fn(*args)
+    except ValueError as exc:
+        raise PsefoError(str(exc)) from exc
+
+
+def check(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any],
+    *,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Verify `.psefo` claims against frozen tables with exact `BigUint/Rat` arithmetic and SHA-256 prints."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    tables_json = _normalize_tables(tables)
+    return json.loads(_call(_psefo.check_json, texts_json, tables_json))
+
+
+def diagnose(
+    source: str | Mapping[str, str],
+    *,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Parse and run all static E001-E501 checks without reading table rows."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    return json.loads(_call(_psefo.diagnose_json, texts_json))
+
+
+def format(
+    source: str | Mapping[str, str],
+    *,
+    vocab: str | None = None,
+) -> str | dict[str, str]:
+    """Format `.psefo` source into lossless canonical Psefo/1 text."""
+    single = isinstance(source, str) and vocab is None
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    formatted: dict[str, str] = json.loads(_call(_psefo.format_json, texts_json))
+    if single:
+        return formatted["claim.psefo"]
+    return formatted
+
+
+def tree(
+    source: str | Mapping[str, str],
+    *,
+    published: bool = False,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Build the canonical `psefo/1` JSON AST."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    return json.loads(_call(_psefo.tree_json, texts_json, published))
+
+
+def recheck(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any],
+    *,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Run Level-3 causal recheck comparing archived `record` blocks against fresh verdicts."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    tables_json = _normalize_tables(tables)
+    return json.loads(_call(_psefo.recheck_json, texts_json, tables_json))
+
+
+def verify_receipt(
+    receipt: str | Mapping[str, Any],
+    *,
+    pinned_pubkey: str | None = None,
+) -> dict[str, Any]:
+    """Verify an offline `psefo-receipt/1` cryptographic claim receipt (RFC 6962 Merkle + Ed25519)."""
+    raw = receipt if isinstance(receipt, str) else json.dumps(receipt, ensure_ascii=False)
+    return json.loads(_call(_psefo.verify_receipt_json, raw, pinned_pubkey))
+
+
+def score_rlvr(
+    candidate: str,
+    vocab: str,
+    tables: Mapping[str, Any] | None = None,
+    *,
+    expected: str = "true",
+) -> dict[str, Any]:
+    """Evaluate a single candidate `.psefo` output with the microsecond in-process RLVR oracle."""
+    tables_json = _normalize_tables(tables) if tables is not None else None
+    return json.loads(_call(_psefo.score_rlvr_json, candidate, vocab, tables_json, expected))
+
+
+def score_rlvr_batch(
+    candidates: Sequence[str],
+    vocab: str,
+    tables: Mapping[str, Any] | None = None,
+    *,
+    expected: str = "true",
+) -> list[dict[str, Any]]:
+    """Score a batch of candidate `.psefo` outputs with a single GIL release (ideal for GRPO rollouts)."""
+    tables_json = _normalize_tables(tables) if tables is not None else None
+    return json.loads(_call(_psefo.score_rlvr_batch_json, list(candidates), vocab, tables_json, expected))
+
+
+def detect_claims(prose: str) -> list[dict[str, Any]]:
+    """Detect quantitative claim spans in prose across en, pt, es, fr, and de."""
+    return json.loads(_call(_psefo.detect_claims_json, prose))
+
+
+def audit_prose(prose: str, *, known_ids: Sequence[str] | None = None) -> dict[str, Any]:
+    """Audit prose claim coverage against optional known `.psefo` claim IDs."""
+    ids = list(known_ids) if known_ids is not None else None
+    return json.loads(_call(_psefo.audit_prose_json, prose, ids))
+
+
+def check_alignment(prose: str, claim_psefo: str, vocab: str) -> dict[str, Any]:
+    """Check structural semantic alignment between a prose sentence and a formal `.psefo` claim."""
+    return json.loads(_call(_psefo.check_alignment_json, prose, claim_psefo, vocab))
+
+
+def extract_block(text: str) -> str:
+    """Extract a fenced `.psefo` code block from an LLM completion, or return trimmed text."""
+    return str(_psefo.extract_block(text))
+
+
+def format_day(day: str, language: str = "en") -> str:
+    """Format an ISO date (`YYYY-MM-DD`) according to Psefo locale conventions."""
+    return str(_call(_psefo.format_day, day, language))
+
+
+def codes() -> dict[str, str]:
+    """Return all 28 stable Psefo diagnostic codes (`E001`-`E501`) and their descriptions."""
+    return json.loads(_psefo.codes_json())
+
+
+def schema() -> dict[str, Any]:
+    """Return the normative Draft 2020-12 JSON Schema for the `psefo/1` AST."""
+    return json.loads(_psefo.schema_json())
+
+
+def check_schema() -> dict[str, Any]:
+    """Return the normative Draft 2020-12 JSON Schema for `psefo check --json` verdicts."""
+    return json.loads(_psefo.check_schema_json())
