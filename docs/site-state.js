@@ -1,6 +1,6 @@
 // Shared cross-page theme & language synchronization for psefo.psefia.com
 // Keeps dark/light theme and active 7-language locale unified across:
-//   index.html, docs.html, architecture.html (standalone & embedded iframe), schema-check.html
+//   index.html (including <psefo-architecture>), docs.html, schema-check.html
 (function (global) {
   'use strict';
 
@@ -160,30 +160,22 @@
 
   function setTheme(raw, opts) {
     var m = normalizeTheme(raw) || 'light';
-    var broadcast = !opts || opts.broadcast !== false;
     var persist = !opts || opts.persist !== false;
     currentTheme = m;
     applyRootAttrs();
     if (persist) persistTheme(m);
     syncLinks();
-    if (broadcast && global.parent && global.parent !== global) {
-      try { global.parent.postMessage({ type: 'psefo-theme', mode: m }, '*'); } catch (_) {}
-    }
     notify('theme', m);
     return m;
   }
 
   function setLang(raw, opts) {
     var l = normalizeLang(raw) || 'en';
-    var broadcast = !opts || opts.broadcast !== false;
     var persist = !opts || opts.persist !== false;
     currentLang = l;
     applyRootAttrs();
     if (persist) persistLang(l);
     syncLinks();
-    if (broadcast && global.parent && global.parent !== global) {
-      try { global.parent.postMessage({ type: 'psefo-lang', lang: l }, '*'); } catch (_) {}
-    }
     notify('lang', l);
     return l;
   }
@@ -237,17 +229,6 @@
       setLang(latestLang, { broadcast: false, persist: false });
     }
     syncLinks();
-  });
-
-  global.addEventListener('message', function (e) {
-    if (!e || !e.data) return;
-    if (e.data.type === 'psefo-theme') {
-      var m = normalizeTheme(e.data.mode);
-      if (m && m !== currentTheme) setTheme(m, { broadcast: false });
-    } else if (e.data.type === 'psefo-lang') {
-      var l = normalizeLang(e.data.lang);
-      if (l && l !== currentLang) setLang(l, { broadcast: false });
-    }
   });
 
   global.PsefoState = {

@@ -905,6 +905,9 @@ button {
   padding: 0 9px;
   border-radius: 6px;
   border: 1px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
   color: var(--ty-ink-2);
   font-size: 12.5px;
   font-weight: 600;
@@ -947,7 +950,7 @@ button {
   font-weight: 600;
 }
 
-.flow-iframe {
+.flow-player {
   width: 100%;
   height: 780px;
   border: 0;
@@ -1890,7 +1893,7 @@ h2:hover .sec-anchor,
   .flow-hint-bar {
     grid-template-columns: 1fr;
   }
-  .flow-iframe { height: 640px; }
+  .flow-player { height: 640px; }
   .spec-link-row { flex-direction: column; gap: 4px; }
   .spec-desc { text-align: left; }
 }
@@ -2053,21 +2056,18 @@ h2:hover .sec-anchor,
       <div class="flow-stage-frame">
         <div class="flow-chrome">
           <span><strong data-i18n="arch.chromeTitle">Dynamic dataflow player</strong> - <span data-i18n="arch.chromeHint">Press Next or arrow keys inside the canvas to step through 8 guided beats.</span></span>
-          <a class="chrome-link" id="openFlowWindow" href="architecture.html" target="_blank" rel="noopener" title="Open in new tab">
+          <button type="button" class="chrome-link" id="openFlowWindow" title="Fullscreen">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/>
             </svg>
             <span data-i18n="arch.fullscreen">Open fullscreen</span>
-          </a>
+          </button>
         </div>
-        <iframe
-          id="archIframe"
-          class="flow-iframe"
-          src="architecture.html"
-          title="Psefo Level-3 Compiler and Neuro-Symbolic Interactive Architecture Diagram"
-          allowfullscreen
-          loading="lazy"
-        ></iframe>
+        <psefo-architecture
+          id="archPlayer"
+          class="flow-player"
+          aria-label="Psefo Level-3 Compiler and Neuro-Symbolic Interactive Architecture Diagram"
+        ></psefo-architecture>
       </div>
     </div>
   </section>
@@ -2466,6 +2466,8 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
 </footer>
 
 <script src="i18n.js"></script>
+<script src="architecture-i18n.js"></script>
+<script src="psefo-architecture.js"></script>
 <script>
 (function () {
   const I18N = window.PSEFO_I18N;
@@ -2504,7 +2506,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
   const langCodeEl = document.getElementById('langCode');
   const themeBtn = document.getElementById('themeToggle');
   const themeIcon = document.getElementById('themeIcon');
-  const iframe = document.getElementById('archIframe');
+  const archPlayer = document.getElementById('archPlayer');
   const openFlowWindow = document.getElementById('openFlowWindow');
 
   const ICON_MOON = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
@@ -2515,51 +2517,23 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     langTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
-  function syncIframeTheme(m) {
-    try {
-      localStorage.setItem('psefo-theme', m);
-      localStorage.setItem('flowdiag-theme', m);
-      localStorage.setItem('psefo-site-mode', m);
-    } catch (_) {}
-    if (openFlowWindow) {
-      openFlowWindow.setAttribute('href', 'architecture.html?theme=' + m + '&lang=' + encodeURIComponent(lang));
-    }
-    try {
-      if (iframe && iframe.contentWindow) {
-        iframe.contentWindow.postMessage({ type: 'psefo-theme', mode: m }, '*');
-      }
-    } catch (_) {}
-  }
-
-  function syncIframeLang(l) {
-    if (openFlowWindow) {
-      openFlowWindow.setAttribute('href', 'architecture.html?theme=' + mode + '&lang=' + encodeURIComponent(l));
-    }
-    try {
-      if (iframe && iframe.contentWindow) {
-        iframe.contentWindow.postMessage({ type: 'psefo-lang', lang: l }, '*');
-      }
-    } catch (_) {}
-  }
-
-  function applyMode(m, syncChild) {
+  function applyMode(m) {
     mode = m === 'dark' ? 'dark' : 'light';
-    if (State) State.setTheme(mode, { broadcast: false });
+    if (State) State.setTheme(mode);
     else document.documentElement.setAttribute('data-ty-mode', mode);
     const label = mode === 'dark' ? I18N[lang]['ui.toLight'] : I18N[lang]['ui.toDark'];
     themeBtn.setAttribute('aria-label', label);
     themeBtn.setAttribute('title', label);
     themeIcon.innerHTML = mode === 'dark' ? ICON_SUN : ICON_MOON;
-    if (syncChild !== false) syncIframeTheme(mode);
   }
 
   if (State) {
     State.subscribe({
       onTheme: function (m) {
-        if (m !== mode) applyMode(m, true);
+        if (m !== mode) applyMode(m);
       },
       onLang: function (l) {
-        if (l !== lang) applyLang(l, true);
+        if (l !== lang) applyLang(l);
       }
     });
   }
@@ -3178,10 +3152,10 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     });
   }
 
-  function applyLang(l, syncChild) {
+  function applyLang(l) {
     lang = I18N[l] ? l : 'en';
     const tag = LANG_TAGS[lang] || lang;
-    if (State) State.setLang(lang, { broadcast: false });
+    if (State) State.setLang(lang);
     else {
       document.documentElement.setAttribute('lang', tag);
       try { localStorage.setItem('psefo-site-lang', lang); } catch (_) {}
@@ -3195,8 +3169,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       const k = el.getAttribute('data-i18n');
       if (dict[k]) el.innerHTML = dict[k];
     });
-    applyMode(mode, false);
-    if (syncChild !== false) syncIframeLang(lang);
+    applyMode(mode);
     renderCase(currentCase);
     renderSpecContent(currentSpecTab, specCache[currentSpecTab] || SPEC_DOCS[currentSpecTab].content);
     attachSectionAnchors();
@@ -3268,10 +3241,9 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
     applyMode(mode === 'light' ? 'dark' : 'light');
   });
 
-  if (iframe) {
-    iframe.addEventListener('load', function () {
-      syncIframeTheme(mode);
-      syncIframeLang(lang);
+  if (openFlowWindow && archPlayer) {
+    openFlowWindow.addEventListener('click', function () {
+      if (typeof archPlayer.enterFullscreen === 'function') archPlayer.enterFullscreen();
     });
   }
 
@@ -3389,11 +3361,6 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       if (q && map[q]) currentSpecTab = map[q];
     } catch (_) {}
   })();
-  try { localStorage.setItem('flowdiag-theme', mode); } catch (_) {}
-  if (iframe) {
-    const desiredSrc = 'architecture.html?theme=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(lang);
-    if (iframe.getAttribute('src') !== desiredSrc) iframe.setAttribute('src', desiredSrc);
-  }
   applyLang(lang);
   renderCli(currentCli);
   renderSpecTab(currentSpecTab);

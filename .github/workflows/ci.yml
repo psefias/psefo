@@ -41,11 +41,13 @@ jobs:
             diff -u "spec/$f" "docs/spec/$f"
           done
           cmp -s paper/psefo-arxiv.pdf docs/paper/psefo-arxiv.pdf
-          for asset in index.html docs.html architecture.html schema-check.html site-state.js llms.txt robots.txt sitemap.xml wasm/psefo_wasm.js wasm/psefo_wasm_bg.wasm; do
+          for asset in index.html docs.html architecture.html schema-check.html site-state.js psefo-architecture.js architecture-i18n.js llms.txt robots.txt sitemap.xml wasm/psefo_wasm.js wasm/psefo_wasm_bg.wasm; do
             test -f "docs/$asset"
           done
           node --check docs/site-state.js
           node --check docs/i18n.js
+          node --check docs/architecture-i18n.js
+          node --check docs/psefo-architecture.js
           cmp -s docs/wasm/psefo_wasm.js ts/wasm/psefo_wasm.js
           cmp -s docs/wasm/psefo_wasm_bg.wasm ts/wasm/psefo_wasm_bg.wasm
           python3 - <<'PY'
