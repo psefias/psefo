@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Psefo">
 <meta property="og:title" content="Psefo — Verifiable Claims Against Frozen Data">
-<meta property="og:description" content="A total, deterministic declarative claims language and pure-Rust Level-3 compiler with exact rational arithmetic, 28 static diagnostic codes, SHA-256 provenance, and a 144 µs RLVR oracle.">
+<meta property="og:description" content="A total, deterministic declarative claims language and pure-Rust Level-3 compiler with exact rational arithmetic, 28 static diagnostic codes, SHA-256 provenance, and a 158 µs RLVR oracle.">
 <meta property="og:url" content="https://psefo.psefia.com/">
 <meta property="og:image" content="https://psefo.psefia.com/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -1590,6 +1590,191 @@ h2:hover .sec-anchor,
   min-width: 0;
 }
 
+/* Psefo Cloud — Early Access & Use Cases */
+.cloud-section {
+  background: var(--ty-paper-tint);
+  border-top: 1px solid var(--ty-line);
+}
+
+.cloud-hd {
+  max-width: 720px;
+  margin-bottom: 34px;
+}
+
+.cloud-hd h2 {
+  margin: 0 0 12px;
+  font-family: var(--ty-font-serif);
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ty-ink);
+}
+
+.cloud-hd p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ty-ink-2);
+}
+
+.cloud-usecases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.cloud-uc {
+  background: var(--ty-surface);
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius);
+  padding: 20px 22px;
+}
+
+.cloud-uc-tag {
+  display: inline-block;
+  font-family: var(--ty-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ty-tessera);
+  margin-bottom: 8px;
+}
+
+.cloud-uc h3 {
+  margin: 0 0 8px;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ty-ink);
+}
+
+.cloud-uc p {
+  margin: 0;
+  font-size: 13.8px;
+  line-height: 1.58;
+  color: var(--ty-ink-2);
+}
+
+.cloud-uc code,
+.cloud-list code,
+.cloud-hd code {
+  font-family: var(--ty-font-mono);
+  font-size: 0.88em;
+  background: var(--ty-code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--ty-ink);
+}
+
+.cloud-tiers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.cloud-card {
+  background: var(--ty-surface);
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--ty-shadow);
+}
+
+.cloud-card--featured {
+  border-color: var(--ty-brand);
+  box-shadow: inset 0 3px 0 0 var(--ty-brand), var(--ty-shadow);
+}
+
+.cloud-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  font-family: var(--ty-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 4px;
+  margin-bottom: 14px;
+  background: var(--ty-paper-tint);
+  color: var(--ty-ink-2);
+  border: 1px solid var(--ty-line);
+}
+
+.cloud-card--featured .cloud-badge {
+  background: var(--ty-brand-soft);
+  color: var(--ty-brand);
+  border-color: transparent;
+}
+
+.cloud-card h3 {
+  margin: 0 0 6px;
+  font-family: var(--ty-font-serif);
+  font-size: 23px;
+  line-height: 1.2;
+  color: var(--ty-ink);
+}
+
+.cloud-card-sub {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: var(--ty-ink-3);
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ty-line);
+}
+
+.cloud-list {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  flex: 1;
+}
+
+.cloud-list li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 14.2px;
+  line-height: 1.55;
+  color: var(--ty-ink-2);
+}
+
+.cloud-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--ty-ok);
+}
+
+.cloud-card--featured .cloud-list li::before {
+  background: var(--ty-brand);
+}
+
+.cloud-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.cloud-note {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ty-ink-3);
+}
+
 /* Footer */
 .footer {
   padding: 36px 0 44px;
@@ -1648,7 +1833,9 @@ h2:hover .sec-anchor,
   .neural-grid,
   .bento-row-a,
   .bento-row-b,
-  .spec-grid {
+  .spec-grid,
+  .cloud-usecases,
+  .cloud-tiers {
     grid-template-columns: 1fr;
   }
   .flow-hint-bar {
@@ -1693,6 +1880,7 @@ h2:hover .sec-anchor,
       <a href="docs.html" data-i18n="nav.docs">Docs</a>
       <a href="schema-check.html" data-i18n="nav.checker">Schema Checker</a>
       <a href="#quickstart" data-i18n="nav.spec">Quickstart</a>
+      <a href="#cloud" data-i18n="nav.cloud">Cloud</a>
     </nav>
 
     <div class="nav-actions">
@@ -2158,6 +2346,70 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       </div>
     </div>
   </section>
+
+  <!-- Section 7: Use Cases & Psefo Cloud (Early Access) -->
+  <section class="section cloud-section" id="cloud">
+    <div class="container reveal">
+      <div class="cloud-hd">
+        <span class="eyebrow" data-i18n="cloud.eyebrow">Psefo Cloud · Early Access</span>
+        <h2 data-i18n="cloud.title">Run the open compiler locally, or wire Psefo Cloud into production agents and reports.</h2>
+        <p data-i18n="cloud.sub">No human has to write <code>.psefo</code> in production. Keep the Apache-2.0 binary forever, or join our design partners for the hosted Verification API, Remote MCP gateway, and signed audit receipts.</p>
+      </div>
+
+      <div class="cloud-usecases">
+        <article class="cloud-uc">
+          <span class="cloud-uc-tag" data-i18n="cloud.u1Tag">AI Data Agents</span>
+          <h3 data-i18n="cloud.u1Title">Drop-in Remote MCP guard</h3>
+          <p data-i18n="cloud.u1Desc">Intercept quantitative claims from Claude or GPT agents over Snowflake, BigQuery, or Excel—blocking rounding, tie, and prose errors before outputs reach users.</p>
+        </article>
+        <article class="cloud-uc">
+          <span class="cloud-uc-tag" data-i18n="cloud.u2Tag">Finance, LP &amp; ESG</span>
+          <h3 data-i18n="cloud.u2Title">Quarterly recheck &amp; audit receipts</h3>
+          <p data-i18n="cloud.u2Desc">Diff every sentence from Q1 to Q2 across 10 causal statuses (<code>same</code>, <code>moved</code>, <code>broken</code>) and attach offline RFC 6962 + Ed25519 receipts auditors verify in any browser.</p>
+        </article>
+        <article class="cloud-uc">
+          <span class="cloud-uc-tag" data-i18n="cloud.u3Tag">AI Labs &amp; Post-Training</span>
+          <h3 data-i18n="cloud.u3Title">158 µs deterministic RLVR oracle</h3>
+          <p data-i18n="cloud.u3Desc">Score quantitative reasoning trajectories directly in process with <code>psefo-neural</code>—exact rational verdicts and E001–E501 diagnostics with zero LLM-as-a-judge noise.</p>
+        </article>
+      </div>
+
+      <div class="cloud-tiers">
+        <div class="cloud-card">
+          <span class="cloud-badge" data-i18n="cloud.ossBadge">Open Source · Apache-2.0</span>
+          <h3 data-i18n="cloud.ossTitle">psefo Core</h3>
+          <p class="cloud-card-sub" data-i18n="cloud.ossSub">Free forever for developers, CI pipelines, and self-hosted agents.</p>
+          <ul class="cloud-list">
+            <li data-i18n="cloud.oss1">Complete <code>psefo/1</code> compiler: exact <code>BigUint/Rat</code>, pre-rounded intervals, and Kleene K3 logic</li>
+            <li data-i18n="cloud.oss2">Single native binary: CLI, local stdio <code>psefo mcp</code>, UTF-16 <code>psefo lsp</code>, and browser <code>psefo-wasm</code></li>
+            <li data-i18n="cloud.oss3">Companion crates on crates.io: <code>psefo-neural</code> RLVR oracle and <code>psefo-ledger</code> RFC 6962 primitives</li>
+            <li data-i18n="cloud.oss4">Full normative specification, Draft 2020-12 JSON Schemas, and 156 + 42 conformance suites</li>
+          </ul>
+          <div class="cloud-ctas">
+            <a class="btn-secondary" href="#quickstart" data-i18n="cloud.ossCta">Install locally</a>
+            <a class="btn-secondary" href="https://github.com/psefias/psefo" target="_blank" rel="noopener">GitHub</a>
+          </div>
+        </div>
+
+        <div class="cloud-card cloud-card--featured">
+          <span class="cloud-badge" data-i18n="cloud.proBadge">Early Access · Design Partners</span>
+          <h3 data-i18n="cloud.proTitle">Psefo Cloud</h3>
+          <p class="cloud-card-sub" data-i18n="cloud.proSub">Hosted Verification API, Remote MCP gateway, and enterprise audit trail.</p>
+          <ul class="cloud-list">
+            <li data-i18n="cloud.pro1"><strong>Verification API &amp; Remote MCP:</strong> <code>POST /v1/verify/prose</code> and Streamable-HTTP MCP with zero manual DSL authoring</li>
+            <li data-i18n="cloud.pro2"><strong>Zero-DSL Data Connectors:</strong> Auto-freeze Excel/XLSX, CSV, Snowflake, BigQuery &amp; SEC EDGAR with pinned SHA-256 prints</li>
+            <li data-i18n="cloud.pro3"><strong>Managed Autoformalizer + Alignment Guard:</strong> Catches prose-polarity flips and quarterly <code>recheck</code> redlines on Word/PDF/PRs</li>
+            <li data-i18n="cloud.pro4"><strong>Hosted Transparency Log &amp; VPC option:</strong> Multi-witness KMS/HSM signing, shareable WASM auditor links, and self-hosted VPC/BYOC</li>
+          </ul>
+          <div class="cloud-ctas">
+            <a class="btn-primary" href="mailto:nmesquita@psefia.com?subject=Psefo%20Cloud%20Early%20Access&body=Hi%20Natalia%2C%0A%0AUse%20case%20(AI%20Data%20Agent%20MCP%20%2F%20Financial%2C%20LP%20%26%20ESG%20Reports%20%2F%20RLVR)%3A%20%0AData%20sources%20(Excel%2C%20Snowflake%2C%20BigQuery%2C%20etc.)%3A%20%0ACompany%20%2F%20Role%3A%20" data-i18n="cloud.proCta1">Request API / MCP access →</a>
+            <a class="btn-secondary" href="mailto:nmesquita@psefia.com?subject=Free%2024h%20Psefo%20Report%20Audit&body=Hi%20Natalia%2C%0A%0AI%27d%20like%20to%20test%20Psefo%20on%20an%20anonymized%20CSV%2FExcel%20%2B%20draft%20report.%0A%0AContext%3A%20" data-i18n="cloud.proCta2">Free 24h report audit</a>
+          </div>
+          <p class="cloud-note" data-i18n="cloud.proNote">Concierge audit: send 1 anonymized CSV/Excel + draft report and get every silent rounding or prose error plus a browser-verifiable receipt in 24 hours.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer class="footer">
@@ -2167,11 +2419,13 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       <span><strong>psefo</strong> - Apache-2.0 Open Standard</span>
     </div>
     <div class="footer-links">
+      <a href="#cloud" data-i18n="nav.cloud">Cloud</a>
       <a href="docs.html" data-i18n="footer.docs">Documentation</a>
       <a href="architecture.html" data-i18n="footer.flow">Interactive diagram</a>
       <a href="schema-check.html" data-i18n="nav.checker">Schema Checker</a>
       <a href="paper/psefo-arxiv.pdf" target="_blank" rel="noopener" data-i18n="footer.paper">arXiv paper (PDF)</a>
       <a href="https://github.com/psefias/psefo" target="_blank" rel="noopener">GitHub</a>
+      <a href="mailto:nmesquita@psefia.com" data-i18n="footer.contact">Contact</a>
     </div>
   </div>
 </footer>
