@@ -10,3 +10,4 @@ python/wheels/
 *.pyc
 *.so
 *.pyd
+.mcpregistry_*

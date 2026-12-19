@@ -1,0 +1,11 @@
+# Smithery MCP Server Registry Manifest for Psefo (psefo/1)
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+  commandFunction: |
+    () => ({
+      command: 'psefo',
+      args: ['mcp']
+    })
