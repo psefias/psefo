@@ -9,13 +9,18 @@ import initWasm, {
   fmt as wasmFmt,
   tree as wasmTree,
   recheck as wasmRecheck,
+  recheck_diff as wasmRecheckDiff,
+  seal as wasmSeal,
+  build_receipts as wasmBuildReceipts,
+  sign_receipt as wasmSignReceipt,
+  derive_pubkey as wasmDerivePubkey,
   verify_receipt as wasmVerifyReceipt,
   day as wasmDay,
   schema as wasmSchema,
   codes as wasmCodes,
 } from '../wasm/psefo_wasm.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export class PsefoError extends Error {
   constructor(message) {
@@ -80,7 +85,10 @@ function normalizeTexts(source, vocab) {
 }
 
 function normalizeTables(tables) {
-  if (!tables || typeof tables !== 'object') {
+  if (tables === undefined || tables === null) {
+    return JSON.stringify({});
+  }
+  if (typeof tables !== 'object') {
     throw new TypeError('tables must be Record<string, string | Record<string, unknown>[]>');
   }
   const encoded = {};
@@ -96,6 +104,20 @@ function normalizeTables(tables) {
   return JSON.stringify(encoded);
 }
 
+function normalizeDocuments(documents) {
+  if (documents === undefined || documents === null) {
+    return undefined;
+  }
+  if (typeof documents !== 'object') {
+    throw new TypeError('documents must be Record<string, string>');
+  }
+  const encoded = {};
+  for (const [id, text] of Object.entries(documents)) {
+    encoded[String(id)] = String(text);
+  }
+  return JSON.stringify(encoded);
+}
+
 function wrapWasm(fn) {
   try {
     return fn();
@@ -105,14 +127,16 @@ function wrapWasm(fn) {
 }
 
 /**
- * Verify `.psefo` claims against frozen tables with exact `BigUint/Rat` arithmetic,
- * pre-rounded intervals, Strong Kleene K3 logic, and SHA-256 provenance prints.
+ * Verify `.psefo` claims against frozen tables (and optional archived `options.documents`) with exact
+ * `BigUint/Rat` arithmetic, pre-rounded intervals, Strong Kleene K3 logic, strict `dataset.sha256` validation (`E402`),
+ * documentary claim checking, and SHA-256 provenance prints.
  */
-export async function check(source, tables, options = {}) {
+export async function check(source, tables = {}, options = {}) {
   await init();
   const textsJson = normalizeTexts(source, options.vocab);
   const tablesJson = normalizeTables(tables);
-  return JSON.parse(wrapWasm(() => wasmCheckFull(textsJson, tablesJson)));
+  const docsJson = normalizeDocuments(options.documents);
+  return JSON.parse(wrapWasm(() => wasmCheckFull(textsJson, tablesJson, docsJson)));
 }
 
 /**
@@ -145,13 +169,74 @@ export async function tree(source, options = {}) {
 }
 
 /**
- * Run Level-3 causal recheck comparing archived `record` blocks against fresh verdicts.
+ * Run Level-3 causal recheck comparing archived `record` blocks against fresh verdicts (enforces strict `E402` sha256).
  */
-export async function recheck(source, tables, options = {}) {
+export async function recheck(source, tables = {}, options = {}) {
   await init();
   const textsJson = normalizeTexts(source, options.vocab);
   const tablesJson = normalizeTables(tables);
-  return JSON.parse(wrapWasm(() => wasmRecheck(textsJson, tablesJson)));
+  const docsJson = normalizeDocuments(options.documents);
+  return JSON.parse(wrapWasm(() => wasmRecheck(textsJson, tablesJson, docsJson)));
+}
+
+/**
+ * Structured edition-to-edition diff between two snapshots without requiring embedded `record` blocks.
+ */
+export async function recheckDiff(oldSource, oldTables, newSource, newTables, options = {}) {
+  await init();
+  const oldTextsJson = normalizeTexts(oldSource, options.oldVocab ?? options.vocab);
+  const oldTablesJson = oldTables == null ? undefined : normalizeTables(oldTables);
+  const newTextsJson = normalizeTexts(newSource, options.newVocab ?? options.vocab);
+  const newTablesJson = normalizeTables(newTables);
+  const oldDocsJson = normalizeDocuments(options.oldDocuments);
+  const newDocsJson = normalizeDocuments(options.newDocuments ?? options.documents);
+  return JSON.parse(
+    wrapWasm(() => wasmRecheckDiff(oldTextsJson, oldTablesJson, newTextsJson, newTablesJson, oldDocsJson, newDocsJson))
+  );
+}
+
+/**
+ * Evaluate every claim and automatically seal canonical `record` blocks (with all 4 SHA-256 prints) into `.psefo` texts.
+ */
+export async function seal(source, tables = {}, options = {}) {
+  await init();
+  const textsJson = normalizeTexts(source, options.vocab);
+  const tablesJson = normalizeTables(tables);
+  const at = options.at ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const docsJson = normalizeDocuments(options.documents);
+  return JSON.parse(wrapWasm(() => wasmSeal(textsJson, tablesJson, at, docsJson)));
+}
+
+/**
+ * Build canonical RFC 6962 `psefo-receipt/1` receipts in JS/WASM (Ed25519-signed when `options.secretKeyHex` is provided,
+ * or canonical unsigned receipts otherwise).
+ */
+export async function buildReceipts(source, tables = {}, options = {}) {
+  await init();
+  const textsJson = normalizeTexts(source, options.vocab);
+  const tablesJson = normalizeTables(tables);
+  const origin = options.origin ?? 'psefo.local';
+  const timestamp = options.timestamp ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const secretKeyHex = options.secretKeyHex ?? undefined;
+  const docsJson = normalizeDocuments(options.documents);
+  return JSON.parse(wrapWasm(() => wasmBuildReceipts(textsJson, tablesJson, origin, timestamp, secretKeyHex, docsJson)));
+}
+
+/**
+ * Sign (or re-sign) a canonical `psefo-receipt/1` receipt with a 32-byte hex Ed25519 secret key.
+ */
+export async function signReceipt(receipt, secretKeyHex) {
+  await init();
+  const raw = typeof receipt === 'string' ? receipt : JSON.stringify(receipt);
+  return JSON.parse(wrapWasm(() => wasmSignReceipt(raw, secretKeyHex)));
+}
+
+/**
+ * Derive the lowercase-hex Ed25519 public key from a 32-byte hex secret key.
+ */
+export async function derivePubkey(secretKeyHex) {
+  await init();
+  return wrapWasm(() => wasmDerivePubkey(secretKeyHex));
 }
 
 /**
@@ -172,7 +257,7 @@ export async function formatDay(day, language = 'en') {
 }
 
 /**
- * Return all 28 stable Psefo diagnostic codes (`E001`-`E501`).
+ * Return all 29 stable Psefo diagnostic codes (`E001`-`E501`).
  */
 export async function codes() {
   await init();

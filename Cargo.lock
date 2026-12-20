@@ -619,7 +619,7 @@ dependencies = [
 
 [[package]]
 name = "psefo"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "indexmap",
  "jsonschema",
@@ -632,7 +632,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-ledger"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.2.17",
@@ -645,7 +645,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-neural"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "indexmap",
  "psefo",
@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "indexmap",
  "psefo",

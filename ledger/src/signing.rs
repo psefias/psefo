@@ -1,8 +1,8 @@
 //! Ed25519 key management, checkpoint signing, and complete offline receipt verification.
 use crate::{
     encoding::{decode_hex_32, decode_hex_64, encode_hex},
-    merkle::{Hash32, verify_inclusion},
-    schema::{CHECKPOINT_SCHEMA, ClaimReceipt, LEDGER_SCHEMA, RECEIPT_SCHEMA, SignedCheckpoint, VerifyReport},
+    merkle::{Hash32, inclusion_proof, merkle_root, verify_inclusion},
+    schema::{CHECKPOINT_SCHEMA, ClaimReceipt, LEDGER_SCHEMA, LedgerEntry, RECEIPT_SCHEMA, SignedCheckpoint, VerifyReport},
 };
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use psefo::prints;
@@ -230,4 +230,128 @@ pub fn verify_receipt(receipt: &ClaimReceipt, pinned_pubkey: Option<&str>) -> Re
     }
 
     Ok(report)
+}
+
+/// Derive the canonical lowercase-hex Ed25519 public key from a 32-byte hex secret key.
+pub fn derive_pubkey(secret_key_hex: &str) -> Result<String, String> {
+    Ok(KeyPair::from_secret_hex(secret_key_hex)?.public_hex())
+}
+
+/// Build canonical RFC 6962 `psefo-receipt/1` receipts from a batch of `LedgerEntry` leaves.
+///
+/// When `secret_key_hex` is `Some`, the Merkle root checkpoint is signed with Ed25519 and every
+/// returned receipt verifies offline via `verify_receipt`. When `None`, returns canonical unsigned
+/// receipts (`public_key: ""`, `signature: ""`) ready for external/HSM signing via `sign_receipt`.
+pub fn build_receipts(
+    entries: Vec<LedgerEntry>,
+    origin: &str,
+    timestamp: &str,
+    secret_key_hex: Option<&str>,
+) -> Result<(SignedCheckpoint, Vec<ClaimReceipt>), String> {
+    if entries.is_empty() {
+        return Err("cannot build receipts for an empty entry list".into());
+    }
+    if origin.trim().is_empty() || origin.contains('\n') || origin.contains('\r') {
+        return Err("invalid origin: must be non-empty single-line text".into());
+    }
+    if timestamp.trim().is_empty() || timestamp.contains('\n') || timestamp.contains('\r') {
+        return Err("invalid timestamp: must be non-empty single-line text".into());
+    }
+    let leaves: Vec<Hash32> = entries.iter().map(LedgerEntry::compute_leaf_hash).collect();
+    let root = merkle_root(&leaves);
+    let tree_size = entries.len() as u64;
+    let checkpoint = match secret_key_hex.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(sk) => KeyPair::from_secret_hex(sk)?.sign_checkpoint(origin, tree_size, &root, timestamp),
+        None => SignedCheckpoint {
+            schema: CHECKPOINT_SCHEMA.to_owned(),
+            origin: origin.to_owned(),
+            tree_size,
+            root_hash: encode_hex(&root),
+            timestamp: timestamp.to_owned(),
+            public_key: String::new(),
+            signature: String::new(),
+        },
+    };
+    let mut receipts = Vec::with_capacity(entries.len());
+    for (i, entry) in entries.into_iter().enumerate() {
+        let proof = inclusion_proof(&leaves, i)?;
+        receipts.push(ClaimReceipt {
+            schema: RECEIPT_SCHEMA.to_owned(),
+            entry,
+            checkpoint: checkpoint.clone(),
+            inclusion_proof: proof.iter().map(|h| encode_hex(h)).collect(),
+        });
+    }
+    Ok((checkpoint, receipts))
+}
+
+/// Sign (or re-sign) a `ClaimReceipt`'s checkpoint with an Ed25519 secret key and verify all invariants.
+pub fn sign_receipt(mut receipt: ClaimReceipt, secret_key_hex: &str) -> Result<ClaimReceipt, String> {
+    let kp = KeyPair::from_secret_hex(secret_key_hex.trim())?;
+    let root_bytes = decode_hex_32(&receipt.checkpoint.root_hash)?;
+    receipt.checkpoint = kp.sign_checkpoint(
+        receipt.checkpoint.origin.clone(),
+        receipt.checkpoint.tree_size,
+        &root_bytes,
+        receipt.checkpoint.timestamp.clone(),
+    );
+    let report = verify_receipt(&receipt, Some(&kp.public_hex()))?;
+    if !report.valid {
+        return Err("signed receipt failed post-sign verification (check entry prints and inclusion proof)".into());
+    }
+    Ok(receipt)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use psefo::Verdict;
+
+    #[test]
+    fn build_and_sign_receipts_roundtrip_without_os_rng() {
+        let sk = "11".repeat(32);
+        let pk = derive_pubkey(&sk).unwrap();
+        assert_eq!(pk.len(), 64);
+
+        let e0 = LedgerEntry::build(
+            0,
+            "c.alpha",
+            Verdict::True,
+            "20",
+            "2026-04-01T12:00:00Z",
+            "psefo 0.2.0",
+            None,
+            "a".repeat(64),
+            "b".repeat(64),
+            "c".repeat(64),
+        );
+        let e1 = LedgerEntry::build(
+            1,
+            "c.beta",
+            Verdict::True,
+            "matched at offset 0",
+            "2026-04-01T12:00:00Z",
+            "psefo 0.2.0",
+            None,
+            "d".repeat(64),
+            "e".repeat(64),
+            "f".repeat(64),
+        );
+
+        // Signed batch
+        let (_cp, signed) = build_receipts(vec![e0.clone(), e1.clone()], "baufaker.dev", "2026-04-01T12:00:00Z", Some(&sk)).unwrap();
+        assert_eq!(signed.len(), 2);
+        for r in &signed {
+            let rep = verify_receipt(r, Some(&pk)).unwrap();
+            assert!(rep.valid && rep.signature_valid && rep.inclusion_valid && rep.pubkey_pinned);
+        }
+
+        // Unsigned canonical batch -> sign_receipt afterwards
+        let (ucp, unsigned) = build_receipts(vec![e0, e1], "baufaker.dev", "2026-04-01T12:00:00Z", None).unwrap();
+        assert!(ucp.signature.is_empty());
+        assert!(verify_receipt(&unsigned[0], None).is_err());
+        let now_signed = sign_receipt(unsigned[0].clone(), &sk).unwrap();
+        let rep = verify_receipt(&now_signed, Some(&pk)).unwrap();
+        assert!(rep.valid);
+    }
 }

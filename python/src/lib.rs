@@ -4,16 +4,18 @@
 //! Level-3 causal recheck, RLVR scoring, and RFC 6962 + Ed25519 verification run natively in Rust
 //! with the Python GIL released (`py.allow_threads`), returning canonical JSON strings decoded by
 //! the ergonomic `psefo` Python wrapper.
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexMap;
 use psefo::{
-    Evaluator, Row, Rows, Verdict, Vocabulary,
+    Row, Rows, Verdict, Vocabulary,
     book::{self, Frozen},
-    model::Names,
     parse_without_rows, prints,
-    recheck::{RecheckStatus, Snapshot, compare},
+    recheck::RecheckStatus,
     rules,
 };
-use psefo_ledger::{schema::ClaimReceipt, signing};
+use psefo_ledger::{
+    schema::{ClaimReceipt, LedgerEntry},
+    signing,
+};
 use psefo_neural::{
     alignment::AlignmentChecker,
     detector::ClaimDetector,
@@ -33,21 +35,27 @@ fn read_json<T: serde::de::DeserializeOwned>(what: &str, raw: &str) -> Result<T,
     serde_json::from_str(raw).map_err(|e| format!("{what}: {e}"))
 }
 
-struct MemoryTables(HashMap<String, (Vec<Row>, String)>);
+struct MemoryTables {
+    tables: HashMap<String, (Vec<Row>, String)>,
+    documents: HashMap<String, String>,
+}
 
 impl Rows for MemoryTables {
     fn rows(&self, data: &str) -> &[Row] {
-        self.0.get(data).map_or(&[], |(rows, _)| rows)
+        self.tables.get(data).map_or(&[], |(rows, _)| rows)
+    }
+    fn document(&self, id: &str) -> Option<&str> {
+        self.documents.get(id).map(String::as_str)
     }
 }
 
 impl Frozen for MemoryTables {
     fn sha(&self, data: &str) -> Option<String> {
-        self.0.get(data).map(|(_, sha)| sha.clone())
+        self.tables.get(data).map(|(_, sha)| sha.clone())
     }
 }
 
-fn parse_tables(tables_json: &str) -> Result<MemoryTables, String> {
+fn parse_store(tables_json: &str, documents_json: Option<&str>) -> Result<MemoryTables, String> {
     let raw: HashMap<String, String> = read_json("tables", tables_json)?;
     let mut parsed = HashMap::with_capacity(raw.len());
     for (name, text) in raw {
@@ -61,12 +69,16 @@ fn parse_tables(tables_json: &str) -> Result<MemoryTables, String> {
         }
         parsed.insert(name, (rows, prints::sha256(text.as_bytes())));
     }
-    Ok(MemoryTables(parsed))
+    let documents = match documents_json.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw_docs) => read_json("documents", raw_docs)?,
+        None => HashMap::new(),
+    };
+    Ok(MemoryTables { tables: parsed, documents })
 }
 
 fn parse_frozen_data(tables_json: &str) -> Result<FrozenData, String> {
-    let mem = parse_tables(tables_json)?;
-    let tables = mem.0.into_iter().map(|(k, (rows, _))| (k, rows)).collect();
+    let mem = parse_store(tables_json, None)?;
+    let tables = mem.tables.into_iter().map(|(k, (rows, _))| (k, rows)).collect();
     Ok(FrozenData::from_tables(tables))
 }
 
@@ -81,14 +93,16 @@ fn parse_expected_verdict(raw: &str) -> Result<Verdict, String> {
 
 /// Full verification returning verdicts, SHA-256 prints (`claim`, `measures`, `data`, `proof`), and warnings.
 #[pyfunction]
-fn check_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<String> {
+#[pyo3(signature = (texts_json, tables_json, documents_json = None))]
+fn check_json(py: Python<'_>, texts_json: &str, tables_json: &str, documents_json: Option<&str>) -> PyResult<String> {
     let texts_owned = texts_json.to_owned();
     let tables_owned = tables_json.to_owned();
+    let docs_owned = documents_json.map(str::to_owned);
     py.allow_threads(move || {
-        let rows = parse_tables(&tables_owned)?;
+        let store = parse_store(&tables_owned, docs_owned.as_deref())?;
         let texts: Texts = read_json("texts", &texts_owned)?;
-        let b = book::book(texts.into_iter().collect(), Some(&rows), false)?;
-        let (answers, warnings) = book::check(&b, &rows)?;
+        let b = book::book(texts.into_iter().collect(), Some(&store), false)?;
+        let (answers, warnings) = book::check(&b, &store)?;
         let entries = b.all.entries();
         let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
         let mut print_map = Map::new();
@@ -96,8 +110,8 @@ fn check_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<S
             if let Some(claim) = &entry.claim {
                 let cp = prints::claim(entry);
                 let mp = prints::measures(&b.vocabulary, claim);
-                let dp =
-                    prints::data(&prints::tables(&b.vocabulary, claim), |t| rows.sha(t)).unwrap_or_else(|| prints::sha256(b"{}"));
+                let dp = prints::claim_data(&b.vocabulary, claim, |t| store.sha(t), |d| store.doc_sha(d))
+                    .unwrap_or_else(|| prints::sha256(b"{}"));
                 let pp = prints::proof(&cp, &mp, &dp, &engine);
                 print_map.insert(cid.clone(), json!({ "claim": cp, "measures": mp, "data": dp, "proof": pp }));
             }
@@ -201,43 +215,181 @@ fn tree_json(py: Python<'_>, texts_json: &str, published: bool) -> PyResult<Stri
 
 /// Level-3 causal recheck comparing archived `record` blocks against fresh row verdicts.
 #[pyfunction]
-fn recheck_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<String> {
+#[pyo3(signature = (texts_json, tables_json, documents_json = None))]
+fn recheck_json(py: Python<'_>, texts_json: &str, tables_json: &str, documents_json: Option<&str>) -> PyResult<String> {
     let texts_owned = texts_json.to_owned();
     let tables_owned = tables_json.to_owned();
+    let docs_owned = documents_json.map(str::to_owned);
     py.allow_threads(move || {
-        let rows = parse_tables(&tables_owned)?;
+        let store = parse_store(&tables_owned, docs_owned.as_deref())?;
         let texts: Texts = read_json("texts", &texts_owned)?;
-        let b = book::book(texts.into_iter().collect(), Some(&rows), false)?;
-        let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
-        let entries = b.all.entries();
-        let records = b.all.records();
-        let ev = Evaluator::new(&b.vocabulary, &entries, &rows);
-        let mut report = IndexMap::new();
-        let mut all_ids: IndexSet<String> = entries.keys().cloned().collect();
-        all_ids.extend(records.keys().map(|k| (*k).to_owned()));
-        for id in all_ids {
-            let was = records.get(id.as_str()).map(|r| Snapshot::from_record(r));
-            let now_snap = entries.get(&id).and_then(|e| {
-                let claim = e.claim.as_ref()?;
-                let eval = ev.evaluate(e);
-                let mut pr = Names::new();
-                pr.insert("claim".into(), prints::claim(e));
-                pr.insert("measures".into(), prints::measures(&b.vocabulary, claim));
-                if let Some(d) = prints::data(&prints::tables(&b.vocabulary, claim), |t| rows.sha(t)) {
-                    pr.insert("data".into(), d);
-                }
-                Some(Snapshot::from_eval(&eval, engine.clone(), eval.result.clone(), pr))
-            });
-            if was.is_some() || now_snap.is_some() {
-                report.insert(id, compare(was.as_ref(), now_snap.as_ref(), None));
-            }
-        }
+        let b = book::book(texts.into_iter().collect(), Some(&store), false)?;
+        let report = book::recheck(&b, &store)?;
         let clean = report.values().all(|r| {
             matches!(r.status, RecheckStatus::Same | RecheckStatus::Moved | RecheckStatus::Repaired | RecheckStatus::New)
         });
         serde_json::to_string(&json!({ "clean": clean, "recheck": report })).map_err(|e| e.to_string())
     })
     .map_err(py_err)
+}
+
+/// Structured edition-to-edition diff between two snapshots.
+#[pyfunction]
+#[pyo3(signature = (old_texts_json, old_tables_json, new_texts_json, new_tables_json, old_documents_json = None, new_documents_json = None))]
+fn recheck_diff_json(
+    py: Python<'_>,
+    old_texts_json: &str,
+    old_tables_json: Option<&str>,
+    new_texts_json: &str,
+    new_tables_json: &str,
+    old_documents_json: Option<&str>,
+    new_documents_json: Option<&str>,
+) -> PyResult<String> {
+    let old_texts_owned = old_texts_json.to_owned();
+    let old_tables_owned = old_tables_json.map(str::to_owned);
+    let new_texts_owned = new_texts_json.to_owned();
+    let new_tables_owned = new_tables_json.to_owned();
+    let old_docs_owned = old_documents_json.map(str::to_owned);
+    let new_docs_owned = new_documents_json.map(str::to_owned);
+    py.allow_threads(move || {
+        let old_store = match old_tables_owned.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(t) => Some(parse_store(t, old_docs_owned.as_deref())?),
+            None => None,
+        };
+        let new_store = parse_store(&new_tables_owned, new_docs_owned.as_deref())?;
+        let old_texts: Texts = read_json("old_texts", &old_texts_owned)?;
+        let new_texts: Texts = read_json("new_texts", &new_texts_owned)?;
+        let old_book = book::book(
+            old_texts.into_iter().collect(),
+            old_store.as_ref().map(|s| s as &dyn Rows),
+            old_store.is_none(),
+        )?;
+        let new_book = book::book(new_texts.into_iter().collect(), Some(&new_store), false)?;
+        let report = book::recheck_diff(&old_book, old_store.as_ref().map(|s| s as &dyn Frozen), &new_book, &new_store)?;
+        let clean = report.values().all(|r| {
+            matches!(r.status, RecheckStatus::Same | RecheckStatus::Moved | RecheckStatus::Repaired | RecheckStatus::New)
+        });
+        serde_json::to_string(&json!({ "clean": clean, "recheck": report })).map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Evaluate every claim and seal canonical `record` blocks (with all 4 SHA-256 prints) into `.psefo` texts.
+#[pyfunction]
+#[pyo3(signature = (texts_json, tables_json, at, documents_json = None))]
+fn seal_json(py: Python<'_>, texts_json: &str, tables_json: &str, at: &str, documents_json: Option<&str>) -> PyResult<String> {
+    let texts_owned = texts_json.to_owned();
+    let tables_owned = tables_json.to_owned();
+    let at_owned = at.to_owned();
+    let docs_owned = documents_json.map(str::to_owned);
+    py.allow_threads(move || {
+        let store = parse_store(&tables_owned, docs_owned.as_deref())?;
+        let parsed_texts: Texts = read_json("texts", &texts_owned)?;
+        let b = book::book(parsed_texts.clone().into_iter().collect(), Some(&store), false)?;
+        let recorded = book::record(&b, &store, &at_owned)?;
+        let mut all_files = parsed_texts;
+        let mut changed_map = Map::new();
+        for (file, content) in recorded.changed {
+            all_files.insert(file.clone(), content.clone());
+            changed_map.insert(file, Value::String(content));
+        }
+        serde_json::to_string(&json!({
+            "files": all_files,
+            "changed": changed_map,
+            "summary": recorded.summary,
+            "warnings": recorded.warnings
+        }))
+        .map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Build canonical RFC 6962 `psefo-receipt/1` receipts (Ed25519-signed if `secret_key_hex` is provided).
+#[pyfunction]
+#[pyo3(signature = (texts_json, tables_json, origin, timestamp, secret_key_hex = None, documents_json = None))]
+fn build_receipts_json(
+    py: Python<'_>,
+    texts_json: &str,
+    tables_json: &str,
+    origin: &str,
+    timestamp: &str,
+    secret_key_hex: Option<&str>,
+    documents_json: Option<&str>,
+) -> PyResult<String> {
+    let texts_owned = texts_json.to_owned();
+    let tables_owned = tables_json.to_owned();
+    let origin_owned = origin.to_owned();
+    let ts_owned = timestamp.to_owned();
+    let sk_owned = secret_key_hex.map(str::to_owned);
+    let docs_owned = documents_json.map(str::to_owned);
+    py.allow_threads(move || {
+        let store = parse_store(&tables_owned, docs_owned.as_deref())?;
+        let texts: Texts = read_json("texts", &texts_owned)?;
+        let b = book::book(texts.into_iter().collect(), Some(&store), false)?;
+        let (answers, warnings) = book::check(&b, &store)?;
+        let entries = b.all.entries();
+        let written_map: HashMap<&str, &String> =
+            b.all.blocks.iter().filter_map(|blk| Some((blk.id.as_str(), blk.written.as_ref()?))).collect();
+        let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
+        let mut ledger_entries = Vec::new();
+        for (idx, (cid, eval)) in answers.iter().enumerate() {
+            let entry = &entries[cid];
+            let Some(claim) = &entry.claim else { continue };
+            let cp = prints::claim(entry);
+            let mp = prints::measures(&b.vocabulary, claim);
+            let dp = prints::claim_data(&b.vocabulary, claim, |t| store.sha(t), |d| store.doc_sha(d))
+                .unwrap_or_else(|| prints::sha256(b"{}"));
+            let written = written_map.get(cid.as_str()).map(|s| (*s).clone());
+            ledger_entries.push(LedgerEntry::build(
+                idx as u64,
+                cid.clone(),
+                eval.verdict,
+                eval.result.clone(),
+                ts_owned.clone(),
+                engine.clone(),
+                written,
+                cp,
+                mp,
+                dp,
+            ));
+        }
+        let signed = sk_owned.as_deref().map(str::trim).is_some_and(|s| !s.is_empty());
+        let (checkpoint, receipts) = signing::build_receipts(ledger_entries, &origin_owned, &ts_owned, sk_owned.as_deref())?;
+        let mut receipt_map = Map::new();
+        for r in receipts {
+            receipt_map.insert(r.entry.claim_id.clone(), serde_json::to_value(r).map_err(|e| e.to_string())?);
+        }
+        serde_json::to_string(&json!({
+            "origin": checkpoint.origin,
+            "tree_size": checkpoint.tree_size,
+            "root_hash": checkpoint.root_hash,
+            "signed": signed,
+            "checkpoint": checkpoint,
+            "receipts": receipt_map,
+            "warnings": warnings
+        }))
+        .map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Sign a canonical `psefo-receipt/1` receipt JSON with a 32-byte hex Ed25519 secret key.
+#[pyfunction]
+fn sign_receipt_json(py: Python<'_>, receipt_json: &str, secret_key_hex: &str) -> PyResult<String> {
+    let raw = receipt_json.to_owned();
+    let sk = secret_key_hex.to_owned();
+    py.allow_threads(move || {
+        let receipt: ClaimReceipt = read_json("receipt", &raw)?;
+        let signed = signing::sign_receipt(receipt, &sk)?;
+        serde_json::to_string(&signed).map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Derive the lowercase-hex Ed25519 public key from a 32-byte hex secret key.
+#[pyfunction]
+fn derive_pubkey(secret_key_hex: &str) -> PyResult<String> {
+    signing::derive_pubkey(secret_key_hex).map_err(py_err)
 }
 
 /// Offline verification of a `psefo-receipt/1` cryptographic claim receipt (RFC 6962 Merkle + Ed25519).
@@ -388,6 +540,11 @@ fn _psefo(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(format_json, m)?)?;
     m.add_function(wrap_pyfunction!(tree_json, m)?)?;
     m.add_function(wrap_pyfunction!(recheck_json, m)?)?;
+    m.add_function(wrap_pyfunction!(recheck_diff_json, m)?)?;
+    m.add_function(wrap_pyfunction!(seal_json, m)?)?;
+    m.add_function(wrap_pyfunction!(build_receipts_json, m)?)?;
+    m.add_function(wrap_pyfunction!(sign_receipt_json, m)?)?;
+    m.add_function(wrap_pyfunction!(derive_pubkey, m)?)?;
     m.add_function(wrap_pyfunction!(verify_receipt_json, m)?)?;
     m.add_function(wrap_pyfunction!(score_rlvr_json, m)?)?;
     m.add_function(wrap_pyfunction!(score_rlvr_batch_json, m)?)?;

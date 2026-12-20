@@ -13,6 +13,9 @@ const ENGINE: &str = concat!("psefo ", env!("CARGO_PKG_VERSION"));
 /// Rows that know their own sha256: an answer says which rows it read.
 pub trait Frozen: Rows {
     fn sha(&self, data: &str) -> Option<String>;
+    fn doc_sha(&self, id: &str) -> Option<String> {
+        self.document(id).map(|t| prints::sha256(t.as_bytes()))
+    }
 }
 
 /// The texts of a book, read together.
@@ -200,12 +203,102 @@ pub fn rounding(b: &Book, folder: &dyn Frozen) -> Result<Vec<String>, String> {
     }
 }
 
+/// Verify that every declared `dataset` block's `sha256` matches the frozen table bytes passed to the engine (`E402`).
+pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
+    for (id, d) in b.all.datasets() {
+        if let Some(actual) = rows.sha(id)
+            && actual != d.sha256
+        {
+            return Err(format!(
+                "E402: the rows of \"{id}\" are not the frozen ones: dataset sha256 mismatch (declared {}, got {actual})",
+                d.sha256
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The verdict of every claim, in the order of the files.
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
+    verify_datasets(b, rows)?;
     let warnings = rounding(b, rows)?;
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
     Ok((entries.iter().filter(|(_, e)| e.claim.is_some()).map(|(id, e)| (id.clone(), evaluator.evaluate(e))).collect(), warnings))
+}
+
+/// Evaluate every claim in a book into `Snapshot`s with canonical prints (`claim`, `measures`, `data`).
+fn snapshots(b: &Book, rows: &dyn Frozen) -> IndexMap<String, crate::recheck::Snapshot> {
+    let entries = b.all.entries();
+    let ev = Evaluator::new(&b.vocabulary, &entries, rows);
+    let mut out = IndexMap::new();
+    for (id, e) in &entries {
+        let Some(claim) = &e.claim else { continue };
+        let eval = ev.evaluate(e);
+        let mut pr = Names::new();
+        pr.insert("claim".into(), prints::claim(e));
+        pr.insert("measures".into(), prints::measures(&b.vocabulary, claim));
+        if let Some(d) = prints::claim_data(&b.vocabulary, claim, |t| rows.sha(t), |d| rows.doc_sha(d)) {
+            pr.insert("data".into(), d);
+        }
+        out.insert(id.clone(), crate::recheck::Snapshot::from_eval(&eval, ENGINE, eval.result.clone(), pr));
+    }
+    out
+}
+
+/// Level-3 causal recheck comparing archived `record` blocks against fresh verdicts (enforcing strict `E402` dataset sha256).
+pub fn recheck(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::recheck::RecheckResult>, String> {
+    verify_datasets(b, rows)?;
+    let records = b.all.records();
+    let fresh = snapshots(b, rows);
+    let mut all_ids: indexmap::IndexSet<String> = fresh.keys().cloned().collect();
+    all_ids.extend(records.keys().map(|k| (*k).to_owned()));
+    let mut report = IndexMap::new();
+    for id in all_ids {
+        let was = records.get(id.as_str()).map(|r| crate::recheck::Snapshot::from_record(r));
+        let now_snap = fresh.get(&id);
+        if was.is_some() || now_snap.is_some() {
+            report.insert(id, crate::recheck::compare(was.as_ref(), now_snap, None));
+        }
+    }
+    Ok(report)
+}
+
+/// Structured edition-to-edition diff between two snapshots (`old_book`/`old_rows` vs `new_book`/`new_rows`).
+///
+/// When `old_rows` is `Some`, claims in `old_book` are evaluated directly against `old_rows` (no embedded `record`
+/// blocks required). When `old_rows` is `None`, archived `record` blocks from `old_book` are used as the baseline.
+pub fn recheck_diff(
+    old_book: &Book,
+    old_rows: Option<&dyn Frozen>,
+    new_book: &Book,
+    new_rows: &dyn Frozen,
+) -> Result<IndexMap<String, crate::recheck::RecheckResult>, String> {
+    if let Some(r) = old_rows {
+        verify_datasets(old_book, r)?;
+    }
+    verify_datasets(new_book, new_rows)?;
+    let old_snaps: IndexMap<String, crate::recheck::Snapshot> = match old_rows {
+        Some(r) => snapshots(old_book, r),
+        None => old_book
+            .all
+            .records()
+            .into_iter()
+            .map(|(id, r)| (id.to_owned(), crate::recheck::Snapshot::from_record(r)))
+            .collect(),
+    };
+    let new_snaps = snapshots(new_book, new_rows);
+    let mut all_ids: indexmap::IndexSet<String> = old_snaps.keys().cloned().collect();
+    all_ids.extend(new_snaps.keys().cloned());
+    let mut report = IndexMap::new();
+    for id in all_ids {
+        let was = old_snaps.get(&id);
+        let now_snap = new_snaps.get(&id);
+        if was.is_some() || now_snap.is_some() {
+            report.insert(id, crate::recheck::compare(was, now_snap, None));
+        }
+    }
+    Ok(report)
 }
 
 /// What has an entry and no verdict, kind by kind: none of it was checked against the data, and a cited day is said apart.
@@ -243,11 +336,7 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
     }
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, folder);
-    for (id, d) in b.all.datasets() {
-        if folder.sha(id).is_some_and(|s| s != d.sha256) {
-            return Err(format!("the rows of \"{id}\" are not the frozen ones: their sha256 is not the one of its dataset"));
-        }
-    }
+    verify_datasets(b, folder)?;
     let warnings = rounding(b, folder)?;
     let (old, datasets) = (b.all.records(), b.all.datasets());
     let (mut fallen, mut counts) = (vec![], [0; 3]);
@@ -275,7 +364,7 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
                 ("written", Some(written.clone())),
                 ("claim", Some(prints::claim(e))),
                 ("measures", Some(prints::measures(&b.vocabulary, claim))),
-                ("data", prints::data(&prints::tables(&b.vocabulary, claim), |t| folder.sha(t))),
+                ("data", prints::claim_data(&b.vocabulary, claim, |t| folder.sha(t), |d| folder.doc_sha(d))),
             ]
             .into_iter()
             .filter_map(|(k, p)| Some((k, p?)))

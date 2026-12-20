@@ -68,17 +68,55 @@ fn wasm_all_eleven_bindings_work() {
     assert_eq!(diag_err["diagnostics"][0]["code"], "E102");
 
     // 4. check & 5. check_full
-    let check_val: Value = serde_json::from_str(&psefo_wasm::check(&texts, &tables).unwrap()).unwrap();
+    let check_val: Value = serde_json::from_str(&psefo_wasm::check(&texts, &tables, None).unwrap()).unwrap();
     assert_eq!(check_val["beta.share"]["verdict"], "true");
-    let full_val: Value = serde_json::from_str(&psefo_wasm::check_full(&texts, &tables).unwrap()).unwrap();
+    let full_val: Value = serde_json::from_str(&psefo_wasm::check_full(&texts, &tables, None).unwrap()).unwrap();
     assert_eq!(full_val["ok"], true);
     assert_eq!(full_val["prints"]["beta.share"]["claim"].as_str().unwrap().len(), 64);
     assert_eq!(full_val["prints"]["beta.share"]["proof"].as_str().unwrap().len(), 64);
 
     // 6. recheck
-    let rec_val: Value = serde_json::from_str(&psefo_wasm::recheck(&texts, &tables).unwrap()).unwrap();
+    let rec_val: Value = serde_json::from_str(&psefo_wasm::recheck(&texts, &tables, None).unwrap()).unwrap();
     assert_eq!(rec_val["clean"], true);
     assert_eq!(rec_val["recheck"]["beta.share"]["status"], "new");
+
+    // 6b. seal + recheck -> same, and recheck_diff between two snapshots
+    let sealed_val: Value =
+        serde_json::from_str(&psefo_wasm::seal(&texts, &tables, "2026-12-18T00:00:00Z", None).unwrap()).unwrap();
+    let sealed_texts = serde_json::to_string(&sealed_val["files"]).unwrap();
+    let rec_same: Value = serde_json::from_str(&psefo_wasm::recheck(&sealed_texts, &tables, None).unwrap()).unwrap();
+    assert_eq!(rec_same["recheck"]["beta.share"]["status"], "same");
+
+    let tables_v2 =
+        json!({ "loans": "{\"id\":1,\"city\":\"Alfa\",\"people\":1000,\"readers\":500}\n{\"id\":2,\"city\":\"Beta\",\"people\":1000,\"readers\":400}\n" })
+            .to_string();
+    let diff_val: Value = serde_json::from_str(
+        &psefo_wasm::recheck_diff(&texts, Some(tables.clone()), &texts, &tables_v2, None, None).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(diff_val["clean"], false);
+    assert_eq!(diff_val["recheck"]["beta.share"]["status"], "broken");
+
+    // 6c. build_receipts (signed & unsigned), sign_receipt, derive_pubkey
+    let sk = "11".repeat(32);
+    let pk = psefo_wasm::derive_pubkey(&sk).unwrap();
+    let built: Value = serde_json::from_str(
+        &psefo_wasm::build_receipts(&texts, &tables, "baufaker.dev", "2026-12-18T00:00:00Z", Some(sk.clone()), None).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(built["signed"], true);
+    let r_built = serde_json::to_string(&built["receipts"]["beta.share"]).unwrap();
+    let ver_built: Value = serde_json::from_str(&psefo_wasm::verify_receipt(&r_built, Some(pk.clone())).unwrap()).unwrap();
+    assert_eq!(ver_built["valid"], true);
+
+    let unsigned: Value = serde_json::from_str(
+        &psefo_wasm::build_receipts(&texts, &tables, "baufaker.dev", "2026-12-18T00:00:00Z", None, None).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(unsigned["signed"], false);
+    let signed_after = psefo_wasm::sign_receipt(&serde_json::to_string(&unsigned["receipts"]["beta.share"]).unwrap(), &sk).unwrap();
+    let ver_after: Value = serde_json::from_str(&psefo_wasm::verify_receipt(&signed_after, Some(pk)).unwrap()).unwrap();
+    assert_eq!(ver_after["valid"], true);
 
     // 7. verify_receipt (offline RFC 6962 + Ed25519)
     let kp = KeyPair::from_seed([11u8; 32]);
@@ -124,11 +162,11 @@ fn wasm_all_eleven_bindings_work() {
 
     // 10. schema & 11. codes
     assert!(serde_json::from_str::<Value>(&psefo_wasm::schema()).unwrap().get("$schema").is_some());
-    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 28);
+    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 29);
 
     // Error paths
     assert!(psefo_wasm::tree("not-json", false).is_err());
-    assert!(psefo_wasm::check(&texts, "{bad").is_err());
+    assert!(psefo_wasm::check(&texts, "{bad", None).is_err());
 
     // 2-pass diagnose works even when chapter precedes vocabulary file
     let reversed = json!({ "chapter.psefo": CHAPTER, "book.psefo": BOOK }).to_string();

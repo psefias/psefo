@@ -1012,10 +1012,246 @@ impl<'a> Parser<'a> {
         {
             return self.rank();
         }
+        if self.is_word(0, "quote") && self.ahead(1).kind == T::String {
+            self.next();
+            return self.quote_claim();
+        }
+        if (self.is_word(0, "absence") || self.is_word(0, "not_informed")) && self.ahead(1).kind == T::String {
+            self.next();
+            return self.absence_claim();
+        }
+        if self.is_word(0, "reference") && self.ahead(1).kind == T::String {
+            self.next();
+            return self.reference_claim();
+        }
+        if self.is_word(0, "adjudication") && self.ahead(1).kind == T::String {
+            self.next();
+            return self.adjudication_claim();
+        }
         if kind == T::End {
             return self.fail("E103", "the claim states nothing");
         }
         self.about()
+    }
+    fn quote_claim(&mut self) -> Read<Entry> {
+        let text = self.string("the quoted text")?;
+        let (mut doc, mut text_sha256, mut normalize, mut offset) = (None, None, false, None);
+        loop {
+            if self.word("in") {
+                if doc.is_some() {
+                    return self.fail("E204", "in written twice in a quote claim");
+                }
+                doc = Some(self.string("the archived document id")?);
+            } else if self.word("text_sha256") {
+                if text_sha256.is_some() {
+                    return self.fail("E204", "text_sha256 written twice in a quote claim");
+                }
+                text_sha256 = Some(self.print("text_sha256")?);
+            } else if self.word("normalize") {
+                if normalize {
+                    return self.fail("E204", "normalize written twice in a quote claim");
+                }
+                normalize = true;
+            } else if self.word("offset") {
+                if offset.is_some() {
+                    return self.fail("E204", "offset written twice in a quote claim");
+                }
+                offset = Some(self.integer("the character offset")?);
+            } else {
+                break;
+            }
+        }
+        let Some(doc) = doc else {
+            return self.fail("E103", "a quote claim names its archived document: in \"doc_id\"");
+        };
+        let Some(text_sha256) = text_sha256 else {
+            return self.fail("E103", "a quote claim declares its archived text hash: text_sha256 \"…\"");
+        };
+        Ok(Self::entry(Claim::Quote { text, doc, text_sha256, normalize, offset }, None))
+    }
+    fn absence_claim(&mut self) -> Read<Entry> {
+        let target = self.string("the absent statement or entity")?;
+        let mut searches = vec![];
+        let mut reason = None;
+        loop {
+            if self.word("searched") {
+                let query = self.string("the search query")?;
+                let (mut url, mut sha256, mut at, mut doc) = (None, None, None, None);
+                loop {
+                    if self.word("url") {
+                        if url.is_some() {
+                            return self.fail("E204", "url written twice in searched");
+                        }
+                        url = Some(self.string("the search URL")?);
+                    } else if self.word("sha256") {
+                        if sha256.is_some() {
+                            return self.fail("E204", "sha256 written twice in searched");
+                        }
+                        sha256 = Some(self.print("the search result sha256")?);
+                    } else if self.word("at") {
+                        if at.is_some() {
+                            return self.fail("E204", "at written twice in searched");
+                        }
+                        at = Some(self.day()?);
+                    } else if self.word("in") {
+                        if doc.is_some() {
+                            return self.fail("E204", "in written twice in searched");
+                        }
+                        doc = Some(self.string("the archived search artifact id")?);
+                    } else {
+                        break;
+                    }
+                }
+                let Some(url) = url else {
+                    return self.fail("E103", "searched needs its url \"https://…\"");
+                };
+                if !(url.starts_with("https://") || url.starts_with("http://")) {
+                    return self.fail("E003", "searched url must start with http:// or https://");
+                }
+                let Some(sha256) = sha256 else {
+                    return self.fail("E103", "searched needs sha256 \"…\" of the retrieved artifact");
+                };
+                let Some(at) = at else {
+                    return self.fail("E103", "searched needs its date: at YYYY-MM-DD");
+                };
+                searches.push(SearchLog { query, url, sha256, at, doc });
+            } else if self.word("reason") || self.word("because") {
+                if reason.is_some() {
+                    return self.fail("E204", "reason written twice in an absence claim");
+                }
+                reason = Some(self.string("the reason")?);
+            } else {
+                break;
+            }
+        }
+        if searches.is_empty() {
+            return self.fail(
+                "E103",
+                "an absence/not_informed claim needs at least one searched \"query\" url \"…\" sha256 \"…\" at YYYY-MM-DD",
+            );
+        }
+        Ok(Self::entry(Claim::Absence { target, searches, reason }, None))
+    }
+    fn reference_claim(&mut self) -> Read<Entry> {
+        let citation = self.string("the citation")?;
+        let (mut doi, mut url, mut snapshot_sha256, mut accessed, mut doc) = (None, None, None, None, None);
+        loop {
+            if self.word("doi") {
+                if doi.is_some() {
+                    return self.fail("E204", "doi written twice in a reference claim");
+                }
+                doi = Some(self.string("the DOI")?);
+            } else if self.word("url") {
+                if url.is_some() {
+                    return self.fail("E204", "url written twice in a reference claim");
+                }
+                let u = self.string("the URL")?;
+                if !(u.starts_with("https://") || u.starts_with("http://")) {
+                    return self.fail("E003", "reference url must start with http:// or https://");
+                }
+                url = Some(u);
+            } else if self.word("snapshot_sha256") || self.word("sha256") {
+                if snapshot_sha256.is_some() {
+                    return self.fail("E204", "snapshot_sha256 written twice in a reference claim");
+                }
+                snapshot_sha256 = Some(self.print("snapshot_sha256")?);
+            } else if self.word("accessed") {
+                if accessed.is_some() {
+                    return self.fail("E204", "accessed written twice in a reference claim");
+                }
+                accessed = Some(self.day()?);
+            } else if self.word("in") {
+                if doc.is_some() {
+                    return self.fail("E204", "in written twice in a reference claim");
+                }
+                doc = Some(self.string("the archived snapshot document id")?);
+            } else {
+                break;
+            }
+        }
+        if doi.is_none() && url.is_none() {
+            return self.fail("E103", "a reference claim needs a doi \"…\" or url \"https://…\"");
+        }
+        let Some(snapshot_sha256) = snapshot_sha256 else {
+            return self.fail("E103", "a reference claim needs snapshot_sha256 \"…\"");
+        };
+        Ok(Self::entry(Claim::Reference { citation, doi, url, snapshot_sha256, accessed, doc }, None))
+    }
+    fn adjudication_claim(&mut self) -> Read<Entry> {
+        let subject = self.string("the adjudication subject")?;
+        let mut coders = vec![];
+        let mut verdicts = vec![];
+        let mut decision = None;
+        let mut adjudicator = None;
+        let mut at = None;
+        let mut agreed = None;
+        let mut total = None;
+        let mut min_agreement = None;
+        loop {
+            if self.word("coders") {
+                if !coders.is_empty() {
+                    return self.fail("E204", "coders written twice in an adjudication claim");
+                }
+                coders.push(self.string("a coder name")?);
+                while self.mark(",") {
+                    coders.push(self.string("a coder name")?);
+                }
+            } else if self.word("verdicts") {
+                if !verdicts.is_empty() {
+                    return self.fail("E204", "verdicts written twice in an adjudication claim");
+                }
+                verdicts.push(self.string("a coder verdict")?);
+                while self.mark(",") {
+                    verdicts.push(self.string("a coder verdict")?);
+                }
+            } else if self.word("decision") {
+                if decision.is_some() {
+                    return self.fail("E204", "decision written twice in an adjudication claim");
+                }
+                decision = Some(self.string("the adjudicated decision")?);
+            } else if self.word("by") {
+                if adjudicator.is_some() {
+                    return self.fail("E204", "by written twice in an adjudication claim");
+                }
+                adjudicator = Some(self.string("the adjudicator")?);
+            } else if self.word("at") {
+                if at.is_some() {
+                    return self.fail("E204", "at written twice in an adjudication claim");
+                }
+                at = Some(self.day()?);
+            } else if self.word("agreed") {
+                if agreed.is_some() {
+                    return self.fail("E204", "agreed written twice in an adjudication claim");
+                }
+                let a = self.integer("agreed count")?;
+                self.need("of")?;
+                let t = self.integer("total count")?;
+                agreed = Some(a);
+                total = Some(t);
+            } else if self.word("min_agreement") {
+                if min_agreement.is_some() {
+                    return self.fail("E204", "min_agreement written twice in an adjudication claim");
+                }
+                let n = self.number("min_agreement percentage")?;
+                self.mark("%");
+                if !(0.0..=100.0).contains(&n) {
+                    return self.fail("E401", "min_agreement must be between 0 and 100");
+                }
+                min_agreement = Some(Num(n));
+            } else {
+                break;
+            }
+        }
+        if coders.len() < 2 {
+            return self.fail("E103", "an adjudication claim requires at least two coders: coders \"a\", \"b\"");
+        }
+        let Some(decision) = decision else {
+            return self.fail("E103", "an adjudication claim requires decision \"…\"");
+        };
+        Ok(Self::entry(
+            Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, min_agreement },
+            None,
+        ))
     }
     fn claim(&mut self) -> Read<Entry> {
         let mut e = self.statement()?;
@@ -1100,11 +1336,42 @@ impl<'a> Parser<'a> {
         let rows = self.integer("how many rows")?;
         self.need("sha256")?;
         let sha256 = self.print("the print of the rows")?;
-        let (notes, sql) = (self.notes()?, self.string_after("sql", "the query")?);
-        if database.is_some() && sql.is_none() {
-            return self.fail("E103", "a dataset of the database shows its query: \"sql\" and the text below it");
+        let mut notes = self.notes()?;
+        let (mut sql, mut collection, mut rule, mut query) = (None, None, None, None);
+        loop {
+            if self.word("sql") {
+                if sql.is_some() {
+                    return self.fail("E204", "sql written twice in a dataset");
+                }
+                sql = Some(self.string("the query")?);
+            } else if self.word("collection") {
+                if collection.is_some() {
+                    return self.fail("E204", "collection written twice in a dataset");
+                }
+                collection = Some(self.string("the collection")?);
+            } else if self.word("rule") {
+                if rule.is_some() {
+                    return self.fail("E204", "rule written twice in a dataset");
+                }
+                rule = Some(self.string("the rule")?);
+            } else if self.word("query") {
+                if query.is_some() {
+                    return self.fail("E204", "query written twice in a dataset");
+                }
+                query = Some(self.string("the query")?);
+            } else if self.word("note") {
+                notes.push(self.string("the note")?);
+            } else {
+                break;
+            }
         }
-        Ok(Dataset { origin, database, rows, sha256, notes, sql })
+        if database.is_some() && sql.is_none() && collection.is_none() && rule.is_none() && query.is_none() {
+            return self.fail(
+                "E103",
+                "a dataset of the database shows how it was extracted: \"sql\", \"query\", \"collection\", or \"rule\"",
+            );
+        }
+        Ok(Dataset { origin, database, rows, sha256, notes, sql, collection, rule, query })
     }
     fn record(&mut self) -> Read<Record> {
         use crate::eval::Verdict;

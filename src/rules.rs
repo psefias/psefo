@@ -755,6 +755,83 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             let rs = Site::each(&right.scalar, None);
             k.pair(ls, rs, "movement", false);
         }
+        Claim::Quote { text, doc, text_sha256, .. } => {
+            let valid_sha = |s: &str| s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+            if text.trim().is_empty() {
+                k.bad("E103", "quote: quoted text cannot be empty".into());
+            }
+            if doc.trim().is_empty() {
+                k.bad("E103", "quote: archived document id cannot be empty".into());
+            }
+            if !valid_sha(text_sha256) {
+                k.bad("E003", "quote: text_sha256 must be 64 lowercase hex characters".into());
+            }
+        }
+        Claim::Absence { target, searches, .. } => {
+            let valid_sha = |s: &str| s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+            if target.trim().is_empty() {
+                k.bad("E103", "absence: absent target cannot be empty".into());
+            }
+            if searches.is_empty() {
+                k.bad("E103", "absence: at least one searched record is required".into());
+            }
+            for s in searches {
+                if s.query.trim().is_empty() {
+                    k.bad("E103", "absence: searched query cannot be empty".into());
+                }
+                if !(s.url.starts_with("https://") || s.url.starts_with("http://")) {
+                    k.bad("E003", format!("absence: invalid search URL {:?}", s.url));
+                }
+                if !valid_sha(&s.sha256) {
+                    k.bad("E003", "absence: search sha256 must be 64 lowercase hex characters".into());
+                }
+            }
+        }
+        Claim::Reference { citation, doi, url, snapshot_sha256, .. } => {
+            let valid_sha = |s: &str| s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+            if citation.trim().is_empty() {
+                k.bad("E103", "reference: citation cannot be empty".into());
+            }
+            if doi.as_deref().is_none_or(|d| d.trim().is_empty()) && url.as_deref().is_none_or(|u| u.trim().is_empty()) {
+                k.bad("E103", "reference: must provide a non-empty doi or url".into());
+            }
+            if let Some(u) = url
+                && !(u.starts_with("https://") || u.starts_with("http://"))
+            {
+                k.bad("E003", format!("reference: invalid URL {u:?}"));
+            }
+            if !valid_sha(snapshot_sha256) {
+                k.bad("E003", "reference: snapshot_sha256 must be 64 lowercase hex characters".into());
+            }
+        }
+        Claim::Adjudication { subject, coders, verdicts, decision, agreed, total, min_agreement, .. } => {
+            if subject.trim().is_empty() {
+                k.bad("E103", "adjudication: subject cannot be empty".into());
+            }
+            if coders.len() < 2 {
+                k.bad("E103", "adjudication: at least two coders are required".into());
+            }
+            let uniq: IndexSet<&str> = coders.iter().map(String::as_str).collect();
+            if uniq.len() != coders.len() {
+                k.bad("E204", "adjudication: duplicate coder name".into());
+            }
+            if decision.trim().is_empty() {
+                k.bad("E103", "adjudication: decision cannot be empty".into());
+            }
+            if !verdicts.is_empty() && verdicts.len() != coders.len() {
+                k.bad("E212", format!("adjudication: {} verdicts given for {} coders", verdicts.len(), coders.len()));
+            }
+            if let (Some(a), Some(t)) = (agreed, total)
+                && (*t == 0 || *a > *t)
+            {
+                k.bad("E401", format!("adjudication: agreed {a} of {t} is out of range"));
+            }
+            if let Some(m) = min_agreement
+                && !(0.0..=100.0).contains(&m.0)
+            {
+                k.bad("E401", "adjudication: min_agreement must be between 0 and 100".into());
+            }
+        }
         _ => {}
     }
     k.out.into_iter().collect()

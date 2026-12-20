@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import {
   VERSION,
   PsefoError,
@@ -8,6 +9,11 @@ import {
   format,
   tree,
   recheck,
+  recheckDiff,
+  seal,
+  buildReceipts,
+  signReceipt,
+  derivePubkey,
   verifyReceipt,
   formatDay,
   codes,
@@ -49,10 +55,11 @@ const RANK_CLAIM = `claim beta.first
 `;
 
 test('version, diagnostic codes, and JSON schema', async () => {
-  assert.equal(VERSION, '0.1.0');
+  assert.equal(VERSION, '0.2.0');
   const c = await codes();
   assert.ok(c.E101);
   assert.ok(c.E305);
+  assert.ok(c.E402);
   assert.ok(c.E501);
   const s = await schema();
   assert.equal(s.$schema, 'https://json-schema.org/draft/2020-12/schema');
@@ -161,4 +168,141 @@ test('format, tree, recheck, and formatDay', async () => {
 
 test('invalid receipt throws PsefoError', async () => {
   await assert.rejects(() => verifyReceipt({ bad: 'receipt' }), PsefoError);
+});
+
+const sha256 = (s) => createHash('sha256').update(Buffer.from(s, 'utf8')).digest('hex');
+
+test('strict dataset.sha256 mismatch fails check and recheck with E402', async () => {
+  const jsonl = '{"id":1,"city":"Alfa","cases":12}\n{"id":2,"city":"Beta","cases":8}\n';
+  const makeDoc = (hash) => `period y2025
+  covers 2025
+  name en "2025"
+
+database "firestore-v1"
+  frozen_on 2026-04-01
+
+dataset "cases"
+  source "Firestore census"
+  database "firestore-v1"
+  rows 2
+  sha256 "${hash}"
+  collection "census_cases"
+  rule "stage-rule-v2"
+
+universe items
+  from "cases"
+  key id
+  label city
+  size 2
+  name en "items"
+
+measure cases
+  from "cases"
+  sum cases
+  unit "cases"
+  during y2025
+  name en "cases"
+
+claim total.cases
+  cases of all items is 20
+`;
+
+  const ok = await check(makeDoc(sha256(jsonl)), { cases: jsonl });
+  assert.equal(ok.ok, true);
+
+  await assert.rejects(
+    () => check(makeDoc('a'.repeat(64)), { cases: jsonl }),
+    (err) => err instanceof PsefoError && err.message.includes('E402')
+  );
+  await assert.rejects(
+    () => recheck(makeDoc('a'.repeat(64)), { cases: jsonl }),
+    (err) => err instanceof PsefoError && err.message.includes('E402')
+  );
+});
+
+test('documentary claims (quote, absence, reference, adjudication) verify in WASM', async () => {
+  const filing = 'Relato\u0301rio:\n  412   casos confirmados.';
+  const searchClean = 'Busca concluida: nenhum dado disponivel.';
+  const snap = 'Snapshot oficial IBGE 2022';
+  const src = `claim d.quote
+  quote "Relatório: 412 casos confirmados."
+  in "filing_1"
+  text_sha256 "${sha256(filing)}"
+  normalize
+  offset 0
+
+claim d.absence
+  not_informed "socio oculto"
+  searched "empresa socio oculto" url "https://registry.example/q" sha256 "${sha256(searchClean)}" at 2026-04-01 in "s1"
+
+claim d.ref
+  reference "IBGE 2022"
+  doi "10.1234/ibge"
+  snapshot_sha256 "${sha256(snap)}"
+  accessed 2026-04-01
+  in "snap_1"
+
+claim d.adj
+  adjudication "stage-2"
+  coders "alice", "bob"
+  verdicts "confirmed", "excluded"
+  decision "confirmed"
+  by "carol"
+  min_agreement 50%
+`;
+  const res = await check(src, {}, { documents: { filing_1: filing, s1: searchClean, snap_1: snap } });
+  assert.equal(res.ok, true);
+  for (const id of ['d.quote', 'd.absence', 'd.ref', 'd.adj']) {
+    assert.equal(res.verdicts[id].verdict, 'true');
+    assert.equal(res.prints[id].proof.length, 64);
+  }
+});
+
+test('buildReceipts (signed & unsigned), signReceipt, derivePubkey, and verifyReceipt round-trip in WASM', async () => {
+  const sk = '22'.repeat(32);
+  const pk = await derivePubkey(sk);
+  assert.equal(pk.length, 64);
+
+  const built = await buildReceipts(RANK_CLAIM, { loans: CITIES_ROWS }, {
+    vocab: CITIES_VOCAB,
+    origin: 'baufaker.dev',
+    timestamp: '2026-04-01T12:00:00Z',
+    secretKeyHex: sk,
+  });
+  assert.equal(built.signed, true);
+  assert.equal(built.tree_size, 1);
+  const report = await verifyReceipt(built.receipts['beta.first'], pk);
+  assert.equal(report.valid, true);
+  assert.equal(report.signature_valid, true);
+  assert.equal(report.pubkey_pinned, true);
+
+  // Unsigned -> sign afterwards
+  const unsigned = await buildReceipts(RANK_CLAIM, { loans: CITIES_ROWS }, {
+    vocab: CITIES_VOCAB,
+    origin: 'baufaker.dev',
+    timestamp: '2026-04-01T12:00:00Z',
+  });
+  assert.equal(unsigned.signed, false);
+  const signed = await signReceipt(unsigned.receipts['beta.first'], sk);
+  const report2 = await verifyReceipt(signed, pk);
+  assert.equal(report2.valid, true);
+});
+
+test('seal and recheckDiff between two unrecorded snapshots', async () => {
+  const rowsV2 = CITIES_ROWS.map((r) => (r.city === 'Beta' ? { ...r, readers: 200 } : r));
+  const diff = await recheckDiff(RANK_CLAIM, { loans: CITIES_ROWS }, RANK_CLAIM, { loans: rowsV2 }, {
+    vocab: CITIES_VOCAB,
+  });
+  assert.equal(diff.clean, false);
+  assert.equal(diff.recheck['beta.first'].status, 'broken');
+  assert.deepEqual(diff.recheck['beta.first'].causes, ['data']);
+
+  const sealed = await seal(RANK_CLAIM, { loans: CITIES_ROWS }, {
+    vocab: CITIES_VOCAB,
+    at: '2026-04-01T12:00:00Z',
+  });
+  assert.match(sealed.files['claim.psefo'], /record beta\.first/);
+  const rec = await recheck(sealed.files, { loans: CITIES_ROWS });
+  assert.equal(rec.clean, true);
+  assert.equal(rec.recheck['beta.first'].status, 'same');
 });

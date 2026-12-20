@@ -1,5 +1,5 @@
 //! The codes of the problems of a text. A code keeps its meaning for ever: programs may rely on it, never on the message.
-pub const CODES: [(&str, &str); 28] = [
+pub const CODES: [(&str, &str); 29] = [
     ("E001", "the text cannot be split into words: a stray character, an open string, wrong indentation"),
     ("E002", "something else was expected here"),
     ("E003", "the word is right and its value is not possible: a position 0, a sha256 of another length"),
@@ -27,5 +27,6 @@ pub const CODES: [(&str, &str); 28] = [
     ("E304", "a statement in a passage is never used in its text"),
     ("E305", "a number appears in a passage without a statement backing it"),
     ("E401", "a number out of its range: percentile 101, the top 0"),
+    ("E402", "dataset or document sha256 mismatch: frozen bytes do not match declared sha256"),
     ("E501", "engine drift: identical inputs and prints produced a different verdict"),
 ];
