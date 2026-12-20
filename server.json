@@ -3,7 +3,7 @@
   "name": "io.github.psefias/psefo",
   "title": "Psefo Verification Compiler & MCP Server",
   "description": "Deterministic exact-rational (BigUint/Rat) claim verification compiler, pre-rounded interval evaluator, Level-3 causal recheck, and offline RFC 6962 + Ed25519 receipt verifier over stdio MCP.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "websiteUrl": "https://psefo.psefia.com",
   "repository": {
     "url": "https://github.com/psefias/psefo",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "psefo",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       }
@@ -21,7 +21,7 @@
     {
       "registryType": "pypi",
       "identifier": "psefo",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       }

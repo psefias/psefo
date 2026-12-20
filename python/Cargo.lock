@@ -221,7 +221,7 @@ dependencies = [
 
 [[package]]
 name = "psefo"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "indexmap",
  "serde",
@@ -232,7 +232,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-ledger"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-neural"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "indexmap",
  "psefo",
@@ -255,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-py"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "indexmap",
  "psefo",

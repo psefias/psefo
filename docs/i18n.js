@@ -924,11 +924,11 @@ window.PSEFO_CASES = {
       'qs.t4Desc': '7-language compiler &amp; RLVR flow',
       'qs.t5Name': 'Scientific Paper (PDF)',
       'qs.t5Desc': 'Formal semantics, proofs &amp; benchmarks',
-      'qs.t6Name': 'psefo · v0.1.0',
+      'qs.t6Name': 'psefo · v0.3.0',
       'qs.t6Desc': 'crates.io · Compiler, CLI, MCP &amp; LSP',
-      'qs.t7Name': 'psefo-neural · v0.1.0',
+      'qs.t7Name': 'psefo-neural · v0.3.0',
       'qs.t7Desc': 'crates.io · 3-layer pure-Rust RLVR',
-      'qs.t8Name': 'psefo-ledger · v0.1.0',
+      'qs.t8Name': 'psefo-ledger · v0.3.0',
       'qs.t8Desc': 'crates.io · Merkle + Ed25519 ledger'
     },
     pt: {
@@ -969,11 +969,11 @@ window.PSEFO_CASES = {
       'qs.t4Desc': 'Fluxo do compilador e RLVR em 7 idiomas',
       'qs.t5Name': 'Artigo Científico (PDF)',
       'qs.t5Desc': 'Semântica formal, provas e benchmarks',
-      'qs.t6Name': 'psefo · v0.1.0',
+      'qs.t6Name': 'psefo · v0.3.0',
       'qs.t6Desc': 'crates.io · Compilador, CLI, MCP e LSP',
-      'qs.t7Name': 'psefo-neural · v0.1.0',
+      'qs.t7Name': 'psefo-neural · v0.3.0',
       'qs.t7Desc': 'crates.io · RLVR e alinhamento em Rust',
-      'qs.t8Name': 'psefo-ledger · v0.1.0',
+      'qs.t8Name': 'psefo-ledger · v0.3.0',
       'qs.t8Desc': 'crates.io · Ledger Merkle + Ed25519'
     },
     es: {
@@ -1014,11 +1014,11 @@ window.PSEFO_CASES = {
       'qs.t4Desc': 'Flujo del compilador y RLVR en 7 idiomas',
       'qs.t5Name': 'Artículo Científico (PDF)',
       'qs.t5Desc': 'Semántica formal, pruebas y benchmarks',
-      'qs.t6Name': 'psefo · v0.1.0',
+      'qs.t6Name': 'psefo · v0.3.0',
       'qs.t6Desc': 'crates.io · Compilador, CLI, MCP y LSP',
-      'qs.t7Name': 'psefo-neural · v0.1.0',
+      'qs.t7Name': 'psefo-neural · v0.3.0',
       'qs.t7Desc': 'crates.io · RLVR en Rust puro (3 capas)',
-      'qs.t8Name': 'psefo-ledger · v0.1.0',
+      'qs.t8Name': 'psefo-ledger · v0.3.0',
       'qs.t8Desc': 'crates.io · Ledger Merkle + Ed25519'
     },
     fr: {
@@ -1059,11 +1059,11 @@ window.PSEFO_CASES = {
       'qs.t4Desc': 'Flux compilateur et RLVR en 7 langues',
       'qs.t5Name': 'Article Scientifique (PDF)',
       'qs.t5Desc': 'Sémantique formelle, preuves et benchmarks',
-      'qs.t6Name': 'psefo · v0.1.0',
+      'qs.t6Name': 'psefo · v0.3.0',
       'qs.t6Desc': 'crates.io · Compilateur, CLI, MCP &amp; LSP',
-      'qs.t7Name': 'psefo-neural · v0.1.0',
+      'qs.t7Name': 'psefo-neural · v0.3.0',
       'qs.t7Desc': 'crates.io · RLVR en Rust pur (3 couches)',
-      'qs.t8Name': 'psefo-ledger · v0.1.0',
+      'qs.t8Name': 'psefo-ledger · v0.3.0',
       'qs.t8Desc': 'crates.io · Registre Merkle + Ed25519'
     },
     de: {
@@ -1104,11 +1104,11 @@ window.PSEFO_CASES = {
       'qs.t4Desc': '7-sprachiger Compiler- &amp; RLVR-Fluss',
       'qs.t5Name': 'Wissenschaftliches Paper (PDF)',
       'qs.t5Desc': 'Formale Semantik, Beweise &amp; Benchmarks',
-      'qs.t6Name': 'psefo · v0.1.0',
+      'qs.t6Name': 'psefo · v0.3.0',
       'qs.t6Desc': 'crates.io · Compiler, CLI, MCP &amp; LSP',
-      'qs.t7Name': 'psefo-neural · v0.1.0',
+      'qs.t7Name': 'psefo-neural · v0.3.0',
       'qs.t7Desc': 'crates.io · 3-Schichten-Rust-RLVR',
-      'qs.t8Name': 'psefo-ledger · v0.1.0',
+      'qs.t8Name': 'psefo-ledger · v0.3.0',
       'qs.t8Desc': 'crates.io · Merkle- + Ed25519-Ledger'
     },
     ja: {
@@ -1149,11 +1149,11 @@ window.PSEFO_CASES = {
       'qs.t4Desc': '7言語コンパイラ &amp; RLVR フロー',
       'qs.t5Name': '学術論文 (PDF)',
       'qs.t5Desc': '形式意味論・証明・ベンチマーク',
-      'qs.t6Name': 'psefo · v0.1.0',
+      'qs.t6Name': 'psefo · v0.3.0',
       'qs.t6Desc': 'crates.io · コア・CLI・MCP・LSP',
-      'qs.t7Name': 'psefo-neural · v0.1.0',
+      'qs.t7Name': 'psefo-neural · v0.3.0',
       'qs.t7Desc': 'crates.io · 純 Rust 3層 RLVR',
-      'qs.t8Name': 'psefo-ledger · v0.1.0',
+      'qs.t8Name': 'psefo-ledger · v0.3.0',
       'qs.t8Desc': 'crates.io · Merkle + Ed25519 台帳'
     },
     zh: {
@@ -1194,11 +1194,11 @@ window.PSEFO_CASES = {
       'qs.t4Desc': '7 语言编译器与 RLVR 流程演练',
       'qs.t5Name': '学术论文 (PDF)',
       'qs.t5Desc': '形式语义、证明与基准测试',
-      'qs.t6Name': 'psefo · v0.1.0',
+      'qs.t6Name': 'psefo · v0.3.0',
       'qs.t6Desc': 'crates.io · 核心编译器、CLI/MCP/LSP',
-      'qs.t7Name': 'psefo-neural · v0.1.0',
+      'qs.t7Name': 'psefo-neural · v0.3.0',
       'qs.t7Desc': 'crates.io · 纯 Rust 三层 RLVR 框架',
-      'qs.t8Name': 'psefo-ledger · v0.1.0',
+      'qs.t8Name': 'psefo-ledger · v0.3.0',
       'qs.t8Desc': 'crates.io · Merkle + Ed25519 透明账本'
     }
   };
