@@ -166,7 +166,7 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
             (kind, n, rest[..n].iter().collect())
         };
         let opens = kind == Kind::Name
-            && matches!(text.as_str(), "sql" | "rows" | "pt" | "en" | "es" | "fr" | "de")
+            && matches!(text.as_str(), "sql" | "query" | "rows" | "pt" | "en" | "es" | "fr" | "de")
             && column == 3
             && rest[n..].iter().take_while(|c| **c != '\n').all(|c| c.is_whitespace());
         let opener: String = text.clone();

@@ -271,6 +271,27 @@ claim c_round
     // Out-of-range parameter (E401)
     hit(first_parse_code("claim t\n  percentile 101 pop of all cities\n  is 100", &v, &rows), "E401");
 
+    // Dataset sha256 mismatch (E402)
+    {
+        struct MismatchFrozen(MemoryRows);
+        impl psefo::Rows for MismatchFrozen {
+            fn rows(&self, data: &str) -> &[Row] {
+                self.0.rows(data)
+            }
+        }
+        impl psefo::book::Frozen for MismatchFrozen {
+            fn sha(&self, _data: &str) -> Option<String> {
+                Some("b".repeat(64))
+            }
+        }
+        let ds_src = format!("dataset \"cities\"\n  source \"Test\"\n  rows 2\n  sha256 \"{}\"\n", "a".repeat(64));
+        let frozen = MismatchFrozen(MemoryRows::default());
+        let b = psefo::book::book(vec![("ds.psefo".into(), ds_src)], Some(&frozen), false).unwrap();
+        let err = psefo::book::check(&b, &frozen).unwrap_err();
+        assert!(err.contains("E402"), "expected E402, got {err}");
+        hit("E402", "E402");
+    }
+
     // Engine drift (E501): identical prints and engine, divergent verdict
     {
         use psefo::recheck::{Snapshot, compare};

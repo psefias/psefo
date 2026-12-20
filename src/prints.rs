@@ -129,6 +129,52 @@ pub fn data(tables: &[String], sha: impl Fn(&str) -> Option<String>) -> Option<S
     (!all.is_empty()).then(|| print(&Value::Object(all)))
 }
 
+/// Data provenance print for any claim — tabular (table SHA-256s) or documentary (archived text/snapshot/search/adjudication hashes).
+pub fn claim_data(
+    v: &Vocabulary,
+    c: &Claim,
+    table_sha: impl Fn(&str) -> Option<String>,
+    doc_sha: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
+    match c {
+        Claim::Quote { doc, text_sha256, .. } => {
+            let h = doc_sha(doc).unwrap_or_else(|| text_sha256.clone());
+            Some(print(&json!({ "kind": "quote", "doc": doc, "sha256": h })))
+        }
+        Claim::Absence { searches, .. } => {
+            let items: Vec<Value> = searches
+                .iter()
+                .map(|s| {
+                    let h = s.doc.as_deref().and_then(&doc_sha).or_else(|| doc_sha(&s.url)).unwrap_or_else(|| s.sha256.clone());
+                    json!({ "url": s.url, "query": s.query, "at": s.at, "sha256": h })
+                })
+                .collect();
+            Some(print(&json!({ "kind": "absence", "searches": items })))
+        }
+        Claim::Reference { doi, url, snapshot_sha256, doc, .. } => {
+            let h = doc
+                .as_deref()
+                .and_then(&doc_sha)
+                .or_else(|| url.as_deref().and_then(&doc_sha))
+                .or_else(|| doi.as_deref().and_then(&doc_sha))
+                .unwrap_or_else(|| snapshot_sha256.clone());
+            Some(print(&json!({ "kind": "reference", "doi": doi, "url": url, "sha256": h })))
+        }
+        Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, .. } => Some(print(&json!({
+            "kind": "adjudication",
+            "subject": subject,
+            "coders": coders,
+            "verdicts": verdicts,
+            "decision": decision,
+            "adjudicator": adjudicator,
+            "at": at,
+            "agreed": agreed,
+            "total": total,
+        }))),
+        _ => data(&tables(v, c), table_sha),
+    }
+}
+
 /// Canonical SHA-256 of the multilingual prose texts inside a `psefo` passage.
 pub fn text(passage: &Passage) -> String {
     let v = serde_json::to_value(&passage.texts).unwrap_or_else(|_| json!({}));

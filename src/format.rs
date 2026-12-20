@@ -110,13 +110,16 @@ fn origin(o: &Origin) -> Vec<String> {
     given("source", &o.source).into_iter().chain(link).collect()
 }
 /// A query, kept as it is: "sql" alone and its lines below, indented by four.
-fn raw(sql: &Option<String>) -> Option<String> {
-    sql.as_ref().map(|s| {
+fn raw_named(tag: &str, text: &Option<String>) -> Option<String> {
+    text.as_ref().map(|s| {
         format!(
-            "sql\n{}",
+            "{tag}\n{}",
             s.lines().map(|l| if l.is_empty() { String::new() } else { format!("    {l}") }).collect::<Vec<_>>().join("\n")
         )
     })
+}
+fn raw(sql: &Option<String>) -> Option<String> {
+    raw_named("sql", sql)
 }
 
 struct Writer<'a> {
@@ -465,6 +468,74 @@ impl Writer<'_> {
                     false,
                 )
             }
+            Claim::Quote { text, doc, text_sha256, normalize, offset } => {
+                let mut out = vec![
+                    format!("quote {}", quote(text)),
+                    format!("in {}", quote(doc)),
+                    format!("text_sha256 {}", quote(text_sha256)),
+                ];
+                if *normalize {
+                    out.push("normalize".into());
+                }
+                if let Some(o) = offset {
+                    out.push(format!("offset {o}"));
+                }
+                (out, false)
+            }
+            Claim::Absence { target, searches, reason } => {
+                let mut out = vec![format!("absence {}", quote(target))];
+                for s in searches {
+                    let in_part = s.doc.as_ref().map(|d| format!(" in {}", quote(d))).unwrap_or_default();
+                    out.push(format!(
+                        "searched {} url {} sha256 {} at {}{in_part}",
+                        quote(&s.query),
+                        quote(&s.url),
+                        quote(&s.sha256),
+                        s.at
+                    ));
+                }
+                if let Some(r) = reason {
+                    out.push(format!("reason {}", quote(r)));
+                }
+                (out, false)
+            }
+            Claim::Reference { citation, doi, url, snapshot_sha256, accessed, doc } => {
+                let mut out = vec![format!("reference {}", quote(citation))];
+                if let Some(d) = doi {
+                    out.push(format!("doi {}", quote(d)));
+                }
+                if let Some(u) = url {
+                    out.push(format!("url {}", quote(u)));
+                }
+                out.push(format!("snapshot_sha256 {}", quote(snapshot_sha256)));
+                if let Some(a) = accessed {
+                    out.push(format!("accessed {a}"));
+                }
+                if let Some(d) = doc {
+                    out.push(format!("in {}", quote(d)));
+                }
+                (out, false)
+            }
+            Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, min_agreement } => {
+                let mut out = vec![format!("adjudication {}", quote(subject)), format!("coders {}", quotes(coders))];
+                if !verdicts.is_empty() {
+                    out.push(format!("verdicts {}", quotes(verdicts)));
+                }
+                out.push(format!("decision {}", quote(decision)));
+                if let Some(b) = adjudicator {
+                    out.push(format!("by {}", quote(b)));
+                }
+                if let Some(a) = at {
+                    out.push(format!("at {a}"));
+                }
+                if let (Some(a), Some(t)) = (agreed, total) {
+                    out.push(format!("agreed {a} of {t}"));
+                }
+                if let Some(m) = min_agreement {
+                    out.push(format!("min_agreement {m}%"));
+                }
+                (out, false)
+            }
         }
     }
 
@@ -576,6 +647,15 @@ impl Writer<'_> {
                 out.push(format!("rows {}", d.rows));
                 out.push(format!("sha256 {}", quote(&d.sha256)));
                 out.extend(notes(&d.notes));
+                out.extend(given("collection", &d.collection));
+                out.extend(given("rule", &d.rule));
+                if let Some(q) = &d.query {
+                    if q.contains('\n') {
+                        out.extend(raw_named("query", &d.query));
+                    } else {
+                        out.push(format!("query {}", quote(q)));
+                    }
+                }
                 out.extend(raw(&d.sql));
                 out
             }

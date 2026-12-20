@@ -3,16 +3,10 @@
 //! Level-3 causal recheck, record generation, SQL extraction, tree parsing, canonical formatting,
 //! date formatting, diagnostic codes, normative Psefo/1 specification resources, and agent prompts.
 use crate::{Folder, now};
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexMap;
 use psefo::{
-    CHECK_SCHEMA, Evaluator, GRAMMAR, LANGUAGE, MemoryRows, Problem, Row, Rows, SCHEMA, STANDARD, Verdict, Vocabulary, book,
-    book::Frozen,
-    codes::CODES,
-    day,
-    model::Names,
-    parse_without_rows, prints,
-    recheck::{RecheckStatus, Snapshot, compare},
-    rules,
+    CHECK_SCHEMA, GRAMMAR, LANGUAGE, MemoryRows, Problem, Row, Rows, SCHEMA, STANDARD, Verdict, Vocabulary, book, book::Frozen,
+    codes::CODES, day, parse_without_rows, prints, recheck::RecheckStatus, rules,
 };
 use serde_json::{Map, Value, json};
 use std::{
@@ -476,37 +470,14 @@ fn call_tool(name: &str, args: &Map<String, Value>) -> Value {
     }
 }
 
-fn run_recheck_with<F: Rows + Frozen>(b: &book::Book, frozen: &F) -> Value {
-    let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
-    let entries = b.all.entries();
-    let records = b.all.records();
-    let ev = Evaluator::new(&b.vocabulary, &entries, frozen);
-    let mut report = IndexMap::new();
-    let mut all_ids: IndexSet<String> = entries.keys().cloned().collect();
-    all_ids.extend(records.keys().map(|k| (*k).to_owned()));
-    for id in all_ids {
-        let was = records.get(id.as_str()).map(|r| Snapshot::from_record(r));
-        let now_snap = entries.get(&id).and_then(|e| {
-            let claim = e.claim.as_ref()?;
-            let eval = ev.evaluate(e);
-            let mut pr = Names::new();
-            pr.insert("claim".into(), prints::claim(e));
-            pr.insert("measures".into(), prints::measures(&b.vocabulary, claim));
-            if let Some(d) = prints::data(&prints::tables(&b.vocabulary, claim), |t| frozen.sha(t)) {
-                pr.insert("data".into(), d);
-            }
-            Some(Snapshot::from_eval(&eval, engine.clone(), eval.result.clone(), pr))
-        });
-        if was.is_some() || now_snap.is_some() {
-            report.insert(id, compare(was.as_ref(), now_snap.as_ref(), None));
-        }
-    }
+fn run_recheck_with<F: Rows + Frozen>(b: &book::Book, frozen: &F) -> Result<Value, String> {
+    let report = book::recheck(b, frozen)?;
     let clean = report
         .values()
         .all(|r| matches!(r.status, RecheckStatus::Same | RecheckStatus::Moved | RecheckStatus::Repaired | RecheckStatus::New));
     let drift = report.values().filter(|r| r.status == RecheckStatus::Drift).count();
     let broken = report.values().filter(|r| r.status == RecheckStatus::Broken).count();
-    json!({
+    Ok(json!({
         "clean": clean,
         "summary": {
             "total": report.len(),
@@ -514,7 +485,7 @@ fn run_recheck_with<F: Rows + Frozen>(b: &book::Book, frozen: &F) -> Value {
             "drift": drift
         },
         "recheck": report
-    })
+    }))
 }
 
 fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
@@ -613,14 +584,14 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                 (Some(dir), None) => {
                     let folder = Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?;
                     let b = book::book(texts, Some(&folder), false)?;
-                    let out = run_recheck_with(&b, &folder);
+                    let out = run_recheck_with(&b, &folder)?;
                     folder.whole()?;
                     Ok(out)
                 }
                 (None, Some(ds)) => {
                     let inline = InlineData::from_value(ds)?;
                     let b = book::book(texts, Some(&inline), false)?;
-                    Ok(run_recheck_with(&b, &inline))
+                    run_recheck_with(&b, &inline)
                 }
                 (Some(_), Some(_)) => Err("provide either \"data_dir\" or \"datasets\", not both".into()),
                 (None, None) => Err("psefo_recheck requires either \"datasets\" or \"data_dir\"".into()),

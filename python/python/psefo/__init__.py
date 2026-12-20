@@ -16,6 +16,11 @@ __all__ = [
     "format",
     "tree",
     "recheck",
+    "recheck_diff",
+    "seal",
+    "build_receipts",
+    "sign_receipt",
+    "derive_pubkey",
     "verify_receipt",
     "score_rlvr",
     "score_rlvr_batch",
@@ -83,16 +88,26 @@ def _call(fn: Any, *args: Any) -> Any:
         raise PsefoError(str(exc)) from exc
 
 
+def _normalize_documents(documents: Mapping[str, str] | None) -> str | None:
+    if documents is None:
+        return None
+    if not isinstance(documents, Mapping):
+        raise TypeError(f"documents must be Mapping[str, str], got {type(documents).__name__}")
+    return json.dumps({str(k): str(v) for k, v in documents.items()}, ensure_ascii=False)
+
+
 def check(
     source: str | Mapping[str, str],
-    tables: Mapping[str, Any],
+    tables: Mapping[str, Any] | None = None,
     *,
     vocab: str | None = None,
+    documents: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Verify `.psefo` claims against frozen tables with exact `BigUint/Rat` arithmetic and SHA-256 prints."""
+    """Verify `.psefo` claims against frozen tables and optional archived documents with strict `E402` SHA-256 checks."""
     texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
-    tables_json = _normalize_tables(tables)
-    return json.loads(_call(_psefo.check_json, texts_json, tables_json))
+    tables_json = _normalize_tables(tables or {})
+    docs_json = _normalize_documents(documents)
+    return json.loads(_call(_psefo.check_json, texts_json, tables_json, docs_json))
 
 
 def diagnose(
@@ -132,14 +147,91 @@ def tree(
 
 def recheck(
     source: str | Mapping[str, str],
-    tables: Mapping[str, Any],
+    tables: Mapping[str, Any] | None = None,
     *,
     vocab: str | None = None,
+    documents: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Run Level-3 causal recheck comparing archived `record` blocks against fresh verdicts."""
     texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
-    tables_json = _normalize_tables(tables)
-    return json.loads(_call(_psefo.recheck_json, texts_json, tables_json))
+    tables_json = _normalize_tables(tables or {})
+    docs_json = _normalize_documents(documents)
+    return json.loads(_call(_psefo.recheck_json, texts_json, tables_json, docs_json))
+
+
+def recheck_diff(
+    old_source: str | Mapping[str, str],
+    old_tables: Mapping[str, Any] | None,
+    new_source: str | Mapping[str, str],
+    new_tables: Mapping[str, Any],
+    *,
+    vocab: str | None = None,
+    old_vocab: str | None = None,
+    new_vocab: str | None = None,
+    old_documents: Mapping[str, str] | None = None,
+    new_documents: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Structured edition-to-edition diff between two snapshots without requiring embedded `record` blocks."""
+    old_texts_json = json.dumps(_normalize_texts(old_source, vocab=old_vocab or vocab), ensure_ascii=False)
+    old_tables_json = _normalize_tables(old_tables) if old_tables is not None else None
+    new_texts_json = json.dumps(_normalize_texts(new_source, vocab=new_vocab or vocab), ensure_ascii=False)
+    new_tables_json = _normalize_tables(new_tables)
+    return json.loads(
+        _call(
+            _psefo.recheck_diff_json,
+            old_texts_json,
+            old_tables_json,
+            new_texts_json,
+            new_tables_json,
+            _normalize_documents(old_documents),
+            _normalize_documents(new_documents),
+        )
+    )
+
+
+def seal(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any] | None = None,
+    *,
+    at: str,
+    vocab: str | None = None,
+    documents: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Evaluate every claim and seal canonical `record` blocks (with all 4 SHA-256 prints) into `.psefo` texts."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    tables_json = _normalize_tables(tables or {})
+    docs_json = _normalize_documents(documents)
+    return json.loads(_call(_psefo.seal_json, texts_json, tables_json, at, docs_json))
+
+
+def build_receipts(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any] | None = None,
+    *,
+    origin: str = "psefo.local",
+    timestamp: str,
+    secret_key_hex: str | None = None,
+    vocab: str | None = None,
+    documents: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Build canonical RFC 6962 `psefo-receipt/1` receipts (Ed25519-signed when `secret_key_hex` is supplied)."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    tables_json = _normalize_tables(tables or {})
+    docs_json = _normalize_documents(documents)
+    return json.loads(
+        _call(_psefo.build_receipts_json, texts_json, tables_json, origin, timestamp, secret_key_hex, docs_json)
+    )
+
+
+def sign_receipt(receipt: str | Mapping[str, Any], secret_key_hex: str) -> dict[str, Any]:
+    """Sign a canonical `psefo-receipt/1` receipt with a 32-byte hex Ed25519 secret key."""
+    raw = receipt if isinstance(receipt, str) else json.dumps(receipt, ensure_ascii=False)
+    return json.loads(_call(_psefo.sign_receipt_json, raw, secret_key_hex))
+
+
+def derive_pubkey(secret_key_hex: str) -> str:
+    """Derive the lowercase-hex Ed25519 public key from a 32-byte hex secret key."""
+    return str(_call(_psefo.derive_pubkey, secret_key_hex))
 
 
 def verify_receipt(

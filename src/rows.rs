@@ -8,6 +8,10 @@ pub type Row = serde_json::Map<String, Value>;
 pub trait Rows {
     /// The rows of a frozen query or extract; none when it does not exist.
     fn rows(&self, data: &str) -> &[Row];
+    /// Archived documentary text by document id (used by `quote`, `absence`, and `reference` claims).
+    fn document(&self, _id: &str) -> Option<&str> {
+        None
+    }
 }
 
 #[derive(Default)]
@@ -15,6 +19,21 @@ pub struct MemoryRows(pub HashMap<String, Vec<Row>>);
 impl Rows for MemoryRows {
     fn rows(&self, data: &str) -> &[Row] {
         self.0.get(data).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// In-memory store holding both frozen tabular rows and frozen documentary texts.
+#[derive(Default)]
+pub struct MemoryStore {
+    pub tables: HashMap<String, Vec<Row>>,
+    pub documents: HashMap<String, String>,
+}
+impl Rows for MemoryStore {
+    fn rows(&self, data: &str) -> &[Row] {
+        self.tables.get(data).map_or(&[], Vec::as_slice)
+    }
+    fn document(&self, id: &str) -> Option<&str> {
+        self.documents.get(id).map(String::as_str)
     }
 }
 

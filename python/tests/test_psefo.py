@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import unittest
 
@@ -55,10 +56,11 @@ class FakeDataFrame:
 
 class TestPsefoBindings(unittest.TestCase):
     def test_version_and_metadata(self) -> None:
-        self.assertEqual(psefo.__version__, "0.1.0")
+        self.assertEqual(psefo.__version__, "0.2.0")
         c = psefo.codes()
         self.assertIn("E101", c)
         self.assertIn("E305", c)
+        self.assertIn("E402", c)
         self.assertIn("E501", c)
         self.assertEqual(psefo.schema().get("$schema"), "https://json-schema.org/draft/2020-12/schema")
         self.assertEqual(psefo.check_schema().get("$schema"), "https://json-schema.org/draft/2020-12/schema")
@@ -188,6 +190,91 @@ measure irr
     def test_invalid_receipt_raises_psefo_error(self) -> None:
         with self.assertRaises(psefo.PsefoError):
             psefo.verify_receipt(json.dumps({"bad": "receipt"}))
+
+    def test_v02_strict_sha_documentary_receipts_seal_and_diff(self) -> None:
+        def sha256(s: str) -> str:
+            return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+        # 1 & 2: Strict dataset sha256 + non-SQL dataset
+        jsonl = '{"id":1,"city":"Alfa","cases":12}\n{"id":2,"city":"Beta","cases":8}\n'
+        doc_bad = f"""period y2025
+  covers 2025
+  name en "2025"
+
+database "firestore-v1"
+  frozen_on 2026-04-01
+
+dataset "cases"
+  source "Firestore"
+  database "firestore-v1"
+  rows 2
+  sha256 "{"a" * 64}"
+  collection "census_cases"
+  rule "stage-rule-v2"
+
+universe items
+  from "cases"
+  key id
+  label city
+  size 2
+  name en "items"
+
+measure cases
+  from "cases"
+  sum cases
+  unit "cases"
+  during y2025
+  name en "cases"
+
+claim total.cases
+  cases of all items is 20
+"""
+        with self.assertRaises(psefo.PsefoError) as ctx:
+            psefo.check(doc_bad, {"cases": jsonl})
+        self.assertIn("E402", str(ctx.exception))
+
+        # 3: Documentary claims
+        filing = "Relato\u0301rio:\n  412   casos."
+        doc_claims = f"""claim d.quote
+  quote "Relatório: 412 casos."
+  in "f1"
+  text_sha256 "{sha256(filing)}"
+  normalize
+  offset 0
+
+claim d.adj
+  adjudication "stage-2"
+  coders "alice", "bob"
+  verdicts "yes", "yes"
+  decision "yes"
+  min_agreement 100%
+"""
+        res = psefo.check(doc_claims, {}, documents={"f1": filing})
+        self.assertTrue(res["ok"])
+
+        # 4: Build, sign, verify receipt
+        sk = "33" * 32
+        pk = psefo.derive_pubkey(sk)
+        built = psefo.build_receipts(
+            RANK_CLAIM,
+            {"loans": CITIES_ROWS},
+            vocab=CITIES_VOCAB,
+            origin="baufaker.dev",
+            timestamp="2026-04-01T12:00:00Z",
+            secret_key_hex=sk,
+        )
+        rep = psefo.verify_receipt(built["receipts"]["beta.first"], pinned_pubkey=pk)
+        self.assertTrue(rep["valid"])
+
+        # 5: Seal + recheck_diff
+        sealed = psefo.seal(RANK_CLAIM, {"loans": CITIES_ROWS}, vocab=CITIES_VOCAB, at="2026-04-01T12:00:00Z")
+        rec = psefo.recheck(sealed["files"], {"loans": CITIES_ROWS})
+        self.assertEqual(rec["recheck"]["beta.first"]["status"], "same")
+
+        rows_v2 = [({**r, "readers": 200} if r["city"] == "Beta" else r) for r in CITIES_ROWS]
+        diff = psefo.recheck_diff(RANK_CLAIM, {"loans": CITIES_ROWS}, RANK_CLAIM, {"loans": rows_v2}, vocab=CITIES_VOCAB)
+        self.assertFalse(diff["clean"])
+        self.assertEqual(diff["recheck"]["beta.first"]["status"], "broken")
 
 
 if __name__ == "__main__":

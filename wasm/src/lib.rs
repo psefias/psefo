@@ -1,16 +1,20 @@
 //! Psefo for JavaScript / Browser WebAssembly: JSON in, JSON out.
-//! Exposes the full deterministic compiler, exact-rational evaluator, Level-3 causal recheck,
-//! canonical formatter, structured diagnostics, and offline RFC 6962 + Ed25519 receipt verification.
-use indexmap::{IndexMap, IndexSet};
+//! Exposes the full deterministic compiler, exact-rational evaluator, documentary evidence verifier,
+//! strict dataset SHA-256 verification (`E402`), Level-3 causal recheck & snapshot diff,
+//! auto-sealing (`seal`), canonical formatter, structured diagnostics, and offline RFC 6962 + Ed25519
+//! receipt creation, signing, and verification.
+use indexmap::IndexMap;
 use psefo::{
-    Evaluator, Row, Rows, Vocabulary,
+    Row, Rows, Vocabulary,
     book::{self, Frozen},
-    model::Names,
     parse_without_rows, prints,
-    recheck::{RecheckStatus, Snapshot, compare},
+    recheck::RecheckStatus,
     rules,
 };
-use psefo_ledger::{schema::ClaimReceipt, signing};
+use psefo_ledger::{
+    schema::{ClaimReceipt, LedgerEntry},
+    signing,
+};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
@@ -21,20 +25,26 @@ fn read<T: serde::de::DeserializeOwned>(what: &str, json: &str) -> Result<T, Str
     serde_json::from_str(json).map_err(|e| format!("{what}: {e}"))
 }
 
-struct Memory(HashMap<String, (Vec<Row>, String)>);
+struct Memory {
+    tables: HashMap<String, (Vec<Row>, String)>,
+    documents: HashMap<String, String>,
+}
 impl Rows for Memory {
     fn rows(&self, data: &str) -> &[Row] {
-        self.0.get(data).map_or(&[], |(rows, _)| rows)
+        self.tables.get(data).map_or(&[], |(rows, _)| rows)
+    }
+    fn document(&self, id: &str) -> Option<&str> {
+        self.documents.get(id).map(String::as_str)
     }
 }
 impl Frozen for Memory {
     fn sha(&self, data: &str) -> Option<String> {
-        self.0.get(data).map(|(_, sha)| sha.clone())
+        self.tables.get(data).map(|(_, sha)| sha.clone())
     }
 }
 
-fn parse_tables(tables: &str) -> Result<Memory, String> {
-    let rows = read::<HashMap<String, String>>("tables", tables)?
+fn parse_store(tables: &str, documents: Option<&str>) -> Result<Memory, String> {
+    let tables = read::<HashMap<String, String>>("tables", tables)?
         .into_iter()
         .map(|(name, text)| {
             let list = text
@@ -46,7 +56,11 @@ fn parse_tables(tables: &str) -> Result<Memory, String> {
             Ok((name, (list, prints::sha256(text.as_bytes()))))
         })
         .collect::<Result<_, String>>()?;
-    Ok(Memory(rows))
+    let documents = match documents.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => read::<HashMap<String, String>>("documents", raw)?,
+        None => HashMap::new(),
+    };
+    Ok(Memory { tables, documents })
 }
 
 /// `texts` is {"file": "text"}. The tree of a book, with the answers its records hold; no rows are needed.
@@ -118,20 +132,22 @@ pub fn diagnose(texts: &str) -> Result<String, String> {
     .map_err(|e| e.to_string())
 }
 
-/// `tables` is {"name": "one JSON row a line"}. The verdict of every claim: {"id": {"verdict", "result", …}}.
+/// `tables` is {"name": "one JSON row a line"}; optional `documents` is {"doc_id": "raw archived text"}.
+/// The verdict of every claim: {"id": {"verdict", "result", …}}. Enforces strict dataset `sha256` (`E402`).
 #[wasm_bindgen]
-pub fn check(texts: &str, tables: &str) -> Result<String, String> {
-    let rows = parse_tables(tables)?;
-    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&rows), false)?;
-    serde_json::to_string(&book::check(&b, &rows)?.0).map_err(|e| e.to_string())
+pub fn check(texts: &str, tables: &str, documents: Option<String>) -> Result<String, String> {
+    let store = parse_store(tables, documents.as_deref())?;
+    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&store), false)?;
+    serde_json::to_string(&book::check(&b, &store)?.0).map_err(|e| e.to_string())
 }
 
 /// Full verification returning verdicts, real SHA-256 prints (`claim`, `measures`, `data`, `proof`), and warnings.
+/// Enforces strict `dataset.sha256` validation (`E402`) and supports optional archived `documents` for documentary claims.
 #[wasm_bindgen]
-pub fn check_full(texts: &str, tables: &str) -> Result<String, String> {
-    let rows = parse_tables(tables)?;
-    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&rows), false)?;
-    let (answers, warnings) = book::check(&b, &rows)?;
+pub fn check_full(texts: &str, tables: &str, documents: Option<String>) -> Result<String, String> {
+    let store = parse_store(tables, documents.as_deref())?;
+    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&store), false)?;
+    let (answers, warnings) = book::check(&b, &store)?;
     let entries = b.all.entries();
     let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
     let mut print_map = Map::new();
@@ -139,8 +155,8 @@ pub fn check_full(texts: &str, tables: &str) -> Result<String, String> {
         if let Some(claim) = &entry.claim {
             let cp = prints::claim(entry);
             let mp = prints::measures(&b.vocabulary, claim);
-            let dp =
-                prints::data(&prints::tables(&b.vocabulary, claim), |t| rows.sha(t)).unwrap_or_else(|| prints::sha256(b"{}"));
+            let dp = prints::claim_data(&b.vocabulary, claim, |t| store.sha(t), |d| store.doc_sha(d))
+                .unwrap_or_else(|| prints::sha256(b"{}"));
             let pp = prints::proof(&cp, &mp, &dp, &engine);
             print_map.insert(cid.clone(), json!({ "claim": cp, "measures": mp, "data": dp, "proof": pp }));
         }
@@ -157,38 +173,140 @@ pub fn check_full(texts: &str, tables: &str) -> Result<String, String> {
 }
 
 /// Level-3 causal recheck in WebAssembly comparing archived `record` blocks against fresh verdicts.
+/// Enforces strict `dataset.sha256` validation (`E402`) and supports optional archived `documents`.
 #[wasm_bindgen]
-pub fn recheck(texts: &str, tables: &str) -> Result<String, String> {
-    let rows = parse_tables(tables)?;
-    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&rows), false)?;
-    let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
-    let entries = b.all.entries();
-    let records = b.all.records();
-    let ev = Evaluator::new(&b.vocabulary, &entries, &rows);
-    let mut report = IndexMap::new();
-    let mut all_ids: IndexSet<String> = entries.keys().cloned().collect();
-    all_ids.extend(records.keys().map(|k| (*k).to_owned()));
-    for id in all_ids {
-        let was = records.get(id.as_str()).map(|r| Snapshot::from_record(r));
-        let now_snap = entries.get(&id).and_then(|e| {
-            let claim = e.claim.as_ref()?;
-            let eval = ev.evaluate(e);
-            let mut pr = Names::new();
-            pr.insert("claim".into(), prints::claim(e));
-            pr.insert("measures".into(), prints::measures(&b.vocabulary, claim));
-            if let Some(d) = prints::data(&prints::tables(&b.vocabulary, claim), |t| rows.sha(t)) {
-                pr.insert("data".into(), d);
-            }
-            Some(Snapshot::from_eval(&eval, engine.clone(), eval.result.clone(), pr))
-        });
-        if was.is_some() || now_snap.is_some() {
-            report.insert(id, compare(was.as_ref(), now_snap.as_ref(), None));
-        }
-    }
+pub fn recheck(texts: &str, tables: &str, documents: Option<String>) -> Result<String, String> {
+    let store = parse_store(tables, documents.as_deref())?;
+    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&store), false)?;
+    let report = book::recheck(&b, &store)?;
     let clean = report
         .values()
         .all(|r| matches!(r.status, RecheckStatus::Same | RecheckStatus::Moved | RecheckStatus::Repaired | RecheckStatus::New));
     serde_json::to_string(&json!({ "clean": clean, "recheck": report })).map_err(|e| e.to_string())
+}
+
+/// Structured edition-to-edition diff between two snapshots without requiring embedded `record` blocks.
+/// If `old_tables` is provided, `old_texts` is evaluated directly against `old_tables` (and optional `old_documents`);
+/// if `old_tables` is `None`/empty, embedded `record` blocks in `old_texts` are used as the baseline.
+#[wasm_bindgen]
+pub fn recheck_diff(
+    old_texts: &str,
+    old_tables: Option<String>,
+    new_texts: &str,
+    new_tables: &str,
+    old_documents: Option<String>,
+    new_documents: Option<String>,
+) -> Result<String, String> {
+    let old_store = match old_tables.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(t) => Some(parse_store(t, old_documents.as_deref())?),
+        None => None,
+    };
+    let new_store = parse_store(new_tables, new_documents.as_deref())?;
+    let old_book = book::book(
+        read::<Texts>("old_texts", old_texts)?.into_iter().collect(),
+        old_store.as_ref().map(|s| s as &dyn Rows),
+        old_store.is_none(),
+    )?;
+    let new_book = book::book(read::<Texts>("new_texts", new_texts)?.into_iter().collect(), Some(&new_store), false)?;
+    let report = book::recheck_diff(&old_book, old_store.as_ref().map(|s| s as &dyn Frozen), &new_book, &new_store)?;
+    let clean = report
+        .values()
+        .all(|r| matches!(r.status, RecheckStatus::Same | RecheckStatus::Moved | RecheckStatus::Repaired | RecheckStatus::New));
+    serde_json::to_string(&json!({ "clean": clean, "recheck": report })).map_err(|e| e.to_string())
+}
+
+/// Evaluate every claim and automatically seal canonical `record` blocks (with all 4 SHA-256 prints) into the `.psefo` texts.
+#[wasm_bindgen]
+pub fn seal(texts: &str, tables: &str, at: &str, documents: Option<String>) -> Result<String, String> {
+    let store = parse_store(tables, documents.as_deref())?;
+    let parsed_texts = read::<Texts>("texts", texts)?;
+    let b = book::book(parsed_texts.clone().into_iter().collect(), Some(&store), false)?;
+    let recorded = book::record(&b, &store, at)?;
+    let mut all_files = parsed_texts;
+    let mut changed_map = Map::new();
+    for (file, content) in recorded.changed {
+        all_files.insert(file.clone(), content.clone());
+        changed_map.insert(file, Value::String(content));
+    }
+    serde_json::to_string(&json!({
+        "files": all_files,
+        "changed": changed_map,
+        "summary": recorded.summary,
+        "warnings": recorded.warnings
+    }))
+    .map_err(|e| e.to_string())
+}
+
+/// Build canonical RFC 6962 `psefo-receipt/1` receipts directly in WebAssembly (signed with Ed25519 when `secret_key_hex`
+/// is supplied, or canonical unsigned receipts when omitted/empty).
+#[wasm_bindgen]
+pub fn build_receipts(
+    texts: &str,
+    tables: &str,
+    origin: &str,
+    timestamp: &str,
+    secret_key_hex: Option<String>,
+    documents: Option<String>,
+) -> Result<String, String> {
+    let store = parse_store(tables, documents.as_deref())?;
+    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&store), false)?;
+    let (answers, warnings) = book::check(&b, &store)?;
+    let entries = b.all.entries();
+    let written_map: HashMap<&str, &String> =
+        b.all.blocks.iter().filter_map(|blk| Some((blk.id.as_str(), blk.written.as_ref()?))).collect();
+    let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
+    let mut ledger_entries = Vec::new();
+    for (idx, (cid, eval)) in answers.iter().enumerate() {
+        let entry = &entries[cid];
+        let Some(claim) = &entry.claim else { continue };
+        let cp = prints::claim(entry);
+        let mp = prints::measures(&b.vocabulary, claim);
+        let dp = prints::claim_data(&b.vocabulary, claim, |t| store.sha(t), |d| store.doc_sha(d))
+            .unwrap_or_else(|| prints::sha256(b"{}"));
+        let written = written_map.get(cid.as_str()).map(|s| (*s).clone());
+        ledger_entries.push(LedgerEntry::build(
+            idx as u64,
+            cid.clone(),
+            eval.verdict,
+            eval.result.clone(),
+            timestamp,
+            engine.clone(),
+            written,
+            cp,
+            mp,
+            dp,
+        ));
+    }
+    let signed = secret_key_hex.as_deref().map(str::trim).is_some_and(|s| !s.is_empty());
+    let (checkpoint, receipts) = signing::build_receipts(ledger_entries, origin, timestamp, secret_key_hex.as_deref())?;
+    let mut receipt_map = Map::new();
+    for r in receipts {
+        receipt_map.insert(r.entry.claim_id.clone(), serde_json::to_value(r).map_err(|e| e.to_string())?);
+    }
+    serde_json::to_string(&json!({
+        "origin": checkpoint.origin,
+        "tree_size": checkpoint.tree_size,
+        "root_hash": checkpoint.root_hash,
+        "signed": signed,
+        "checkpoint": checkpoint,
+        "receipts": receipt_map,
+        "warnings": warnings
+    }))
+    .map_err(|e| e.to_string())
+}
+
+/// Sign (or re-sign) a canonical `psefo-receipt/1` receipt JSON with a 32-byte hex Ed25519 secret key.
+#[wasm_bindgen]
+pub fn sign_receipt(receipt_json: &str, secret_key_hex: &str) -> Result<String, String> {
+    let receipt: ClaimReceipt = read("receipt", receipt_json)?;
+    let signed = signing::sign_receipt(receipt, secret_key_hex)?;
+    serde_json::to_string(&signed).map_err(|e| e.to_string())
+}
+
+/// Derive the lowercase-hex Ed25519 public key from a 32-byte hex secret key.
+#[wasm_bindgen]
+pub fn derive_pubkey(secret_key_hex: &str) -> Result<String, String> {
+    signing::derive_pubkey(secret_key_hex)
 }
 
 /// Verify an offline `psefo-receipt/1` cryptographic claim receipt (RFC 6962 Merkle + Ed25519) in the browser.

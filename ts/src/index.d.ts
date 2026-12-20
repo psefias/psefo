@@ -8,10 +8,31 @@ export type VerdictKind = 'true' | 'false' | 'unproven';
 
 export interface CheckOptions {
   vocab?: string;
+  documents?: Record<string, string>;
 }
 
-export interface TreeOptions extends CheckOptions {
+export interface TreeOptions {
+  vocab?: string;
   published?: boolean;
+}
+
+export interface SealOptions extends CheckOptions {
+  at?: string;
+}
+
+export interface RecheckDiffOptions {
+  vocab?: string;
+  oldVocab?: string;
+  newVocab?: string;
+  documents?: Record<string, string>;
+  oldDocuments?: Record<string, string>;
+  newDocuments?: Record<string, string>;
+}
+
+export interface BuildReceiptsOptions extends CheckOptions {
+  origin?: string;
+  timestamp?: string;
+  secretKeyHex?: string;
 }
 
 export interface Diagnostic {
@@ -52,7 +73,24 @@ export interface CheckResult {
 
 export interface RecheckResult {
   clean: boolean;
-  recheck: Record<string, { status: string; [key: string]: unknown }>;
+  recheck: Record<string, { status: string; causes: string[]; signature?: string; error?: string }>;
+}
+
+export interface SealResult {
+  files: Record<string, string>;
+  changed: Record<string, string>;
+  summary: string;
+  warnings: string[];
+}
+
+export interface BuildReceiptsResult {
+  origin: string;
+  tree_size: number;
+  root_hash: string;
+  signed: boolean;
+  checkpoint: Record<string, unknown>;
+  receipts: Record<string, Record<string, unknown>>;
+  warnings: string[];
 }
 
 export type PsefoSource = string | Record<string, string>;
@@ -64,19 +102,19 @@ export function init(
 
 export function check(
   source: PsefoSource,
-  tables: TableInput,
+  tables?: TableInput,
   options?: CheckOptions
 ): Promise<CheckResult>;
 
 export function diagnose(
   source: PsefoSource,
-  options?: CheckOptions
+  options?: { vocab?: string }
 ): Promise<DiagnoseResult>;
 
 export function format(source: string): Promise<string>;
 export function format(
   source: PsefoSource,
-  options: CheckOptions
+  options: { vocab?: string }
 ): Promise<Record<string, string>>;
 
 export function tree(
@@ -86,9 +124,36 @@ export function tree(
 
 export function recheck(
   source: PsefoSource,
-  tables: TableInput,
+  tables?: TableInput,
   options?: CheckOptions
 ): Promise<RecheckResult>;
+
+export function recheckDiff(
+  oldSource: PsefoSource,
+  oldTables: TableInput | null | undefined,
+  newSource: PsefoSource,
+  newTables: TableInput,
+  options?: RecheckDiffOptions
+): Promise<RecheckResult>;
+
+export function seal(
+  source: PsefoSource,
+  tables?: TableInput,
+  options?: SealOptions
+): Promise<SealResult>;
+
+export function buildReceipts(
+  source: PsefoSource,
+  tables?: TableInput,
+  options?: BuildReceiptsOptions
+): Promise<BuildReceiptsResult>;
+
+export function signReceipt(
+  receipt: string | Record<string, unknown>,
+  secretKeyHex: string
+): Promise<Record<string, unknown>>;
+
+export function derivePubkey(secretKeyHex: string): Promise<string>;
 
 export function verifyReceipt(
   receipt: string | Record<string, unknown>,

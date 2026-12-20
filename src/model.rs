@@ -470,6 +470,18 @@ pub enum ChangeAs {
     Times,
 }
 
+/// One archived search performed to establish documentary absence (`absence` / `not_informed`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SearchLog {
+    pub query: String,
+    pub url: String,
+    pub sha256: String,
+    pub at: String,
+    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "op", rename_all = "lowercase")]
@@ -583,6 +595,55 @@ pub enum Claim {
         #[serde(skip_serializing_if = "Option::is_none")]
         decimals: Option<u32>,
     },
+    /// Verbatim or NFC/whitespace-normalized quote over an archived text verified by SHA-256.
+    Quote {
+        text: String,
+        #[serde(rename = "in")]
+        doc: String,
+        text_sha256: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        normalize: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        offset: Option<u64>,
+    },
+    /// Verified documentary absence / `not_informed` backed by hashed search logs.
+    Absence {
+        target: String,
+        searches: Vec<SearchLog>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+    /// Verifiable archived citation (DOI / URL + archived snapshot SHA-256).
+    Reference {
+        citation: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        doi: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        url: Option<String>,
+        snapshot_sha256: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        accessed: Option<String>,
+        #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+        doc: Option<String>,
+    },
+    /// Human coder review / adjudication with exact rational agreement checking.
+    Adjudication {
+        subject: String,
+        coders: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        verdicts: Vec<String>,
+        decision: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        adjudicator: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        at: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        agreed: Option<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        total: Option<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        min_agreement: Option<Num>,
+    },
 }
 impl Claim {
     pub fn op(&self) -> &'static str {
@@ -602,6 +663,10 @@ impl Claim {
             Self::Share { .. } => "share",
             Self::Movement { .. } => "movement",
             Self::CompareMovements { .. } => "compare_movements",
+            Self::Quote { .. } => "quote",
+            Self::Absence { .. } => "absence",
+            Self::Reference { .. } => "reference",
+            Self::Adjudication { .. } => "adjudication",
         }
     }
     pub fn set(&self) -> Option<&Set> {
@@ -663,7 +728,7 @@ pub struct Database {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sql: Option<String>,
 }
-/// A frozen table: where it comes from, the query that made it, and the sha256 of its rows.
+/// A frozen table: where it comes from, the query/collection/rule that made it, and the sha256 of its rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Dataset {
@@ -677,6 +742,12 @@ pub struct Dataset {
     pub notes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sql: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query: Option<String>,
 }
 /// A source outside the data: who says it, where and when it was read.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

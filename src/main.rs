@@ -3,11 +3,10 @@ mod lsp;
 mod mcp;
 
 use psefo::{
-    CHECK_SCHEMA, Evaluator, Row, Rows, SCHEMA, Verdict,
+    CHECK_SCHEMA, Row, Rows, SCHEMA, Verdict,
     book::{self, Frozen},
-    model::Names,
     prints,
-    recheck::{RecheckStatus, Snapshot, compare},
+    recheck::RecheckStatus,
 };
 use serde_json::{Value, json};
 use std::{
@@ -40,16 +39,31 @@ The definitions of all the files are read together. Exit code: 0 all true, 1 som
 pub(crate) struct Folder {
     dir: PathBuf,
     files: HashMap<String, (OnceCell<Vec<Row>>, OnceCell<String>)>,
+    docs: HashMap<String, (PathBuf, OnceCell<String>)>,
     broken: Mutex<Vec<String>>,
 }
 impl Folder {
     pub(crate) fn open(dir: &Path) -> std::io::Result<Self> {
-        let files = fs::read_dir(dir)?
-            .flatten()
-            .filter_map(|e| e.file_name().to_str()?.strip_suffix(".jsonl").map(str::to_owned))
-            .map(|n| (n, Default::default()))
-            .collect();
-        Ok(Self { dir: dir.into(), files, broken: Mutex::default() })
+        let mut files = HashMap::new();
+        let mut docs = HashMap::new();
+        for entry in fs::read_dir(dir)?.flatten() {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else { continue };
+            if let Some(stem) = name.strip_suffix(".jsonl") {
+                files.insert(stem.to_owned(), Default::default());
+            } else {
+                docs.insert(name.clone(), (path.clone(), OnceCell::new()));
+                for ext in [".txt", ".md", ".html", ".json"] {
+                    if let Some(stem) = name.strip_suffix(ext) {
+                        docs.entry(stem.to_owned()).or_insert_with(|| (path.clone(), OnceCell::new()));
+                    }
+                }
+            }
+        }
+        Ok(Self { dir: dir.into(), files, docs, broken: Mutex::default() })
     }
     fn path(&self, data: &str) -> PathBuf {
         self.dir.join(format!("{data}.jsonl"))
@@ -105,6 +119,17 @@ impl Rows for Folder {
                 &[]
             }
         }
+    }
+    fn document(&self, id: &str) -> Option<&str> {
+        let (path, cell) = self.docs.get(id)?;
+        let s = cell.get_or_init(|| match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) => {
+                self.fail(format!("{}: {e}", path.display()));
+                String::new()
+            }
+        });
+        (!s.is_empty()).then_some(s.as_str())
     }
 }
 
@@ -226,30 +251,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         }
         "recheck" => {
             let folder = folder.as_ref().ok_or("recheck needs --data")?;
-            let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
-            let entries = b.all.entries();
-            let records = b.all.records();
-            let ev = Evaluator::new(&b.vocabulary, &entries, folder);
-            let mut report = indexmap::IndexMap::new();
-            let mut all_ids: indexmap::IndexSet<String> = entries.keys().cloned().collect();
-            all_ids.extend(records.keys().map(|k| (*k).to_owned()));
-            for id in all_ids {
-                let was = records.get(id.as_str()).map(|r| Snapshot::from_record(r));
-                let now = entries.get(&id).and_then(|e| {
-                    let claim = e.claim.as_ref()?;
-                    let eval = ev.evaluate(e);
-                    let mut pr = Names::new();
-                    pr.insert("claim".into(), prints::claim(e));
-                    pr.insert("measures".into(), prints::measures(&b.vocabulary, claim));
-                    if let Some(d) = prints::data(&prints::tables(&b.vocabulary, claim), |t| folder.sha(t)) {
-                        pr.insert("data".into(), d);
-                    }
-                    Some(Snapshot::from_eval(&eval, engine.clone(), eval.result.clone(), pr))
-                });
-                if was.is_some() || now.is_some() {
-                    report.insert(id, compare(was.as_ref(), now.as_ref(), None));
-                }
-            }
+            let report = book::recheck(&b, folder)?;
             folder.whole()?;
             let clean = report.values().all(|r| {
                 matches!(r.status, RecheckStatus::Same | RecheckStatus::Moved | RecheckStatus::Repaired | RecheckStatus::New)

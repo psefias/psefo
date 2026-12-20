@@ -1182,7 +1182,249 @@ impl<'a> Evaluator<'a> {
             | Claim::None { set, conditions }
             | Claim::Most { set, conditions }
             | Claim::Only { set, conditions, .. } => self.over(entry, claim, set, conditions),
+            Claim::Quote { text, doc, text_sha256, normalize, offset } => {
+                self.eval_quote(text, doc, text_sha256, *normalize, *offset)
+            }
+            Claim::Absence { target, searches, reason } => self.eval_absence(target, searches, reason.as_deref()),
+            Claim::Reference { citation, doi, url, snapshot_sha256, accessed, doc } => self.eval_reference(
+                citation,
+                doi.as_deref(),
+                url.as_deref(),
+                snapshot_sha256,
+                accessed.as_deref(),
+                doc.as_deref(),
+            ),
+            Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, min_agreement } => self
+                .eval_adjudication(
+                    subject,
+                    coders,
+                    verdicts,
+                    decision,
+                    adjudicator.as_deref(),
+                    at.as_deref(),
+                    *agreed,
+                    *total,
+                    *min_agreement,
+                ),
         }
+    }
+    fn normalize_ws(s: &str) -> String {
+        use unicode_normalization::UnicodeNormalization;
+        let nfc: String = s.nfc().collect();
+        nfc.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+    fn eval_quote(&self, quote: &str, doc: &str, text_sha256: &str, normalize: bool, offset: Option<u64>) -> Evaluation {
+        use unicode_normalization::UnicodeNormalization;
+        let Some(raw) = self.rows.document(doc) else {
+            return Evaluation::blocked(format!("archived document \"{doc}\" was not provided"));
+        };
+        let actual = crate::prints::sha256(raw.as_bytes());
+        if actual != text_sha256 {
+            return Evaluation::new(
+                Verdict::False,
+                "document sha256 mismatch",
+                vec![format!("declared={text_sha256}"), format!("actual={actual}")],
+                vec![format!("E402: document \"{doc}\" text_sha256 mismatch: declared {text_sha256}, got {actual}")],
+            );
+        }
+        let (haystack, needle) = if normalize {
+            (Self::normalize_ws(raw), Self::normalize_ws(quote))
+        } else {
+            (raw.nfc().collect::<String>(), quote.nfc().collect::<String>())
+        };
+        if let Some(want_off) = offset {
+            let off = want_off as usize;
+            let hay_chars: Vec<char> = haystack.chars().collect();
+            let needle_chars: Vec<char> = needle.chars().collect();
+            if off <= hay_chars.len()
+                && off + needle_chars.len() <= hay_chars.len()
+                && hay_chars[off..off + needle_chars.len()] == needle_chars[..]
+            {
+                return Evaluation::new(
+                    Verdict::True,
+                    format!("matched at offset {off}"),
+                    vec![format!("doc={doc}"), format!("sha256={actual}"), format!("offset={off}")],
+                    vec![],
+                );
+            }
+            return Evaluation::new(
+                Verdict::False,
+                format!("quote mismatch at offset {off}"),
+                vec![format!("doc={doc}"), format!("sha256={actual}")],
+                vec![format!("quote does not match at character offset {off}")],
+            );
+        }
+        if let Some(byte_idx) = haystack.find(&needle) {
+            let char_off = haystack[..byte_idx].chars().count();
+            Evaluation::new(
+                Verdict::True,
+                format!("matched at offset {char_off}"),
+                vec![format!("doc={doc}"), format!("sha256={actual}"), format!("offset={char_off}")],
+                vec![],
+            )
+        } else {
+            Evaluation::new(
+                Verdict::False,
+                "quote not found",
+                vec![format!("doc={doc}"), format!("sha256={actual}")],
+                vec!["quoted text does not appear in the archived document".into()],
+            )
+        }
+    }
+    fn eval_absence(&self, target: &str, searches: &[SearchLog], reason: Option<&str>) -> Evaluation {
+        let needle = Self::normalize_ws(target).to_lowercase();
+        let mut evidence = Vec::new();
+        let mut verified_artifacts = 0usize;
+        for s in searches {
+            let doc_text = if let Some(doc_id) = &s.doc {
+                match self.rows.document(doc_id) {
+                    Some(t) => Some((doc_id.as_str(), t)),
+                    None => {
+                        return Evaluation::blocked(format!("archived search artifact \"{doc_id}\" was not provided"));
+                    }
+                }
+            } else {
+                self.rows.document(&s.url).map(|t| (s.url.as_str(), t))
+            };
+            if let Some((label, raw)) = doc_text {
+                let actual = crate::prints::sha256(raw.as_bytes());
+                if actual != s.sha256 {
+                    return Evaluation::new(
+                        Verdict::False,
+                        "search artifact sha256 mismatch",
+                        vec![format!("artifact={label}"), format!("declared={}", s.sha256), format!("actual={actual}")],
+                        vec![format!("E402: search artifact \"{label}\" sha256 mismatch: declared {}, got {actual}", s.sha256)],
+                    );
+                }
+                let hay = Self::normalize_ws(raw).to_lowercase();
+                if let Some(byte_idx) = hay.find(&needle) {
+                    let char_off = hay[..byte_idx].chars().count();
+                    return Evaluation::new(
+                        Verdict::False,
+                        format!("contradicting match at offset {char_off}"),
+                        vec![format!("artifact={label}"), format!("offset={char_off}")],
+                        vec![format!("absent target {target:?} was found in archived search artifact \"{label}\"")],
+                    );
+                }
+                verified_artifacts += 1;
+                evidence.push(format!("verified {} ({}, {})", s.url, s.at, &actual[..12]));
+            } else {
+                evidence.push(format!("logged {} ({}, {})", s.url, s.at, &s.sha256[..12]));
+            }
+        }
+        if let Some(r) = reason {
+            evidence.push(format!("reason={r}"));
+        }
+        let result = if verified_artifacts == searches.len() {
+            format!("0 contradicting matches across {} verified searches", searches.len())
+        } else {
+            format!("absence logged across {} searches ({} artifact-verified)", searches.len(), verified_artifacts)
+        };
+        Evaluation::new(Verdict::True, result, evidence, vec![])
+    }
+    fn eval_reference(
+        &self,
+        citation: &str,
+        doi: Option<&str>,
+        url: Option<&str>,
+        snapshot_sha256: &str,
+        accessed: Option<&str>,
+        doc: Option<&str>,
+    ) -> Evaluation {
+        let doc_text = if let Some(doc_id) = doc {
+            match self.rows.document(doc_id) {
+                Some(t) => Some((doc_id, t)),
+                None => return Evaluation::blocked(format!("archived snapshot \"{doc_id}\" was not provided")),
+            }
+        } else {
+            url.and_then(|u| self.rows.document(u).map(|t| (u, t)))
+                .or_else(|| doi.and_then(|d| self.rows.document(d).map(|t| (d, t))))
+        };
+        let mut evidence = vec![format!("citation={citation}")];
+        if let Some(d) = doi {
+            evidence.push(format!("doi={d}"));
+        }
+        if let Some(u) = url {
+            evidence.push(format!("url={u}"));
+        }
+        if let Some(a) = accessed {
+            evidence.push(format!("accessed={a}"));
+        }
+        if let Some((label, raw)) = doc_text {
+            let actual = crate::prints::sha256(raw.as_bytes());
+            if actual != snapshot_sha256 {
+                return Evaluation::new(
+                    Verdict::False,
+                    "snapshot sha256 mismatch",
+                    vec![format!("snapshot={label}"), format!("declared={snapshot_sha256}"), format!("actual={actual}")],
+                    vec![format!(
+                        "E402: reference snapshot \"{label}\" sha256 mismatch: declared {snapshot_sha256}, got {actual}"
+                    )],
+                );
+            }
+            evidence.push(format!("snapshot_verified={actual}"));
+            return Evaluation::new(Verdict::True, format!("snapshot verified ({})", &actual[..12]), evidence, vec![]);
+        }
+        evidence.push(format!("snapshot_sha256={snapshot_sha256}"));
+        let id = doi.or(url).unwrap_or(citation);
+        Evaluation::new(Verdict::True, format!("reference recorded ({id})"), evidence, vec![])
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn eval_adjudication(
+        &self,
+        subject: &str,
+        coders: &[String],
+        verdicts: &[String],
+        decision: &str,
+        adjudicator: Option<&str>,
+        at: Option<&str>,
+        agreed: Option<u64>,
+        total: Option<u64>,
+        min_agreement: Option<Num>,
+    ) -> Evaluation {
+        let (num, den) = if let (Some(a), Some(t)) = (agreed, total) {
+            (a, t)
+        } else if !verdicts.is_empty() {
+            let matching = verdicts.iter().filter(|v| v.as_str() == decision).count() as u64;
+            (matching, coders.len() as u64)
+        } else {
+            (coders.len() as u64, coders.len() as u64)
+        };
+        let pct = Rat::from_u64(num).mul(&Rat::from_u64(100)).div(&Rat::from_u64(den)).unwrap_or_else(Rat::zero);
+        let pct_str = pct.format_short(2);
+        let mut evidence = vec![
+            format!("subject={subject}"),
+            format!("coders={}", coders.join(", ")),
+            format!("agreement={num}/{den} ({pct_str}%)"),
+        ];
+        if let Some(b) = adjudicator {
+            evidence.push(format!("adjudicator={b}"));
+        }
+        if let Some(a) = at {
+            evidence.push(format!("at={a}"));
+        }
+        // Disagreement without an adjudicator fails unless agreement was unanimous.
+        if num < den && adjudicator.is_none() {
+            return Evaluation::new(
+                Verdict::False,
+                format!("unresolved disagreement ({num}/{den}, {pct_str}%)"),
+                evidence,
+                vec!["coders disagreed without a declared adjudicator (`by \"…\"`)".into()],
+            );
+        }
+        if let Some(min_req) = min_agreement {
+            let min_rat = Rat::parse_decimal(&min_req.to_string()).unwrap_or_else(Rat::zero);
+            if pct < min_rat {
+                return Evaluation::new(
+                    Verdict::False,
+                    format!("agreement {pct_str}% below minimum {min_req}%"),
+                    evidence,
+                    vec![format!("coder agreement {pct_str}% is below required minimum {min_req}%")],
+                );
+            }
+        }
+        let adj_note = adjudicator.map(|b| format!(", adjudicated by {b}")).unwrap_or_default();
+        Evaluation::new(Verdict::True, format!("{decision} ({num}/{den} agreed, {pct_str}%{adj_note})"), evidence, vec![])
     }
     #[allow(clippy::too_many_arguments)]
     fn rank(

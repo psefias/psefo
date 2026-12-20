@@ -147,9 +147,27 @@
             "string",
             "null"
           ]
+        },
+        "collection": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "query": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
-      "description": "A frozen table: where it comes from, the query that made it, and the sha256 of its rows.",
+      "description": "A frozen table: where it comes from, the query/collection/rule that made it, and the sha256 of its rows.",
       "required": [
         "rows",
         "sha256"
@@ -1939,6 +1957,189 @@
             "right",
             "is"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "quote"
+            },
+            "text": {
+              "type": "string"
+            },
+            "in": {
+              "type": "string"
+            },
+            "text_sha256": {
+              "type": "string"
+            },
+            "normalize": {
+              "type": "boolean"
+            },
+            "offset": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "op",
+            "text",
+            "in",
+            "text_sha256"
+          ],
+          "description": "Verbatim or NFC/whitespace-normalized quote over an archived text verified by SHA-256."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "absence"
+            },
+            "target": {
+              "type": "string"
+            },
+            "searches": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SearchLog"
+              }
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "target",
+            "searches"
+          ],
+          "description": "Verified documentary absence / `not_informed` backed by hashed search logs."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "reference"
+            },
+            "citation": {
+              "type": "string"
+            },
+            "doi": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "snapshot_sha256": {
+              "type": "string"
+            },
+            "accessed": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "in": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "citation",
+            "snapshot_sha256"
+          ],
+          "description": "Verifiable archived citation (DOI / URL + archived snapshot SHA-256)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "adjudication"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "coders": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "verdicts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "decision": {
+              "type": "string"
+            },
+            "adjudicator": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "agreed": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            },
+            "total": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            },
+            "min_agreement": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Num"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "coders",
+            "decision"
+          ],
+          "description": "Human coder review / adjudication with exact rational agreement checking."
         }
       ]
     },
@@ -2088,6 +2289,36 @@
         "from",
         "to"
       ]
+    },
+    "SearchLog": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "in": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "query",
+        "url",
+        "sha256",
+        "at"
+      ],
+      "description": "One archived search performed to establish documentary absence (`absence` / `not_informed`)."
     },
     "State": {
       "type": "string",
