@@ -173,3 +173,23 @@ fn wasm_all_eleven_bindings_work() {
     let rev_diag: Value = serde_json::from_str(&psefo_wasm::diagnose(&reversed).unwrap()).unwrap();
     assert_eq!(rev_diag["ok"], true, "rev_diag={rev_diag}");
 }
+
+#[test]
+fn wasm_documentary_claims_and_recheck_diff_without_old_tables() {
+    let doc_text = "Exact verified clause inside archived filing.";
+    let doc_sha = psefo::prints::sha256(doc_text.as_bytes());
+    let claim_src = format!("claim q.doc\n  quote \"Exact verified clause\" in \"filing\" text_sha256 \"{doc_sha}\"\n");
+    let texts = json!({ "doc.psefo": claim_src }).to_string();
+    let tables = json!({}).to_string();
+    let docs = json!({ "filing": doc_text }).to_string();
+
+    let full: Value = serde_json::from_str(&psefo_wasm::check_full(&texts, &tables, Some(docs.clone())).unwrap()).unwrap();
+    assert_eq!(full["verdicts"]["q.doc"]["verdict"], "true");
+    assert!(full["prints"]["q.doc"]["proof"].is_string());
+
+    // recheck_diff with old_tables = None (uses old book's recorded state) and new documentary store.
+    let diff: Value =
+        serde_json::from_str(&psefo_wasm::recheck_diff(&texts, None, &texts, &tables, None, Some(docs)).unwrap()).unwrap();
+    assert_eq!(diff["clean"], true);
+    assert_eq!(diff["recheck"]["q.doc"]["status"], "new");
+}
