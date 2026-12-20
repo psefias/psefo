@@ -4,6 +4,23 @@ All notable changes to `psefo` will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-20
+
+### Added
+- **Hardened Verification Suite (97.50% line coverage across the workspace)**: Raised real workspace line coverage from 84.93% to 97.50% (95.39% regions, 89.02% functions), bringing every core kernel module (`lexer`, `parse`, `rules`, `eval`, `value`, `model`, `format`, `prints`, `day`, `recheck`, `rounding`, `rows`) to 98.0%–100.0% line coverage via comprehensive semantic, boundary, MCP/LSP/CLI, ledger, and RLVR/alignment tests (#52, #53).
+- **Mutation Testing across 9 Core Modules**: Executed `cargo-mutants` across 1,306 mutants in `src/prints.rs`, `src/day.rs`, `ledger/src/merkle.rs`, `src/recheck.rs`, `src/rows.rs`, `src/rounding.rs`, `src/value.rs`, `src/rules.rs` (99.1% kill rate), and `src/eval.rs` (90.8% kill rate), killing surviving mutants with dedicated regression tests in `tests/mutation_kills.rs` (#54, #55).
+- **Deterministic CI Fuzzers & Scheduled `libFuzzer` Workflow**: Added deterministic invariant fuzzers (`tests/fuzz_invariants.rs`, `ledger/tests/fuzz_merkle.rs`), 4 `cargo-fuzz` targets under `fuzz/` (`fuzz_parse_format`, `fuzz_rat_interval`, `fuzz_rounding_day`, `fuzz_ledger_verify`), and a weekly/manual GitHub Actions fuzzing workflow (`.github/workflows/fuzz.yml`) (#54, #55).
+
+### Fixed
+- **Release Workflows**: Hardened npm (`NPM_TOKEN` check + `workflow_dispatch`) and PyPI (`macos-latest` runner + `workflow_dispatch`) publish workflows (#50, #51).
+
+## [0.2.0] - 2026-12-19
+
+### Added
+- **Strict `E402` Dataset SHA-256 & Non-SQL Datasets**: Strict hash pinning and non-SQL frozen dataset support (#49).
+- **Documentary Claims & `recheck_diff` / `seal`**: Documentary claim verification, causal `recheck_diff`, and cryptographic `seal` across Rust, Python (PyO3), TypeScript/WASM, and MCP (#49).
+- **Native Python (PyO3), TypeScript/npm (WASM), and MCP Registry Metadata**: Shipped `pip install psefo`, `npm install psefo`, `server.json`, and offline WASM receipt signing (#45, #46, #48, #49).
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

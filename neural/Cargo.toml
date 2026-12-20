@@ -1,6 +1,6 @@
 [package]
 name = "psefo-neural"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Pure-Rust neuro-symbolic layers around Psefo: claim detection, in-process RLVR autoformalization, and semantic alignment"
@@ -18,6 +18,6 @@ all-features = true
 
 [dependencies]
 indexmap = { version = "2", features = ["serde"] }
-psefo = { version = "0.2.0", path = ".." }
+psefo = { version = "0.3.0", path = ".." }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

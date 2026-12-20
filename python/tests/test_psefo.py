@@ -56,7 +56,7 @@ class FakeDataFrame:
 
 class TestPsefoBindings(unittest.TestCase):
     def test_version_and_metadata(self) -> None:
-        self.assertEqual(psefo.__version__, "0.2.0")
+        self.assertEqual(psefo.__version__, "0.3.0")
         c = psefo.codes()
         self.assertIn("E101", c)
         self.assertIn("E305", c)
