@@ -34,7 +34,7 @@ jsonschema = { version = "0.33", default-features = false }
 
 [workspace]
 members = ["wasm", "neural", "ledger"]
-exclude = ["python"]
+exclude = ["python", "fuzz"]
 
 [profile.release]
 lto = true
