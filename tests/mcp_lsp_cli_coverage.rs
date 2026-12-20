@@ -609,3 +609,43 @@ fn cli_subcommands_flags_imports_recheck_fmt_docs_and_errors() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn cli_record_warning_and_mcp_unmapped_diagnostic_quickfix() {
+    // Trigger CLI `record` warning output (stderr "warning: ...") with a pre-rounded-looking column (25 distinct 2-decimal values, no ROUND in SQL).
+    let bin = env!("CARGO_BIN_EXE_psefo");
+    let dir = temp_dir("cli_warn");
+    let data = dir.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let mut jsonl = String::new();
+    for i in 1..=25 {
+        jsonl.push_str(&format!("{{\"id\":{i},\"x\":{i}.25}}\n"));
+    }
+    let sha = psefo::prints::sha256(jsonl.as_bytes());
+    fs::write(data.join("t.jsonl"), &jsonl).unwrap();
+
+    let pfile = dir.join("book.psefo");
+    fs::write(
+        &pfile,
+        format!(
+            "period y2025\n  covers 2025\n  name en \"2025\"\n\ndataset \"t\"\n  source \"s\"\n  rows 25\n  sha256 \"{sha}\"\n\nmeasure x\n  from \"t\"\n  value x\n  unit \"u\"\n  during y2025\n  name en \"x\"\n\nclaim c.warn\n  x of id 1 is >= 1\n"
+        ),
+    )
+    .unwrap();
+    let rec = Command::new(bin).args(["record", "--data", data.to_str().unwrap(), pfile.to_str().unwrap()]).output().unwrap();
+    assert!(rec.status.success(), "stderr: {}", String::from_utf8_lossy(&rec.stderr));
+    assert!(String::from_utf8_lossy(&rec.stderr).contains("warning:"));
+
+    // MCP diagnose with E201 (hits quickfix `_ => None` fallback cleanly).
+    let e201_src = "period y2025\n  covers 2025\n  name en \"2025\"\n\nmeasure a\n  from \"t\"\n  value a\n  unit \"u1\"\n  during y2025\n  name en \"a\"\n\nmeasure b\n  from \"t\"\n  value b\n  unit \"u2\"\n  during y2025\n  name en \"b\"\n\nclaim c\n  a of id 1 is higher_than b of id 1\n";
+    let rep = call_mcp(&[json!({
+        "jsonrpc": "2.0",
+        "id": 99,
+        "method": "tools/call",
+        "params": { "name": "psefo_diagnose", "arguments": { "files": { "a.psefo": e201_src } } }
+    })]);
+    let diags = rep[0]["result"]["structuredContent"]["diagnostics"].as_array().unwrap();
+    assert!(diags.iter().any(|d| d["code"] == "E201"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
