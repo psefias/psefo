@@ -1,0 +1,46 @@
+name: Fuzz (libFuzzer)
+
+on:
+  schedule:
+    # Weekly Sunday 04:00 UTC continuous fuzzing run
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      seconds_per_target:
+        description: "Max fuzzing duration in seconds per target"
+        required: false
+        default: "60"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: libFuzzer (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - fuzz_parse_format
+          - fuzz_rat_interval
+          - fuzz_rounding_day
+          - fuzz_ledger_verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - name: Install cargo-fuzz
+        run: cargo install --locked cargo-fuzz
+      - name: Run libFuzzer target
+        env:
+          MAX_SECONDS: ${{ inputs.seconds_per_target || '60' }}
+        run: |
+          cargo +nightly fuzz run "${{ matrix.target }}" -- -max_total_time="${MAX_SECONDS}"
+      - name: Upload crash artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore
