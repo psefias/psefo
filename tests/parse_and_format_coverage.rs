@@ -348,3 +348,70 @@ fn parse_error_cases_documentary_claims() {
         assert!(codes.contains(&expected_code), "snippet:\n{snippet}\nexpected {expected_code}, got {codes:?}");
     }
 }
+
+#[test]
+fn parse_and_format_remaining_clauses_and_idempotence() {
+    let mut rows_map = std::collections::HashMap::new();
+    rows_map.insert(
+        "t".into(),
+        vec![
+            serde_json::json!({"id": 1, "name": "Alpha", "pts": 10}).as_object().unwrap().clone(),
+            serde_json::json!({"id": 2, "name": "Beta", "pts": 20}).as_object().unwrap().clone(),
+        ],
+    );
+    let mem = psefo::MemoryRows(rows_map);
+
+    let src = format!(
+        r#"{}
+term both_conds
+  means pts >= 5 and pts <= 20
+  name en "both"
+
+claim c.frac_bound
+  pts of id 1 is >= 1 / 2
+
+claim c.prev_change
+  some items have change in series from the previous year >= 1
+
+claim c.dec_printed
+  pts of id 1 is 10 decimals 2
+
+psefo p_with_entity
+  claim inner_ent
+    pts of "Alpha" in items is 10
+
+  en "Entity {{inner_ent}}"
+
+psefo p_no_text
+  claim inner_only
+    pts of id 1 is 10
+"#,
+        base_header()
+    );
+
+    let parsed = parse(&src, &Vocabulary::default(), Some(&mem));
+    assert!(parsed.problems.is_empty(), "problems: {:?}", parsed.problems);
+    let vocab = parsed.document.vocabulary();
+    let fmt1 = format(&parsed.document, &vocab, Some(&mem));
+    // Formatting must be strictly idempotent: format(parse(fmt1)) == fmt1.
+    let reparsed = parse(&fmt1, &Vocabulary::default(), Some(&mem));
+    assert!(reparsed.problems.is_empty(), "reparse problems: {:?}", reparsed.problems);
+    let fmt2 = format(&reparsed.document, &reparsed.document.vocabulary(), Some(&mem));
+    assert_eq!(fmt1, fmt2);
+
+    // Remaining parser error branches: wrong total with `except`, bad change basis, bad `figure` trailing token,
+    // expected string/number error paths.
+    let hdr = base_header();
+    let extra_errs = [
+        ("claim x\n  2 of 5 items except key 1 have pts >= 1\n", "E212"),
+        ("claim x\n  change in bogus from pts24 of id 1 to pts of id 1 is 1\n", "E203"),
+        ("psefo pf\n  figure shows pts by year extra_tok\n", "E002"),
+        ("period bad_name\n  covers 2025\n  name en 123\n", "E002"),
+        ("claim bad_pct\n  percentile foo pts of all items is 10\n", "E002"),
+    ];
+    for (snippet, code) in extra_errs {
+        let full = format!("{hdr}\n{snippet}");
+        let codes = parse_err_codes(&full);
+        assert!(codes.contains(&code), "snippet:\n{snippet}\nexpected {code}, got {codes:?}");
+    }
+}

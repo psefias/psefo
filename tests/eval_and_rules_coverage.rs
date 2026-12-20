@@ -2432,3 +2432,1252 @@ cited n1
     ch2.insert("n1".into(), Some(book::Change { entry: json!({"value": 2, "source": "ext"}), check: None }));
     assert!(book::put(&b, &ch2).is_err());
 }
+
+#[test]
+fn eval_remaining_semantic_branches_and_intervals() {
+    let mut v = base_vocab();
+    // Scoped universe with a lacking entity that has a scope, plus an incomplete universe.
+    let mut reg_sizes = IndexMap::new();
+    reg_sizes.insert("N".into(), 2);
+    let mut scoped_u = v.universes["cities"].clone();
+    scoped_u.size = 4;
+    scoped_u.sizes.insert("region".into(), reg_sizes);
+    scoped_u.lacks.push(Lack {
+        key: json!(4),
+        name: "NorthMissing".into(),
+        scope: Some(filter(&[("region", json!("N"))])),
+        because: "unreported".into(),
+    });
+    v.universes.insert("scoped_cities".into(), scoped_u);
+    v.universes.insert(
+        "broken_u".into(),
+        Universe {
+            data: "cities".into(),
+            key: "id".into(),
+            label: Some("name".into()),
+            only: None,
+            size: 99, // does not match rows -> x.problem
+            sizes: IndexMap::new(),
+            lacks: vec![],
+            key_in: IndexMap::new(),
+            name: IndexMap::new(),
+        },
+    );
+    v.universes.insert(
+        "mixed_keys".into(),
+        Universe {
+            data: "mixed".into(),
+            key: "k".into(),
+            label: None,
+            only: None,
+            size: 4,
+            sizes: IndexMap::new(),
+            lacks: vec![],
+            key_in: IndexMap::new(),
+            name: IndexMap::new(),
+        },
+    );
+    v.universes.insert(
+        "all_lacking".into(),
+        Universe {
+            data: "empty_tbl".into(),
+            key: "id".into(),
+            label: None,
+            only: None,
+            size: 2,
+            sizes: IndexMap::new(),
+            lacks: vec![
+                Lack { key: json!(1), name: "L1".into(), scope: None, because: "no data".into() },
+                Lack { key: json!(2), name: "L2".into(), scope: None, because: "no data".into() },
+            ],
+            key_in: IndexMap::new(),
+            name: IndexMap::new(),
+        },
+    );
+
+    // Pre-rounded measure (rounded 1) for overlapping interval tests in Compare, Difference, Movement, CompareMovements, Rank.
+    let mut m_rnd = v.measures["score"].clone();
+    m_rnd.column = Some("r".into());
+    m_rnd.rounded = Some(1);
+    v.measures.insert("rnd".into(), m_rnd);
+
+    let mut m_rnd_series = v.measures["series_val"].clone();
+    m_rnd_series.rounded = Some(1);
+    v.measures.insert("rnd_series".into(), m_rnd_series);
+
+    // Normal count_rows (non-partial), absent=0 measure, text column measure, multi-row column measure, extra-table missing row measure.
+    let mut m_crows = v.measures["score"].clone();
+    m_crows.column = None;
+    m_crows.rows = true;
+    v.measures.insert("crows".into(), m_crows);
+
+    let mut m_abs = v.measures["score"].clone();
+    m_abs.data = "sparse".into();
+    m_abs.absent = Some(Absent { value: 0, because: "zero when absent".into() });
+    v.measures.insert("abs_m".into(), m_abs);
+
+    let mut m_sparse_no_abs = v.measures["score"].clone();
+    m_sparse_no_abs.data = "sparse".into();
+    m_sparse_no_abs.column = None;
+    m_sparse_no_abs.sum = Some("score".into());
+    v.measures.insert("sparse_sum".into(), m_sparse_no_abs);
+
+    let mut m_txt = v.measures["score"].clone();
+    m_txt.column = Some("tag".into());
+    m_txt.unit = "text".into();
+    v.measures.insert("tag".into(), m_txt);
+
+    let mut m_dup = v.measures["score"].clone();
+    m_dup.data = "dups".into();
+    v.measures.insert("dup_col".into(), m_dup);
+
+    let mut m_mixed = v.measures["series_val"].clone();
+    m_mixed.data = "mixed".into();
+    m_mixed.period = When::Each { each: "k".into() };
+    v.measures.insert("mixed_v".into(), m_mixed);
+
+    // Derived measure with rolling window where u.key != col (`cities` keyed by `id`, window over `year`),
+    // plus derived measure with `Ratio` zero denom, plus derived measure used in Movement.
+    let mut m_city_yr = v.measures["series_val"].clone();
+    m_city_yr.data = "city_yr".into();
+    v.measures.insert("city_yr".into(), m_city_yr);
+
+    v.measures.insert(
+        "city_win".into(),
+        Measure {
+            data: String::new(),
+            column: None,
+            sum: None,
+            ratio: None,
+            rows: false,
+            leader: None,
+            only: None,
+            absent: None,
+            rounded: None,
+            partial: None,
+            derived: Some(Derived {
+                op: DerivedOp::Minus,
+                left: DerivedPart { scalar: scalar("city_yr"), over: Some((2, "year".into())) },
+                right: DerivedPart { scalar: scalar("city_yr"), over: None },
+            }),
+            unit: "units".into(),
+            base: None,
+            period: When::Named(String::new()),
+            name: IndexMap::new(),
+        },
+    );
+    v.measures.insert(
+        "win_no_pt".into(),
+        Measure {
+            data: String::new(),
+            column: None,
+            sum: None,
+            ratio: None,
+            rows: false,
+            leader: None,
+            only: None,
+            absent: None,
+            rounded: None,
+            partial: None,
+            derived: Some(Derived {
+                op: DerivedOp::Minus,
+                left: DerivedPart { scalar: scalar("score"), over: Some((2, "year".into())) },
+                right: DerivedPart { scalar: scalar("score"), over: None },
+            }),
+            unit: "points".into(),
+            base: None,
+            period: When::Named("y2025".into()),
+            name: IndexMap::new(),
+        },
+    );
+    v.measures.insert(
+        "der_zero_ratio".into(),
+        Measure {
+            data: String::new(),
+            column: None,
+            sum: None,
+            ratio: None,
+            rows: false,
+            leader: None,
+            only: None,
+            absent: None,
+            rounded: None,
+            partial: None,
+            derived: Some(Derived {
+                op: DerivedOp::Ratio,
+                left: DerivedPart { scalar: scalar("score"), over: None },
+                right: DerivedPart { scalar: scalar("score_24"), over: None },
+            }),
+            unit: "x".into(),
+            base: None,
+            period: When::Named("y2025".into()),
+            name: IndexMap::new(),
+        },
+    );
+    v.measures.insert(
+        "der_series".into(),
+        Measure {
+            data: String::new(),
+            column: None,
+            sum: None,
+            ratio: None,
+            rows: false,
+            leader: None,
+            only: None,
+            absent: None,
+            rounded: None,
+            partial: None,
+            derived: Some(Derived {
+                op: DerivedOp::Minus,
+                left: DerivedPart { scalar: scalar("series_val"), over: None },
+                right: DerivedPart { scalar: scalar("series_val"), over: None },
+            }),
+            unit: "units".into(),
+            base: None,
+            period: When::Named(String::new()),
+            name: IndexMap::new(),
+        },
+    );
+
+    let mut rows_map: HashMap<String, Vec<Row>> = HashMap::new();
+    rows_map.insert(
+        "cities".into(),
+        vec![
+            row(json!({"id": 1, "name": "A", "region": "N", "score": 10, "score_24": 0, "weight": null, "r": 10.0, "tag": "alpha"})),
+            row(json!({"id": 2, "name": "B", "region": "S", "score": 20, "score_24": 10, "weight": 2, "r": 10.0, "tag": "beta"})),
+            row(json!({"id": 3, "name": "C", "region": "S", "score": 30, "score_24": 15, "weight": 3, "r": 10.1, "tag": "alpha"})),
+        ],
+    );
+    rows_map.insert("sparse".into(), vec![row(json!({"id": 1, "score": 5}))]);
+    rows_map.insert("dups".into(), vec![row(json!({"id": 1, "score": 5})), row(json!({"id": 1, "score": 6}))]);
+    rows_map.insert("empty_tbl".into(), vec![]);
+    rows_map.insert(
+        "series".into(),
+        vec![
+            row(json!({"year": 2024, "val": 10.0})),
+            row(json!({"year": 2025, "val": 10.0})),
+            row(json!({"year": 2026, "val": 10.1})),
+        ],
+    );
+    rows_map.insert(
+        "city_yr".into(),
+        vec![
+            row(json!({"id": 1, "year": 2024, "val": 5})),
+            row(json!({"id": 1, "year": 2025, "val": 8})),
+            row(json!({"id": 2, "year": 2024, "val": 3})),
+            row(json!({"id": 2, "year": 2025, "val": 4})),
+            row(json!({"id": 3, "year": 2024, "val": 2})),
+            row(json!({"id": 3, "year": 2025, "val": 9})),
+        ],
+    );
+    rows_map.insert(
+        "mixed".into(),
+        vec![
+            row(json!({"k": "z_str", "val": 5})),
+            row(json!({"k": "a_str", "val": 10})),
+            row(json!({"k": 2, "val": 20})),
+            row(json!({"k": 1, "val": 15})),
+        ],
+    );
+
+    let mem = MemoryRows(rows_map);
+    let entries = IndexMap::new();
+    let ev = Evaluator::new(&v, &entries, &mem);
+
+    // 1. Found::printed (stored.decimals == d vs rounding interval) via Compare with decimals.
+    let q_r1 = qty_at("rnd", filter(&[("id", json!(1))]));
+    let q_r2 = qty_at("rnd", filter(&[("id", json!(2))]));
+    let q_s1 = qty_at("score", filter(&[("id", json!(1))]));
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Compare { left: q_r1.clone(), right: q_r2.clone(), is: Relation::Equal, decimals: Some(1) }
+        ))
+        .verdict,
+        Verdict::True
+    );
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Compare { left: q_s1.clone(), right: q_s1.clone(), is: Relation::Equal, decimals: Some(1) }
+        ))
+        .verdict,
+        Verdict::True
+    );
+
+    // 2. count_rows (non-partial), absent=0 on empty rows, text column + Kind::Label + named condition (is/among/tied), multi-row column.
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value { of: qty_at("crows", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .verdict,
+        Verdict::True
+    );
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(0)),
+            None,
+            Claim::Value { of: qty_at("abs_m", filter(&[("id", json!(2))])), is: None, text: None }
+        ))
+        .verdict,
+        Verdict::True
+    );
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Label,
+            Some(json!("alpha")),
+            None,
+            Claim::Value { of: qty_at("tag", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .verdict,
+        Verdict::True
+    );
+    let c_named = Claim::Count {
+        set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+        conditions: vec![Condition::Measured(Measured {
+            scalar: scalar("tag"),
+            bounds: Bounds::default(),
+            decimals: None,
+            is: Some(OneOrMore::One("alpha".into())),
+            among: Some("alpha".into()),
+            tied: false,
+        })],
+        unit: Some(CountAs::Percent),
+        is: None,
+    };
+    // 2 of 3 = 66.7%
+    let r_pct_cnt = ev.evaluate(&make_entry(Kind::Number, Some(json!(66.7)), Some(1), c_named));
+    assert_eq!(r_pct_cnt.verdict, Verdict::True);
+    assert!(r_pct_cnt.result.contains("(2 of 3)"));
+
+    // Multi-row column in at_depth (`dup_col` has 2 rows for id=1).
+    let r_dup = ev.evaluate(&make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::Some {
+            set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+            conditions: vec![Condition::Measured(Measured {
+                scalar: scalar("dup_col"),
+                bounds: Bounds { gt: Some(Operand::Number(Num(0.0))), ..Default::default() },
+                decimals: None,
+                is: None,
+                among: None,
+                tied: false,
+            })],
+        },
+    ));
+    assert_eq!(r_dup.verdict, Verdict::Unproven);
+
+    // 3. `all_lacking` universe: Median / Percentile gives "any value" (-inf..+inf), Highest/Lowest give "no value", sum gives "missing L1, L2".
+    for sum_kind in [Summary::Median, Summary::Percentile(Num(50.0)), Summary::Highest, Summary::Lowest] {
+        let mut q = qty_over("score", "all_lacking");
+        q.summary = Some(sum_kind);
+        let e = make_entry(Kind::Number, Some(json!(10)), None, Claim::Value { of: q, is: None, text: None });
+        let res = ev.evaluate(&e);
+        assert_eq!(res.verdict, Verdict::Unproven);
+        let _ = ev.exact_signature(&e, &res);
+    }
+    let e_lack_sum = make_entry(
+        Kind::Number,
+        Some(json!(10)),
+        None,
+        Claim::Value { of: qty_over("total_sum", "all_lacking"), is: None, text: None },
+    );
+    assert_eq!(ev.evaluate(&e_lack_sum).verdict, Verdict::Unproven);
+
+    // WeightedMean with missing weight (city 1 has weight: null).
+    let mut q_wm = qty_over("score", "cities");
+    q_wm.summary = Some(Summary::WeightedMean(scalar("weight")));
+    assert_eq!(
+        ev.evaluate(&make_entry(Kind::Number, Some(json!(20)), None, Claim::Value { of: q_wm, is: None, text: None })).verdict,
+        Verdict::Unproven
+    );
+
+    // 4. Scoped universe with lacking entity (`region: N` has id=1 + lacking id=4) + `where` filter on lacking & undecided + missing row in dataset.
+    let mut q_scoped_where = qty_over("total_sum", "scoped_cities");
+    q_scoped_where.scope = Some(filter(&[("region", json!("N"))]));
+    q_scoped_where.subset = vec![Condition::Measured(Measured {
+        scalar: scalar("score"),
+        bounds: Bounds { gt: Some(Operand::Number(Num(0.0))), ..Default::default() },
+        decimals: None,
+        is: None,
+        among: None,
+        tied: false,
+    })];
+    assert_eq!(
+        ev.evaluate(&make_entry(Kind::Number, Some(json!(10)), None, Claim::Value { of: q_scoped_where, is: None, text: None }))
+            .verdict,
+        Verdict::Unproven
+    );
+
+    // Undecided `where` filter (weight is null for city 1 -> open).
+    let undecided_sub = vec![Condition::Measured(Measured {
+        scalar: scalar("weight"),
+        bounds: Bounds { gt: Some(Operand::Number(Num(0.0))), ..Default::default() },
+        decimals: None,
+        is: None,
+        among: None,
+        tied: false,
+    })];
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Most {
+                set: Set { over: "cities".into(), scope: None, except: vec![], subset: undecided_sub.clone() },
+                conditions: vec![]
+            }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Rank {
+                set: Set { over: "cities".into(), scope: None, except: vec![], subset: undecided_sub },
+                by: By::Value(scalar("score")),
+                order: Order::Highest,
+                who: json!(2),
+                position: 1,
+                ties: vec![],
+                decimals: None
+            }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+
+    // Missing rows in dataset when absent.is_none() (`sparse_sum` over `cities`).
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(5)),
+            None,
+            Claim::Value { of: qty_over("sparse_sum", "cities"), is: None, text: None }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+
+    // Incomplete universe in quantity and rank.
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(10)),
+            None,
+            Claim::Value { of: qty_over("total_sum", "broken_u"), is: None, text: None }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Rank {
+                set: Set { over: "broken_u".into(), scope: None, except: vec![], subset: vec![] },
+                by: By::Value(scalar("score")),
+                order: Order::Highest,
+                who: json!(1),
+                position: 1,
+                ties: vec![],
+                decimals: None
+            }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+
+    // 5. Rolling window where u.key != col (`city_win` with `extra` filter `year: 2025` over `cities`), outside series in `at_depth`,
+    //    window without point in `eval_derived_part_qty`, derived Ratio zero denom, derived in Movement.
+    let e_city_win = make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::Most {
+            set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+            conditions: vec![Condition::Measured(Measured {
+                scalar: Scalar { measure: "city_win".into(), only: Some(filter(&[("year", json!(2025))])) },
+                bounds: Bounds { gt: Some(Operand::Number(Num(0.0))), ..Default::default() },
+                decimals: None,
+                is: None,
+                among: None,
+                tied: false,
+            })],
+        },
+    );
+    assert_eq!(ev.evaluate(&e_city_win).verdict, Verdict::True); // 3 of 3 > 0 -> Most is True!
+
+    // `Most` undecided (1 yes, 1 no, 1 open).
+    let e_most_open = make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::Most {
+            set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+            conditions: vec![Condition::Measured(Measured {
+                scalar: scalar("weight"),
+                bounds: Bounds { gte: Some(Operand::Number(Num(3.0))), ..Default::default() },
+                decimals: None,
+                is: None,
+                among: None,
+                tied: false,
+            })],
+        },
+    );
+    assert_eq!(ev.evaluate(&e_most_open).verdict, Verdict::Unproven);
+
+    // Outside series in `at_depth` (`year: 1999`).
+    let e_out = make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::Some {
+            set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+            conditions: vec![Condition::Measured(Measured {
+                scalar: Scalar { measure: "city_yr".into(), only: Some(filter(&[("year", json!(1999))])) },
+                bounds: Bounds { gt: Some(Operand::Number(Num(0.0))), ..Default::default() },
+                decimals: None,
+                is: None,
+                among: None,
+                tied: false,
+            })],
+        },
+    );
+    assert_eq!(ev.evaluate(&e_out).verdict, Verdict::Unproven);
+
+    // Window without point for `year` in `eval_derived_part_qty`, and derived Ratio zero denom.
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value { of: qty_at("win_no_pt", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value { of: qty_at("der_zero_ratio", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+
+    // Operand::Quantity in Bounds.
+    let e_op_qty = make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::Value {
+            of: qty_at("score", filter(&[("id", json!(3))])),
+            is: Some(Bounds {
+                gt: Some(Operand::Quantity(Box::new(qty_at("score", filter(&[("id", json!(1))]))))),
+                ..Default::default()
+            }),
+            text: None,
+        },
+    );
+    assert_eq!(ev.evaluate(&e_op_qty).verdict, Verdict::True);
+
+    // Condition::Previous with mixed numeric & string keys, Direction::Rise and Direction::Change.
+    for dir in [Direction::Rise, Direction::Change] {
+        let e_prev = make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Some {
+                set: Set { over: "mixed_keys".into(), scope: None, except: vec![], subset: vec![] },
+                conditions: vec![Condition::Previous {
+                    direction: dir,
+                    scalar: scalar("mixed_v"),
+                    previous: "k".into(),
+                    bounds: Bounds { gte: Some(Operand::Number(Num(5.0))), ..Default::default() },
+                    percent: false,
+                    decimals: None,
+                }],
+            },
+        );
+        assert_eq!(ev.evaluate(&e_prev).verdict, Verdict::True);
+    }
+
+    // Condition::Row where `scalar.only` does not match the row.
+    let e_row_only = make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::None {
+            set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+            conditions: vec![Condition::Row {
+                row: vec![Measured {
+                    scalar: Scalar { measure: "score".into(), only: Some(filter(&[("region", json!("NOWHERE"))])) },
+                    bounds: Bounds { gt: Some(Operand::Number(Num(0.0))), ..Default::default() },
+                    decimals: None,
+                    is: None,
+                    among: None,
+                    tied: false,
+                }],
+            }],
+        },
+    );
+    assert_eq!(ev.evaluate(&e_row_only).verdict, Verdict::True);
+
+    // 6. Overlapping pre-rounded intervals in Difference (`larger == None`), Movement (`dir_ok == None`, missing `to`, derived measure),
+    //    CompareMovements (Direction::Change, blocked right, overlapping rel, undecided dir), Share (negative/zero denom), Rank (open tie, at > position).
+    let q_r3 = qty_at("rnd", filter(&[("id", json!(3))])); // [10.05, 10.15] vs q_r1 [9.95, 10.05] -> overlap at 10.05!
+    let r_diff_ov = ev.evaluate(&make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::Difference {
+            left: q_r3.clone(),
+            right: q_r1.clone(),
+            is: Some(Bounds { lte: Some(Operand::Number(Num(1.0))), ..Default::default() }),
+        },
+    ));
+    assert_eq!(r_diff_ov.verdict, Verdict::Unproven);
+
+    // Share with zero denominator -> blocked.
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(10)),
+            None,
+            Claim::Share {
+                part: qty_at("score_24", filter(&[("id", json!(2))])),
+                whole: qty_at("score_24", filter(&[("id", json!(1))])),
+                is: None
+            }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+
+    // Movement: derived measure, missing `to`, and pre-rounded undecided direction (`rnd_series` 2024=10.0 to 2026=10.1 -> intervals touch at 10.05).
+    let mv_der = Movement {
+        direction: Direction::Change,
+        scalar: scalar("der_series"),
+        from: filter(&[("year", json!(2024))]),
+        to: filter(&[("year", json!(2025))]),
+    };
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(0)),
+            None,
+            Claim::Movement { movement: mv_der, unit: MoveUnit::Units, is: None }
+        ))
+        .verdict,
+        Verdict::True
+    );
+
+    let mv_miss_to = Movement {
+        direction: Direction::Rise,
+        scalar: scalar("series_val"),
+        from: filter(&[("year", json!(2024))]),
+        to: filter(&[("year", json!(2099))]),
+    };
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Movement { movement: mv_miss_to.clone(), unit: MoveUnit::Units, is: None }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+
+    let mv_rnd_touch = Movement {
+        direction: Direction::Rise,
+        scalar: scalar("rnd_series"),
+        from: filter(&[("year", json!(2024))]),
+        to: filter(&[("year", json!(2026))]),
+    };
+    let r_mv_undec = ev.evaluate(&make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::Movement {
+            movement: mv_rnd_touch.clone(),
+            unit: MoveUnit::Units,
+            is: Some(Bounds { lte: Some(Operand::Number(Num(1.0))), ..Default::default() }),
+        },
+    ));
+    assert_eq!(r_mv_undec.verdict, Verdict::Unproven);
+
+    // CompareMovements: blocked right, Direction::Change, overlapping rel_ok == None, clear rel_ok but undecided dir.
+    let mv_chg = Movement {
+        direction: Direction::Change,
+        scalar: scalar("rnd_series"),
+        from: filter(&[("year", json!(2024))]),
+        to: filter(&[("year", json!(2025))]),
+    };
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::CompareMovements { left: mv_chg.clone(), right: mv_miss_to, is: Relation::Greater, decimals: None }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::CompareMovements { left: mv_chg.clone(), right: mv_chg.clone(), is: Relation::Greater, decimals: None }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+    // mv_rnd_touch delta is [0.0, 0.2] (dir_l = None), mv_big_fall (2024=10.0 to 2025=10.0, change) or mv_neg:
+    // Use `rnd_series` 2024->2026 (delta [0.0, 0.2], dir None) vs `rnd_series` 2024->2025 with decimals=Some(1) (delta 0.0 -> still touches):
+    // Actually if left is `mv_rnd_touch` (dir=None, delta [0.0, 0.2]) and right is `fall`? Better: CompareMovements with `decimals: Some(0)` makes both 10 -> rel_ok = Equal (Some(true)) while dir_l = None!
+    let mv_rnd_same = Movement {
+        direction: Direction::Rise,
+        scalar: scalar("rnd_series"),
+        from: filter(&[("year", json!(2024))]),
+        to: filter(&[("year", json!(2025))]),
+    };
+    let r_cm_dir = ev.evaluate(&make_entry(
+        Kind::Fact,
+        None,
+        None,
+        Claim::CompareMovements { left: mv_rnd_same.clone(), right: mv_rnd_same, is: Relation::Equal, decimals: None },
+    ));
+    assert_eq!(r_cm_dir.verdict, Verdict::Unproven);
+
+    // Rank: overlapping pre-rounded values (cities 1, 2 have r=10.0, city 3 has r=10.1 -> open comparison & open tie) + `at > position` (False!).
+    let cset = Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] };
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Rank {
+                set: cset.clone(),
+                by: By::Value(scalar("rnd")),
+                order: Order::Highest,
+                who: json!(1),
+                position: 2,
+                ties: vec![],
+                decimals: None
+            }
+        ))
+        .verdict,
+        Verdict::Unproven
+    );
+    assert_eq!(
+        ev.evaluate(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Rank {
+                set: cset,
+                by: By::Value(scalar("score")),
+                order: Order::Highest,
+                who: json!(1),
+                position: 1,
+                ties: vec![],
+                decimals: None
+            }
+        ))
+        .verdict,
+        Verdict::False
+    );
+
+    // exact_signature with missing quantities for Difference, Times, Share, Change.
+    let q_miss = qty_at("score", filter(&[("id", json!(999))]));
+    let q_miss24 = qty_at("score_24", filter(&[("id", json!(999))]));
+    for c in [
+        Claim::Difference { left: q_miss.clone(), right: q_s1.clone(), is: None },
+        Claim::Times { left: q_miss.clone(), right: q_s1.clone(), is: None },
+        Claim::Share { part: q_miss.clone(), whole: q_s1.clone(), is: None },
+        Claim::Change { from: q_miss24, to: q_s1, unit: ChangeAs::Points, is: None },
+    ] {
+        let e = make_entry(Kind::Number, Some(json!(1)), None, c);
+        let res = ev.evaluate(&e);
+        assert!(ev.exact_signature(&e, &res).starts_with("Unproven|"));
+    }
+}
+
+#[test]
+fn rules_remaining_semantic_diagnostics() {
+    let mut v = base_vocab();
+    // Add measures exercising missing period, rounded > 15, % without base, bad derived window, text & date measures.
+    let mut m_no_base = v.measures["rate"].clone();
+    m_no_base.base = None;
+    v.measures.insert("pct_nobase".into(), m_no_base);
+
+    let mut m_bad_p = v.measures["score"].clone();
+    m_bad_p.period = When::Named("no_such_period".into());
+    v.measures.insert("bad_period_m".into(), m_bad_p);
+
+    let mut m_big_rnd = v.measures["score"].clone();
+    m_big_rnd.rounded = Some(20);
+    v.measures.insert("big_rnd_m".into(), m_big_rnd);
+
+    let mut m_bad_win = v.measures["score"].clone();
+    m_bad_win.derived = Some(Derived {
+        op: DerivedOp::Minus,
+        left: DerivedPart { scalar: scalar("series_val"), over: Some((0, "year".into())) },
+        right: DerivedPart { scalar: scalar("series_val"), over: None },
+    });
+    v.measures.insert("bad_win_m".into(), m_bad_win);
+
+    let mut m_txt_series = v.measures["series_val"].clone();
+    m_txt_series.unit = "text".into();
+    v.measures.insert("txt_series".into(), m_txt_series);
+
+    let mut m_dt = v.measures["score"].clone();
+    m_dt.unit = "date".into();
+    v.measures.insert("dt_m".into(), m_dt);
+
+    let mut m_other_ds = v.measures["score"].clone();
+    m_other_ds.data = "other_table".into();
+    v.measures.insert("other_ds".into(), m_other_ds);
+
+    let mut m_rate_each = v.measures["rate"].clone();
+    m_rate_each.period = When::Each { each: "year".into() };
+    v.measures.insert("rate_each".into(), m_rate_each);
+
+    let mut m_u_each = v.measures["score"].clone();
+    m_u_each.period = When::Each { each: "id".into() };
+    v.measures.insert("score_each_id".into(), m_u_each);
+
+    let entries = IndexMap::new();
+    let codes = |e: &Entry| -> Vec<&'static str> { rules::diagnose(&v, &entries, e).into_iter().map(|d| d.code).collect() };
+
+    // Unknown measure / universe / term / ValueOf number, bad period, rounded > 15, % without base, bad derived window.
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value { of: qty_at("nope_m", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .contains(&"E203")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value { of: qty_at("bad_period_m", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .contains(&"E203")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value { of: qty_at("big_rnd_m", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .contains(&"E401")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value { of: qty_at("pct_nobase", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .contains(&"E201")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value { of: qty_at("bad_win_m", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .contains(&"E401")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Every {
+                set: Set { over: "no_such_u".into(), scope: None, except: vec![], subset: vec![] },
+                conditions: vec![]
+            }
+        ))
+        .contains(&"E203")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Every {
+                set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] },
+                conditions: vec![Condition::Term { term: "no_term".into() }]
+            }
+        ))
+        .contains(&"E203")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Value {
+                of: qty_at("score", filter(&[("id", json!(1))])),
+                is: Some(Bounds { equals: Some(Operand::ValueOf { number: "missing_num".into() }), ..Default::default() }),
+                text: None
+            }
+        ))
+        .contains(&"E203")
+    );
+
+    // Scoped universe with undeclared scope size (`E208`), Bounds with Operand::Quantity of different unit (`E201`), empty Bounds (`E205`).
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Every {
+                set: Set {
+                    over: "cities".into(),
+                    scope: Some(filter(&[("region", json!("Z"))])),
+                    except: vec![],
+                    subset: vec![]
+                },
+                conditions: vec![]
+            }
+        ))
+        .contains(&"E208")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Value {
+                of: qty_at("score", filter(&[("id", json!(1))])),
+                is: Some(Bounds {
+                    gt: Some(Operand::Quantity(Box::new(qty_at("weight", filter(&[("id", json!(1))]))))),
+                    ..Default::default()
+                }),
+                text: None
+            }
+        ))
+        .contains(&"E201")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Value {
+                of: qty_at("score", filter(&[("id", json!(1))])),
+                is: Some(Bounds {
+                    gt: Some(Operand::Number(Num(10.0))),
+                    lt: Some(Operand::Number(Num(5.0))),
+                    ..Default::default()
+                }),
+                text: None
+            }
+        ))
+        .contains(&"E205")
+    );
+
+    // Condition::Row mixing datasets (`E209`), Condition::Previous with % on % measure (`E207`),
+    // Measured with neither bounds nor name (`E210`), Measured named on numeric measure (`E209`).
+    let cset = Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] };
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Some {
+                set: cset.clone(),
+                conditions: vec![Condition::Row {
+                    row: vec![
+                        Measured {
+                            scalar: scalar("score"),
+                            bounds: Bounds { gt: Some(Operand::Number(Num(1.0))), ..Default::default() },
+                            decimals: None,
+                            is: None,
+                            among: None,
+                            tied: false
+                        },
+                        Measured {
+                            scalar: scalar("other_ds"),
+                            bounds: Bounds { gt: Some(Operand::Number(Num(1.0))), ..Default::default() },
+                            decimals: None,
+                            is: None,
+                            among: None,
+                            tied: false
+                        },
+                    ]
+                }]
+            }
+        ))
+        .contains(&"E209")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Some {
+                set: Set { over: "years".into(), scope: None, except: vec![], subset: vec![] },
+                conditions: vec![Condition::Previous {
+                    direction: Direction::Rise,
+                    scalar: scalar("rate_each"),
+                    previous: "year".into(),
+                    bounds: Bounds { gt: Some(Operand::Number(Num(1.0))), ..Default::default() },
+                    percent: true,
+                    decimals: None
+                }]
+            }
+        ))
+        .contains(&"E207")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Some {
+                set: cset.clone(),
+                conditions: vec![Condition::Measured(Measured {
+                    scalar: scalar("score"),
+                    bounds: Bounds::default(),
+                    decimals: None,
+                    is: None,
+                    among: None,
+                    tied: false
+                })]
+            }
+        ))
+        .contains(&"E210")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Some {
+                set: cset,
+                conditions: vec![Condition::Measured(Measured {
+                    scalar: scalar("score"),
+                    bounds: Bounds::default(),
+                    decimals: None,
+                    is: Some(OneOrMore::One("A".into())),
+                    among: None,
+                    tied: false
+                })]
+            }
+        ))
+        .contains(&"E209")
+    );
+
+    // Kind mismatches (Number without value, Label on non-Value, Number with text), Date over set, Text untimed & over set with summary.
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            None,
+            None,
+            Claim::Value { of: qty_at("score", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .contains(&"E210")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Label,
+            Some(json!("ok")),
+            None,
+            Claim::Every { set: Set { over: "cities".into(), scope: None, except: vec![], subset: vec![] }, conditions: vec![] }
+        ))
+        .contains(&"E210")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(1)),
+            None,
+            Claim::Value {
+                of: qty_at("txt_series", filter(&[("year", json!(2025))])),
+                is: None,
+                text: Some(OneOrMore::One("A".into()))
+            }
+        ))
+        .contains(&"E210")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Date,
+            Some(json!("2025-01-01")),
+            None,
+            Claim::Value { of: qty_over("dt_m", "cities"), is: None, text: None }
+        ))
+        .contains(&"E209")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Label,
+            Some(json!("A")),
+            None,
+            Claim::Value { of: qty_at("txt_series", filter(&[("id", json!(1))])), is: None, text: None }
+        ))
+        .contains(&"E208")
+    );
+    let mut q_txt_sum = qty_over("txt_series", "years");
+    q_txt_sum.summary = Some(Summary::Mean);
+    assert!(
+        codes(&make_entry(Kind::Label, Some(json!("A")), None, Claim::Value { of: q_txt_sum, is: None, text: None }))
+            .contains(&"E209")
+    );
+
+    // Difference with non-positive number (`E205`), Change with bounds, Share with different measures (`E206`),
+    // Movement % on % measure (`E207`), non-numeric period string ordering (`period_not_before` fallback).
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(0)),
+            None,
+            Claim::Difference {
+                left: qty_at("score", filter(&[("id", json!(1))])),
+                right: qty_at("score", filter(&[("id", json!(2))])),
+                is: None
+            }
+        ))
+        .contains(&"E205")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Change {
+                from: qty_at("score_24", filter(&[("id", json!(1))])),
+                to: qty_at("score", filter(&[("id", json!(1))])),
+                unit: ChangeAs::Points,
+                is: Some(Bounds { gt: Some(Operand::Number(Num(1.0))), ..Default::default() })
+            }
+        ))
+        .is_empty()
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(50)),
+            None,
+            Claim::Share {
+                part: qty_at("score", filter(&[("id", json!(1))])),
+                whole: qty_at("weight", filter(&[("id", json!(1))])),
+                is: None
+            }
+        ))
+        .contains(&"E206")
+    );
+    assert!(
+        codes(&make_entry(
+            Kind::Number,
+            Some(json!(5)),
+            None,
+            Claim::Movement {
+                movement: Movement {
+                    direction: Direction::Rise,
+                    scalar: scalar("rate_each"),
+                    from: filter(&[("year", json!("2025-Q2"))]),
+                    to: filter(&[("year", json!("2025-Q1"))])
+                },
+                unit: MoveUnit::Percent,
+                is: None
+            }
+        ))
+        .contains(&"E207")
+    );
+    // Compare `each` measure over universe vs fixed period -> Time::Each in pair mismatch (`E202`).
+    assert!(
+        codes(&make_entry(
+            Kind::Fact,
+            None,
+            None,
+            Claim::Compare {
+                left: qty_over("score_each_id", "cities"),
+                right: qty_over("score", "cities"),
+                is: Relation::Equal,
+                decimals: None
+            }
+        ))
+        .contains(&"E202")
+    );
+}
+
+#[test]
+fn rat_and_interval_algebraic_invariants() {
+    // BigUint multi-limb addition carry & subtraction & formatting invariants.
+    let max_u64 = Rat::from_u64(u64::MAX);
+    let doubled = max_u64.add(&max_u64);
+    assert_eq!(doubled.sub(&max_u64), max_u64);
+    assert_eq!(Rat::zero().format_fixed(0), "0");
+    assert_eq!(Rat::from_u64(5).format_short(0), "5");
+
+    // Algebraic field & rounding-symmetry invariants across a grid of exact rationals.
+    let vals: Vec<Rat> = ["-123.455", "-1.5", "-0.005", "0", "0.005", "1.5", "3.14159265", "1000000000000.25"]
+        .into_iter()
+        .map(|s| Rat::parse_decimal(s).unwrap())
+        .collect();
+    for a in &vals {
+        // Rounding symmetry: (-a).round(d) == -(a.round(d))
+        let neg_a = Rat::zero().sub(a);
+        for d in [0, 1, 2, 4] {
+            assert_eq!(neg_a.round(d), Rat::zero().sub(&a.round(d)));
+        }
+        for b in &vals {
+            // Commutativity of add & mul
+            assert_eq!(a.add(b), b.add(a));
+            assert_eq!(a.mul(b), b.mul(a));
+            // Exact multiplicative inverse
+            if !b.is_zero() {
+                assert_eq!(a.div(b).unwrap().mul(b), *a);
+            }
+        }
+    }
+
+    // Interval arithmetic soundness (containment) & crossed infinity branches.
+    let pos_inf = Interval { lo: Exact::PosInf, hi: Exact::PosInf };
+    let neg_inf = Interval { lo: Exact::NegInf, hi: Exact::NegInf };
+    let crossed_sum = pos_inf.plus(&neg_inf);
+    assert_eq!(crossed_sum.lo, Exact::NegInf);
+    assert_eq!(crossed_sum.hi, Exact::PosInf);
+    let crossed_diff = pos_inf.minus(&pos_inf);
+    assert_eq!(crossed_diff.lo, Exact::NegInf);
+    assert_eq!(crossed_diff.hi, Exact::PosInf);
+    let crossed_diff2 = neg_inf.minus(&neg_inf);
+    assert_eq!(crossed_diff2.lo, Exact::NegInf);
+    assert_eq!(crossed_diff2.hi, Exact::PosInf);
+    // Division by intervals containing 0 or unbounded crossing 0 must return None.
+    let has_zero_pos = Interval { lo: Exact::Fin(Rat::zero()), hi: Exact::PosInf };
+    let has_zero_neg = Interval { lo: Exact::NegInf, hi: Exact::Fin(Rat::zero()) };
+    let unit = Interval::point(Rat::one());
+    assert!(unit.over(&has_zero_pos).is_none());
+    assert!(unit.over(&has_zero_neg).is_none());
+}
