@@ -90,10 +90,9 @@ fn wasm_all_eleven_bindings_work() {
     let tables_v2 =
         json!({ "loans": "{\"id\":1,\"city\":\"Alfa\",\"people\":1000,\"readers\":500}\n{\"id\":2,\"city\":\"Beta\",\"people\":1000,\"readers\":400}\n" })
             .to_string();
-    let diff_val: Value = serde_json::from_str(
-        &psefo_wasm::recheck_diff(&texts, Some(tables.clone()), &texts, &tables_v2, None, None).unwrap(),
-    )
-    .unwrap();
+    let diff_val: Value =
+        serde_json::from_str(&psefo_wasm::recheck_diff(&texts, Some(tables.clone()), &texts, &tables_v2, None, None).unwrap())
+            .unwrap();
     assert_eq!(diff_val["clean"], false);
     assert_eq!(diff_val["recheck"]["beta.share"]["status"], "broken");
 
@@ -114,7 +113,8 @@ fn wasm_all_eleven_bindings_work() {
     )
     .unwrap();
     assert_eq!(unsigned["signed"], false);
-    let signed_after = psefo_wasm::sign_receipt(&serde_json::to_string(&unsigned["receipts"]["beta.share"]).unwrap(), &sk).unwrap();
+    let signed_after =
+        psefo_wasm::sign_receipt(&serde_json::to_string(&unsigned["receipts"]["beta.share"]).unwrap(), &sk).unwrap();
     let ver_after: Value = serde_json::from_str(&psefo_wasm::verify_receipt(&signed_after, Some(pk)).unwrap()).unwrap();
     assert_eq!(ver_after["valid"], true);
 

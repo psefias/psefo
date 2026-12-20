@@ -259,11 +259,8 @@ fn recheck_diff_json(
         let new_store = parse_store(&new_tables_owned, new_docs_owned.as_deref())?;
         let old_texts: Texts = read_json("old_texts", &old_texts_owned)?;
         let new_texts: Texts = read_json("new_texts", &new_texts_owned)?;
-        let old_book = book::book(
-            old_texts.into_iter().collect(),
-            old_store.as_ref().map(|s| s as &dyn Rows),
-            old_store.is_none(),
-        )?;
+        let old_book =
+            book::book(old_texts.into_iter().collect(), old_store.as_ref().map(|s| s as &dyn Rows), old_store.is_none())?;
         let new_book = book::book(new_texts.into_iter().collect(), Some(&new_store), false)?;
         let report = book::recheck_diff(&old_book, old_store.as_ref().map(|s| s as &dyn Frozen), &new_book, &new_store)?;
         let clean = report.values().all(|r| {

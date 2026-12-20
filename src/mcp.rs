@@ -5,12 +5,8 @@
 use crate::{Folder, now};
 use indexmap::IndexMap;
 use psefo::{
-    CHECK_SCHEMA, GRAMMAR, LANGUAGE, MemoryRows, Problem, Row, Rows, SCHEMA, STANDARD, Verdict, Vocabulary, book,
-    book::Frozen,
-    codes::CODES,
-    day, parse_without_rows, prints,
-    recheck::RecheckStatus,
-    rules,
+    CHECK_SCHEMA, GRAMMAR, LANGUAGE, MemoryRows, Problem, Row, Rows, SCHEMA, STANDARD, Verdict, Vocabulary, book, book::Frozen,
+    codes::CODES, day, parse_without_rows, prints, recheck::RecheckStatus, rules,
 };
 use serde_json::{Map, Value, json};
 use std::{

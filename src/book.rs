@@ -280,12 +280,9 @@ pub fn recheck_diff(
     verify_datasets(new_book, new_rows)?;
     let old_snaps: IndexMap<String, crate::recheck::Snapshot> = match old_rows {
         Some(r) => snapshots(old_book, r),
-        None => old_book
-            .all
-            .records()
-            .into_iter()
-            .map(|(id, r)| (id.to_owned(), crate::recheck::Snapshot::from_record(r)))
-            .collect(),
+        None => {
+            old_book.all.records().into_iter().map(|(id, r)| (id.to_owned(), crate::recheck::Snapshot::from_record(r))).collect()
+        }
     };
     let new_snaps = snapshots(new_book, new_rows);
     let mut all_ids: indexmap::IndexSet<String> = old_snaps.keys().cloned().collect();

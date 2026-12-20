@@ -339,7 +339,8 @@ mod tests {
         );
 
         // Signed batch
-        let (_cp, signed) = build_receipts(vec![e0.clone(), e1.clone()], "baufaker.dev", "2026-04-01T12:00:00Z", Some(&sk)).unwrap();
+        let (_cp, signed) =
+            build_receipts(vec![e0.clone(), e1.clone()], "baufaker.dev", "2026-04-01T12:00:00Z", Some(&sk)).unwrap();
         assert_eq!(signed.len(), 2);
         for r in &signed {
             let rep = verify_receipt(r, Some(&pk)).unwrap();

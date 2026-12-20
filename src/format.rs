@@ -517,10 +517,7 @@ impl Writer<'_> {
                 (out, false)
             }
             Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, min_agreement } => {
-                let mut out = vec![
-                    format!("adjudication {}", quote(subject)),
-                    format!("coders {}", quotes(coders)),
-                ];
+                let mut out = vec![format!("adjudication {}", quote(subject)), format!("coders {}", quotes(coders))];
                 if !verdicts.is_empty() {
                     out.push(format!("verdicts {}", quotes(verdicts)));
                 }

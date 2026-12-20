@@ -284,10 +284,7 @@ claim c_round
                 Some("b".repeat(64))
             }
         }
-        let ds_src = format!(
-            "dataset \"cities\"\n  source \"Test\"\n  rows 2\n  sha256 \"{}\"\n",
-            "a".repeat(64)
-        );
+        let ds_src = format!("dataset \"cities\"\n  source \"Test\"\n  rows 2\n  sha256 \"{}\"\n", "a".repeat(64));
         let frozen = MismatchFrozen(MemoryRows::default());
         let b = psefo::book::book(vec![("ds.psefo".into(), ds_src)], Some(&frozen), false).unwrap();
         let err = psefo::book::check(&b, &frozen).unwrap_err();

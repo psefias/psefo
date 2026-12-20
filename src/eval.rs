@@ -1186,11 +1186,16 @@ impl<'a> Evaluator<'a> {
                 self.eval_quote(text, doc, text_sha256, *normalize, *offset)
             }
             Claim::Absence { target, searches, reason } => self.eval_absence(target, searches, reason.as_deref()),
-            Claim::Reference { citation, doi, url, snapshot_sha256, accessed, doc } => {
-                self.eval_reference(citation, doi.as_deref(), url.as_deref(), snapshot_sha256, accessed.as_deref(), doc.as_deref())
-            }
-            Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, min_agreement } => {
-                self.eval_adjudication(
+            Claim::Reference { citation, doi, url, snapshot_sha256, accessed, doc } => self.eval_reference(
+                citation,
+                doi.as_deref(),
+                url.as_deref(),
+                snapshot_sha256,
+                accessed.as_deref(),
+                doc.as_deref(),
+            ),
+            Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, min_agreement } => self
+                .eval_adjudication(
                     subject,
                     coders,
                     verdicts,
@@ -1200,8 +1205,7 @@ impl<'a> Evaluator<'a> {
                     *agreed,
                     *total,
                     *min_agreement,
-                )
-            }
+                ),
         }
     }
     fn normalize_ws(s: &str) -> String {
@@ -1420,12 +1424,7 @@ impl<'a> Evaluator<'a> {
             }
         }
         let adj_note = adjudicator.map(|b| format!(", adjudicated by {b}")).unwrap_or_default();
-        Evaluation::new(
-            Verdict::True,
-            format!("{decision} ({num}/{den} agreed, {pct_str}%{adj_note})"),
-            evidence,
-            vec![],
-        )
+        Evaluation::new(Verdict::True, format!("{decision} ({num}/{den} agreed, {pct_str}%{adj_note})"), evidence, vec![])
     }
     #[allow(clippy::too_many_arguments)]
     fn rank(

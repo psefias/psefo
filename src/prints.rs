@@ -160,19 +160,17 @@ pub fn claim_data(
                 .unwrap_or_else(|| snapshot_sha256.clone());
             Some(print(&json!({ "kind": "reference", "doi": doi, "url": url, "sha256": h })))
         }
-        Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, .. } => {
-            Some(print(&json!({
-                "kind": "adjudication",
-                "subject": subject,
-                "coders": coders,
-                "verdicts": verdicts,
-                "decision": decision,
-                "adjudicator": adjudicator,
-                "at": at,
-                "agreed": agreed,
-                "total": total,
-            })))
-        }
+        Claim::Adjudication { subject, coders, verdicts, decision, adjudicator, at, agreed, total, .. } => Some(print(&json!({
+            "kind": "adjudication",
+            "subject": subject,
+            "coders": coders,
+            "verdicts": verdicts,
+            "decision": decision,
+            "adjudicator": adjudicator,
+            "at": at,
+            "agreed": agreed,
+            "total": total,
+        }))),
         _ => data(&tables(v, c), table_sha),
     }
 }

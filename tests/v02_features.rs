@@ -21,8 +21,7 @@ impl TestStore {
         Self { tables: HashMap::new(), documents: HashMap::new() }
     }
     fn with_table(mut self, name: &str, jsonl: &str) -> Self {
-        let rows: Vec<Row> =
-            jsonl.lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect();
+        let rows: Vec<Row> = jsonl.lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect();
         self.tables.insert(name.to_owned(), (rows, prints::sha256(jsonl.as_bytes())));
         self
     }
