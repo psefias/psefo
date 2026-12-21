@@ -134,6 +134,9 @@ fn encoding_merkle_and_signing_error_paths() {
             timestamp: "2026-01-01T00:00:00Z".into(),
             public_key: String::new(),
             signature: String::new(),
+            pq_algorithm: None,
+            pq_public_key: None,
+            pq_signature: None,
         },
     };
     assert!(sign_receipt(unsigned, &kp.secret_hex()).is_err());

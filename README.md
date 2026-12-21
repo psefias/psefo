@@ -68,8 +68,8 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | Crate | Package | Role |
 |---|---|---|
 | `psefo` | [crates.io/crates/psefo](https://crates.io/crates/psefo) | Level-3 compiler, exact-rational kernel, CLI, 10-tool MCP & multi-file UTF-16 LSP |
-| `psefo-neural` | [crates.io/crates/psefo-neural](https://crates.io/crates/psefo-neural) | Pure-Rust claim detector (L1), 145.8 µs RLVR oracle (L2) & alignment verifier (L3) |
-| `psefo-ledger` | [crates.io/crates/psefo-ledger](https://crates.io/crates/psefo-ledger) | RFC 6962 Merkle + Ed25519 claim transparency ledger (`psefo-receipt/1`) |
+| `psefo-neural` | [crates.io/crates/psefo-neural](https://crates.io/crates/psefo-neural) | Pure-Rust claim detector (L1), alignment-gated 145.8 µs RLVR oracle (L2), polarity/F1 eval (L3) |
+| `psefo-ledger` | [crates.io/crates/psefo-ledger](https://crates.io/crates/psefo-ledger) | RFC 6962 Merkle + Ed25519 + hybrid PQC (ML-DSA-65 / SLH-DSA) ledger + PROV-DM/C2PA/Sigstore export |
 | `wasm/` | `psefo-wasm` | WebAssembly target powering the browser workbench & offline receipt verifier |
 
 ## Development

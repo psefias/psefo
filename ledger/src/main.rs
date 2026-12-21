@@ -1,7 +1,8 @@
 //! `psefo-ledger`: CLI for Psefo's Cryptographic Claim Transparency Ledger.
 use psefo_ledger::{
+    export::{ExportFormat, export_receipt},
     schema::ClaimReceipt,
-    signing::{KeyPair, verify_receipt},
+    signing::{KeyPair, PqAlgorithm, verify_receipt},
     store::{DirData, LedgerStore},
 };
 use serde_json::json;
@@ -14,8 +15,8 @@ use std::{
 
 const HELP: &str = "psefo-ledger: cryptographic claim transparency ledger (RFC 6962 Merkle + Ed25519)
 
-  psefo-ledger keygen --out KEY.json
-      Generate a new Ed25519 publisher keypair.
+  psefo-ledger keygen --out KEY.json [--pq ml-dsa-65|slh-dsa-sha2-128s|none]
+      Generate a new Ed25519 + hybrid post-quantum (FIPS 204 ML-DSA-65 by default, or FIPS 205 SLH-DSA) publisher keypair.
   psefo-ledger init --dir LEDGER_DIR --origin ORIGIN
       Initialize a new append-only ledger directory.
   psefo-ledger commit FILE.psefo... --data DATA_DIR --ledger LEDGER_DIR --key KEY.json [--timestamp UTC]
@@ -25,7 +26,9 @@ const HELP: &str = "psefo-ledger: cryptographic claim transparency ledger (RFC 6
   psefo-ledger verify RECEIPT.json [--pubkey HEX]
       Verify a claim receipt offline (proof print + leaf hash + Merkle path + Ed25519 signature).
   psefo-ledger inspect --ledger LEDGER_DIR
-      Audit every entry, recompute the Merkle root, and verify the signed checkpoint.";
+      Audit every entry, recompute the Merkle root, and verify the signed checkpoint.
+  psefo-ledger export RECEIPT.json --format prov-dm|c2pa|sigstore [--asset-sha256 HEX] [--out FILE]
+      Export an offline receipt to W3C PROV-DM (PROV-JSON), C2PA assertion, or Sigstore hashedrekord.";
 
 fn flag_val(args: &[String], flag: &str) -> Option<String> {
     args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
@@ -56,9 +59,21 @@ fn run(args: &[String]) -> Result<bool, String> {
     match cmd {
         "keygen" => {
             let out = flag_val(rest, "--out").ok_or("keygen requires --out KEY.json")?;
-            let kp = KeyPair::generate()?;
+            let pq_raw = flag_val(rest, "--pq").unwrap_or_else(|| "ml-dsa-65".into());
+            let kp = match PqAlgorithm::parse(&pq_raw)? {
+                Some(algo) => KeyPair::generate_hybrid(algo)?,
+                None => KeyPair::generate()?,
+            };
             kp.save(Path::new(&out))?;
-            println!("{:#}", json!({ "saved": out, "public_key": kp.public_hex() }));
+            println!(
+                "{:#}",
+                json!({
+                    "saved": out,
+                    "algorithm": kp.pq_algorithm().map_or("ed25519", PqAlgorithm::keyfile_algorithm),
+                    "public_key": kp.public_hex(),
+                    "pq_public_key": kp.pq_public_hex(),
+                })
+            );
             Ok(true)
         }
         "init" => {
@@ -129,6 +144,23 @@ fn run(args: &[String]) -> Result<bool, String> {
             let ok = summary.entries_valid && summary.checkpoint_valid;
             println!("{:#}", json!(summary));
             Ok(ok)
+        }
+        "export" => {
+            let receipt_path = rest.first().ok_or("export requires RECEIPT.json")?;
+            let fmt_raw = flag_val(rest, "--format").ok_or("export requires --format prov-dm|c2pa|sigstore")?;
+            let format = ExportFormat::parse(&fmt_raw)?;
+            let asset_sha = flag_val(rest, "--asset-sha256");
+            let raw = fs::read_to_string(receipt_path).map_err(|e| format!("{receipt_path}: {e}"))?;
+            let receipt: ClaimReceipt = serde_json::from_str(&raw).map_err(|e| format!("{receipt_path}: {e}"))?;
+            let exported = export_receipt(&receipt, format, asset_sha.as_deref())?;
+            let pretty = serde_json::to_string_pretty(&exported).map_err(|e| e.to_string())?;
+            if let Some(out) = flag_val(rest, "--out") {
+                fs::write(&out, format!("{pretty}\n")).map_err(|e| format!("{out}: {e}"))?;
+                println!("{:#}", json!({ "saved": out, "format": fmt_raw, "claim_id": receipt.entry.claim_id }));
+            } else {
+                println!("{pretty}");
+            }
+            Ok(true)
         }
         _ => Err(HELP.into()),
     }

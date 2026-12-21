@@ -289,3 +289,149 @@ fn security_hardening_checkpoint_keyfile_and_reinit_guards() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn interoperable_prov_c2pa_and_sigstore_exports() {
+    let dir = tmp_dir("export");
+    let data_dir = dir.join("data");
+    let ledger_dir = dir.join("ledger");
+    let book_file = dir.join("book.psefo");
+    let ch1_file = dir.join("ch1.psefo");
+    let receipt_path = dir.join("receipt.json");
+    fs::create_dir_all(&data_dir).unwrap();
+    fs::write(data_dir.join("loans.jsonl"), LOANS_JSONL).unwrap();
+    fs::write(&book_file, BOOK_PSEFO).unwrap();
+    fs::write(&ch1_file, CHAPTER_1).unwrap();
+
+    let kp = KeyPair::from_seed([9u8; 32]);
+    let data = DirData::from_dir(&data_dir).unwrap();
+    let store = LedgerStore::open(&ledger_dir);
+    store.init("psefia.com/export-test").unwrap();
+    store
+        .commit_book(
+            vec![(book_file.display().to_string(), BOOK_PSEFO.into()), (ch1_file.display().to_string(), CHAPTER_1.into())],
+            &data,
+            &kp,
+            "2026-12-21T00:00:00Z",
+        )
+        .unwrap();
+
+    let receipt = store.prove("beta.share").unwrap();
+    fs::write(&receipt_path, serde_json::to_string_pretty(&receipt).unwrap()).unwrap();
+
+    // 1. W3C PROV-DM (PROV-JSON)
+    let prov = psefo_ledger::export::to_prov_dm(&receipt);
+    assert_eq!(prov["prefix"]["prov"], "http://www.w3.org/ns/prov#");
+    assert!(prov["entity"].as_object().unwrap().keys().any(|k| k.starts_with("psefo:verdict:beta.share")));
+    assert!(prov["wasDerivedFrom"].as_object().unwrap().len() >= 2);
+    assert_eq!(prov["wasAttributedTo"].as_object().unwrap().len(), 1);
+
+    // 2. C2PA Content Credentials custom assertion with SHA-256 asset binding
+    let asset_hex = "a".repeat(64);
+    let c2pa = psefo_ledger::export::to_c2pa_assertion(&receipt, Some(&asset_hex)).unwrap();
+    assert_eq!(c2pa["label"], "com.psefia.psefo.receipt.v1");
+    assert_eq!(c2pa["data"]["asset_binding"]["alg"], "sha256");
+    assert_eq!(c2pa["data"]["asset_binding"]["hash"], asset_hex);
+    assert_eq!(c2pa["data"]["claim_id"], "beta.share");
+    assert!(psefo_ledger::export::to_c2pa_assertion(&receipt, Some("bad")).is_err());
+
+    // 3. Sigstore Rekor hashedrekord v0.0.1
+    let sigstore = psefo_ledger::export::to_sigstore_hashedrekord(&receipt).unwrap();
+    assert_eq!(sigstore["kind"], "hashedrekord");
+    assert_eq!(sigstore["apiVersion"], "0.0.1");
+    assert_eq!(sigstore["spec"]["data"]["hash"]["algorithm"], "sha256");
+    assert_eq!(sigstore["spec"]["data"]["hash"]["value"].as_str().unwrap().len(), 64);
+    assert!(!sigstore["spec"]["signature"]["content"].as_str().unwrap().is_empty());
+    assert!(!sigstore["spec"]["signature"]["publicKey"]["content"].as_str().unwrap().is_empty());
+
+    // 4. CLI `psefo-ledger export` end-to-end
+    let out_prov = dir.join("prov.json");
+    let exp = Command::new(env!("CARGO_BIN_EXE_psefo-ledger"))
+        .args(["export", receipt_path.to_str().unwrap(), "--format", "prov-dm", "--out", out_prov.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(exp.status.success(), "stderr={}", String::from_utf8_lossy(&exp.stderr));
+    let parsed_out: Value = serde_json::from_str(&fs::read_to_string(&out_prov).unwrap()).unwrap();
+    assert_eq!(parsed_out["prefix"]["psefo"], "https://psefo.psefia.com/ns#");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn post_quantum_hybrid_ml_dsa_65_and_slh_dsa_signatures() {
+    use psefo_ledger::signing::PqAlgorithm;
+
+    for (tag, algo, expected_alg_str) in
+        [("mldsa65", PqAlgorithm::MlDsa65, "ml-dsa-65"), ("slhdsa", PqAlgorithm::SlhDsaSha2_128s, "slh-dsa-sha2-128s")]
+    {
+        let dir = tmp_dir(&format!("pqc-{tag}"));
+        let data_dir = dir.join("data");
+        let ledger_dir = dir.join("ledger");
+        let key_path = dir.join("hybrid.key.json");
+        fs::create_dir_all(&data_dir).unwrap();
+        fs::write(data_dir.join("loans.jsonl"), LOANS_JSONL).unwrap();
+
+        let kp = KeyPair::from_hybrid_seeds([7u8; 32], algo, [13u8; 32]);
+        kp.save(&key_path).unwrap();
+        let loaded = KeyPair::load(&key_path).unwrap();
+        assert_eq!(loaded.pq_algorithm(), Some(algo));
+
+        // Redacts both classical and PQC secrets in Debug
+        let kf: psefo_ledger::signing::KeyFile = serde_json::from_str(&fs::read_to_string(&key_path).unwrap()).unwrap();
+        let dbg = format!("{kf:?}");
+        assert!(!dbg.contains(&kf.secret_key));
+        assert!(!dbg.contains(kf.pq_secret_seed.as_ref().unwrap()));
+
+        let data = DirData::from_dir(&data_dir).unwrap();
+        let store = LedgerStore::open(&ledger_dir);
+        store.init(&format!("psefia.com/pqc-{tag}")).unwrap();
+        store
+            .commit_book(
+                vec![("book.psefo".into(), BOOK_PSEFO.into()), ("ch1.psefo".into(), CHAPTER_1.into())],
+                &data,
+                &loaded,
+                "2026-12-21T08:00:00Z",
+            )
+            .unwrap();
+
+        let receipt = store.prove("beta.first").unwrap();
+        assert_eq!(receipt.checkpoint.pq_algorithm.as_deref(), Some(expected_alg_str));
+        let rep = verify_receipt(&receipt, Some(&loaded.public_hex())).unwrap();
+        assert!(rep.valid && rep.signature_valid && rep.pq_signature_valid == Some(true));
+
+        // Tampering ONLY the PQC signature must fail verification even when Ed25519 is intact!
+        let mut tampered_sig = receipt.clone();
+        let mut bytes = tampered_sig.checkpoint.pq_signature.clone().unwrap();
+        bytes.replace_range(0..2, if bytes.starts_with("ff") { "00" } else { "ff" });
+        tampered_sig.checkpoint.pq_signature = Some(bytes);
+        assert!(verify_receipt(&tampered_sig, None).is_err());
+
+        // Partial PQC downgrade stripping (algorithm without signature) must fail verification!
+        let mut stripped = receipt.clone();
+        stripped.checkpoint.pq_signature = None;
+        assert!(verify_receipt(&stripped, None).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // CLI `keygen` supports `--pq slh-dsa-sha2-128s` and defaults to `ml-dsa-65`
+    let dir = tmp_dir("pqc-cli");
+    let k1 = dir.join("default.key.json");
+    let k2 = dir.join("slh.key.json");
+    let out1 = Command::new(env!("CARGO_BIN_EXE_psefo-ledger")).args(["keygen", "--out", k1.to_str().unwrap()]).output().unwrap();
+    assert!(out1.status.success());
+    let v1: Value = serde_json::from_slice(&out1.stdout).unwrap();
+    assert_eq!(v1["algorithm"], "ed25519+ml-dsa-65");
+    assert!(!v1["pq_public_key"].as_str().unwrap().is_empty());
+
+    let out2 = Command::new(env!("CARGO_BIN_EXE_psefo-ledger"))
+        .args(["keygen", "--out", k2.to_str().unwrap(), "--pq", "slh-dsa-sha2-128s"])
+        .output()
+        .unwrap();
+    assert!(out2.status.success());
+    let v2: Value = serde_json::from_slice(&out2.stdout).unwrap();
+    assert_eq!(v2["algorithm"], "ed25519+slh-dsa-sha2-128s");
+    assert_eq!(v2["pq_public_key"].as_str().unwrap().len(), 64);
+
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -5,6 +5,7 @@
 //! - [`reward`] & [`formalizer`]: Layer 2 — in-process RLVR reward oracle and closed-loop autoformalizer.
 //! - [`alignment`] & [`dataset`]: Layer 3 — canonical reading, hard-negative synthesis, alignment checker, and dataset exporter.
 pub mod alignment;
+pub mod bench;
 pub mod dataset;
 pub mod detector;
 pub mod formalizer;

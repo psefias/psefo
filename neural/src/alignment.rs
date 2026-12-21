@@ -322,6 +322,44 @@ pub fn generate_hard_negatives(claim_psefo: &str) -> Vec<HardNegative> {
         }
     }
 
+    // 6. Flip movement direction (rise <-> fall)
+    for (src, dst) in [("\n  rise", "\n  fall"), ("\n  fall", "\n  rise"), (" rise ", " fall "), (" fall ", " rise ")] {
+        if text.contains(src) {
+            out.push(HardNegative {
+                mutation: "flip_movement_direction".into(),
+                psefo: text.replacen(src, dst, 1),
+                reason: format!("Flipped movement direction ({} -> {})", src.trim(), dst.trim()),
+            });
+            break;
+        }
+    }
+
+    // 7. Flip binary comparison relation (higher_than <-> lower_than, more_than <-> less_than)
+    for (src, dst) in
+        [("higher_than", "lower_than"), ("lower_than", "higher_than"), ("more_than", "less_than"), ("less_than", "more_than")]
+    {
+        if text.contains(src) {
+            out.push(HardNegative {
+                mutation: "flip_comparison_rel".into(),
+                psefo: text.replacen(src, dst, 1),
+                reason: format!("Flipped comparison direction ({src} -> {dst})"),
+            });
+            break;
+        }
+    }
+
+    // 8. Flip quantifier polarity (every/some <-> none)
+    for (src, dst) in [("\n  every ", "\n  none "), ("\n  some ", "\n  none "), ("\n  none ", "\n  every ")] {
+        if text.contains(src) {
+            out.push(HardNegative {
+                mutation: "flip_quantifier".into(),
+                psefo: text.replacen(src, dst, 1),
+                reason: format!("Flipped quantifier polarity ({} -> {})", src.trim(), dst.trim()),
+            });
+            break;
+        }
+    }
+
     out
 }
 
@@ -362,8 +400,10 @@ fn find_is_number(text: &str) -> Option<(usize, usize, String)> {
                     break;
                 }
             }
-            // Skip ISO dates like 2026-11-13
-            if rest.as_bytes().get(len) != Some(&b'-') && len > 0 {
+            // Skip ISO dates like 2026-11-13 and ordinals like 1st, 2nd, 3rd, 4th
+            let tail = rest.get(len..len + 2);
+            let is_ordinal = matches!(tail, Some("st" | "nd" | "rd" | "th"));
+            if rest.as_bytes().get(len) != Some(&b'-') && !is_ordinal && len > 0 {
                 return Some((abs, abs + len, rest[..len].to_owned()));
             }
         }
@@ -474,6 +514,9 @@ impl AlignmentChecker {
         let reading = canonical_reading(entry_tree);
         let mut issues = Vec::new();
         let low = sentence.to_lowercase();
+        let tokens = tokenize_words(&low);
+        let stripped_ties = strip_tie_phrases(&low);
+        let neg_tokens = tokenize_words(&stripped_ties);
 
         // 1. Entity names referenced in the claim should appear in prose.
         for ent in extract_claim_entities(claim_psefo) {
@@ -492,9 +535,182 @@ impl AlignmentChecker {
             issues.push("superlative polarity mismatch: claim says lowest, prose implies highest".into());
         }
 
-        // 3. Exact stated numeric value should appear in prose numbers.
+        // 2b. Movement trend polarity consistency (rise vs fall across EN/PT/ES/FR/DE).
+        let ast_dir = entry_tree.get("claim").and_then(|c| c.get("direction")).and_then(Value::as_str);
+        let is_rise = ast_dir == Some("rise") || claim_psefo.contains("\n  rise") || claim_psefo.contains(" rise ");
+        let is_fall = ast_dir == Some("fall") || claim_psefo.contains("\n  fall") || claim_psefo.contains(" fall ");
+        let prose_rise = has_any_word(
+            &tokens,
+            &[
+                "rose",
+                "rise",
+                "rises",
+                "rising",
+                "grew",
+                "grow",
+                "growth",
+                "increased",
+                "increase",
+                "gained",
+                "subiu",
+                "cresceu",
+                "aumentou",
+                "elevou",
+                "avancou",
+                "avançou",
+                "alta",
+                "subió",
+                "creció",
+                "aumentó",
+                "augmenté",
+                "hausse",
+                "stieg",
+                "wuchs",
+            ],
+        );
+        let prose_fall = has_any_word(
+            &tokens,
+            &[
+                "fell",
+                "fall",
+                "falls",
+                "falling",
+                "dropped",
+                "drop",
+                "declined",
+                "decline",
+                "decreased",
+                "decrease",
+                "shrank",
+                "caiu",
+                "recuou",
+                "diminuiu",
+                "reduziu",
+                "queda",
+                "quedas",
+                "baixa",
+                "cayó",
+                "bajó",
+                "disminuyó",
+                "baissé",
+                "chute",
+                "diminué",
+                "sank",
+                "fiel",
+            ],
+        );
+        if is_rise && prose_fall && !prose_rise {
+            issues.push("movement polarity mismatch: claim specifies rise, prose implies fall".into());
+        } else if is_fall && prose_rise && !prose_fall {
+            issues.push("movement polarity mismatch: claim specifies fall, prose implies rise".into());
+        }
+
+        // 2c. Comparator direction consistency (higher_than / > / more_than vs lower_than / < / less_than).
+        let ast_cmp = entry_tree.get("claim").and_then(|c| c.get("is")).and_then(Value::as_str);
+        let ast_op = entry_tree.get("claim").and_then(|c| c.get("op").or_else(|| c.get("kind"))).and_then(Value::as_str);
+        let cmp_greater = (matches!(ast_op, Some("compare" | "compare_movements")) && ast_cmp == Some("greater"))
+            || claim_psefo.contains("higher_than")
+            || claim_psefo.contains("more_than")
+            || claim_psefo.contains(" is > ")
+            || claim_psefo.contains(" > ")
+            || claim_psefo.contains(" >= ");
+        let cmp_less = (matches!(ast_op, Some("compare" | "compare_movements")) && ast_cmp == Some("less"))
+            || claim_psefo.contains("lower_than")
+            || claim_psefo.contains(" is < ")
+            || claim_psefo.contains(" < ")
+            || claim_psefo.contains(" <= ");
+        let prose_greater = has_any_phrase(
+            &low,
+            &[
+                "higher than",
+                "more than",
+                "greater than",
+                "above",
+                "exceeds",
+                "exceeded",
+                "maior que",
+                "mais que",
+                "mais de",
+                "acima de",
+                "supera",
+                "superou",
+                "más que",
+                "mayor que",
+                "plus de",
+                "supérieur",
+                "mehr als",
+                "über",
+                " > ",
+                " >= ",
+                "\"op\":\">",
+                "\"gt\"",
+                "\"gte\"",
+            ],
+        );
+        let prose_less = has_any_phrase(
+            &low,
+            &[
+                "lower than",
+                "less than",
+                "fewer than",
+                "below",
+                "under",
+                "menor que",
+                "menos que",
+                "menos de",
+                "abaixo de",
+                "inferior a",
+                "menos de",
+                "menor que",
+                "moins de",
+                "inférieur",
+                "weniger als",
+                "unter",
+                " < ",
+                " <= ",
+                "\"op\":\"<",
+                "\"lt\"",
+                "\"lte\"",
+            ],
+        );
+        if cmp_greater && prose_less && !prose_greater {
+            issues.push("comparator polarity mismatch: claim asserts greater/higher, prose implies lower/less".into());
+        } else if cmp_less && prose_greater && !prose_less {
+            issues.push("comparator polarity mismatch: claim asserts lower/less, prose implies greater/higher".into());
+        }
+
+        // 2c-bis. Rank ordinal consistency (e.g. `1st` vs `#2` / `2nd`)
+        if let Some((_, _, claim_rank)) = find_ordinal(claim_psefo) {
+            let prose_ranks = extract_prose_ordinals(&low);
+            if !prose_ranks.is_empty() && !prose_ranks.contains(&claim_rank) {
+                issues.push(format!("rank ordinal mismatch: claim states #{claim_rank}, prose states {prose_ranks:?}"));
+            }
+        }
+
+        // 2d. Negation inversion guard against semantic reward hacking (`not`/`não`/`sin`/`sans`/`nicht`).
+        let prose_neg = has_any_word(
+            &neg_tokens,
+            &[
+                "not", "never", "no", "none", "neither", "nor", "without", "nobody", "não", "nao", "nunca", "jamais", "nem",
+                "sem", "nenhum", "nenhuma", "nada", "ninguno", "ningún", "sin", "pas", "aucun", "aucune", "sans", "nicht", "nie",
+                "ohne", "kein", "keine",
+            ],
+        );
+        if ast_op == Some("none") {
+            if !prose_neg && !has_any_word(&neg_tokens, &["zero", "0"]) {
+                issues.push("quantifier polarity mismatch: claim states `none`, prose lacks negative polarity".into());
+            }
+        } else if prose_neg {
+            issues.push("negation polarity mismatch: prose contains negation marker absent from affirmative claim".into());
+        }
+
+        // 3. Exact stated numeric value (from AST or directly from `.psefo`) should appear in prose numbers.
         let sent_nums = extract_numbers(sentence);
-        if let Some(val) = entry_tree.get("value").and_then(Value::as_f64)
+        let expected_val = entry_tree
+            .get("value")
+            .and_then(Value::as_f64)
+            .or_else(|| find_is_number(claim_psefo).and_then(|(_, _, raw)| parse_localized_number(&raw)));
+        if let Some(val) = expected_val
             && !sent_nums.is_empty()
             && !sent_nums.iter().any(|&sn| (sn - val).abs() <= (val.abs() * 1e-4).max(1e-6))
         {
@@ -530,4 +746,63 @@ impl AlignmentChecker {
         };
         AlignmentReport { aligned: issues.is_empty(), score, canonical_reading: reading, structural_issues: issues, neural_score }
     }
+}
+
+fn tokenize_words(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty()).collect()
+}
+
+fn has_any_word(tokens: &[&str], vocab: &[&str]) -> bool {
+    tokens.iter().any(|tok| vocab.contains(tok))
+}
+
+fn has_any_phrase(low_text: &str, phrases: &[&str]) -> bool {
+    phrases.iter().any(|p| low_text.contains(p))
+}
+
+fn strip_tie_phrases(low_text: &str) -> String {
+    let mut s = low_text.to_owned();
+    for phrase in ["without ties", "without_ties", "sem empates", "sin empates", "sans égalité", "ohne gleichstand"] {
+        s = s.replace(phrase, " ");
+    }
+    s
+}
+
+fn extract_prose_ordinals(low_text: &str) -> Vec<u64> {
+    let mut out = Vec::new();
+    let bytes = low_text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        // Match `#N` (e.g. `#1`)
+        if bytes[i] == b'#' {
+            let mut j = i + 1;
+            while j < bytes.len() && bytes[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j > i + 1
+                && let Ok(n) = low_text[i + 1..j].parse::<u64>()
+            {
+                out.push(n);
+            }
+            i = j;
+            continue;
+        }
+        // Match `1st` / `2nd` / `3rd` / `4th`
+        if bytes[i].is_ascii_digit() && (i == 0 || !bytes[i - 1].is_ascii_alphanumeric()) {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            if let Some(suf) = low_text.get(i..i + 2)
+                && matches!(suf, "st" | "nd" | "rd" | "th")
+                && bytes.get(i + 2).is_none_or(|b| !b.is_ascii_alphanumeric())
+                && let Ok(n) = low_text[start..i].parse::<u64>()
+            {
+                out.push(n);
+            }
+            continue;
+        }
+        i += 1;
+    }
+    out
 }

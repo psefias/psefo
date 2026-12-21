@@ -326,3 +326,74 @@ measure b
         AlignmentChecker::structural().check("The ratio is 0.125 across the cohort.", "claim x\n  r at id 1\n  is 0.125", &tree);
     assert!(rep.aligned, "issues={:?}", rep.structural_issues);
 }
+
+#[test]
+fn layer3_movement_comparator_negation_and_anti_reward_hacking() {
+    let checker = AlignmentChecker::structural();
+    let mv_tree = serde_json::json!({
+        "value": 12.5,
+        "claim": { "op": "movement", "direction": "rise", "measure": "rate", "from": { "year": 2024 }, "to": { "year": 2025 }, "as": "points" }
+    });
+    let mv_claim = "claim c.rise\n  rate rose by 12.5 points\n  from year 2024\n  to year 2025\n";
+    assert!(checker.check("The rate rose by 12.5 points from 2024 to 2025.", mv_claim, &mv_tree).aligned);
+    let mv_inv = checker.check("The rate fell by 12.5 points from 2024 to 2025.", mv_claim, &mv_tree);
+    assert!(!mv_inv.aligned);
+    assert!(mv_inv.structural_issues.iter().any(|i| i.contains("movement polarity")));
+
+    let cmp_tree = serde_json::json!({ "claim": { "op": "compare", "is": "greater" } });
+    let cmp_claim = "claim c.cmp\n  a of \"X\" in cities\n  is higher_than\n  a of \"Y\" in cities\n";
+    let cmp_inv = checker.check("X is lower than Y.", cmp_claim, &cmp_tree);
+    assert!(!cmp_inv.aligned);
+    assert!(cmp_inv.structural_issues.iter().any(|i| i.contains("comparator polarity")));
+
+    let neg_inv = checker.check("The rate did not rise by 12.5 points.", mv_claim, &mv_tree);
+    assert!(!neg_inv.aligned);
+    assert!(neg_inv.structural_issues.iter().any(|i| i.contains("negation polarity")));
+
+    let neg_mv = generate_hard_negatives("claim m\n  rise\n  of 10\n");
+    assert!(neg_mv.iter().any(|n| n.mutation == "flip_movement_direction" && n.psefo.contains("fall")));
+    let neg_cmp = generate_hard_negatives(cmp_claim);
+    assert!(neg_cmp.iter().any(|n| n.mutation == "flip_comparison_rel" && n.psefo.contains("lower_than")));
+    let neg_q = generate_hard_negatives("claim q\n  every row in cities has x > 0\n");
+    assert!(neg_q.iter().any(|n| n.mutation == "flip_quantifier" && n.psefo.contains("none")));
+
+    let vocab = "period y2026\n  covers 2026\n  name en \"2026\"\n\nuniverse cities\n  from \"t\"\n  key id\n  label city\n  size 2\n  name en \"cities\"\n\nmeasure val\n  from \"t\"\n  value v\n  unit \"pts\"\n  during y2026\n  name en \"score\"\n";
+    let cand = "claim a.gt.b\n  val of \"Alfa\" in cities\n  is higher_than\n  val of \"Beta\" in cities\n";
+    let mut tables = std::collections::HashMap::new();
+    tables.insert(
+        "t".into(),
+        vec![
+            [
+                ("id".into(), serde_json::json!(1)),
+                ("city".into(), serde_json::json!("Alfa")),
+                ("v".into(), serde_json::json!(80)),
+            ]
+            .into_iter()
+            .collect(),
+            [
+                ("id".into(), serde_json::json!(2)),
+                ("city".into(), serde_json::json!("Beta")),
+                ("v".into(), serde_json::json!(50)),
+            ]
+            .into_iter()
+            .collect(),
+        ],
+    );
+    let frozen = FrozenData::from_tables(tables);
+    let ok_res =
+        PsefoOracle.score_with_alignment(cand, vocab, Some(&frozen), Verdict::True, "Alfa is higher than Beta.", &checker);
+    assert!(!ok_res.reward_hacked && ok_res.total >= 1.0, "ok_res={ok_res:?}");
+
+    let hacked =
+        PsefoOracle.score_with_alignment(cand, vocab, Some(&frozen), Verdict::True, "Alfa is lower than Beta.", &checker);
+    assert!(hacked.reward_hacked && hacked.base.eval_reward > 0.0 && hacked.total < 0.5, "hacked={hacked:?}");
+}
+
+#[test]
+fn benchmark_eval_computes_precision_recall_f1() {
+    let report = psefo_neural::bench::evaluate_corpus(&[]).unwrap();
+    assert_eq!(report.curated_cross_domain_l1_baseline.total, 20);
+    assert_eq!(report.curated_cross_domain_l3_structural.total, 14);
+    assert!(report.curated_cross_domain_l1_baseline.f1 >= 0.90, "l1={:?}", report.curated_cross_domain_l1_baseline);
+    assert!(report.curated_cross_domain_l3_structural.f1 >= 0.95, "l3={:?}", report.curated_cross_domain_l3_structural);
+}

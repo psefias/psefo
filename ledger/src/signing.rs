@@ -1,20 +1,200 @@
-//! Ed25519 key management, checkpoint signing, and complete offline receipt verification.
+//! Ed25519 and hybrid post-quantum (`ML-DSA-65` FIPS 204 / `SLH-DSA-SHA2-128s` FIPS 205)
+//! key management, checkpoint signing, and complete offline receipt verification.
 use crate::{
-    encoding::{decode_hex_32, decode_hex_64, encode_hex},
+    encoding::{decode_hex, decode_hex_32, decode_hex_64, encode_hex},
     merkle::{Hash32, inclusion_proof, merkle_root, verify_inclusion},
     schema::{CHECKPOINT_SCHEMA, ClaimReceipt, LEDGER_SCHEMA, LedgerEntry, RECEIPT_SCHEMA, SignedCheckpoint, VerifyReport},
 };
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use fips204::{
+    ml_dsa_65,
+    traits::{KeyGen as Fips204KeyGen, SerDes as Fips204SerDes, Signer as Fips204Signer, Verifier as Fips204Verifier},
+};
+use fips205::{
+    slh_dsa_sha2_128s,
+    traits::{KeyGen as Fips205KeyGen, SerDes as Fips205SerDes, Signer as Fips205Signer, Verifier as Fips205Verifier},
+};
 use psefo::prints;
+use rand_core::{CryptoRng, RngCore};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{fmt, fs, io::Write, path::Path};
 
-/// JSON-serializable Ed25519 publisher keypair.
+const PQ_CONTEXT: &[u8] = b"psefo-checkpoint/1";
+
+/// Supported NIST post-quantum co-signature algorithms for hybrid checkpoints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PqAlgorithm {
+    /// Option A: NIST FIPS 204 ML-DSA-65 (Module-Lattice, fast ~3.3 KB signatures).
+    MlDsa65,
+    /// Option B: NIST FIPS 205 SLH-DSA-SHA2-128s (Stateless Hash-Based, ~7.8 KB signatures).
+    SlhDsaSha2_128s,
+}
+
+impl PqAlgorithm {
+    /// Parse algorithm selector (`ml-dsa-65`, `slh-dsa-sha2-128s`, `none`).
+    pub fn parse(raw: &str) -> Result<Option<Self>, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "none" | "ed25519" => Ok(None),
+            "ml-dsa-65" | "mldsa65" | "fips204" | "ed25519+ml-dsa-65" => Ok(Some(Self::MlDsa65)),
+            "slh-dsa-sha2-128s" | "slh-dsa" | "slhdsa" | "fips205" | "ed25519+slh-dsa-sha2-128s" => {
+                Ok(Some(Self::SlhDsaSha2_128s))
+            }
+            other => Err(format!("unsupported PQC algorithm {other:?} (expected ml-dsa-65, slh-dsa-sha2-128s, or none)")),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::MlDsa65 => "ml-dsa-65",
+            Self::SlhDsaSha2_128s => "slh-dsa-sha2-128s",
+        }
+    }
+
+    pub fn keyfile_algorithm(self) -> &'static str {
+        match self {
+            Self::MlDsa65 => "ed25519+ml-dsa-65",
+            Self::SlhDsaSha2_128s => "ed25519+slh-dsa-sha2-128s",
+        }
+    }
+}
+
+/// Deterministic domain-separated CSPRNG adapter over SHA-256 so both FIPS 204 and FIPS 205
+/// sign deterministically without OS RNG in `wasm32`/`no_std` contexts.
+struct Sha256Rng {
+    state: [u8; 32],
+    counter: u64,
+}
+
+impl Sha256Rng {
+    fn from_seed(domain: &[u8], seed: &[u8; 32], msg: &[u8]) -> Self {
+        let mut h = Sha256::new();
+        h.update(domain);
+        h.update(seed);
+        h.update(msg);
+        Self { state: h.finalize().into(), counter: 0 }
+    }
+}
+
+impl RngCore for Sha256Rng {
+    fn next_u32(&mut self) -> u32 {
+        let mut b = [0u8; 4];
+        self.fill_bytes(&mut b);
+        u32::from_le_bytes(b)
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        let mut b = [0u8; 8];
+        self.fill_bytes(&mut b);
+        u64::from_le_bytes(b)
+    }
+
+    fn fill_bytes(&mut self, dest: &mut [u8]) {
+        for chunk in dest.chunks_mut(32) {
+            let mut h = Sha256::new();
+            h.update(self.state);
+            h.update(self.counter.to_le_bytes());
+            self.counter = self.counter.wrapping_add(1);
+            let block: [u8; 32] = h.finalize().into();
+            chunk.copy_from_slice(&block[..chunk.len()]);
+        }
+    }
+
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
+        self.fill_bytes(dest);
+        Ok(())
+    }
+}
+
+impl CryptoRng for Sha256Rng {}
+
+fn derive_seed_32(domain: &[u8], seed: &[u8; 32]) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(domain);
+    h.update(seed);
+    h.finalize().into()
+}
+
+fn derive_seed_16(domain: &[u8], seed: &[u8; 32]) -> [u8; 16] {
+    let full = derive_seed_32(domain, seed);
+    let mut out = [0u8; 16];
+    out.copy_from_slice(&full[..16]);
+    out
+}
+
+enum PqSigningKey {
+    MlDsa65 { pk: Vec<u8>, sk: Box<ml_dsa_65::PrivateKey>, seed: [u8; 32] },
+    SlhDsaSha2_128s { pk: Vec<u8>, sk: Box<slh_dsa_sha2_128s::PrivateKey>, seed: [u8; 32] },
+}
+
+impl PqSigningKey {
+    fn from_seed(algo: PqAlgorithm, seed: [u8; 32]) -> Self {
+        match algo {
+            PqAlgorithm::MlDsa65 => {
+                let xi = derive_seed_32(b"psefo-mldsa65-keygen-v1", &seed);
+                let (pk, sk) = ml_dsa_65::KG::keygen_from_seed(&xi);
+                Self::MlDsa65 { pk: pk.into_bytes().to_vec(), sk: Box::new(sk), seed }
+            }
+            PqAlgorithm::SlhDsaSha2_128s => {
+                let sk_seed = derive_seed_16(b"psefo-slhdsa-sk-seed-v1", &seed);
+                let sk_prf = derive_seed_16(b"psefo-slhdsa-sk-prf-v1", &seed);
+                let pk_seed = derive_seed_16(b"psefo-slhdsa-pk-seed-v1", &seed);
+                let (pk, sk) = slh_dsa_sha2_128s::KG::keygen_from_seed(&sk_seed, &sk_prf, &pk_seed);
+                Self::SlhDsaSha2_128s { pk: pk.into_bytes().to_vec(), sk: Box::new(sk), seed }
+            }
+        }
+    }
+
+    fn algorithm(&self) -> PqAlgorithm {
+        match self {
+            Self::MlDsa65 { .. } => PqAlgorithm::MlDsa65,
+            Self::SlhDsaSha2_128s { .. } => PqAlgorithm::SlhDsaSha2_128s,
+        }
+    }
+
+    fn public_hex(&self) -> String {
+        match self {
+            Self::MlDsa65 { pk, .. } | Self::SlhDsaSha2_128s { pk, .. } => encode_hex(pk),
+        }
+    }
+
+    fn seed_hex(&self) -> String {
+        match self {
+            Self::MlDsa65 { seed, .. } | Self::SlhDsaSha2_128s { seed, .. } => encode_hex(seed),
+        }
+    }
+
+    fn sign(&self, msg: &[u8]) -> Result<String, String> {
+        match self {
+            Self::MlDsa65 { sk, seed, .. } => {
+                let mut h = Sha256::new();
+                h.update(b"psefo-mldsa65-sign-v1");
+                h.update(seed);
+                h.update(msg);
+                let rnd: [u8; 32] = h.finalize().into();
+                let sig = sk.try_sign_with_seed(&rnd, msg, PQ_CONTEXT).map_err(|e| format!("ML-DSA-65 sign failed: {e}"))?;
+                Ok(encode_hex(&sig))
+            }
+            Self::SlhDsaSha2_128s { sk, seed, .. } => {
+                let mut rng = Sha256Rng::from_seed(b"psefo-slhdsa-sign-v1", seed, msg);
+                let sig =
+                    sk.try_sign_with_rng(&mut rng, msg, PQ_CONTEXT, true).map_err(|e| format!("SLH-DSA sign failed: {e}"))?;
+                Ok(encode_hex(&sig))
+            }
+        }
+    }
+}
+
+/// JSON-serializable Ed25519 (and optional hybrid PQC) publisher keypair.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct KeyFile {
     pub algorithm: String,
     pub public_key: String,
     pub secret_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_public_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_secret_seed: Option<String>,
 }
 
 impl fmt::Debug for KeyFile {
@@ -23,51 +203,96 @@ impl fmt::Debug for KeyFile {
             .field("algorithm", &self.algorithm)
             .field("public_key", &self.public_key)
             .field("secret_key", &"<redacted>")
+            .field("pq_public_key", &self.pq_public_key)
+            .field("pq_secret_seed", &self.pq_secret_seed.as_ref().map(|_| "<redacted>"))
             .finish()
     }
 }
 
-/// In-memory Ed25519 signing keypair.
+/// In-memory Ed25519 (and optional post-quantum FIPS 204/205) signing keypair.
 pub struct KeyPair {
     signing: SigningKey,
+    pq: Option<PqSigningKey>,
 }
 
 impl KeyPair {
-    /// Generate a fresh Ed25519 keypair from OS cryptographic randomness (native targets).
+    /// Generate a fresh classical Ed25519 keypair from OS cryptographic randomness (native targets).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn generate() -> Result<Self, String> {
         let mut seed = [0u8; 32];
         getrandom::getrandom(&mut seed).map_err(|e| format!("CSPRNG failed: {e}"))?;
-        Ok(Self { signing: SigningKey::from_bytes(&seed) })
+        Ok(Self { signing: SigningKey::from_bytes(&seed), pq: None })
     }
 
-    /// Construct a deterministic keypair from a 32-byte seed (useful for tests or HSM derivation).
+    /// Generate a fresh hybrid Ed25519 + NIST PQC keypair (`ML-DSA-65` or `SLH-DSA-SHA2-128s`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn generate_hybrid(algo: PqAlgorithm) -> Result<Self, String> {
+        let mut ed_seed = [0u8; 32];
+        let mut pq_seed = [0u8; 32];
+        getrandom::getrandom(&mut ed_seed).map_err(|e| format!("CSPRNG failed: {e}"))?;
+        getrandom::getrandom(&mut pq_seed).map_err(|e| format!("CSPRNG failed: {e}"))?;
+        Ok(Self::from_hybrid_seeds(ed_seed, algo, pq_seed))
+    }
+
+    /// Construct a deterministic classical Ed25519 keypair from a 32-byte seed.
     pub fn from_seed(seed: [u8; 32]) -> Self {
-        Self { signing: SigningKey::from_bytes(&seed) }
+        Self { signing: SigningKey::from_bytes(&seed), pq: None }
     }
 
-    /// Load a keypair from hex-encoded 32-byte secret key.
+    /// Construct a deterministic hybrid Ed25519 + PQC keypair from explicit 32-byte seeds.
+    pub fn from_hybrid_seeds(ed_seed: [u8; 32], algo: PqAlgorithm, pq_seed: [u8; 32]) -> Self {
+        Self { signing: SigningKey::from_bytes(&ed_seed), pq: Some(PqSigningKey::from_seed(algo, pq_seed)) }
+    }
+
+    /// Load a keypair from hex-encoded 32-byte Ed25519 secret key.
     pub fn from_secret_hex(hex: &str) -> Result<Self, String> {
         Ok(Self::from_seed(decode_hex_32(hex)?))
     }
 
-    /// Load a `KeyFile` JSON from disk.
+    pub fn pq_algorithm(&self) -> Option<PqAlgorithm> {
+        self.pq.as_ref().map(PqSigningKey::algorithm)
+    }
+
+    pub fn pq_public_hex(&self) -> Option<String> {
+        self.pq.as_ref().map(PqSigningKey::public_hex)
+    }
+
+    /// Load a `KeyFile` JSON from disk (supports `"ed25519"`, `"ed25519+ml-dsa-65"`, `"ed25519+slh-dsa-sha2-128s"`).
     pub fn load(path: &Path) -> Result<Self, String> {
         let raw = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let kf: KeyFile = serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
-        if kf.algorithm != "ed25519" {
-            return Err(format!("{}: unsupported key algorithm {:?} (expected \"ed25519\")", path.display(), kf.algorithm));
-        }
-        let kp = Self::from_secret_hex(&kf.secret_key)?;
+        let mut kp = Self::from_secret_hex(&kf.secret_key)?;
         if kp.public_hex() != kf.public_key.to_lowercase() {
             return Err(format!("{}: public_key does not match secret_key", path.display()));
+        }
+        match PqAlgorithm::parse(&kf.algorithm)? {
+            None => {}
+            Some(algo) => {
+                let seed_hex = kf.pq_secret_seed.as_deref().ok_or_else(|| {
+                    format!("{}: hybrid key algorithm {:?} requires pq_secret_seed", path.display(), kf.algorithm)
+                })?;
+                let pq_seed = decode_hex_32(seed_hex)?;
+                let pq = PqSigningKey::from_seed(algo, pq_seed);
+                if let Some(expected_pq_pk) = &kf.pq_public_key
+                    && pq.public_hex() != expected_pq_pk.to_lowercase()
+                {
+                    return Err(format!("{}: pq_public_key does not match pq_secret_seed", path.display()));
+                }
+                kp.pq = Some(pq);
+            }
         }
         Ok(kp)
     }
 
     /// Save this keypair as a `KeyFile` JSON on disk (with `0600` permissions on Unix).
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        let kf = KeyFile { algorithm: "ed25519".to_owned(), public_key: self.public_hex(), secret_key: self.secret_hex() };
+        let kf = KeyFile {
+            algorithm: self.pq.as_ref().map_or_else(|| "ed25519".to_owned(), |p| p.algorithm().keyfile_algorithm().to_owned()),
+            public_key: self.public_hex(),
+            secret_key: self.secret_hex(),
+            pq_public_key: self.pq.as_ref().map(PqSigningKey::public_hex),
+            pq_secret_seed: self.pq.as_ref().map(PqSigningKey::seed_hex),
+        };
         let body = serde_json::to_string_pretty(&kf).map_err(|e| e.to_string())?;
         let payload = format!("{body}\n");
         #[cfg(unix)]
@@ -99,7 +324,7 @@ impl KeyPair {
         encode_hex(&self.signing.to_bytes())
     }
 
-    /// Sign a Merkle root checkpoint and return a `SignedCheckpoint`.
+    /// Sign a Merkle root checkpoint and return a `SignedCheckpoint` (plus PQC co-signature when hybrid).
     pub fn sign_checkpoint(
         &self,
         origin: impl Into<String>,
@@ -115,14 +340,23 @@ impl KeyPair {
             timestamp: timestamp.into(),
             public_key: self.public_hex(),
             signature: String::new(),
+            pq_algorithm: None,
+            pq_public_key: None,
+            pq_signature: None,
         };
-        let sig = self.signing.sign(cp.signing_payload().as_bytes());
+        let payload = cp.signing_payload();
+        let sig = self.signing.sign(payload.as_bytes());
         cp.signature = encode_hex(&sig.to_bytes());
+        if let Some(pq) = &self.pq {
+            cp.pq_algorithm = Some(pq.algorithm().as_str().to_owned());
+            cp.pq_public_key = Some(pq.public_hex());
+            cp.pq_signature = pq.sign(payload.as_bytes()).ok();
+        }
         cp
     }
 }
 
-/// Verify an Ed25519 signature over a `SignedCheckpoint` (optionally pinning an expected hex public key).
+/// Verify an Ed25519 signature (and optional post-quantum FIPS 204/205 co-signature) over a `SignedCheckpoint`.
 pub fn verify_checkpoint(cp: &SignedCheckpoint, pinned_pubkey: Option<&str>) -> Result<(), String> {
     if cp.schema != CHECKPOINT_SCHEMA {
         return Err(format!("unexpected checkpoint schema: {:?} (expected {:?})", cp.schema, CHECKPOINT_SCHEMA));
@@ -149,7 +383,46 @@ pub fn verify_checkpoint(cp: &SignedCheckpoint, pinned_pubkey: Option<&str>) -> 
     }
     let sig_bytes = decode_hex_64(&cp.signature)?;
     let sig = Signature::from_bytes(&sig_bytes);
-    vk.verify_strict(cp.signing_payload().as_bytes(), &sig).map_err(|_| "invalid Ed25519 checkpoint signature".to_owned())
+    let payload = cp.signing_payload();
+    vk.verify_strict(payload.as_bytes(), &sig).map_err(|_| "invalid Ed25519 checkpoint signature".to_owned())?;
+
+    // Verify optional hybrid post-quantum signature; reject partial/half-stripped metadata.
+    let any_pq = cp.pq_algorithm.is_some() || cp.pq_public_key.is_some() || cp.pq_signature.is_some();
+    if any_pq {
+        let algo_raw = cp.pq_algorithm.as_deref().ok_or("incomplete PQC metadata: missing pq_algorithm")?;
+        let pk_hex = cp.pq_public_key.as_deref().ok_or("incomplete PQC metadata: missing pq_public_key")?;
+        let sig_hex = cp.pq_signature.as_deref().ok_or("incomplete PQC metadata: missing pq_signature")?;
+        let algo = PqAlgorithm::parse(algo_raw)?.ok_or("invalid pq_algorithm \"none\" in signed checkpoint")?;
+        let pq_pk_raw = decode_hex(pk_hex)?;
+        let pq_sig_raw = decode_hex(sig_hex)?;
+        match algo {
+            PqAlgorithm::MlDsa65 => {
+                let pk_arr: [u8; ml_dsa_65::PK_LEN] = pq_pk_raw.try_into().map_err(|v: Vec<u8>| {
+                    format!("expected {} bytes for ML-DSA-65 public key, got {}", ml_dsa_65::PK_LEN, v.len())
+                })?;
+                let sig_arr: [u8; ml_dsa_65::SIG_LEN] = pq_sig_raw.try_into().map_err(|v: Vec<u8>| {
+                    format!("expected {} bytes for ML-DSA-65 signature, got {}", ml_dsa_65::SIG_LEN, v.len())
+                })?;
+                let pk = ml_dsa_65::PublicKey::try_from_bytes(pk_arr).map_err(|e| format!("invalid ML-DSA-65 key: {e}"))?;
+                if !pk.verify(payload.as_bytes(), &sig_arr, PQ_CONTEXT) {
+                    return Err("invalid ML-DSA-65 post-quantum checkpoint signature".into());
+                }
+            }
+            PqAlgorithm::SlhDsaSha2_128s => {
+                let pk_arr: [u8; slh_dsa_sha2_128s::PK_LEN] = pq_pk_raw.try_into().map_err(|v: Vec<u8>| {
+                    format!("expected {} bytes for SLH-DSA public key, got {}", slh_dsa_sha2_128s::PK_LEN, v.len())
+                })?;
+                let sig_arr: [u8; slh_dsa_sha2_128s::SIG_LEN] = pq_sig_raw.try_into().map_err(|v: Vec<u8>| {
+                    format!("expected {} bytes for SLH-DSA signature, got {}", slh_dsa_sha2_128s::SIG_LEN, v.len())
+                })?;
+                let pk = slh_dsa_sha2_128s::PublicKey::try_from_bytes(pk_arr).map_err(|e| format!("invalid SLH-DSA key: {e}"))?;
+                if !pk.verify(payload.as_bytes(), &sig_arr, PQ_CONTEXT) {
+                    return Err("invalid SLH-DSA post-quantum checkpoint signature".into());
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Fully verify a self-contained offline `ClaimReceipt` (`psefo-receipt/1`).
@@ -190,10 +463,12 @@ pub fn verify_receipt(receipt: &ClaimReceipt, pinned_pubkey: Option<&str>) -> Re
         _ => false,
     };
 
-    // 4. Ed25519 checkpoint signature + optional pubkey pin
+    // 4. Ed25519 (+ optional PQC) checkpoint signature + optional pubkey pin
     let sig_res = verify_checkpoint(&receipt.checkpoint, pinned_pubkey);
     let signature_valid = sig_res.is_ok();
     let pubkey_pinned = pinned_pubkey.is_some();
+    let pq_algorithm = receipt.checkpoint.pq_algorithm.clone();
+    let pq_signature_valid = pq_algorithm.as_ref().map(|_| signature_valid);
 
     let valid = proof_print_valid && leaf_hash_valid && inclusion_valid && signature_valid;
     let report = VerifyReport {
@@ -210,6 +485,8 @@ pub fn verify_receipt(receipt: &ClaimReceipt, pinned_pubkey: Option<&str>) -> Re
         inclusion_valid,
         signature_valid,
         pubkey_pinned,
+        pq_algorithm,
+        pq_signature_valid,
     };
 
     if !valid {
@@ -270,6 +547,9 @@ pub fn build_receipts(
             timestamp: timestamp.to_owned(),
             public_key: String::new(),
             signature: String::new(),
+            pq_algorithm: None,
+            pq_public_key: None,
+            pq_signature: None,
         },
     };
     let mut receipts = Vec::with_capacity(entries.len());

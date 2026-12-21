@@ -2,6 +2,7 @@
 use psefo::Verdict;
 use psefo_neural::{
     alignment::AlignmentChecker,
+    bench::evaluate_corpus,
     dataset::export_corpus,
     detector::ClaimDetector,
     nn::{BinaryMlp, TrainConfig},
@@ -27,7 +28,9 @@ const HELP: &str = "psefo-neural: pure-Rust neuro-symbolic layers around Psefo
   psefo-neural train-align ALIGNMENT.jsonl --out MODEL.json [--epochs N]
       Layer 3: train a pure-Rust neural alignment pair classifier from JSONL ({sentence, claim_psefo, label}).
   psefo-neural export BOOK_DIR... --out DIR
-      Export autoformalization, alignment (+ hard negatives), and detection JSONL from Psefo books.";
+      Export autoformalization, alignment (+ hard negatives), and detection JSONL from Psefo books.
+  psefo-neural eval [BOOK_DIR...]
+      Evaluate Layer 1 (detection) and Layer 3 (alignment / anti-reward-hacking) Precision, Recall, and F1.";
 
 fn flag_val(args: &[String], flag: &str) -> Option<String> {
     args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
@@ -147,6 +150,12 @@ fn run(args: &[String]) -> Result<bool, String> {
             }
             let stats = export_corpus(&books, Path::new(&out))?;
             println!("{:#}", json!(stats));
+            Ok(true)
+        }
+        "eval" => {
+            let books: Vec<PathBuf> = rest.iter().filter(|a| !a.starts_with("--")).map(PathBuf::from).collect();
+            let report = evaluate_corpus(&books)?;
+            println!("{:#}", json!(report));
             Ok(true)
         }
         _ => Err(HELP.into()),

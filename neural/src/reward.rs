@@ -1,5 +1,6 @@
 //! Layer 2 (Oracle): In-process deterministic RLVR reward oracle backed directly by the `psefo` crate.
 //! Runs in microseconds on CPU with zero subprocess overhead.
+use crate::alignment::{AlignmentChecker, AlignmentReport};
 use indexmap::IndexMap;
 use psefo::{MemoryRows, Row, Rows, Verdict, book, format, prints};
 use serde::Serialize;
@@ -18,6 +19,15 @@ pub struct RewardBreakdown {
     pub canonical: bool,
     pub verdicts: IndexMap<String, Verdict>,
     pub diagnostics: Vec<String>,
+}
+
+/// Alignment-gated RLVR reward breakdown preventing semantic reward hacking between prose and AST.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AlignedRewardBreakdown {
+    pub total: f64,
+    pub reward_hacked: bool,
+    pub base: RewardBreakdown,
+    pub alignment: AlignmentReport,
 }
 
 /// Frozen dataset bundle with precomputed SHA-256 prints for in-process evaluation.
@@ -261,6 +271,39 @@ impl PsefoOracle {
             verdicts,
             diagnostics,
         }
+    }
+
+    /// Score an RLVR candidate together with Layer 3 semantic alignment against target prose,
+    /// suppressing positive evaluation rewards when prose and AST polarity/content disagree.
+    pub fn score_with_alignment(
+        &self,
+        candidate_psefo: &str,
+        vocabulary_psefo: &str,
+        data: Option<&FrozenData>,
+        expected: Verdict,
+        sentence: &str,
+        checker: &AlignmentChecker,
+    ) -> AlignedRewardBreakdown {
+        let base = self.score(candidate_psefo, vocabulary_psefo, data, expected);
+        let entry_tree = self
+            .tree(vec![
+                ("vocab.psefo".into(), vocabulary_psefo.to_owned()),
+                ("candidate.psefo".into(), candidate_psefo.to_owned()),
+            ])
+            .ok()
+            .and_then(|t| t["numbers"].as_object().and_then(|m| m.values().next().cloned()))
+            .unwrap_or_else(|| serde_json::json!({}));
+
+        let alignment = checker.check(sentence, candidate_psefo, &entry_tree);
+        let reward_hacked = base.typed && !alignment.aligned;
+        let total = if reward_hacked {
+            round4((base.parse_reward + base.type_reward - 0.30).max(0.0))
+        } else if base.eval_reward > 0.0 {
+            round4(base.total * alignment.score)
+        } else {
+            base.total
+        };
+        AlignedRewardBreakdown { total, reward_hacked, base, alignment }
     }
 
     /// Vectorized GRPO/RLVR reward evaluation over a batch of raw model completions.

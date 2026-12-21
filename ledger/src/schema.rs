@@ -106,7 +106,7 @@ impl LedgerEntry {
     }
 }
 
-/// Ed25519-signed Merkle Tree Head (`psefo-checkpoint/1`).
+/// Ed25519-signed (and optionally hybrid post-quantum ML-DSA-65 / SLH-DSA) Merkle Tree Head (`psefo-checkpoint/1`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SignedCheckpoint {
     pub schema: String,
@@ -118,6 +118,15 @@ pub struct SignedCheckpoint {
     pub public_key: String,
     /// Lowercase hex-encoded 64-byte Ed25519 signature over `signing_payload()`.
     pub signature: String,
+    /// Optional NIST post-quantum co-signature algorithm (`"ml-dsa-65"` or `"slh-dsa-sha2-128s"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_algorithm: Option<String>,
+    /// Optional lowercase hex-encoded PQC verifying key (`ml-dsa-65` = 1952 B, `slh-dsa-sha2-128s` = 32 B).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_public_key: Option<String>,
+    /// Optional lowercase hex-encoded PQC signature over `signing_payload()` (`ctx = b"psefo-checkpoint/1"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_signature: Option<String>,
 }
 
 impl SignedCheckpoint {
@@ -153,4 +162,8 @@ pub struct VerifyReport {
     pub inclusion_valid: bool,
     pub signature_valid: bool,
     pub pubkey_pinned: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_algorithm: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_signature_valid: Option<bool>,
 }
