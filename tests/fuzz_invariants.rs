@@ -294,6 +294,7 @@ fn fuzz_evaluator_random_tables_never_panics_and_is_deterministic() {
         "u".into(),
         Universe {
             data: "t".into(),
+            joins: vec![],
             key: "id".into(),
             label: Some("name".into()),
             only: None,
@@ -308,6 +309,7 @@ fn fuzz_evaluator_random_tables_never_panics_and_is_deterministic() {
         "m".into(),
         Measure {
             data: "t".into(),
+            joins: vec![],
             column: Some("val".into()),
             sum: None,
             ratio: None,

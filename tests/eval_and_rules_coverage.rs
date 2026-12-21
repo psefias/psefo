@@ -67,6 +67,7 @@ fn base_vocab() -> Vocabulary {
         "cities".into(),
         Universe {
             data: "cities".into(),
+            joins: vec![],
             key: "id".into(),
             label: Some("name".into()),
             only: None,
@@ -81,6 +82,7 @@ fn base_vocab() -> Vocabulary {
         "years".into(),
         Universe {
             data: "series".into(),
+            joins: vec![],
             key: "year".into(),
             label: None,
             only: None,
@@ -95,6 +97,7 @@ fn base_vocab() -> Vocabulary {
         "score".into(),
         Measure {
             data: "cities".into(),
+            joins: vec![],
             column: Some("score".into()),
             sum: None,
             ratio: None,
@@ -115,6 +118,7 @@ fn base_vocab() -> Vocabulary {
         "score_24".into(),
         Measure {
             data: "cities".into(),
+            joins: vec![],
             column: Some("score_24".into()),
             sum: None,
             ratio: None,
@@ -135,6 +139,7 @@ fn base_vocab() -> Vocabulary {
         "weight".into(),
         Measure {
             data: "cities".into(),
+            joins: vec![],
             column: Some("weight".into()),
             sum: None,
             ratio: None,
@@ -155,6 +160,7 @@ fn base_vocab() -> Vocabulary {
         "rate".into(),
         Measure {
             data: "cities".into(),
+            joins: vec![],
             column: Some("rate".into()),
             sum: None,
             ratio: None,
@@ -175,6 +181,7 @@ fn base_vocab() -> Vocabulary {
         "total_sum".into(),
         Measure {
             data: "cities".into(),
+            joins: vec![],
             column: None,
             sum: Some("score".into()),
             ratio: None,
@@ -195,6 +202,7 @@ fn base_vocab() -> Vocabulary {
         "series_val".into(),
         Measure {
             data: "series".into(),
+            joins: vec![],
             column: Some("val".into()),
             sum: None,
             ratio: None,
@@ -328,6 +336,7 @@ fn rows_and_prints_and_model_helpers() {
     // Universe::expected with missing scope.
     let u = Universe {
         data: "d".into(),
+        joins: vec![],
         key: "k".into(),
         label: None,
         only: None,
@@ -538,6 +547,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "winner_partial".into(),
         Measure {
             data: "votes".into(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -558,6 +568,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "winner".into(),
         Measure {
             data: "votes".into(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -578,6 +589,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "partial_rows".into(),
         Measure {
             data: "votes".into(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -598,6 +610,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "partial_sum".into(),
         Measure {
             data: "votes".into(),
+            joins: vec![],
             column: None,
             sum: Some("v".into()),
             ratio: None,
@@ -618,6 +631,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "event_date".into(),
         Measure {
             data: "cities".into(),
+            joins: vec![],
             column: Some("dt".into()),
             sum: None,
             ratio: None,
@@ -638,6 +652,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "ratio_m".into(),
         Measure {
             data: "cities".into(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: Some((Columns::One("num".into()), Columns::One("den".into()))),
@@ -658,6 +673,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "empty_m".into(),
         Measure {
             data: "cities".into(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -679,6 +695,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "win_sum".into(),
         Measure {
             data: String::new(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -703,6 +720,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "bad_share_derived".into(),
         Measure {
             data: String::new(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -727,6 +745,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
         "derived_nonnum".into(),
         Measure {
             data: String::new(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -1002,6 +1021,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
         "many".into(),
         Universe {
             data: "many".into(),
+            joins: vec![],
             key: "id".into(),
             label: Some("name".into()),
             only: None,
@@ -1016,6 +1036,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
         "m_score".into(),
         Measure {
             data: "many".into(),
+            joins: vec![],
             column: Some("score".into()),
             sum: None,
             ratio: None,
@@ -1036,6 +1057,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
         "m_pct".into(),
         Measure {
             data: "many".into(),
+            joins: vec![],
             column: Some("pct".into()),
             sum: None,
             ratio: None,
@@ -1056,6 +1078,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
         "m_w".into(),
         Measure {
             data: "many".into(),
+            joins: vec![],
             column: Some("w".into()),
             sum: None,
             ratio: None,
@@ -1076,6 +1099,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
         "row_col".into(),
         Measure {
             data: "events".into(),
+            joins: vec![],
             column: Some("val".into()),
             sum: None,
             ratio: None,
@@ -1096,6 +1120,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
         "row_partial".into(),
         Measure {
             data: "events".into(),
+            joins: vec![],
             column: Some("val".into()),
             sum: None,
             ratio: None,
@@ -1952,6 +1977,7 @@ fn rules_invalid_and_diagnose_comprehensive() {
     assert!(
         rules::invalid(&Body::Universe(Universe {
             data: "d".into(),
+            joins: vec![],
             key: "k".into(),
             label: None,
             only: None,
@@ -1965,6 +1991,7 @@ fn rules_invalid_and_diagnose_comprehensive() {
     );
     let mut bad_m = Measure {
         data: "d".into(),
+        joins: vec![],
         column: None,
         sum: None,
         ratio: None,
@@ -2453,6 +2480,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         "broken_u".into(),
         Universe {
             data: "cities".into(),
+            joins: vec![],
             key: "id".into(),
             label: Some("name".into()),
             only: None,
@@ -2467,6 +2495,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         "mixed_keys".into(),
         Universe {
             data: "mixed".into(),
+            joins: vec![],
             key: "k".into(),
             label: None,
             only: None,
@@ -2481,6 +2510,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         "all_lacking".into(),
         Universe {
             data: "empty_tbl".into(),
+            joins: vec![],
             key: "id".into(),
             label: None,
             only: None,
@@ -2546,6 +2576,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         "city_win".into(),
         Measure {
             data: String::new(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -2570,6 +2601,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         "win_no_pt".into(),
         Measure {
             data: String::new(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -2594,6 +2626,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         "der_zero_ratio".into(),
         Measure {
             data: String::new(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -2618,6 +2651,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         "der_series".into(),
         Measure {
             data: String::new(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,

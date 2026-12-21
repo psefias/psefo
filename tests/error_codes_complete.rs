@@ -399,6 +399,7 @@ fn indirect_derived_measure_cycle_caught_by_rules_and_eval_guarded() {
     let (mut v, rows) = base_vocab_and_rows();
     let make_derived = |dep: &str| Measure {
         data: String::new(),
+        joins: vec![],
         only: None,
         column: None,
         ratio: None,

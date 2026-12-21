@@ -203,6 +203,12 @@
         "data": {
           "type": "string"
         },
+        "joins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Join"
+          }
+        },
         "for": {
           "type": [
             "object",
@@ -261,6 +267,29 @@
         "name"
       ]
     },
+    "Join": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "onLeft": {
+          "type": "string"
+        },
+        "onRight": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "onLeft",
+        "onRight"
+      ],
+      "description": "Bounded deterministic `N:1` / `1:1` equi-join attached to a universe or measure (`join \"right\" on left = right [prefix \"p_\"]`)."
+    },
     "Lack": {
       "type": "object",
       "properties": {
@@ -290,6 +319,12 @@
       "properties": {
         "data": {
           "type": "string"
+        },
+        "joins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Join"
+          }
         },
         "for": {
           "type": [

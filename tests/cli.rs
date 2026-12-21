@@ -311,3 +311,29 @@ fn the_example_of_the_readme_is_true() {
         .unwrap();
     assert_eq!(String::from_utf8(o.stdout).unwrap(), "5 true, 0 false, 0 unproven\nnot checked against the data: 1 cited date\n");
 }
+#[test]
+fn check_supports_multi_source_belnap_four_adjudication() {
+    let b = Book::new("multisource");
+    b.write(
+        "vocab.psefo",
+        "period p\n  covers 2026\n  name en \"2026\"\n\nuniverse cities\n  from \"stats\"\n  key id\n  label city\n  size 1\n  name en \"cities\"\n\nmeasure total\n  from \"stats\"\n  value v\n  unit \"votes\"\n  during p\n  name en \"total\"\n",
+    );
+    b.write("claims.psefo", "claim c.one\n  total of \"Alfa\" in cities\n  is 100\n");
+    std::fs::create_dir_all(b.0.join("src_a")).unwrap();
+    std::fs::create_dir_all(b.0.join("src_b")).unwrap();
+    b.write("src_a/stats.jsonl", "{\"id\":1,\"city\":\"Alfa\",\"v\":100}\n");
+    b.write("src_b/stats.jsonl", "{\"id\":1,\"city\":\"Alfa\",\"v\":90}\n");
+
+    let (code, out, err) = b.run("check vocab.psefo claims.psefo --source ibge=src_a --source tse=src_b --json", "");
+    assert_eq!(code, 1, "expected exit code 1 on Both contradiction; err={err}");
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["c.one"]["verdict4"], "both");
+    assert_eq!(v["c.one"]["contradictory"], true);
+    assert_eq!(v["c.one"]["by_source"]["ibge"], "true");
+    assert_eq!(v["c.one"]["by_source"]["tse"], "false");
+
+    b.write("src_b/stats.jsonl", "{\"id\":1,\"city\":\"Alfa\",\"v\":100}\n");
+    let (code2, out2, _) = b.run("check vocab.psefo claims.psefo --source ibge=src_a --source tse=src_b", "");
+    assert_eq!(code2, 0);
+    assert!(out2.contains("1 true, 0 false, 0 unproven, 0 both"), "{out2}");
+}

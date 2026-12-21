@@ -161,3 +161,78 @@ fn affine_rational_arithmetic_eliminates_dependency_widening() {
     assert!(x.over(&y).is_some());
     assert!(x.over(&x.sub(&x)).is_none());
 }
+
+#[test]
+fn evaluator_tracks_affine_correlation_through_derived_measures_and_claims() {
+    let vocab = r#"period p
+  covers 2026
+  name en "2026"
+
+universe items
+  from "ledger"
+  key id
+  label city
+  size 2
+  name en "items"
+
+measure gross
+  from "ledger"
+  value gross
+  unit "USD"
+  during p
+  rounded 1
+  name en "gross"
+
+measure tax
+  from "ledger"
+  value tax
+  unit "USD"
+  during p
+  rounded 1
+  name en "tax"
+
+measure net
+  is gross - tax
+  unit "USD"
+  name en "net"
+
+measure diff_tax
+  is gross - net
+  unit "USD"
+  name en "diff tax"
+
+measure identity_zero
+  is diff_tax - tax
+  unit "USD"
+  name en "identity zero"
+"#;
+    let data = json!({
+        "ledger": [
+            { "id": 1, "city": "A", "gross": 100.0, "tax": 20.0 },
+            { "id": 2, "city": "B", "gross": 50.0, "tax": 10.0 }
+        ]
+    });
+    // Without AffineRat, `(gross - (gross - tax)) - tax` on rounded-1 inputs widens to [-0.2, +0.2] -> Unproven.
+    // With AffineRat + single-file derived resolution, noise symbols cancel identically to [0, 0] -> True!
+    assert_eq!(eval_claim(vocab, "claim t\n  identity_zero of \"A\" in items is 0\n", data.clone()), Verdict::True);
+    // Identical self-comparison resolves to True/False (instead of overlapping Unproven).
+    assert_eq!(
+        eval_claim(vocab, "claim t\n  net of \"A\" in items is equal_to net of \"A\" in items\n", data.clone()),
+        Verdict::True
+    );
+    assert_eq!(
+        eval_claim(vocab, "claim t\n  net of \"A\" in items is higher_than net of \"A\" in items\n", data.clone()),
+        Verdict::False
+    );
+    // In `Claim::Difference`, `gross - net` = `(100 + e_g) - (80 + e_g - e_t)` = `[19.95, 20.05]`:
+    // `e_g` cancels completely so `19.85` is proven `False` (without AffineRat, `[19.80, 20.20]` would give `Unproven`!).
+    assert_eq!(
+        eval_claim(vocab, "claim t\n  gross of \"A\" in items is = 19.85 more_than net of \"A\" in items\n", data.clone()),
+        Verdict::False
+    );
+    // Cross-city difference remains sound (uncorrelated uncertainty stays [39.8, 40.2] -> Unproven against exact = 40)
+    assert_eq!(
+        eval_claim(vocab, "claim t\n  net of \"A\" in items is = 40 more_than net of \"B\" in items\n", data),
+        Verdict::Unproven
+    );
+}

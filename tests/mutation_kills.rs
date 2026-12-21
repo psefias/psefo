@@ -229,6 +229,7 @@ fn kill_rows_text_exact_and_cell_is_mutants() {
     );
     let u = Universe {
         data: "u".into(),
+        joins: vec![],
         key: "id".into(),
         label: Some("name".into()),
         only: Some([("active".to_owned(), json!(true))].into_iter().collect()),
@@ -270,6 +271,7 @@ fn kill_rounding_sql_looks_rounded_and_undeclared_mutants() {
     v.periods.insert("p".into(), Period { covers: "2026".into(), data_as_of: None, name: IndexMap::new() });
     let mk_m = |col: &str, unit: &str| Measure {
         data: "t".into(),
+        joins: vec![],
         column: Some(col.into()),
         sum: None,
         ratio: None,
@@ -522,6 +524,7 @@ fn kill_rules_boundary_use_vacuous_and_semantic_mutants() {
         "u".into(),
         Universe {
             data: "t".into(),
+            joins: vec![],
             key: "id".into(),
             label: None,
             only: None,
@@ -534,6 +537,7 @@ fn kill_rules_boundary_use_vacuous_and_semantic_mutants() {
     );
     let mk_m = |unit: &str, period: When, base: Option<&str>| Measure {
         data: "t".into(),
+        joins: vec![],
         column: Some("x".into()),
         sum: None,
         ratio: None,
@@ -1057,6 +1061,7 @@ fn kill_eval_core_semantic_mutants() {
         "u".into(),
         Universe {
             data: "t".into(),
+            joins: vec![],
             key: "id".into(),
             label: Some("name".into()),
             only: None,
@@ -1071,6 +1076,7 @@ fn kill_eval_core_semantic_mutants() {
         "u3".into(),
         Universe {
             data: "t".into(),
+            joins: vec![],
             key: "id".into(),
             label: Some("name".into()),
             only: None,
@@ -1085,6 +1091,7 @@ fn kill_eval_core_semantic_mutants() {
         "u12".into(),
         Universe {
             data: "t12".into(),
+            joins: vec![],
             key: "id".into(),
             label: Some("name".into()),
             only: None,
@@ -1099,6 +1106,7 @@ fn kill_eval_core_semantic_mutants() {
         "u13".into(),
         Universe {
             data: "t13".into(),
+            joins: vec![],
             key: "id".into(),
             label: Some("name".into()),
             only: None,
@@ -1113,6 +1121,7 @@ fn kill_eval_core_semantic_mutants() {
         "u4".into(),
         Universe {
             data: "t4".into(),
+            joins: vec![],
             key: "id".into(),
             label: None,
             only: None,
@@ -1126,6 +1135,7 @@ fn kill_eval_core_semantic_mutants() {
 
     let mk_m = |data: &str, col: &str, unit: &str, period: When, base: Option<&str>| Measure {
         data: data.into(),
+        joins: vec![],
         column: Some(col.into()),
         sum: None,
         ratio: None,
@@ -1158,6 +1168,7 @@ fn kill_eval_core_semantic_mutants() {
         "winner".into(),
         Measure {
             data: "votes".into(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -1178,6 +1189,7 @@ fn kill_eval_core_semantic_mutants() {
         "der_share".into(),
         Measure {
             data: String::new(),
+            joins: vec![],
             column: None,
             sum: None,
             ratio: None,
@@ -1354,11 +1366,25 @@ fn kill_eval_core_semantic_mutants() {
     });
     assert!(r_der_miss.reasons.iter().any(|r| r.contains("no row") && r.contains("{\"id\":99}")));
 
-    // 3. `Found::printed` when `s.decimals != d` (rounded 1 column compared at decimals 2 -> Unproven, NOT point equality!).
+    // 3. `AffineRat` proves `rnd1(1) == rnd1(1)` identically, while comparing distinct cells `rnd1(1)` ([9.95, 10.05]) against exact `score(3)` (10, same `p25` period) at decimals 2 remains `Unproven` (kills `s.decimals != d` mutant).
     assert_eq!(
         ev.evaluate(&Entry {
             kind: Kind::Fact,
             claim: Some(Claim::Compare { left: q_at("rnd1", 1), right: q_at("rnd1", 1), is: Relation::Equal, decimals: Some(2) }),
+            ..Default::default()
+        })
+        .verdict,
+        Verdict::True
+    );
+    assert_eq!(
+        ev.evaluate(&Entry {
+            kind: Kind::Fact,
+            claim: Some(Claim::Compare {
+                left: q_at("rnd1", 1),
+                right: q_at("score", 3),
+                is: Relation::Equal,
+                decimals: Some(2)
+            }),
             ..Default::default()
         })
         .verdict,

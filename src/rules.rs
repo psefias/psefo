@@ -45,11 +45,16 @@ pub fn invalid(body: &Body) -> Option<String> {
         Body::Universe(u) => {
             if u.size == 0 || u.sizes.values().flat_map(IndexMap::values).any(|n| *n == 0) {
                 Some("a universe has at least one entity".into())
+            } else if u.joins.iter().any(|j| j.table.is_empty() || j.on_left.is_empty() || j.on_right.is_empty()) {
+                Some("a join requires a table and both key columns".into())
             } else {
                 names(&u.name)
             }
         }
         Body::Measure(m) => {
+            if m.joins.iter().any(|j| j.table.is_empty() || j.on_left.is_empty() || j.on_right.is_empty()) {
+                return Some("a join requires a table and both key columns".into());
+            }
             if m.unit.is_empty() {
                 return Some("a measure needs its unit".into());
             }

@@ -35,10 +35,10 @@ gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note
 figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] ;
 
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
-universe    = "universe" NAME "from" STRING [ "only" filter ] "key" COLUMN [ "label" COLUMN ] "size" INTEGER
+universe    = "universe" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ] "key" COLUMN [ "label" COLUMN ] "size" INTEGER
               { "sizes" NAME STRING INTEGER { "," STRING INTEGER } } { "key_in" STRING COLUMN }
               { "lacks" cell STRING [ scope ] "because" STRING } { label } ;
-measure     = "measure" NAME "from" STRING [ "only" filter ]
+measure     = "measure" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ]
               ( "value" COLUMN | "ratio" columns "/" columns | "sum" COLUMN | "count_rows" | "leader_of" COLUMN "by" COLUMN )
               "unit" STRING [ "base" STRING ] "during" [ "each" ] NAME [ "rounded" INTEGER ] [ "absent" "is" "0" "because" STRING ]
               [ "partial" "because" STRING [ "top_by" COLUMN ] ] { label } ;

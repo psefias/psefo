@@ -111,9 +111,14 @@ pub fn tables(v: &Vocabulary, c: &Claim) -> Vec<String> {
     used.measures
         .iter()
         .filter_map(|m| v.measures.get(m))
-        .map(|m| &m.data)
+        .flat_map(|m| std::iter::once(&m.data).chain(m.joins.iter().map(|j| &j.table)))
         .filter(|d| !d.is_empty())
-        .chain(used.universes.iter().filter_map(|u| v.universes.get(u)).map(|u| &u.data))
+        .chain(
+            used.universes
+                .iter()
+                .filter_map(|u| v.universes.get(u))
+                .flat_map(|u| std::iter::once(&u.data).chain(u.joins.iter().map(|j| &j.table))),
+        )
         .cloned()
         .collect()
 }

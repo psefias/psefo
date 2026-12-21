@@ -1,7 +1,8 @@
 //! The frozen rows a claim is checked against. The caller brings them.
-use crate::model::{Filter, Universe};
+use crate::model::{Filter, Join, Universe};
 use crate::value::Rat;
 use serde_json::Value;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 pub type Row = serde_json::Map<String, Value>;
@@ -84,10 +85,27 @@ pub fn matches(row: &Row, f: Option<&Filter>) -> bool {
     f.is_none_or(|f| f.iter().all(|(c, want)| cell_is(row.get(c), want)))
 }
 
+/// Materialize declarative bounded `N:1` / `1:1` equi-joins sequentially from frozen tables.
+pub fn apply_joins<'a>(rows: &'a dyn Rows, base: &str, joins: &[Join]) -> Result<Cow<'a, [Row]>, String> {
+    let base_rows = rows.rows(base);
+    if joins.is_empty() {
+        return Ok(Cow::Borrowed(base_rows));
+    }
+    let mut current: Vec<Row> = base_rows.to_vec();
+    for j in joins {
+        let right = rows.rows(&j.table);
+        let spec =
+            crate::multi::JoinSpec { left_key: j.on_left.clone(), right_key: j.on_right.clone(), right_prefix: j.prefix.clone() };
+        current = crate::multi::join_tables(&current, right, &spec)?.rows;
+    }
+    Ok(Cow::Owned(current))
+}
+
 /// The name of an entity, from the rows of its universe.
 pub fn name_of(rows: &dyn Rows, u: &Universe, key: &Value) -> Option<String> {
     let label = u.label.as_ref()?;
-    rows.rows(&u.data)
+    let joined = apply_joins(rows, &u.data, &u.joins).ok()?;
+    joined
         .iter()
         .find(|r| matches(r, u.only.as_ref()) && cell_is(r.get(&u.key), key))
         .and_then(|r| r.get(label))
@@ -97,8 +115,9 @@ pub fn name_of(rows: &dyn Rows, u: &Universe, key: &Value) -> Option<String> {
 /// Every key with that name, inside the filter when there is one.
 pub fn keys_of(rows: &dyn Rows, u: &Universe, name: &str, within: Option<&Filter>) -> Vec<Value> {
     let Some(label) = &u.label else { return vec![] };
+    let Ok(joined) = apply_joins(rows, &u.data, &u.joins) else { return vec![] };
     let mut out: Vec<Value> = vec![];
-    for r in rows.rows(&u.data) {
+    for r in joined.iter() {
         if matches(r, u.only.as_ref())
             && matches(r, within)
             && r.get(label).is_some_and(|v| text(v) == name)

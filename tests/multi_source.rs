@@ -126,3 +126,81 @@ fn deterministic_restricted_join_prevents_cartesian_blowup() {
     dup_right.push([("code".into(), json!("BA")), ("pop".into(), json!(99))].into_iter().collect());
     assert!(join_tables(&left, &dup_right, &spec).is_err());
 }
+
+#[test]
+fn surface_psefo_join_grammar_roundtrips_and_evaluates() {
+    use psefo::{Evaluator, format, parse, prints};
+
+    let vocab = r#"period y2026
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "cities"
+  join "states" on state_id = code prefix "st_"
+  key id
+  label st_title
+  size 2
+  name en "cities"
+
+measure votes
+  from "cities"
+  join "states" on state_id = code prefix "st_"
+  only st_region "NE"
+  value count
+  unit "votes"
+  during y2026
+  name en "votes"
+"#;
+    let claims = "claim ba.votes\n  votes of \"Salvador-BA\" in cities\n  is 100\n";
+
+    let mut tables = HashMap::new();
+    tables.insert(
+        "cities".into(),
+        vec![
+            [("id".into(), json!(1)), ("state_id".into(), json!("BA")), ("count".into(), json!(100))].into_iter().collect(),
+            [("id".into(), json!(2)), ("state_id".into(), json!("SP")), ("count".into(), json!(200))].into_iter().collect(),
+        ],
+    );
+    tables.insert(
+        "states".into(),
+        vec![
+            [("code".into(), json!("BA")), ("title".into(), json!("Salvador-BA")), ("region".into(), json!("NE"))]
+                .into_iter()
+                .collect(),
+            [("code".into(), json!("SP")), ("title".into(), json!("Campinas-SP")), ("region".into(), json!("SE"))]
+                .into_iter()
+                .collect(),
+        ],
+    );
+    let rows = MemoryRows(tables);
+
+    let pv = parse(vocab, &psefo::Vocabulary::default(), Some(&rows));
+    assert_eq!(pv.problems, []);
+    let formatted_v = format(&pv.document, &pv.document.vocabulary(), Some(&rows));
+    assert!(formatted_v.contains("join \"states\" on state_id = code prefix \"st_\""), "{formatted_v}");
+    let reparsed_v = parse(&formatted_v, &psefo::Vocabulary::default(), Some(&rows));
+    assert_eq!(reparsed_v.problems, []);
+
+    let v = reparsed_v.document.vocabulary();
+    let pc = parse(claims, &v, Some(&rows));
+    assert_eq!(pc.problems, []);
+    let entries = pc.document.entries();
+    let ev = Evaluator::new(&v, &entries, &rows);
+    let c = &entries["ba.votes"];
+    assert_eq!(ev.evaluate(c).verdict, Verdict::True);
+
+    // `prints::tables` tracks BOTH the left table and the right joined table for provenance invalidation.
+    let used_tables = prints::tables(&v, c.claim.as_ref().unwrap());
+    assert!(used_tables.contains(&"cities".to_owned()) && used_tables.contains(&"states".to_owned()));
+
+    // Non-unique right keys reject claim evaluation cleanly as Unproven with explicit collision reason.
+    let mut bad_tables = rows.0.clone();
+    bad_tables.get_mut("states").unwrap().push(
+        [("code".into(), json!("BA")), ("title".into(), json!("Dup-BA")), ("region".into(), json!("NE"))].into_iter().collect(),
+    );
+    let bad_rows = MemoryRows(bad_tables);
+    let bad_ev = Evaluator::new(&v, &entries, &bad_rows);
+    let bad_eval = bad_ev.evaluate(c);
+    assert_eq!(bad_eval.verdict, Verdict::Unproven);
+}

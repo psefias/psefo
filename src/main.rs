@@ -5,6 +5,7 @@ mod mcp;
 use psefo::{
     CHECK_SCHEMA, Row, Rows, SCHEMA, Verdict,
     book::{self, Frozen},
+    multi::{Verdict4, evaluate_multi_source},
     prints,
     recheck::RecheckStatus,
 };
@@ -21,8 +22,9 @@ use std::{
 
 const HELP: &str = "psefo: claims checked against frozen data
 
-  psefo check FILE... --data DIR [--json]    the verdict of every claim; DIR holds one <name>.jsonl a dataset
-  psefo record FILE... --data DIR [--at MOMENT] writes the answers and their prints into the files
+  psefo check FILE... --data DIR [--json]           the verdict of every claim; DIR holds one <name>.jsonl a dataset
+  psefo check FILE... --source NAME=DIR... [--json] Belnap FOUR multi-source adjudication across rival folders
+  psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
   psefo recheck FILE... --data DIR [--json]  compare recorded answers against fresh evaluation and attribute causes
   psefo tree FILE... [--data DIR]            the tree, as JSON; without --data, values and verdicts come from the records
   psefo tree FILE... --published             the same without who wrote and who checked: what a reader of the package gets
@@ -147,12 +149,16 @@ fn now() -> String {
 }
 
 fn run(args: &[String]) -> Result<bool, String> {
-    let (mut files, mut data, mut at, mut set, mut flags) = (vec![], None, None, vec![], vec![]);
+    let (mut files, mut data, mut sources, mut at, mut set, mut flags) = (vec![], None, vec![], None, vec![], vec![]);
     let command = args.first().map(String::as_str).unwrap_or_default();
     let mut rest = args.iter().skip(1);
     while let Some(a) = rest.next() {
         match a.as_str() {
             "--data" => data = Some(rest.next().ok_or("--data needs a folder")?),
+            "--source" => {
+                let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--source needs NAME=DIR")?;
+                sources.push((k.to_owned(), v.to_owned()));
+            }
             "--at" => at = Some(rest.next().ok_or("--at needs a moment")?.clone()),
             "--set" => {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--set needs NAME=value")?;
@@ -203,8 +209,15 @@ fn run(args: &[String]) -> Result<bool, String> {
     if !["check", "recheck", "fmt", "tree", "record", "sql"].contains(&command) || files.is_empty() {
         return Err(HELP.into());
     }
+    if !sources.is_empty() && (command != "check" || data.is_some()) {
+        return Err("--source is only for `psefo check` and cannot be combined with --data".into());
+    }
+    let source_folders: Vec<(String, Folder)> = sources
+        .iter()
+        .map(|(name, dir)| Ok((name.clone(), Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?)))
+        .collect::<Result<Vec<_>, String>>()?;
     let folder = data.map(|d| Folder::open(Path::new(d)).map_err(|e| format!("{d}: {e}"))).transpose()?;
-    let rows = folder.as_ref().map(|f| f as &dyn Rows);
+    let rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
     let mut texts = vec![];
     let mut visited = std::collections::HashSet::new();
     let mut queue: std::collections::VecDeque<String> = files.into_iter().collect();
@@ -276,6 +289,41 @@ fn run(args: &[String]) -> Result<bool, String> {
             }
         }
         _ => {
+            if !source_folders.is_empty() {
+                let refs: Vec<(&str, &dyn Frozen)> =
+                    source_folders.iter().map(|(name, f)| (name.as_str(), f as &dyn Frozen)).collect();
+                let answers = evaluate_multi_source(&b, &refs)?;
+                for (_, f) in &source_folders {
+                    f.whole()?;
+                }
+                let count4 = |v| answers.values().filter(|a| a.verdict4 == v).count();
+                if flag("--json") {
+                    println!("{:#}", json!(answers));
+                } else {
+                    for (id, a) in answers.iter().filter(|(_, a)| a.verdict4 != Verdict4::True) {
+                        let tag = match a.verdict4 {
+                            Verdict4::False => "false   ",
+                            Verdict4::Unproven => "unproven",
+                            Verdict4::Both => "both    ",
+                            Verdict4::True => unreachable!(),
+                        };
+                        let detail =
+                            a.by_source.iter().map(|(s, v)| format!("{s}={v:?}").to_lowercase()).collect::<Vec<_>>().join(", ");
+                        println!("{tag} {id}: [{detail}]");
+                    }
+                    println!(
+                        "{} true, {} false, {} unproven, {} both",
+                        count4(Verdict4::True),
+                        count4(Verdict4::False),
+                        count4(Verdict4::Unproven),
+                        count4(Verdict4::Both),
+                    );
+                    if let Some(rest) = book::not_checked(&b) {
+                        println!("{rest}")
+                    }
+                }
+                return Ok(count4(Verdict4::True) == answers.len());
+            }
             let folder = folder.as_ref().ok_or("check needs --data")?;
             let (answers, warnings) = book::check(&b, folder)?;
             folder.whole()?;

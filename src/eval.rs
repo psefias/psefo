@@ -2,8 +2,8 @@
 //! missing row, an extract that is not whole, a column rounded before the cut). Values are compared as they are and
 //! rounded only to be compared with what is printed.
 use crate::model::*;
-use crate::rows::{Row, Rows, cell_is, exact, matches, number, text};
-use crate::value::{Exact, Interval, Rat, Tri, all, any};
+use crate::rows::{Row, Rows, apply_joins, cell_is, exact, matches, number, text};
+use crate::value::{AffineRat, Exact, Interval, Rat, Tri, all, any};
 use indexmap::IndexMap;
 use serde::Serialize;
 use serde_json::Value as Json;
@@ -59,23 +59,29 @@ struct Stored {
     value: Rat,
     decimals: u32,
 }
-/// What the rows give for a measure: a number, the names at the top, or why not.
+/// What the rows give for a measure: a number (optionally carrying correlated affine form), names, a day, or why not.
 enum Found {
-    Number(Interval, Option<Stored>),
+    Number(Interval, Option<Box<AffineRat>>, Option<Stored>),
     Names(Vec<String>),
     Day(String),
     Nothing(String),
 }
 impl Found {
     fn exact(x: Rat) -> Self {
-        Self::Number(Interval::point(x), None)
+        Self::Number(Interval::point(x.clone()), Some(Box::new(AffineRat::constant(x))), None)
+    }
+    fn number(range: Interval, affine: Option<AffineRat>, stored: Option<Stored>) -> Self {
+        Self::Number(range, affine.map(Box::new), stored)
     }
     fn range(&self) -> Option<Interval> {
-        if let Self::Number(i, _) = self { Some(i.clone()) } else { None }
+        if let Self::Number(i, _, _) = self { Some(i.clone()) } else { None }
+    }
+    fn affine(&self) -> Option<&AffineRat> {
+        if let Self::Number(_, a, _) = self { a.as_deref() } else { None }
     }
     /// Rounded to the printed decimals: a column frozen at those decimals is already the printed value.
     fn printed(&self, decimals: Option<u32>) -> Option<Interval> {
-        let Self::Number(i, stored) = self else { return None };
+        let Self::Number(i, _, stored) = self else { return None };
         Some(match (decimals, stored) {
             (None, _) => i.clone(),
             (Some(d), Some(s)) if s.decimals == d => Interval::point(s.value.clone()),
@@ -83,22 +89,45 @@ impl Found {
         })
     }
 }
-struct Member<'a> {
+struct Member {
     key: String,
     name: String,
-    rows: Vec<&'a Row>,
 }
-struct Members<'a> {
-    list: Vec<Member<'a>>,
+struct Members {
+    list: Vec<Member>,
     lacking: Vec<(String, String)>,
     problem: Option<String>,
 }
-impl<'a> Members<'a> {
+impl Members {
     fn lacking_names(&self) -> Vec<String> {
         self.lacking.iter().map(|(_, name)| name.clone()).collect()
     }
 }
-type Groups<'a> = HashMap<(String, String), Rc<HashMap<String, Vec<&'a Row>>>>;
+#[derive(Clone)]
+enum TableRows<'a> {
+    Borrowed(&'a [Row]),
+    Owned(Rc<Vec<Row>>),
+}
+impl std::ops::Deref for TableRows<'_> {
+    type Target = [Row];
+    fn deref(&self) -> &[Row] {
+        match self {
+            Self::Borrowed(r) => r,
+            Self::Owned(v) => v.as_slice(),
+        }
+    }
+}
+struct GroupedTable<'a> {
+    table: TableRows<'a>,
+    by_key: HashMap<String, Vec<usize>>,
+}
+impl GroupedTable<'_> {
+    fn at(&self, key: &str) -> Vec<&Row> {
+        self.by_key.get(key).map(|idxs| idxs.iter().map(|&i| &self.table[i]).collect()).unwrap_or_default()
+    }
+}
+type Groups<'a> = HashMap<(String, Vec<Join>, String), Result<Rc<GroupedTable<'a>>, String>>;
+type JoinedCache<'a> = HashMap<(String, Vec<Join>), Result<TableRows<'a>, String>>;
 
 const LIST: usize = 12;
 fn list<S: AsRef<str>>(names: &[S]) -> String {
@@ -174,7 +203,7 @@ fn value_of(m: &Measure, rows: &[&Row]) -> Found {
     }
     let n = Rat::from_u64(own.len() as u64);
     if m.rows && m.partial.is_some() {
-        return Found::Number(Interval { lo: Exact::Fin(n), hi: Exact::PosInf }, None);
+        return Found::Number(Interval { lo: Exact::Fin(n), hi: Exact::PosInf }, None, None);
     }
     if own.is_empty() {
         return match (&m.absent, &m.partial) {
@@ -208,6 +237,7 @@ fn value_of(m: &Measure, rows: &[&Row]) -> Found {
                 let half = Rat::half_ulp(decimals);
                 Found::Number(
                     Interval { lo: Exact::Fin(x.sub(&half)), hi: Exact::Fin(x.add(&half)) },
+                    None,
                     Some(Stored { value: x, decimals }),
                 )
             }
@@ -244,11 +274,44 @@ pub struct Evaluator<'a> {
     v: &'a Vocabulary,
     entries: &'a IndexMap<String, Entry>,
     rows: &'a dyn Rows,
+    tables: RefCell<JoinedCache<'a>>,
     groups: RefCell<Groups<'a>>,
+    syms: RefCell<HashMap<(String, usize), u64>>,
 }
 impl<'a> Evaluator<'a> {
     pub fn new(v: &'a Vocabulary, entries: &'a IndexMap<String, Entry>, rows: &'a dyn Rows) -> Self {
-        Self { v, entries, rows, groups: RefCell::default() }
+        Self { v, entries, rows, tables: RefCell::default(), groups: RefCell::default(), syms: RefCell::default() }
+    }
+    fn cell_sym(&self, col: &str, row: &Row) -> u64 {
+        let key = (col.to_owned(), (row as *const Row) as usize);
+        let mut syms = self.syms.borrow_mut();
+        let next_id = (syms.len() as u64) + 1;
+        *syms.entry(key).or_insert(next_id)
+    }
+    fn value_of(&self, m: &Measure, rows: &[&Row]) -> Found {
+        let own: Vec<&Row> = rows.iter().copied().filter(|r| matches(r, m.only.as_ref())).collect();
+        if m.column.is_some()
+            && !own.is_empty()
+            && own.len() == 1
+            && m.unit != "text"
+            && m.unit != "date"
+            && m.rounded.is_some()
+            && let Some(c) = &m.column
+            && let Some(v) = own[0].get(c).filter(|v| !v.is_null())
+            && let Some(x) = exact(v)
+            && let Some(decimals) = m.rounded
+        {
+            let half = Rat::half_ulp(decimals);
+            let (lo, hi) = (x.sub(&half), x.add(&half));
+            let sym_id = self.cell_sym(c, own[0]);
+            let aff = AffineRat::from_bounds(sym_id, &lo, &hi);
+            return Found::Number(
+                Interval { lo: Exact::Fin(lo), hi: Exact::Fin(hi) },
+                Some(Box::new(aff)),
+                Some(Stored { value: x, decimals }),
+            );
+        }
+        value_of(m, &own)
     }
 
     /// A claim the rules refuse is false: it is not evaluated.
@@ -266,10 +329,14 @@ impl<'a> Evaluator<'a> {
         let one = Interval::point(Rat::one());
         let exact_str = match &entry.claim {
             Some(Claim::Value { of, .. }) => self.quantity(of).range().map(|i| exact_interval_key(&i)),
-            Some(Claim::Difference { left, right, .. }) => match (self.quantity(left).range(), self.quantity(right).range()) {
-                (Some(x), Some(y)) => Some(exact_interval_key(&x.minus(&y))),
-                _ => None,
-            },
+            Some(Claim::Difference { left, right, .. }) => {
+                let (a, b) = (self.quantity(left), self.quantity(right));
+                match (a.affine(), b.affine(), a.range(), b.range()) {
+                    (Some(ax), Some(by), _, _) => Some(exact_interval_key(&ax.sub(by).to_interval())),
+                    (_, _, Some(x), Some(y)) => Some(exact_interval_key(&x.minus(&y))),
+                    _ => None,
+                }
+            }
             Some(Claim::Times { left, right, .. }) => match (self.quantity(left).range(), self.quantity(right).range()) {
                 (Some(x), Some(y)) => x.over(&y).map(|r| exact_interval_key(&r)),
                 _ => None,
@@ -278,14 +345,19 @@ impl<'a> Evaluator<'a> {
                 (Some(x), Some(y)) => x.over(&y).map(|r| exact_interval_key(&r.scale(&h100))),
                 _ => None,
             },
-            Some(Claim::Change { from, to, unit, .. }) => match (self.quantity(from).range(), self.quantity(to).range()) {
-                (Some(x), Some(y)) => match unit {
-                    ChangeAs::Points => Some(exact_interval_key(&y.minus(&x))),
-                    ChangeAs::Percent => y.over(&x).map(|r| exact_interval_key(&r.minus(&one).scale(&h100))),
-                    ChangeAs::Times => y.over(&x).map(|r| exact_interval_key(&r)),
-                },
-                _ => None,
-            },
+            Some(Claim::Change { from, to, unit, .. }) => {
+                let (a, b) = (self.quantity(from), self.quantity(to));
+                match (a.range(), b.range()) {
+                    (Some(x), Some(y)) => match unit {
+                        ChangeAs::Points => Some(exact_interval_key(
+                            &b.affine().zip(a.affine()).map_or_else(|| y.minus(&x), |(ay, ax)| ay.sub(ax).to_interval()),
+                        )),
+                        ChangeAs::Percent => y.over(&x).map(|r| exact_interval_key(&r.minus(&one).scale(&h100))),
+                        ChangeAs::Times => y.over(&x).map(|r| exact_interval_key(&r)),
+                    },
+                    _ => None,
+                }
+            }
             _ => None,
         };
         format!(
@@ -303,33 +375,53 @@ impl<'a> Evaluator<'a> {
     fn universe(&self, name: &str) -> &'a Universe {
         &self.v.universes[name]
     }
-    /// The rows of a dataset by the key of a universe.
-    fn grouped(&self, data: &str, column: &str) -> Rc<HashMap<String, Vec<&'a Row>>> {
-        let id = (data.to_owned(), column.to_owned());
+    /// The frozen (and optionally joined) rows of a dataset.
+    fn table(&self, data: &str, joins: &[Join]) -> Result<TableRows<'a>, String> {
+        let key = (data.to_owned(), joins.to_vec());
+        if let Some(cached) = self.tables.borrow().get(&key) {
+            return cached.clone();
+        }
+        let res = if joins.is_empty() {
+            Ok(TableRows::Borrowed(self.rows.rows(data)))
+        } else {
+            apply_joins(self.rows, data, joins).map(|cow| TableRows::Owned(Rc::new(cow.into_owned())))
+        };
+        self.tables.borrow_mut().insert(key, res.clone());
+        res
+    }
+    /// The rows of a dataset indexed by column.
+    fn grouped(&self, data: &str, joins: &[Join], column: &str) -> Result<Rc<GroupedTable<'a>>, String> {
+        let id = (data.to_owned(), joins.to_vec(), column.to_owned());
         if let Some(g) = self.groups.borrow().get(&id) {
             return g.clone();
         }
-        let mut g: HashMap<String, Vec<&'a Row>> = HashMap::new();
-        for r in self.rows.rows(data) {
-            if let Some(k) = r.get(column).filter(|k| !k.is_null()) {
-                g.entry(text(k)).or_default().push(r)
+        let res = self.table(data, joins).map(|table| {
+            let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
+            for (idx, r) in table.iter().enumerate() {
+                if let Some(k) = r.get(column).filter(|k| !k.is_null()) {
+                    by_key.entry(text(k)).or_default().push(idx)
+                }
             }
-        }
-        let g = Rc::new(g);
-        self.groups.borrow_mut().insert(id, g.clone());
-        g
+            Rc::new(GroupedTable { table, by_key })
+        });
+        self.groups.borrow_mut().insert(id, res.clone());
+        res
     }
     /// The entities of a universe inside a scope, and what is wrong with their number.
-    fn members(&self, name: &str, scope: Option<&Filter>) -> Members<'a> {
+    fn members(&self, name: &str, scope: Option<&Filter>) -> Members {
         let u = self.universe(name);
-        let mut found: IndexMap<String, Member<'a>> = IndexMap::new();
-        for r in self.rows.rows(&u.data) {
+        let table = match self.table(&u.data, &u.joins) {
+            Ok(t) => t,
+            Err(why) => return Members { list: vec![], lacking: vec![], problem: Some(why) },
+        };
+        let mut found: IndexMap<String, Member> = IndexMap::new();
+        for r in table.iter() {
             if !matches(r, u.only.as_ref()) || !matches(r, scope) {
                 continue;
             }
             let key = r.get(&u.key).map(text).unwrap_or_default();
             let name = || u.label.as_ref().and_then(|l| r.get(l)).filter(|v| !v.is_null()).map_or_else(|| key.clone(), text);
-            found.entry(key.clone()).or_insert_with(|| Member { name: name(), key: key.clone(), rows: vec![] }).rows.push(r);
+            found.entry(key.clone()).or_insert_with(|| Member { name: name(), key: key.clone() });
         }
         let lacks: Vec<&Lack> = u
             .lacks
@@ -360,7 +452,10 @@ impl<'a> Evaluator<'a> {
         let m = self.of(s);
         let column = m.period.each()?;
         let v = [s.only.as_ref(), at, m.only.as_ref()].into_iter().flatten().find_map(|f| f.get(column))?;
-        (!self.grouped(&m.data, column).contains_key(&text(v))).then(|| format!("{} does not reach {column} {}", m.data, text(v)))
+        match self.grouped(&m.data, &m.joins, column) {
+            Ok(g) => (!g.by_key.contains_key(&text(v))).then(|| format!("{} does not reach {column} {}", m.data, text(v))),
+            Err(why) => Some(why),
+        }
     }
     /// A measure at one entity.
     fn at(&self, s: &Scalar, universe: &str, key: &str) -> Found {
@@ -378,12 +473,15 @@ impl<'a> Evaluator<'a> {
         if let Some(why) = self.outside(s, None) {
             return Found::Nothing(why);
         }
-        let g = self.grouped(&m.data, u.key_in(&m.data));
-        let rows = g.get(key).map_or(&[][..], Vec::as_slice);
+        let g = match self.grouped(&m.data, &m.joins, u.key_in(&m.data)) {
+            Ok(g) => g,
+            Err(why) => return Found::Nothing(why),
+        };
+        let rows = g.at(key);
         if s.only.is_none() {
-            return value_of(m, rows);
+            return self.value_of(m, &rows);
         }
-        value_of(m, &rows.iter().copied().filter(|r| matches(r, s.only.as_ref())).collect::<Vec<_>>())
+        self.value_of(m, &rows.into_iter().filter(|r| matches(r, s.only.as_ref())).collect::<Vec<_>>())
     }
     fn combine_derived(m: &Measure, op: DerivedOp, left: Found, right: Found) -> Found {
         let (Some(a), Some(b)) = (left.range(), right.range()) else {
@@ -394,20 +492,48 @@ impl<'a> Evaluator<'a> {
         };
         let zero = Exact::Fin(Rat::zero());
         match op {
-            DerivedOp::Minus => Found::Number(a.minus(&b), None),
+            DerivedOp::Minus => {
+                let aff = left.affine().zip(right.affine()).map(|(ax, by)| ax.sub(by));
+                let range = aff.as_ref().map_or_else(|| a.minus(&b), AffineRat::to_interval);
+                Found::number(range, aff, None)
+            }
             DerivedOp::ShareOf => {
                 if a.lo < zero || b.lo <= zero {
                     return Found::Nothing("the denominator is not positive".into());
                 }
-                match a.over(&b) {
-                    Some(r) => Found::Number(r.scale(&Rat::from_u64(100)), None),
-                    None => Found::Nothing("the denominator is not positive".into()),
+                let aff = if b.is_point()
+                    && let Some(d) = b.lo.as_fin().filter(|r| !r.is_zero())
+                    && let Some(factor) = Rat::from_u64(100).div(d)
+                {
+                    left.affine().map(|ax| ax.scale(&factor))
+                } else {
+                    None
+                };
+                match aff {
+                    Some(x) => Found::number(x.to_interval(), Some(x), None),
+                    None => match a.over(&b) {
+                        Some(r) => Found::number(r.scale(&Rat::from_u64(100)), None, None),
+                        None => Found::Nothing("the denominator is not positive".into()),
+                    },
                 }
             }
-            DerivedOp::Ratio => match a.over(&b) {
-                Some(r) => Found::Number(r.scale(&hundred(&m.unit)), None),
-                None => Found::Nothing("the denominator may be zero".into()),
-            },
+            DerivedOp::Ratio => {
+                let aff = if b.is_point()
+                    && let Some(d) = b.lo.as_fin().filter(|r| !r.is_zero())
+                    && let Some(factor) = hundred(&m.unit).div(d)
+                {
+                    left.affine().map(|ax| ax.scale(&factor))
+                } else {
+                    None
+                };
+                match aff {
+                    Some(x) => Found::number(x.to_interval(), Some(x), None),
+                    None => match a.over(&b) {
+                        Some(r) => Found::number(r.scale(&hundred(&m.unit)), None, None),
+                        None => Found::Nothing("the denominator may be zero".into()),
+                    },
+                }
+            }
         }
     }
     fn eval_derived_part_at(&self, part: &DerivedPart, extra: Option<&Filter>, universe: &str, key: &str, depth: usize) -> Found {
@@ -430,6 +556,7 @@ impl<'a> Evaluator<'a> {
                 return Found::Nothing(format!("cannot build window over non-numeric {col}"));
             };
             let mut total = Interval::point(Rat::zero());
+            let mut total_aff = Some(AffineRat::constant(Rat::zero()));
             for offset in 0..*n {
                 let pt = cur_num - offset as f64;
                 let mut f = only.clone();
@@ -448,11 +575,14 @@ impl<'a> Evaluator<'a> {
                     self.at_depth(&s, universe, key, depth)
                 };
                 match found.range() {
-                    Some(iv) => total = total.plus(&iv),
+                    Some(iv) => {
+                        total = total.plus(&iv);
+                        total_aff = total_aff.zip(found.affine()).map(|(a, b)| a.add(b));
+                    }
                     None => return found,
                 }
             }
-            return Found::Number(total, None);
+            return Found::number(total_aff.as_ref().map_or(total, AffineRat::to_interval), total_aff, None);
         }
         let s = Scalar { measure: part.scalar.measure.clone(), only: (!only.is_empty()).then_some(only) };
         self.at_depth(&s, universe, key, depth)
@@ -486,6 +616,7 @@ impl<'a> Evaluator<'a> {
                 return Found::Nothing(format!("window over {col} needs a point for {col}"));
             };
             let mut total = Interval::point(Rat::zero());
+            let mut total_aff = Some(AffineRat::constant(Rat::zero()));
             for offset in 0..*n {
                 let pt = Num(cur_num - offset as f64).json();
                 let mut q_only = only.clone();
@@ -507,12 +638,16 @@ impl<'a> Evaluator<'a> {
                     subset: base.subset.clone(),
                     top: base.top.clone(),
                 };
-                match self.quantity_depth(&q, depth).range() {
-                    Some(iv) => total = total.plus(&iv),
+                let found = self.quantity_depth(&q, depth);
+                match found.range() {
+                    Some(iv) => {
+                        total = total.plus(&iv);
+                        total_aff = total_aff.zip(found.affine()).map(|(a, b)| a.add(b));
+                    }
                     None => return Found::Nothing(format!("missing point in {n}-{col} window")),
                 }
             }
-            return Found::Number(total, None);
+            return Found::number(total_aff.as_ref().map_or(total, AffineRat::to_interval), total_aff, None);
         }
         let q = Quantity {
             summary: None,
@@ -526,7 +661,7 @@ impl<'a> Evaluator<'a> {
         };
         self.quantity_depth(&q, depth)
     }
-    fn apply_qualifiers(&self, x: &mut Members<'a>, over: &str, except: &[Json], subset: &[Condition]) -> Result<(), String> {
+    fn apply_qualifiers(&self, x: &mut Members, over: &str, except: &[Json], subset: &[Condition]) -> Result<(), String> {
         if !except.is_empty() {
             let excl: HashSet<String> = except.iter().map(text).collect();
             x.list.retain(|m| !excl.contains(&m.key));
@@ -571,14 +706,18 @@ impl<'a> Evaluator<'a> {
         if let Some(why) = self.outside(&q.scalar, q.at.as_ref()) {
             return Found::Nothing(why);
         }
-        let rows = self.rows.rows(&m.data).iter().filter(|r| matches(r, q.scalar.only.as_ref()) && matches(r, m.only.as_ref()));
+        let table = match self.table(&m.data, &m.joins) {
+            Ok(t) => t,
+            Err(why) => return Found::Nothing(why),
+        };
+        let rows = table.iter().filter(|r| matches(r, q.scalar.only.as_ref()) && matches(r, m.only.as_ref()));
         if let Some(at) = &q.at {
             let own: Vec<&Row> = rows.filter(|r| matches(r, Some(at))).collect();
             // a place is one row of the data, unless the measure adds up the rows of that place by construction
             if own.len() > 1 && m.leader.is_none() && !m.rows && m.sum.is_none() {
                 return Found::Nothing(format!("{} rows match {}: name one place, or add a universe", own.len(), json(at)));
             }
-            return value_of(m, &own);
+            return self.value_of(m, &own);
         }
         let over = q.over.as_deref().unwrap_or_default();
         let mut x = self.members(over, q.scope.as_ref());
@@ -621,10 +760,10 @@ impl<'a> Evaluator<'a> {
                 ));
             }
         }
-        value_of(m, &own)
+        self.value_of(m, &own)
     }
     /// Leaves the first (or last) n: the cut has to be clear, a tie across it has no top/bottom n.
-    fn keep_top(&self, x: &mut Members<'a>, top: &Top, over: &str) -> Result<(), String> {
+    fn keep_top(&self, x: &mut Members, top: &Top, over: &str) -> Result<(), String> {
         let Ok(n) = usize::try_from(top.n) else {
             return Err(format!("the top/bottom count {} is too large", top.n));
         };
@@ -676,8 +815,9 @@ impl<'a> Evaluator<'a> {
     fn summary(&self, s: &Summary, scalar: &Scalar, over: &str, x: &Members) -> Found {
         let (mut values, mut missing) = (vec![], x.lacking_names());
         for m in &x.list {
-            match self.at(scalar, over, &m.key).range() {
-                Some(v) => values.push((v, m)),
+            let found = self.at(scalar, over, &m.key);
+            match found.range() {
+                Some(v) => values.push((v, found.affine().cloned(), m)),
                 None => missing.push(m.name.clone()),
             }
         }
@@ -685,7 +825,7 @@ impl<'a> Evaluator<'a> {
         let quantile = |p: Rat| {
             let side = |pick: fn(&Interval) -> &Exact, unknown: Exact| -> Exact {
                 let mut v: Vec<Exact> =
-                    values.iter().map(|(i, _)| pick(i).clone()).chain(missing.iter().map(|_| unknown.clone())).collect();
+                    values.iter().map(|(i, _, _)| pick(i).clone()).chain(missing.iter().map(|_| unknown.clone())).collect();
                 v.sort();
                 let at = Rat::from_u64((n - 1) as u64).mul(&p).div(&Rat::from_u64(100)).unwrap_or_else(Rat::zero);
                 let mut lo_idx = 0usize;
@@ -711,7 +851,7 @@ impl<'a> Evaluator<'a> {
                     }
                 }
             };
-            Found::Number(Interval { lo: side(|i| &i.lo, Exact::NegInf), hi: side(|i| &i.hi, Exact::PosInf) }, None)
+            Found::Number(Interval { lo: side(|i| &i.lo, Exact::NegInf), hi: side(|i| &i.hi, Exact::PosInf) }, None, None)
         };
         if n == 0 {
             return Found::Nothing("nobody to summarize".into());
@@ -725,31 +865,31 @@ impl<'a> Evaluator<'a> {
                 if values.is_empty() {
                     return Found::Nothing(format!("no value for {}", list(&missing)));
                 }
-                let lo = values.iter().map(|(i, _)| &i.lo).max().cloned().unwrap_or(Exact::NegInf);
+                let lo = values.iter().map(|(i, _, _)| &i.lo).max().cloned().unwrap_or(Exact::NegInf);
                 let hi = if missing.is_empty() {
-                    values.iter().map(|(i, _)| &i.hi).max().cloned().unwrap_or(Exact::NegInf)
+                    values.iter().map(|(i, _, _)| &i.hi).max().cloned().unwrap_or(Exact::NegInf)
                 } else {
                     Exact::PosInf
                 };
-                return Found::Number(Interval { lo, hi }, None);
+                return Found::Number(Interval { lo, hi }, None, None);
             }
             Summary::Lowest => {
                 if values.is_empty() {
                     return Found::Nothing(format!("no value for {}", list(&missing)));
                 }
-                let hi = values.iter().map(|(i, _)| &i.hi).min().cloned().unwrap_or(Exact::PosInf);
+                let hi = values.iter().map(|(i, _, _)| &i.hi).min().cloned().unwrap_or(Exact::PosInf);
                 let lo = if missing.is_empty() {
-                    values.iter().map(|(i, _)| &i.lo).min().cloned().unwrap_or(Exact::PosInf)
+                    values.iter().map(|(i, _, _)| &i.lo).min().cloned().unwrap_or(Exact::PosInf)
                 } else {
                     Exact::NegInf
                 };
-                return Found::Number(Interval { lo, hi }, None);
+                return Found::Number(Interval { lo, hi }, None, None);
             }
             _ if !missing.is_empty() => return Found::Nothing(format!("no value for {}", list(&missing))),
             Summary::Mean => vec![Rat::one(); n],
             Summary::WeightedMean(w) => {
                 let mut out = vec![];
-                for (_, m) in &values {
+                for (_, _, m) in &values {
                     match self.at(w, over, &m.key).range().filter(|w| w.is_point()) {
                         Some(w) => match w.lo.as_fin() {
                             Some(r) if !r.is_neg() => out.push(r.clone()),
@@ -768,10 +908,19 @@ impl<'a> Evaluator<'a> {
         }
         let inv_total = Rat::one().div(&total).unwrap();
         let mean = |pick: fn(&Interval) -> &Exact| -> Exact {
-            let sum = values.iter().zip(&weights).fold(Exact::Fin(Rat::zero()), |acc, ((v, _), w)| acc.add(&pick(v).scale(w)));
+            let sum = values.iter().zip(&weights).fold(Exact::Fin(Rat::zero()), |acc, ((v, _, _), w)| acc.add(&pick(v).scale(w)));
             sum.scale(&inv_total)
         };
-        Found::Number(Interval { lo: mean(|i| &i.lo), hi: mean(|i| &i.hi) }, None)
+        let aff = values
+            .iter()
+            .zip(&weights)
+            .try_fold(AffineRat::constant(Rat::zero()), |acc, ((_, a, _), w)| Some(acc.add(&a.as_ref()?.scale(w))))
+            .map(|a| a.scale(&inv_total));
+        Found::number(
+            aff.as_ref().map_or_else(|| Interval { lo: mean(|i| &i.lo), hi: mean(|i| &i.hi) }, AffineRat::to_interval),
+            aff,
+            None,
+        )
     }
     fn operand(&self, o: &Operand, unit: &str) -> Option<Interval> {
         match o {
@@ -840,8 +989,11 @@ impl<'a> Evaluator<'a> {
                     return Some(true);
                 };
                 let (first, u) = (self.of(&first_row.scalar), self.universe(universe));
-                let g = self.grouped(&first.data, u.key_in(&first.data));
-                let rows = g.get(key).map_or(&[][..], Vec::as_slice);
+                let g = match self.grouped(&first.data, &first.joins, u.key_in(&first.data)) {
+                    Ok(g) => g,
+                    Err(_) => return None,
+                };
+                let rows = g.at(key);
                 if rows.is_empty() && first.partial.is_none() {
                     return first.absent.is_some().then_some(false);
                 }
@@ -849,16 +1001,15 @@ impl<'a> Evaluator<'a> {
                     if row.iter().any(|x| !matches(r, x.scalar.only.as_ref()) || !matches(r, self.of(&x.scalar).only.as_ref())) {
                         return Some(false);
                     }
-                    all(row.iter().map(|x| self.on_value(x, &value_of(self.of(&x.scalar), &[*r]))))
+                    all(row.iter().map(|x| self.on_value(x, &self.value_of(self.of(&x.scalar), &[*r]))))
                 }));
                 // a partial extract shows a row that meets the condition; that none meets it, it cannot show
                 if seen == Some(true) || first.partial.is_none() { seen } else { None }
             }
             Condition::Previous { direction, scalar, previous, bounds, percent, decimals } => {
                 let u = self.universe(universe);
-                let mut pts: Vec<(Option<f64>, String)> = self
-                    .rows
-                    .rows(&u.data)
+                let table = self.table(&u.data, &u.joins).ok()?;
+                let mut pts: Vec<(Option<f64>, String)> = table
                     .iter()
                     .filter(|r| matches(r, u.only.as_ref()))
                     .filter_map(|r| r.get(previous).filter(|v| !v.is_null()))
@@ -928,13 +1079,12 @@ impl<'a> Evaluator<'a> {
             if let Some(why) = self.outside(&q.scalar, q.at.as_ref()) {
                 return Found::Nothing(why);
             }
-            let own: Vec<&Row> = self
-                .rows
-                .rows(&meas.data)
-                .iter()
-                .filter(|r| matches(r, meas.only.as_ref()) && matches(r, q.at.as_ref()))
-                .collect();
-            value_of(meas, &own)
+            let table = match self.table(&meas.data, &meas.joins) {
+                Ok(t) => t,
+                Err(why) => return Found::Nothing(why),
+            };
+            let own: Vec<&Row> = table.iter().filter(|r| matches(r, meas.only.as_ref()) && matches(r, q.at.as_ref())).collect();
+            self.value_of(meas, &own)
         };
         (eval_side(&q_from), eval_side(&q_to))
     }
@@ -1002,17 +1152,28 @@ impl<'a> Evaluator<'a> {
                 Found::Day(day) => {
                     Evaluation::new(Some(entry.value.as_ref().and_then(Json::as_str) == Some(&day)), day, vec![], vec![])
                 }
-                Found::Number(x, stored) => self.answer(entry, x, &self.of(&of.scalar).unit, is.as_ref(), stored, vec![]),
+                Found::Number(x, _, stored) => self.answer(entry, x, &self.of(&of.scalar).unit, is.as_ref(), stored, vec![]),
                 v => need(of, &v),
             },
             Claim::Compare { left, right, is, decimals } => {
                 let (a, b) = (self.quantity(left), self.quantity(right));
+                let exact_diff_zero = a.affine().zip(b.affine()).is_some_and(|(ax, by)| {
+                    let d = ax.sub(by).to_interval();
+                    d.is_point() && d.lo == Exact::Fin(Rat::zero())
+                });
                 let Some(x) = a.printed(*decimals) else { return need(left, &a) };
                 let Some(y) = b.printed(*decimals) else { return need(right, &b) };
-                let t = match is {
-                    Relation::Equal => x.equal(&y),
-                    Relation::Greater => x.greater(&y),
-                    Relation::Less => y.greater(&x),
+                let t = if exact_diff_zero {
+                    match is {
+                        Relation::Equal => Some(true),
+                        Relation::Greater | Relation::Less => Some(false),
+                    }
+                } else {
+                    match is {
+                        Relation::Equal => x.equal(&y),
+                        Relation::Greater => x.greater(&y),
+                        Relation::Less => y.greater(&x),
+                    }
                 };
                 Evaluation::new(
                     t,
@@ -1025,14 +1186,17 @@ impl<'a> Evaluator<'a> {
                 let (a, b) = (self.quantity(left), self.quantity(right));
                 let Some(x) = a.range() else { return need(left, &a) };
                 let Some(y) = b.range() else { return need(right, &b) };
+                let delta = a.affine().zip(b.affine()).map_or_else(|| x.minus(&y), |(ax, by)| ax.sub(by).to_interval());
+                let zero_pt = Interval::point(Rat::zero());
                 let mut evidence = vec![format!("{} against {}", span(&x, None), span(&y, None))];
-                let larger = x.greater(&y);
+                let larger = delta.greater(&zero_pt);
                 if larger == Some(false) {
                     evidence.push(
-                        if x.equal(&y) == Some(true) { "the two are equal" } else { "the second side is the larger" }.into(),
+                        if delta.equal(&zero_pt) == Some(true) { "the two are equal" } else { "the second side is the larger" }
+                            .into(),
                     )
                 }
-                let mut e = self.answer(entry, x.minus(&y), &self.of(&left.scalar).unit, is.as_ref(), None, evidence);
+                let mut e = self.answer(entry, delta, &self.of(&left.scalar).unit, is.as_ref(), None, evidence);
                 // "fewer than 1 000 more" still says that there is more
                 match larger {
                     Some(false) => {
@@ -1061,7 +1225,8 @@ impl<'a> Evaluator<'a> {
                 )];
                 let answer = |x, unit: &str, evidence| self.answer(entry, x, unit, is.as_ref(), None, evidence);
                 if let Claim::Change { unit: ChangeAs::Points, .. } = claim {
-                    return answer(y.minus(&x), &self.of(&p.scalar).unit, evidence);
+                    let delta = b.affine().zip(a.affine()).map_or_else(|| y.minus(&x), |(ay, ax)| ay.sub(ax).to_interval());
+                    return answer(delta, &self.of(&p.scalar).unit, evidence);
                 }
                 let zero = Exact::Fin(Rat::zero());
                 if matches!(claim, Claim::Share { .. }) && (y.lo < zero || x.lo <= zero) {
@@ -1101,12 +1266,22 @@ impl<'a> Evaluator<'a> {
                 };
                 let evidence = vec![format!("{} after {}", span(&y, None), span(&x, None))];
                 let delta = match m.direction {
-                    Direction::Fall => x.minus(&y),
-                    Direction::Rise | Direction::Change => y.minus(&x),
+                    Direction::Fall => {
+                        a.affine().zip(b.affine()).map_or_else(|| x.minus(&y), |(ax, by)| ax.sub(by).to_interval())
+                    }
+                    Direction::Rise | Direction::Change => {
+                        b.affine().zip(a.affine()).map_or_else(|| y.minus(&x), |(by, ax)| by.sub(ax).to_interval())
+                    }
                 };
                 let dir_ok = match m.direction {
-                    Direction::Rise => y.greater(&x),
-                    Direction::Fall => x.greater(&y),
+                    Direction::Rise => b.affine().zip(a.affine()).map_or_else(
+                        || y.greater(&x),
+                        |(by, ax)| by.sub(ax).to_interval().greater(&Interval::point(Rat::zero())),
+                    ),
+                    Direction::Fall => a.affine().zip(b.affine()).map_or_else(
+                        || x.greater(&y),
+                        |(ax, by)| ax.sub(by).to_interval().greater(&Interval::point(Rat::zero())),
+                    ),
                     Direction::Change => Some(true),
                 };
                 let (val, unit_str) = match unit {

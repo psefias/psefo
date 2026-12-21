@@ -230,6 +230,7 @@ fn p0_5_overflow_infinity_cycles_and_indeterminate_interval_arithmetic() {
     // 2. Universe::expected range i64::MIN..=i64::MAX does not panic
     let u = Universe {
         data: "t".into(),
+        joins: vec![],
         only: None,
         key: "k".into(),
         label: None,

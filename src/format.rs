@@ -541,8 +541,12 @@ impl Writer<'_> {
 
     fn body(&self, body: &Body) -> Vec<String> {
         let labels = |n: &Names| n.iter().map(|(l, s)| format!("name {} {}", word(l), quote(s))).collect::<Vec<_>>();
-        let rows = |data: &str, only: &Option<Filter>| {
+        let rows = |data: &str, joins: &[Join], only: &Option<Filter>| {
             std::iter::once(format!("from {}", quote(data)))
+                .chain(joins.iter().map(|j| {
+                    let p = if j.prefix.is_empty() { String::new() } else { format!(" prefix {}", quote(&j.prefix)) };
+                    format!("join {} on {} = {}{p}", quote(&j.table), column(&j.on_left), column(&j.on_right))
+                }))
                 .chain(only.as_ref().map(|f| format!("only {}", filter(f))))
                 .collect::<Vec<_>>()
         };
@@ -561,7 +565,7 @@ impl Writer<'_> {
                 .chain(labels(&p.name))
                 .collect(),
             Body::Universe(u) => {
-                let mut out = rows(&u.data, &u.only);
+                let mut out = rows(&u.data, &u.joins, &u.only);
                 out.push(format!("key {}", column(&u.key)));
                 out.extend(u.label.as_ref().map(|l| format!("label {}", column(l))));
                 out.push(format!("size {}", u.size));
@@ -600,7 +604,7 @@ impl Writer<'_> {
                     Columns::One(c) => column(c),
                     Columns::Sum(cs) => format!("({})", cs.iter().map(|c| column(c)).collect::<Vec<_>>().join(" + ")),
                 };
-                let mut out = rows(&m.data, &m.only);
+                let mut out = rows(&m.data, &m.joins, &m.only);
                 out.push(if let Some(c) = &m.column {
                     format!("value {}", column(c))
                 } else if let Some((a, b)) = &m.ratio {

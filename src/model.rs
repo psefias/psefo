@@ -46,11 +46,24 @@ pub struct Lack {
     pub scope: Option<Filter>,
     pub because: String,
 }
+/// Bounded deterministic `N:1` / `1:1` equi-join attached to a universe or measure (`join "right" on left = right [prefix "p_"]`).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct Join {
+    pub table: String,
+    pub on_left: String,
+    pub on_right: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub prefix: String,
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Universe {
     pub data: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub joins: Vec<Join>,
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
     pub only: Option<Filter>,
     pub key: String,
@@ -166,6 +179,8 @@ pub struct Derived {
 pub struct Measure {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub data: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub joins: Vec<Join>,
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
     pub only: Option<Filter>,
     #[serde(skip_serializing_if = "Option::is_none")]

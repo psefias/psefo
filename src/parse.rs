@@ -1456,15 +1456,29 @@ impl<'a> Parser<'a> {
         }
         Ok(Period { covers, data_as_of: if self.word("data_as_of") { Some(self.date()?) } else { None }, name: self.labels()? })
     }
+    fn joins(&mut self) -> Read<Vec<Join>> {
+        let mut out = vec![];
+        while self.word("join") {
+            let table = self.string("the table to join")?;
+            self.need("on")?;
+            let on_left = self.name("a column of the left table")?;
+            self.need_mark("=")?;
+            let on_right = self.name("a column of the right table")?;
+            let prefix = if self.word("prefix") { self.string("a column prefix")? } else { String::new() };
+            out.push(Join { table, on_left, on_right, prefix });
+        }
+        Ok(out)
+    }
     fn universe(&mut self) -> Read<Universe> {
         self.need("from")?;
-        let (data, only) = (self.string("the data")?, self.filter_after("only")?);
+        let (data, joins, only) = (self.string("the data")?, self.joins()?, self.filter_after("only")?);
         self.need("key")?;
         let key = self.name("a column")?;
         let label = if self.word("label") { Some(self.name("a column")?) } else { None };
         self.need("size")?;
         let mut u = Universe {
             data,
+            joins,
             only,
             key,
             label,
@@ -1540,6 +1554,7 @@ impl<'a> Parser<'a> {
             let name = self.labels()?;
             return Ok(Measure {
                 data: String::new(),
+                joins: vec![],
                 only: None,
                 column: None,
                 ratio: None,
@@ -1557,8 +1572,11 @@ impl<'a> Parser<'a> {
             });
         }
         self.need("from")?;
+        let data = self.string("the data")?;
+        let joins = self.joins()?;
         let mut m = Measure {
-            data: self.string("the data")?,
+            data,
+            joins,
             only: self.filter_after("only")?,
             column: None,
             ratio: None,
@@ -2160,6 +2178,56 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     let mut blocks: Vec<Option<Block>> = groups.iter().map(|_| None).collect();
     let (mut problems, mut vocabulary) = (vec![], outer.clone());
     for step in 0..5 {
+        if step == 2 {
+            // Derived measures may depend on earlier derived measures in the same file; resolve to a fixed point.
+            let mut pending: Vec<usize> = groups
+                .iter()
+                .enumerate()
+                .filter_map(|(i, g)| {
+                    (g[0].text == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is")).then_some(i)
+                })
+                .collect();
+            loop {
+                let reading = vocabulary.clone();
+                let mut next_pending = vec![];
+                let mut round_problems = vec![];
+                let mut progressed = false;
+                for i in pending {
+                    let g = &groups[i];
+                    let last = g.last().unwrap();
+                    let mut list = g.clone();
+                    list.push(Token {
+                        kind: T::End,
+                        text: String::new(),
+                        line: last.line,
+                        column: last.column + last.width,
+                        width: 0,
+                    });
+                    match (Parser { list, at: 0, vocabulary: &reading, rows, unread, entities: IndexMap::new() }).block() {
+                        Ok(b) => {
+                            if let Body::Measure(m) = &b.body {
+                                vocabulary.measures.insert(b.id.clone(), m.clone());
+                            }
+                            blocks[i] = Some(b);
+                            progressed = true;
+                        }
+                        Err(p) => {
+                            next_pending.push(i);
+                            round_problems.push(p);
+                        }
+                    }
+                }
+                if !progressed {
+                    problems.extend(round_problems);
+                    break;
+                }
+                pending = next_pending;
+                if pending.is_empty() {
+                    break;
+                }
+            }
+            continue;
+        }
         let reading = vocabulary.clone();
         for (i, g) in groups.iter().enumerate() {
             let kind = g[0].text.as_str();
@@ -2167,7 +2235,6 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let mine = match step {
                 0 => kind == "period" || kind == "universe",
                 1 => kind == "measure" && !is_derived,
-                2 => is_derived,
                 3 => kind == "term",
                 _ => !VOCABULARY.contains(&kind),
             };
