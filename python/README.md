@@ -3,7 +3,7 @@
 
 Native Rust bindings (`PyO3`) for **Psefo** — the total, exact-rational verification compiler, microsecond RLVR reward oracle (`psefo-neural`), and offline RFC 6962 + Ed25519 receipt verifier (`psefo-ledger`).
 
-Zero Python runtime dependencies. Exact `BigUint`/`Rat` arithmetic (no IEEE-754 float drift), pre-rounded interval semantics (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), and 28 static diagnostic codes (`E001`–`E501`) running natively in-process with the Python GIL released.
+Zero Python runtime dependencies. Exact `BigUint`/`Rat` arithmetic (no IEEE-754 float drift), pre-rounded interval semantics (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), and 29 static diagnostic codes (`E001`–`E501`) running natively in-process with the Python GIL released.
 
 ## Install
 
@@ -98,7 +98,7 @@ res = psefo.check(
 assert res["verdicts"]["b.above.a"]["verdict"] == "unproven"
 ```
 
-### 3. Drop-in GRPO / RLVR Reward Oracle (~158 µs in-process, GIL-free)
+### 3. Drop-in GRPO / RLVR Reward Oracle (~145.8 µs in-process, GIL-free)
 
 ```python
 scores = psefo.score_rlvr_batch(

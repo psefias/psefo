@@ -295,7 +295,7 @@ def format_day(day: str, language: str = "en") -> str:
 
 
 def codes() -> dict[str, str]:
-    """Return all 28 stable Psefo diagnostic codes (`E001`-`E501`) and their descriptions."""
+    """Return all 29 stable Psefo diagnostic codes (`E001`-`E501`) and their descriptions."""
     return json.loads(_psefo.codes_json())
 
 

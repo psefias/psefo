@@ -511,7 +511,7 @@ fn format_day(day: &str, language: &str) -> PyResult<String> {
     psefo::day::print(day, language).map_err(py_err)
 }
 
-/// Return the JSON dictionary of all 28 stable diagnostic codes (`E001`–`E501`).
+/// Return the JSON dictionary of all 29 stable diagnostic codes (`E001`–`E501`).
 #[pyfunction]
 fn codes_json() -> String {
     json!(psefo::codes::CODES.iter().copied().collect::<IndexMap<_, _>>()).to_string()
