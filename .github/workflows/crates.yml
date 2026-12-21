@@ -1,0 +1,52 @@
+name: Publish Rust Crates (crates.io)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  publish:
+    name: Publish psefo crates to crates.io
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish psefo, psefo-ledger, and psefo-neural
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "${CARGO_REGISTRY_TOKEN:-}" ]; then
+            echo "CARGO_REGISTRY_TOKEN secret is not configured; skipping crates.io publish."
+            exit 0
+          fi
+
+          VERSION="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import sys,json; pkgs={p["name"]:p["version"] for p in json.load(sys.stdin)["packages"]}; print(pkgs["psefo"])')"
+
+          is_published() {
+            local crate="$1"
+            curl -sSf -A "psefo-ci-publish/1.0" "https://crates.io/api/v1/crates/${crate}/${VERSION}" >/dev/null 2>&1
+          }
+
+          if is_published psefo; then
+            echo "psefo ${VERSION} is already published on crates.io."
+          else
+            cargo publish --locked -p psefo
+            echo "Waiting for crates.io index propagation for psefo ${VERSION}..."
+            sleep 30
+          fi
+
+          for crate in psefo-ledger psefo-neural; do
+            if is_published "${crate}"; then
+              echo "${crate} ${VERSION} is already published on crates.io."
+            else
+              cargo publish --locked -p "${crate}"
+            fi
+          done
