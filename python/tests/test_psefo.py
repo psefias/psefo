@@ -304,6 +304,39 @@ claim d.adj
         self.assertTrue(bad_rlvr["reward_hacked"])
         self.assertLess(bad_rlvr["total"], 0.5)
 
+        # 7: Multi-source Belnap FOUR adjudication + .psefo join + DerivedOp::Plus
+        j_vocab = """period p
+  covers 2026
+
+universe cities
+  from "c"
+  join "s" on st = code prefix "st_"
+  key id
+  label st_name
+  size 1
+
+measure v
+  from "c"
+  value v
+  unit "pts"
+  during p
+
+measure dv
+  is v + v
+  unit "pts"
+"""
+        j_claim = 'claim c1\n  dv of "Salvador" in cities is 20\n'
+        ms = psefo.check_multi_source(
+            j_claim,
+            {
+                "ibge": {"c": [{"id": 1, "st": "BA", "v": 10}], "s": [{"code": "BA", "name": "Salvador"}]},
+                "tse": {"c": [{"id": 1, "st": "BA", "v": 25}], "s": [{"code": "BA", "name": "Salvador"}]},
+            },
+            vocab=j_vocab,
+        )
+        self.assertFalse(ms["ok"])
+        self.assertEqual(ms["verdicts"]["c1"]["verdict4"], "both")
+
 
 if __name__ == "__main__":
     unittest.main()

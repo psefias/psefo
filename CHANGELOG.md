@@ -4,6 +4,14 @@ All notable changes to `psefo` will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Declarative `.psefo` Multi-Table `join` Clauses (`universe` & `measure`)**: Added bounded `N:1` / `1:1` equi-join syntax (`join "right" on left_col = right_col [prefix "p_"]`) in `src/model.rs`, `src/parse.rs`, `src/format.rs`, `src/rows.rs`, `src/rules.rs`, `spec/grammar.ebnf`, and `spec/psefo-1.schema.json`. Joined tables are automatically included in `print data`, duplicate right keys and unprefixed collisions fail safely to `unproven`, and `some row (...)` validates identical join projections (`E209`).
+- **Additive Derived Operator (`+`) & Same-File Chained Derived Measures**: Added `DerivedOp::Plus` (`measure x is a + b`) alongside `share_of`, `/`, and `-`, and resolved intra-file derived measure chains via fixed-point ordering in `src/parse.rs`.
+- **Live End-to-End `AffineRat` Correlation Cancellation in `Evaluator`**: Connected `AffineRat` across `Evaluator::value_of`, `DerivedOp::{Plus, Minus, Ratio, ShareOf}`, rolling `over N col` windows, `Summary::{Mean, WeightedMean}`, `Claim::Compare`, `Claim::Difference`, `Claim::Change`, `Claim::Movement`, and `exact_signature` so linear identities (`x - x = 0`) eliminate dependency widening.
+- **Multi-Source Belnap $\mathcal{FOUR}$ Across CLI, MCP, WASM, TypeScript, and Python**: Added `psefo check ... --source NOME=DIR...`, MCP tool `psefo_check_multi_source` (11 tools total), WASM `check_multi_source`, TS `checkMultiSource`, Python `check_multi_source`, and `join`/`on`/`prefix` LSP completions & hover metadata.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added

@@ -1009,9 +1009,9 @@ psefo fmt     chapter.psefo --write</code></pre>
             <thead><tr><th>Block</th><th>Role</th><th>Required / Key Clauses</th></tr></thead>
             <tbody>
               <tr id="def-period"><td><code>period</code><a class="row-anchor" href="#def-period">#</a></td><td>Time span of a datum</td><td><code>covers DATE [to DATE]</code>, optional <code>data_as_of</code>, <code>name LANG "..."</code></td></tr>
-              <tr id="def-universe"><td><code>universe</code><a class="row-anchor" href="#def-universe">#</a></td><td>Closed entity set checked against row count</td><td><code>from "table"</code>, <code>key col</code>, <code>label col</code>, <code>size N</code>, optional <code>only</code>, <code>lacks</code></td></tr>
-              <tr id="def-measure"><td><code>measure</code><a class="row-anchor" href="#def-measure">#</a></td><td>Base column, ratio of sums, count, or leader</td><td><code>from</code>, <code>value</code> / <code>ratio</code> / <code>sum</code> / <code>count_rows</code> / <code>leader_of</code>, <code>unit</code>, <code>during [each]</code>, <code>rounded N</code>, <code>absent is 0 because</code></td></tr>
-              <tr id="def-derived"><td><code>measure … is …</code><a class="row-anchor" href="#def-derived">#</a></td><td>Derived measure over existing measures</td><td><code>share_of</code>, <code>/</code>, <code>-</code>, optional rolling window <code>over N col</code> (cycles rejected with <code>E209</code>)</td></tr>
+              <tr id="def-universe"><td><code>universe</code><a class="row-anchor" href="#def-universe">#</a></td><td>Closed entity set checked against row count</td><td><code>from "table"</code>, optional <code>join "r" on l = r [prefix "p_"]</code>, <code>key col</code>, <code>label col</code>, <code>size N</code>, optional <code>only</code>, <code>lacks</code></td></tr>
+              <tr id="def-measure"><td><code>measure</code><a class="row-anchor" href="#def-measure">#</a></td><td>Base column, ratio of sums, count, or leader</td><td><code>from</code>, optional <code>join</code>s, <code>value</code> / <code>ratio</code> / <code>sum</code> / <code>count_rows</code> / <code>leader_of</code>, <code>unit</code>, <code>during [each]</code>, <code>rounded N</code>, <code>absent is 0 because</code></td></tr>
+              <tr id="def-derived"><td><code>measure … is …</code><a class="row-anchor" href="#def-derived">#</a></td><td>Derived measure over existing measures</td><td><code>share_of</code>, <code>/</code>, <code>+</code>, <code>-</code>, same-file chaining, optional rolling window <code>over N col</code> (cycles rejected with <code>E209</code>)</td></tr>
               <tr id="def-term"><td><code>term</code><a class="row-anchor" href="#def-term">#</a></td><td>Named reusable boolean condition</td><td><code>means cond_expr</code> (cites measures, never another term), <code>wording</code></td></tr>
               <tr id="def-dataset"><td><code>database</code> / <code>dataset</code><a class="row-anchor" href="#def-dataset">#</a></td><td>Frozen snapshot metadata &amp; extraction SQL</td><td><code>frozen_on</code>, <code>rows N</code>, <code>sha256 PRINT</code>, raw <code>sql</code></td></tr>
               <tr id="def-record"><td><code>record</code><a class="row-anchor" href="#def-record">#</a></td><td>Engine-generated provenance record</td><td>verdict, UTC <code>at</code>, <code>engine</code>, <code>result</code>, 4 SHA-256 <code>print</code>s, <code>signed</code></td></tr>
@@ -1228,10 +1228,10 @@ claim growth.prev
           </table>
         </div>
 
-        <h2 id="sem-intervals">Pre-Rounded Interval Propagation</h2>
-        <p>When a frozen column arrives already rounded to <code>N</code> decimal places (<code>rounded N</code>), Psefo treats each cell <code>v</code> as the exact closed rational interval <code>[v - 1/(2·10^N), v + 1/(2·10^N)]</code> and propagates bounds across signed <code>+</code>, <code>-</code>, <code>*</code>, and zero-free <code>/</code> (<code>Interval::over</code>). Whenever a claim threshold falls inside the propagated interval, Psefo refuses to guess and emits <code>unproven</code>.</p>
+        <h2 id="sem-intervals">Pre-Rounded Intervals &amp; Exact Affine Arithmetic</h2>
+        <p>When a frozen column arrives already rounded to <code>N</code> decimal places (<code>rounded N</code>), Psefo represents each cell <code>v</code> as the exact closed rational interval <code>[v - 1/(2·10^N), v + 1/(2·10^N)]</code> and propagates bounds across signed <code>+</code>, <code>-</code>, <code>*</code>, and zero-free <code>/</code> (<code>Interval::over</code>). For correlated linear derived combinations (<code>+</code>, <code>-</code>, rolling <code>over N</code>, means, differences, and comparisons), exact rational <strong>Affine Arithmetic</strong> (<code>AffineRat</code>) tracks per-cell noise symbols so identities like <code>x - x = 0</code> cancel identically without dependency widening. Whenever a claim threshold falls inside the propagated interval, Psefo refuses to guess and emits <code>unproven</code>.</p>
 
-        <h2 id="sem-kleene">Strong Kleene Three-Valued Logic (K3)</h2>
+        <h2 id="sem-kleene">Strong Kleene K3 &amp; Belnap FOUR Multi-Source Logic</h2>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Operator</th><th><code>true</code> &amp; <code>unproven</code></th><th><code>false</code> &amp; <code>unproven</code></th><th><code>unproven</code> &amp; <code>unproven</code></th></tr></thead>
@@ -1321,14 +1321,14 @@ claim growth.prev
           <table>
             <thead><tr><th>Command</th><th>Purpose &amp; Flags</th></tr></thead>
             <tbody>
-              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims against <code>--data &lt;dir&gt;</code>; optional <code>--json</code> output matching <code>psefo-check-1.schema.json</code>.</td></tr>
+              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims against <code>--data &lt;dir&gt;</code>, or adjudicate rival folders with <code>--source NAME=DIR</code> (Belnap <code>FOUR</code>: <code>true</code>, <code>false</code>, <code>unproven</code>, <code>both</code>); optional <code>--json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
               <tr id="cli-record"><td><code>psefo record</code><a class="row-anchor" href="#cli-record">#</a></td><td>Write/update <code>record</code> blocks with verdicts, UTC timestamp, engine version, and 4 SHA-256 prints.</td></tr>
               <tr id="cli-recheck"><td><code>psefo recheck</code><a class="row-anchor" href="#cli-recheck">#</a></td><td>Compare archived records vs fresh evaluation across the 10-status lattice + multilingual revision plan (<code>--json</code>).</td></tr>
               <tr id="cli-tree"><td><code>psefo tree</code><a class="row-anchor" href="#cli-tree">#</a></td><td>Emit canonical <code>psefo/1</code> JSON AST (works without <code>--data</code>; <code>--published</code> strips internal author/issue metadata).</td></tr>
               <tr id="cli-fmt"><td><code>psefo fmt</code><a class="row-anchor" href="#cli-fmt">#</a></td><td>Canonical 2-space formatter (<code>--write</code> in-place or <code>--check</code> for CI).</td></tr>
               <tr id="cli-sql"><td><code>psefo sql</code><a class="row-anchor" href="#cli-sql">#</a></td><td>Print frozen dataset SQL query with <code>{{PARAMETERS}}</code> substituted.</td></tr>
               <tr id="cli-schema"><td><code>psefo schema</code><a class="row-anchor" href="#cli-schema">#</a></td><td>Print Draft 2020-12 AST JSON Schema (or <code>--check</code> for evaluation output schema).</td></tr>
-              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (10 tools, 5 resources, 3 prompts).</td></tr>
+              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (11 tools, 5 resources, 3 prompts).</td></tr>
               <tr id="cli-lsp"><td><code>psefo lsp</code><a class="row-anchor" href="#cli-lsp">#</a></td><td>Start stdio multi-file UTF-16 Language Server Protocol server.</td></tr>
             </tbody>
           </table>
@@ -1361,12 +1361,13 @@ claim growth.prev
 }</code></pre>
         </div>
 
-        <h3 id="mcp-tools">All 10 MCP Tools</h3>
+        <h3 id="mcp-tools">All 11 MCP Tools</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Tool Name</th><th>Role</th></tr></thead>
             <tbody>
-              <tr id="mcp-psefo_check"><td><code>psefo_check</code><a class="row-anchor" href="#mcp-psefo_check">#</a></td><td>Evaluate claims against frozen JSONL rows with recursive <code>import</code> support.</td></tr>
+              <tr id="mcp-psefo_check"><td><code>psefo_check</code><a class="row-anchor" href="#mcp-psefo_check">#</a></td><td>Evaluate claims against frozen JSONL rows with bounded <code>join</code>s, <code>AffineRat</code>, and recursive <code>import</code> support.</td></tr>
+              <tr id="mcp-psefo_check_multi_source"><td><code>psefo_check_multi_source</code><a class="row-anchor" href="#mcp-psefo_check_multi_source">#</a></td><td>Adjudicate claims across multiple rival or corroborating data sources under Belnap <code>FOUR</code> (<code>true</code>, <code>false</code>, <code>unproven</code>, <code>both</code>).</td></tr>
               <tr id="mcp-psefo_diagnose"><td><code>psefo_diagnose</code><a class="row-anchor" href="#mcp-psefo_diagnose">#</a></td><td>Return structured <code>E001</code>–<code>E501</code> diagnostics with mechanical <code>suggested_fix</code> repair hints.</td></tr>
               <tr id="mcp-psefo_recheck"><td><code>psefo_recheck</code><a class="row-anchor" href="#mcp-psefo_recheck">#</a></td><td>Run Level-3 10-status causal recheck and multilingual passage revision analysis.</td></tr>
               <tr id="mcp-psefo_record"><td><code>psefo_record</code><a class="row-anchor" href="#mcp-psefo_record">#</a></td><td>Generate/update canonical <code>record</code> blocks with 4 SHA-256 prints.</td></tr>
@@ -1390,7 +1391,7 @@ claim growth.prev
         <p>Zero-dependency multi-file UTF-16 LSP server with workspace <code>import</code> indexing and a 16 MiB frame limit: live <code>E001</code>–<code>E501</code> diagnostics, quick-fix <code>textDocument/codeAction</code>, cross-file hover &amp; go-to-definition, completion, <code>documentSymbol</code>, <code>semanticTokens/full</code>, and canonical formatting.</p>
 
         <h2 id="wasm">WebAssembly Target (<code>psefo-wasm</code>)</h2>
-        <p id="wasm-bindings">Compiles both the symbolic kernel and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>11 browser bindings</strong>: <code>parse</code>, <code>check</code>, <code>check_full</code>, <code>diagnose</code>, <code>recheck</code>, <code>fmt</code>, <code>day</code>, <code>codes</code>, <code>schema</code>, <code>check_schema</code>, and <code>verify_receipt</code>.</p>
+        <p id="wasm-bindings">Compiles both the symbolic kernel and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>20 browser bindings</strong>: <code>tree</code>, <code>fmt</code>, <code>diagnose</code>, <code>check</code>, <code>check_full</code>, <code>check_multi_source</code>, <code>recheck</code>, <code>recheck_diff</code>, <code>seal</code>, <code>build_receipts</code>, <code>build_receipts_hybrid</code>, <code>sign_receipt</code>, <code>sign_receipt_hybrid</code>, <code>export_receipt</code>, <code>derive_pubkey</code>, <code>verify_receipt</code>, <code>put</code>, <code>day</code>, <code>schema</code>, and <code>codes</code>.</p>
       </section>
 
       <!-- PAGE 14: PSEFO-NEURAL -->

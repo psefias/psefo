@@ -1538,8 +1538,10 @@ impl<'a> Parser<'a> {
                 DerivedOp::Ratio
             } else if self.mark("-") {
                 DerivedOp::Minus
+            } else if self.mark("+") {
+                DerivedOp::Plus
             } else {
-                return self.fail("E002", format!("expected \"share_of\", \"/\" or \"-\", found {}", self.seen()));
+                return self.fail("E002", format!("expected \"share_of\", \"/\", \"+\" or \"-\", found {}", self.seen()));
             };
             let right = self.derived_part()?;
             self.need("unit")?;

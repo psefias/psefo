@@ -5,6 +5,7 @@
 import initWasm, {
   initSync,
   check_full as wasmCheckFull,
+  check_multi_source as wasmCheckMultiSource,
   diagnose as wasmDiagnose,
   fmt as wasmFmt,
   tree as wasmTree,
@@ -140,6 +141,19 @@ export async function check(source, tables = {}, options = {}) {
   const tablesJson = normalizeTables(tables);
   const docsJson = normalizeDocuments(options.documents);
   return JSON.parse(wrapWasm(() => wasmCheckFull(textsJson, tablesJson, docsJson)));
+}
+
+/**
+ * Adjudicate `.psefo` claims across multiple conflicting or corroborating data sources under Belnap FOUR logic (`true`, `false`, `unproven`, `both`).
+ */
+export async function checkMultiSource(source, sources = {}, options = {}) {
+  await init();
+  const textsJson = normalizeTexts(source, options.vocab);
+  const encoded = {};
+  for (const [srcName, tables] of Object.entries(sources)) {
+    encoded[String(srcName)] = normalizeTables(tables);
+  }
+  return JSON.parse(wrapWasm(() => wasmCheckMultiSource(textsJson, JSON.stringify(encoded))));
 }
 
 /**

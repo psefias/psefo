@@ -52,6 +52,7 @@ fn handshake_tools_and_resources() {
     let tool_names: Vec<&str> =
         replies[2]["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert!(tool_names.contains(&"psefo_check"));
+    assert!(tool_names.contains(&"psefo_check_multi_source"));
     assert!(tool_names.contains(&"psefo_tree"));
     assert!(tool_names.contains(&"psefo_fmt"));
     assert!(tool_names.contains(&"psefo_day"));
@@ -266,7 +267,7 @@ claim missing_ties
     ]);
 
     let tools = replies[0]["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 11);
     let prompts = replies[1]["result"]["prompts"].as_array().unwrap();
     assert_eq!(prompts.len(), 3);
     assert!(replies[2]["result"]["messages"][0]["content"]["text"].as_str().unwrap().contains("Beta had 62.0%"));
@@ -285,4 +286,28 @@ claim missing_ties
     let recheck_sc = &replies[6]["result"]["structuredContent"];
     assert_eq!(recheck_sc["clean"], true);
     assert_eq!(recheck_sc["summary"]["total"], 5);
+
+    // 7. psefo_check_multi_source returns Belnap FOUR verdicts including `both` on contradiction
+    let ms_vocab = "period p\n  covers 2026\n  name en \"2026\"\nuniverse u\n  from \"t\"\n  key id\n  size 1\n  name en \"u\"\nmeasure v\n  from \"t\"\n  value v\n  unit \"pts\"\n  during p\n  name en \"v\"\n";
+    let ms_claims = "claim c1\n  v of id 1 is 10\n";
+    let ms_replies = call_mcp(&[json!({
+        "jsonrpc": "2.0",
+        "id": 99,
+        "method": "tools/call",
+        "params": {
+            "name": "psefo_check_multi_source",
+            "arguments": {
+                "files": { "v.psefo": ms_vocab, "c.psefo": ms_claims },
+                "sources": {
+                    "src_a": { "t": [{ "id": 1, "v": 10 }] },
+                    "src_b": { "t": [{ "id": 1, "v": 20 }] }
+                }
+            }
+        }
+    })]);
+    let ms_sc = &ms_replies[0]["result"]["structuredContent"];
+    assert_eq!(ms_sc["ok"], false);
+    assert_eq!(ms_sc["summary"]["both"], 1);
+    assert_eq!(ms_sc["verdicts"]["c1"]["verdict4"], "both");
+    assert_eq!(ms_sc["verdicts"]["c1"]["contradictory"], true);
 }

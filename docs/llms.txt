@@ -28,10 +28,10 @@
 
 ## Key Guarantees for AI Agents
 
-1. **Zero IEEE-754 floating-point drift:** All sums, ratios, percentages, and movements run on arbitrary-precision reduced rationals (`BigUint`/`Rat`). Example: `999_999_999_999_999.01 + 0.02 == 999_999_999_999_999.03` exact.
-2. **Pre-rounded interval soundness:** Columns declared `rounded N` carry exact closed intervals `[v - 0.5*10^-N, v + 0.5*10^-N]`. Overlapping intervals (e.g., `12.4` vs `12.5` at `rounded 1`) return `unproven` rather than false certainty.
+1. **Zero IEEE-754 floating-point drift & linear dependency cancellation:** All sums, ratios, percentages, and movements run on arbitrary-precision reduced rationals (`BigUint`/`Rat`) with live `AffineRat` noise-symbol tracking (`x - x = 0` exact across derived expressions, rolling windows, and comparisons). Example: `999_999_999_999_999.01 + 0.02 == 999_999_999_999_999.03` exact.
+2. **Pre-rounded interval soundness & bounded `N:1`/`1:1` joins:** Columns declared `rounded N` carry exact closed intervals `[v - 0.5*10^-N, v + 0.5*10^-N]`, while `universe`/`measure` blocks support bounded `join "right" on left = right [prefix "p_"]` clauses pinned inside `print data`.
 3. **Static compile-time gate (`E001`–`E501`):** Rejects missing comparison universes (`E101`), undeclared tie policies (`E102`), dimensional/unit mismatches (`E201`), undeclared pre-rounding (`E213`), unbacked literal numbers in prose (`E305`), and engine drift (`E501`) before reading a single row.
-4. **Built-in MCP server (`psefo mcp`):** 10 stdio JSON-RPC 2.0 tools (`psefo_check`, `psefo_diagnose`, `psefo_recheck`, `psefo_format`, `psefo_tree`, `psefo_schema`, `psefo_codes`, `psefo_verify_receipt`, `psefo_day`, `psefo_version`) with mechanical `suggested_fix` diagnostics for single-turn agent self-repair.
+4. **Built-in MCP server (`psefo mcp`) & Belnap FOUR multi-source adjudication:** 11 stdio JSON-RPC 2.0 tools (`psefo_check`, `psefo_check_multi_source`, `psefo_diagnose`, `psefo_recheck`, `psefo_record`, `psefo_sql`, `psefo_tree`, `psefo_fmt`, `psefo_day`, `psefo_codes`, `psefo_standard`) with mechanical `suggested_fix` diagnostics for single-turn agent self-repair and Belnap `true`/`false`/`unproven`/`both` conflict detection across rival sources.
 5. **Level-3 causal `recheck` & offline receipts:** Compares Q1 vs Q2 across 10 causal statuses (`same`, `moved`, `broken`, `repaired`, etc.) and generates `psefo-receipt/1` proofs verified offline in WebAssembly.
 
 ## Documentation Deep Anchors (`docs.html`)

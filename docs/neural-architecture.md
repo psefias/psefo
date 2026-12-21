@@ -62,7 +62,7 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
   - `R_type  = +0.30` when all static completeness, unit, period, and rounding checks (`E101`–`E213`) pass.
   - `R_eval  = +0.50` when `psefo check` matches ground truth (`-0.20` for spurious `unproven` or refused checks; `0.00` on concrete false mismatch).
   - `R_fmt   = +0.10` canonical formatting bonus when output matches `psefo fmt`.
-- **Agentic Tool Loop:** At inference time, external LLMs or local Rust models can also iterate over **`psefo mcp`** (10 tools including `psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_recheck`, `psefo_record`, `psefo_fmt`, and `psefo_sql`).
+- **Agentic Tool Loop:** At inference time, external LLMs or local Rust models can also iterate over **`psefo mcp`** (11 tools including `psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_fmt`, and `psefo_sql`).
 
 ### Layer 3: Prose ↔ Claim Semantic Alignment Checker
 

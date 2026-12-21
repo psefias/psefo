@@ -525,7 +525,8 @@
       "enum": [
         "share_of",
         "ratio",
-        "minus"
+        "minus",
+        "plus"
       ]
     },
     "When": {

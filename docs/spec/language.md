@@ -29,8 +29,8 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 | Block | Defines |
 |---|---|
 | `period` | The time span a datum refers to, plus optional revision date metadata |
-| `universe` | A closed set of entities, its declared `size` (verified against row count), key, and label columns |
-| `measure` | A base column value (`from`, `value`, `unit`, `during`) or derived measure (`is a / b`, `share_of`, `-`, rolling `over N col`) |
+| `universe` | A closed set of entities, optional bounded `N:1`/`1:1` `join`s, declared `size` (verified against row count), key, and label columns |
+| `measure` | A base column value (`from`, optional `join`s, `value`, `unit`, `during`) or derived measure (`is a (share_of \| / \| + \| -) b`, rolling `over N col`) |
 | `term` | A named reusable boolean condition citing measures (never another term) |
 | `database` / `dataset` | Frozen snapshot metadata, extraction SQL (`psefo sql`), row count, and table SHA-256 |
 | `psefo` / `section` / `figure` | Multilingual editorial passages binding `{claim_id}` slots to verified claims across languages |
@@ -83,9 +83,9 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 
 ## 4. Exact Rational Evaluation & Kleene Three-Valued Logic
 
-1. **Exact arithmetic:** all calculations use arbitrary-precision reduced rationals (`BigUint`/`Rat`, zero `f64`). Decimal rounding (`half away from zero`) occurs at most once, at the comparison boundary (and `exact` vs `decimals N` are distinguished in canonical prints).
-2. **Kleene three-valued logic:** `false` dominates `unproven` under `and`; `true` dominates `unproven` under `or`. Parenthesized boolean groups are supported.
-3. **Missing data:** missing rows, `null` cells, or zero denominators yield `unproven` (never `0`) unless the measure declares `absent is 0 because "…"`.
+1. **Exact rational & affine arithmetic:** all calculations use arbitrary-precision reduced rationals (`BigUint`/`Rat`, zero `f64`). For pre-rounded measures combined via `+`, `-`, rolling windows `over N`, means, differences, and comparisons, exact rational **Affine Arithmetic** (`AffineRat`) tracks shared cell noise symbols $\varepsilon_i$ so correlated dependencies cancel identically ($x - x = 0$). Decimal rounding (`half away from zero`) occurs at most once, at the comparison boundary (and `exact` vs `decimals N` are distinguished in canonical prints).
+2. **Kleene three-valued & Belnap four-valued logic:** single-source claims evaluate under Kleene $\mathbb{K}_3$ (`false` dominates `unproven` under `and`; `true` dominates `unproven` under `or`, with parenthesized boolean grouping). Multi-source adjudication (`psefo check --source NOME=DIR...`, MCP `psefo_check_multi_source`, and SDK `check_multi_source`) aggregates corroborating/conflicting snapshots under Belnap $\mathcal{FOUR}$ (`true`, `false`, `unproven`, `both`).
+3. **Missing data & deterministic `join`s:** missing rows, `null` cells, or zero denominators yield `unproven` (never `0`) unless the measure declares `absent is 0 because "…"`. Declarative `join "right" on left_col = right_col [prefix "p_"]` clauses perform bounded left equi-joins requiring unique right keys (duplicate right keys or unprefixed column collisions evaluate to `unproven` cleanly without Cartesian blow-up), and every joined table hash is pinned inside `print data`.
 4. **Pre-rounded intervals:** columns frozen already rounded to `N` decimals propagate exact closed intervals `± 1/(2·10^N)` across signed arithmetic (`+`, `-`, `*`, `/` for zero-free divisors). Any boundary falling inside the interval yields `unproven`.
 5. **Universe size check:** if the frozen table row count disagrees with the universe's declared `size`, claims over that universe evaluate to `unproven`.
 

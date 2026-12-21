@@ -130,6 +130,45 @@ fn check_json(py: Python<'_>, texts_json: &str, tables_json: &str, documents_jso
     .map_err(py_err)
 }
 
+/// Multi-source Belnap FOUR adjudication across named table stores.
+#[pyfunction]
+fn check_multi_source_json(py: Python<'_>, texts_json: &str, sources_json: &str) -> PyResult<String> {
+    use psefo::multi::{Verdict4, evaluate_multi_source};
+
+    let texts_owned = texts_json.to_owned();
+    let sources_owned = sources_json.to_owned();
+    py.allow_threads(move || {
+        let raw_sources: IndexMap<String, String> = read_json("sources", &sources_owned)?;
+        let mut stores: IndexMap<String, MemoryTables> = IndexMap::with_capacity(raw_sources.len());
+        for (src_name, tables_json) in raw_sources {
+            stores.insert(src_name, parse_store(&tables_json, None)?);
+        }
+        if stores.is_empty() {
+            return Err("at least one frozen source is required".into());
+        }
+        let texts: Texts = read_json("texts", &texts_owned)?;
+        let first = stores.values().next().unwrap();
+        let b = book::book(texts.into_iter().collect(), Some(first), false)?;
+        let refs: Vec<(&str, &dyn Frozen)> = stores.iter().map(|(n, s)| (n.as_str(), s as &dyn Frozen)).collect();
+        let answers = evaluate_multi_source(&b, &refs)?;
+        let count4 = |v: Verdict4| answers.values().filter(|a| a.verdict4 == v).count();
+        let n_true = count4(Verdict4::True);
+        serde_json::to_string(&json!({
+            "ok": n_true == answers.len(),
+            "summary": {
+                "total": answers.len(),
+                "true": n_true,
+                "false": count4(Verdict4::False),
+                "unproven": count4(Verdict4::Unproven),
+                "both": count4(Verdict4::Both),
+            },
+            "verdicts": answers
+        }))
+        .map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
 /// Parse and statically type-check `{"file": "text"}` without row data, returning structured E001-E501 diagnostics.
 #[pyfunction]
 fn diagnose_json(py: Python<'_>, texts_json: &str) -> PyResult<String> {
@@ -597,6 +636,7 @@ fn check_schema_json() -> &'static str {
 fn _psefo(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_function(wrap_pyfunction!(check_json, m)?)?;
+    m.add_function(wrap_pyfunction!(check_multi_source_json, m)?)?;
     m.add_function(wrap_pyfunction!(diagnose_json, m)?)?;
     m.add_function(wrap_pyfunction!(format_json, m)?)?;
     m.add_function(wrap_pyfunction!(tree_json, m)?)?;

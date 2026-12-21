@@ -5,6 +5,19 @@ export class PsefoError extends Error {
 }
 
 export type VerdictKind = 'true' | 'false' | 'unproven';
+export type Verdict4Kind = 'true' | 'false' | 'unproven' | 'both';
+
+export interface MultiSourceVerdict {
+  verdict4: Verdict4Kind;
+  contradictory: boolean;
+  by_source: Record<string, VerdictKind>;
+}
+
+export interface MultiSourceResult {
+  ok: boolean;
+  summary: { total: number; true: number; false: number; unproven: number; both: number };
+  verdicts: Record<string, MultiSourceVerdict>;
+}
 
 export interface CheckOptions {
   vocab?: string;
@@ -109,6 +122,12 @@ export function check(
   tables?: TableInput,
   options?: CheckOptions
 ): Promise<CheckResult>;
+
+export function checkMultiSource(
+  source: PsefoSource,
+  sources: Record<string, TableInput>,
+  options?: { vocab?: string }
+): Promise<MultiSourceResult>;
 
 export function diagnose(
   source: PsefoSource,

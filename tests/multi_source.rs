@@ -204,3 +204,95 @@ measure votes
     let bad_eval = bad_ev.evaluate(c);
     assert_eq!(bad_eval.verdict, Verdict::Unproven);
 }
+
+#[test]
+fn join_static_guards_chaining_and_row_consistency() {
+    use psefo::{
+        model::{Body, Join, Universe},
+        parse, rules,
+    };
+
+    // Empty fields on Join are refused statically by rules::invalid
+    let bad_u = Universe {
+        data: "a".into(),
+        joins: vec![Join { table: String::new(), on_left: "id".into(), on_right: "id".into(), prefix: String::new() }],
+        only: None,
+        key: "id".into(),
+        label: None,
+        size: 1,
+        sizes: Default::default(),
+        key_in: Default::default(),
+        lacks: vec![],
+        name: Default::default(),
+    };
+    assert!(rules::invalid(&Body::Universe(bad_u)).is_some());
+
+    // `some row (...)` refuses mixing measures on the same left table with DIFFERENT join projections (E209)
+    let src = r#"period p
+  covers 2026
+  name en "2026"
+
+universe u
+  from "left"
+  key id
+  size 1
+  name en "u"
+
+measure m1
+  from "left"
+  join "r1" on rid = id prefix "a_"
+  value a_x
+  unit "pts"
+  during p
+  name en "m1"
+
+measure m2
+  from "left"
+  join "r2" on rid = id prefix "b_"
+  value b_y
+  unit "pts"
+  during p
+  name en "m2"
+
+claim mixed_joins
+  some u have some row (m1 > 0 and m2 > 0)
+"#;
+    let p = parse(src, &psefo::Vocabulary::default(), None);
+    assert_eq!(p.problems, []);
+    let diags = rules::check_document(&p.document, &p.document.vocabulary());
+    assert!(diags.iter().any(|d| d.code == "E209"), "expected E209, got {diags:?}");
+
+    // Chained multi-join & unmatched right key cleanly produce Unproven (no panic, no silent zero)
+    let chained_vocab = r#"period p
+  covers 2026
+  name en "2026"
+
+universe items
+  from "left"
+  key id
+  size 1
+  name en "items"
+
+measure grand_val
+  from "left"
+  join "mid" on mid_id = id prefix "m_"
+  join "top" on m_top_id = id prefix "t_"
+  value t_score
+  unit "pts"
+  during p
+  name en "grand val"
+"#;
+    let mut map = HashMap::new();
+    map.insert("left".into(), vec![[("id".into(), json!(1)), ("mid_id".into(), json!(10))].into_iter().collect()]);
+    map.insert("mid".into(), vec![[("id".into(), json!(10)), ("top_id".into(), json!(99))].into_iter().collect()]);
+    map.insert("top".into(), vec![[("id".into(), json!(100)), ("score".into(), json!(42))].into_iter().collect()]);
+    let mr = MemoryRows(map);
+    let vp = parse(chained_vocab, &psefo::Vocabulary::default(), Some(&mr));
+    assert_eq!(vp.problems, []);
+    let v = vp.document.vocabulary();
+    let cp = parse("claim t\n  grand_val of id 1 is 42\n", &v, Some(&mr));
+    assert_eq!(cp.problems, []);
+    let entries = cp.document.entries();
+    let ev = psefo::Evaluator::new(&v, &entries, &mr);
+    assert_eq!(ev.evaluate(&entries["t"]).verdict, Verdict::Unproven);
+}

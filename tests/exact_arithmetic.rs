@@ -236,3 +236,83 @@ measure identity_zero
         Verdict::Unproven
     );
 }
+
+#[test]
+fn derived_plus_and_overlapping_rolling_windows_cancel_affine_noise() {
+    let vocab = r#"period p
+  covers 2026
+  name en "2026"
+
+universe items
+  from "ledger"
+  key id
+  label city
+  size 1
+  name en "items"
+
+universe years
+  from "series"
+  only city "A"
+  key year
+  size 3
+  name en "years"
+
+measure gross
+  from "ledger"
+  value gross
+  unit "USD"
+  during p
+  rounded 1
+  name en "gross"
+
+measure tax
+  from "ledger"
+  value tax
+  unit "USD"
+  during p
+  rounded 1
+  name en "tax"
+
+measure combined
+  is gross + tax
+  unit "USD"
+  name en "combined"
+
+measure cancel_plus
+  is combined - tax
+  unit "USD"
+  name en "cancel plus"
+
+measure yval
+  from "series"
+  value val
+  unit "USD"
+  during each year
+  rounded 1
+  name en "annual value"
+
+measure window_step
+  is yval over 2 year - yval over 2 year
+  unit "USD"
+  name en "self window zero"
+"#;
+    let data = json!({
+        "ledger": [
+            { "id": 1, "city": "A", "gross": 100.0, "tax": 20.0 }
+        ],
+        "series": [
+            { "year": 2024, "city": "A", "val": 10.0 },
+            { "year": 2025, "city": "A", "val": 20.0 },
+            { "year": 2026, "city": "A", "val": 30.0 }
+        ]
+    });
+    // `combined = gross + tax = [119.9, 120.1]`; `cancel_plus = combined - tax = gross = [99.95, 100.05]`.
+    assert_eq!(eval_claim(vocab, "claim t\n  combined of \"A\" in items is 120\n", data.clone()), Verdict::True);
+    // `cancel_plus` equals `gross` identically ([99.95, 100.05] vs same noise symbol -> True, never Unproven).
+    assert_eq!(
+        eval_claim(vocab, "claim t\n  cancel_plus of \"A\" in items is equal_to gross of \"A\" in items\n", data.clone()),
+        Verdict::True
+    );
+    // Rolling window subtraction over correlated pre-rounded series cells cancels identically to 0.
+    assert_eq!(eval_claim(vocab, "claim t\n  window_step of city \"A\", year 2026 is 0\n", data), Verdict::True);
+}

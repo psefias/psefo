@@ -12,6 +12,7 @@ __all__ = [
     "__version__",
     "PsefoError",
     "check",
+    "check_multi_source",
     "diagnose",
     "format",
     "tree",
@@ -108,6 +109,21 @@ def check(
     tables_json = _normalize_tables(tables or {})
     docs_json = _normalize_documents(documents)
     return json.loads(_call(_psefo.check_json, texts_json, tables_json, docs_json))
+
+
+def check_multi_source(
+    source: str | Mapping[str, str],
+    sources: Mapping[str, Mapping[str, Any]],
+    *,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Adjudicate `.psefo` claims across multiple authoritative or conflicting data sources under Belnap FOUR logic."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    encoded_sources = json.dumps(
+        {str(name): _normalize_tables(tables) for name, tables in sources.items()},
+        ensure_ascii=False,
+    )
+    return json.loads(_call(_psefo.check_multi_source_json, texts_json, encoded_sources))
 
 
 def diagnose(

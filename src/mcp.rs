@@ -240,6 +240,24 @@ fn tool_definitions() -> Value {
             "inputSchema": { "type": "object", "properties": file_and_data }
         },
         {
+            "name": "psefo_check_multi_source",
+            "description": "Adjudicate .psefo claims across multiple authoritative or conflicting data sources under Belnap four-valued logic (true, false, unproven, both).",
+            "inputSchema": {
+                "type": "object",
+                "required": ["sources"],
+                "properties": merge_props(
+                    common_file_props(),
+                    json!({
+                        "sources": {
+                            "type": "object",
+                            "description": "Map of source name to either inline dataset tables ({ table: [rows...] }) or a folder path string.",
+                            "additionalProperties": true
+                        }
+                    })
+                )
+            }
+        },
+        {
             "name": "psefo_diagnose",
             "description": "Parse and statically type-check .psefo files without requiring row data, returning structured E001-E501 diagnostics with line/column positions and mechanical suggested fixes for agent self-repair.",
             "inputSchema": { "type": "object", "properties": common_file_props() }
@@ -526,6 +544,72 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                 "verdicts": answers,
                 "warnings": warnings,
                 "not_checked": book::not_checked(&b)
+            }))
+        }
+        "psefo_check_multi_source" => {
+            use psefo::multi::{Verdict4, evaluate_multi_source};
+            enum SrcStore {
+                Dir(Folder),
+                Inline(InlineData),
+            }
+            impl Rows for SrcStore {
+                fn rows(&self, data: &str) -> &[Row] {
+                    match self {
+                        Self::Dir(f) => f.rows(data),
+                        Self::Inline(i) => i.rows(data),
+                    }
+                }
+                fn document(&self, id: &str) -> Option<&str> {
+                    match self {
+                        Self::Dir(f) => f.document(id),
+                        Self::Inline(i) => i.document(id),
+                    }
+                }
+            }
+            impl Frozen for SrcStore {
+                fn sha(&self, data: &str) -> Option<String> {
+                    match self {
+                        Self::Dir(f) => f.sha(data),
+                        Self::Inline(i) => i.sha(data),
+                    }
+                }
+            }
+            let texts = read_inputs(args)?;
+            let sources_obj =
+                args.get("sources").and_then(Value::as_object).ok_or("psefo_check_multi_source requires \"sources\" object")?;
+            if sources_obj.is_empty() {
+                return Err("psefo_check_multi_source requires at least one source".into());
+            }
+            let mut loaded = Vec::with_capacity(sources_obj.len());
+            for (src_name, spec) in sources_obj {
+                let store = if let Some(dir) = spec.as_str() {
+                    SrcStore::Dir(Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?)
+                } else {
+                    SrcStore::Inline(InlineData::from_value(spec)?)
+                };
+                loaded.push((src_name.clone(), store));
+            }
+            let b = book::book(texts, Some(&loaded[0].1), false)?;
+            let refs: Vec<(&str, &dyn Frozen)> = loaded.iter().map(|(n, s)| (n.as_str(), s as &dyn Frozen)).collect();
+            let answers = evaluate_multi_source(&b, &refs)?;
+            for (_, s) in &loaded {
+                if let SrcStore::Dir(f) = s {
+                    f.whole()?;
+                }
+            }
+            let count4 = |v: Verdict4| answers.values().filter(|a| a.verdict4 == v).count();
+            let n_true = count4(Verdict4::True);
+            Ok(json!({
+                "ok": n_true == answers.len(),
+                "summary": {
+                    "total": answers.len(),
+                    "true": n_true,
+                    "false": count4(Verdict4::False),
+                    "unproven": count4(Verdict4::Unproven),
+                    "both": count4(Verdict4::Both),
+                },
+                "verdicts": answers,
+                "not_checked": book::not_checked(&b),
             }))
         }
         "psefo_diagnose" => {

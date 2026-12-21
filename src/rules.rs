@@ -426,7 +426,16 @@ impl<'a> Check<'a> {
                     self.bad("E210", "row: a row condition needs at least one measure".into());
                     return;
                 }
-                if row.iter().map(|r| &self.measure(&r.scalar).data).collect::<IndexSet<_>>().len() > 1 {
+                if row
+                    .iter()
+                    .map(|r| {
+                        let m = self.measure(&r.scalar);
+                        (&m.data, &m.joins)
+                    })
+                    .collect::<IndexSet<_>>()
+                    .len()
+                    > 1
+                {
                     self.bad("E209", "row: every condition of one row reads the same data".into())
                 }
                 for r in row {

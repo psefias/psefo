@@ -42,6 +42,9 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "editorial",
     "prelude",
     "from",
+    "join",
+    "on",
+    "prefix",
     "only",
     "key",
     "label",
@@ -503,7 +506,17 @@ fn hover_for(doc: &Document, symbol: &str) -> Option<String> {
         }
         let info = match &b.body {
             Body::Period(p) => format!("**period** `{symbol}` — covers `{}`", p.covers),
-            Body::Universe(u) => format!("**universe** `{symbol}` — from `\"{}\"` (key `{}`, size `{}`)", u.data, u.key, u.size),
+            Body::Universe(u) => {
+                let joins = if u.joins.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        ", joined with {}",
+                        u.joins.iter().map(|j| format!("`\"{}\"`", j.table)).collect::<Vec<_>>().join(", ")
+                    )
+                };
+                format!("**universe** `{symbol}` — from `\"{}\"` (key `{}`, size `{}`{joins})", u.data, u.key, u.size)
+            }
             Body::Measure(m) => {
                 let kind = if m.derived.is_some() {
                     "derived"
@@ -519,7 +532,15 @@ fn hover_for(doc: &Document, symbol: &str) -> Option<String> {
                     "value"
                 };
                 let base = m.base.as_ref().map(|b| format!(", base `\"{b}\"`")).unwrap_or_default();
-                format!("**measure** `{symbol}` ({kind}) — unit `\"{}\"`{base}", m.unit)
+                let joins = if m.joins.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        ", joined with {}",
+                        m.joins.iter().map(|j| format!("`\"{}\"`", j.table)).collect::<Vec<_>>().join(", ")
+                    )
+                };
+                format!("**measure** `{symbol}` ({kind}) — unit `\"{}\"`{base}{joins}", m.unit)
             }
             Body::Term(t) => format!("**term** `{symbol}` — {} condition(s)", t.conditions.len()),
             Body::Entry(e) => {

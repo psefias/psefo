@@ -173,6 +173,39 @@ pub fn check_full(texts: &str, tables: &str, documents: Option<String>) -> Resul
     .map_err(|e| e.to_string())
 }
 
+/// Multi-source Belnap FOUR adjudication: `sources` is {"source_name": {"table": "jsonl..."}}.
+#[wasm_bindgen]
+pub fn check_multi_source(texts: &str, sources: &str) -> Result<String, String> {
+    use psefo::multi::{Verdict4, evaluate_multi_source};
+
+    let raw_sources = read::<IndexMap<String, String>>("sources", sources)?;
+    let mut stores: IndexMap<String, Memory> = IndexMap::with_capacity(raw_sources.len());
+    for (src_name, tables_json) in raw_sources {
+        stores.insert(src_name, parse_store(&tables_json, None)?);
+    }
+    if stores.is_empty() {
+        return Err("at least one frozen source is required".into());
+    }
+    let first = stores.values().next().unwrap();
+    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(first), false)?;
+    let refs: Vec<(&str, &dyn Frozen)> = stores.iter().map(|(n, s)| (n.as_str(), s as &dyn Frozen)).collect();
+    let answers = evaluate_multi_source(&b, &refs)?;
+    let count4 = |v: Verdict4| answers.values().filter(|a| a.verdict4 == v).count();
+    let n_true = count4(Verdict4::True);
+    serde_json::to_string(&json!({
+        "ok": n_true == answers.len(),
+        "summary": {
+            "total": answers.len(),
+            "true": n_true,
+            "false": count4(Verdict4::False),
+            "unproven": count4(Verdict4::Unproven),
+            "both": count4(Verdict4::Both),
+        },
+        "verdicts": answers
+    }))
+    .map_err(|e| e.to_string())
+}
+
 /// Level-3 causal recheck in WebAssembly comparing archived `record` blocks against fresh verdicts.
 /// Enforces strict `dataset.sha256` validation (`E402`) and supports optional archived `documents`.
 #[wasm_bindgen]

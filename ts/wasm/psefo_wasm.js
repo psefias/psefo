@@ -195,6 +195,41 @@ export function check(texts, tables, documents) {
 }
 
 /**
+ * Sign (or re-sign) a canonical `psefo-receipt/1` receipt JSON with hybrid Ed25519 + NIST PQC (`ML-DSA-65` / `SLH-DSA`).
+ * @param {string} receipt_json
+ * @param {string} secret_key_hex
+ * @param {string | null} [pq_algorithm]
+ * @param {string | null} [pq_seed_hex]
+ * @returns {string}
+ */
+export function sign_receipt_hybrid(receipt_json, secret_key_hex, pq_algorithm, pq_seed_hex) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        const ptr0 = passStringToWasm0(receipt_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(secret_key_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        var ptr2 = isLikeNone(pq_algorithm) ? 0 : passStringToWasm0(pq_algorithm, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        var len2 = WASM_VECTOR_LEN;
+        var ptr3 = isLikeNone(pq_seed_hex) ? 0 : passStringToWasm0(pq_seed_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        var len3 = WASM_VECTOR_LEN;
+        const ret = wasm.sign_receipt_hybrid(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
+        if (ret[3]) {
+            ptr5 = 0; len5 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+    }
+}
+
+/**
  * Export a `psefo-receipt/1` receipt as W3C PROV-DM (`"prov-dm"`), C2PA assertion (`"c2pa"`), or Sigstore `"sigstore"`.
  * @param {string} receipt_json
  * @param {string} format
@@ -404,6 +439,35 @@ export function check_full(texts, tables, documents) {
         return getStringFromWasm0(ptr4, len4);
     } finally {
         wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * Multi-source Belnap FOUR adjudication: `sources` is {"source_name": {"table": "jsonl..."}}.
+ * @param {string} texts
+ * @param {string} sources
+ * @returns {string}
+ */
+export function check_multi_source(texts, sources) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const ptr0 = passStringToWasm0(texts, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(sources, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.check_multi_source(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -634,41 +698,6 @@ export function sign_receipt(receipt_json, secret_key_hex) {
         return getStringFromWasm0(ptr3, len3);
     } finally {
         wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
-    }
-}
-
-/**
- * Sign (or re-sign) a canonical `psefo-receipt/1` receipt JSON with hybrid Ed25519 + NIST PQC (`ML-DSA-65` / `SLH-DSA`).
- * @param {string} receipt_json
- * @param {string} secret_key_hex
- * @param {string | null} [pq_algorithm]
- * @param {string | null} [pq_seed_hex]
- * @returns {string}
- */
-export function sign_receipt_hybrid(receipt_json, secret_key_hex, pq_algorithm, pq_seed_hex) {
-    let deferred6_0;
-    let deferred6_1;
-    try {
-        const ptr0 = passStringToWasm0(receipt_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(secret_key_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len1 = WASM_VECTOR_LEN;
-        var ptr2 = isLikeNone(pq_algorithm) ? 0 : passStringToWasm0(pq_algorithm, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        var len2 = WASM_VECTOR_LEN;
-        var ptr3 = isLikeNone(pq_seed_hex) ? 0 : passStringToWasm0(pq_seed_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        var len3 = WASM_VECTOR_LEN;
-        const ret = wasm.sign_receipt_hybrid(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
-        var ptr5 = ret[0];
-        var len5 = ret[1];
-        if (ret[3]) {
-            ptr5 = 0; len5 = 0;
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        deferred6_0 = ptr5;
-        deferred6_1 = len5;
-        return getStringFromWasm0(ptr5, len5);
-    } finally {
-        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
     }
 }
 

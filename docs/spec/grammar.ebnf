@@ -44,7 +44,7 @@ measure     = "measure" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUM
               [ "partial" "because" STRING [ "top_by" COLUMN ] ] { label } ;
 term        = "term" NAME "means" cond_expr { "and" cond_expr } { label }
               { "wording" LANGUAGE STRING { "," STRING } } [ "computed_in" STRING ] ;
-derived     = "measure" NAME "is" part ( "share_of" | "/" | "-" ) part "unit" STRING [ "base" STRING ] { label } ;
+derived     = "measure" NAME "is" part ( "share_of" | "/" | "+" | "-" ) part "unit" STRING [ "base" STRING ] { label } ;
 part        = scalar [ "over" INTEGER NAME ] ;               (* over 4 ano: the year and the three before it *)
 label       = "name" LANGUAGE STRING ;
 columns     = COLUMN | "(" COLUMN { "+" COLUMN } ")" ;

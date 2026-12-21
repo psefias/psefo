@@ -237,3 +237,51 @@ fn wasm_hybrid_pqc_and_provenance_exporters() {
     let sigstore: Value = serde_json::from_str(&psefo_wasm::export_receipt(&h_str, "sigstore", None).unwrap()).unwrap();
     assert_eq!(sigstore["kind"], "hashedrekord");
 }
+
+#[test]
+fn wasm_multi_source_belnap_four_and_join_plus() {
+    let vocab = r#"period p
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "c"
+  join "s" on st = code prefix "st_"
+  key id
+  label st_name
+  size 1
+  name en "cities"
+
+measure base_v
+  from "c"
+  value v
+  unit "pts"
+  during p
+  rounded 1
+  name en "v"
+
+measure double_v
+  is base_v + base_v
+  unit "pts"
+  name en "double"
+"#;
+    let claims = "claim c1\n  double_v of \"Salvador\" in cities is equal_to double_v of \"Salvador\" in cities\n\nclaim c2\n  base_v of \"Salvador\" in cities is 10\n";
+    let texts = json!({ "v.psefo": vocab, "c.psefo": claims }).to_string();
+    let s1 = json!({
+        "c": "{\"id\":1,\"st\":\"BA\",\"v\":10.0}\n",
+        "s": "{\"code\":\"BA\",\"name\":\"Salvador\"}\n"
+    })
+    .to_string();
+    let s2 = json!({
+        "c": "{\"id\":1,\"st\":\"BA\",\"v\":25.0}\n",
+        "s": "{\"code\":\"BA\",\"name\":\"Salvador\"}\n"
+    })
+    .to_string();
+    let res: Value =
+        serde_json::from_str(&psefo_wasm::check_multi_source(&texts, &json!({ "ibge": s1, "tse": s2 }).to_string()).unwrap())
+            .unwrap();
+    assert_eq!(res["ok"], false);
+    assert_eq!(res["verdicts"]["c1"]["verdict4"], "true");
+    assert_eq!(res["verdicts"]["c2"]["verdict4"], "both");
+    assert_eq!(res["summary"]["both"], 1);
+}

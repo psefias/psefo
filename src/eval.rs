@@ -497,6 +497,11 @@ impl<'a> Evaluator<'a> {
                 let range = aff.as_ref().map_or_else(|| a.minus(&b), AffineRat::to_interval);
                 Found::number(range, aff, None)
             }
+            DerivedOp::Plus => {
+                let aff = left.affine().zip(right.affine()).map(|(ax, by)| ax.add(by));
+                let range = aff.as_ref().map_or_else(|| a.plus(&b), AffineRat::to_interval);
+                Found::number(range, aff, None)
+            }
             DerivedOp::ShareOf => {
                 if a.lo < zero || b.lo <= zero {
                     return Found::Nothing("the denominator is not positive".into());

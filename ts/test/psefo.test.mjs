@@ -5,6 +5,7 @@ import {
   VERSION,
   PsefoError,
   check,
+  checkMultiSource,
   diagnose,
   format,
   tree,
@@ -330,4 +331,41 @@ test('hybrid PQC receipts (ML-DSA-65 / SLH-DSA) and PROV-DM / C2PA / Sigstore ex
   assert.equal(c2pa.label, 'com.psefia.psefo.receipt.v1');
   const sigstore = await exportReceipt(receipt, 'sigstore');
   assert.equal(sigstore.kind, 'hashedrekord');
+});
+
+test('checkMultiSource Belnap FOUR and surface join + DerivedOp::Plus in WASM', async () => {
+  const vocab = `period p
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "c"
+  join "s" on st = code prefix "st_"
+  key id
+  label st_name
+  size 1
+  name en "cities"
+
+measure v
+  from "c"
+  value v
+  unit "pts"
+  during p
+  name en "v"
+
+measure dv
+  is v + v
+  unit "pts"
+  name en "double"
+`;
+  const claims = `claim c1
+  dv of "Salvador" in cities is 20
+`;
+  const out = await checkMultiSource(claims, {
+    ibge: { c: [{ id: 1, st: 'BA', v: 10 }], s: [{ code: 'BA', name: 'Salvador' }] },
+    tse: { c: [{ id: 1, st: 'BA', v: 25 }], s: [{ code: 'BA', name: 'Salvador' }] },
+  }, { vocab });
+  assert.equal(out.ok, false);
+  assert.equal(out.summary.both, 1);
+  assert.equal(out.verdicts.c1.verdict4, 'both');
 });

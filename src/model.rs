@@ -158,6 +158,7 @@ pub enum DerivedOp {
     ShareOf,
     Ratio,
     Minus,
+    Plus,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

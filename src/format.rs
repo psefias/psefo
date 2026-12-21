@@ -593,6 +593,7 @@ impl Writer<'_> {
                         DerivedOp::ShareOf => "share_of",
                         DerivedOp::Ratio => "/",
                         DerivedOp::Minus => "-",
+                        DerivedOp::Plus => "+",
                     };
                     let mut out =
                         vec![format!("is {} {op} {}", part(&d.left), part(&d.right)), format!("unit {}", quote(&m.unit))];
