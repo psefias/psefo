@@ -15,7 +15,7 @@
   {PSEFO/1 · 2026}
 
 \begin{psefiaabstract}
-Published prose---including reference books, civic reports, policy briefs, and summaries drafted by large language models (LLMs)---routinely embeds numerical statements such as rankings, totals, shares, and inter-annual movements whose provenance is detached from the tables that justify them. Whenever source snapshots are updated, rounding rules change, or text is translated into another language, prose silently drifts from evidence. We present \textbf{Psefo} (\texttt{psefo/1}), a total, deterministic declarative specification language and self-contained Rust compiler designed to decouple \emph{what a sentence states} from \emph{the frozen tabular rows that prove it}. Psefo enforces five structural guarantees: (1)~a lossless dual notation between indentation-sensitive \texttt{.psefo} text and a canonical JSON Abstract Syntax Tree (AST); (2)~a unified static type, dimensional, and completeness checker with 28 stable diagnostic codes (\texttt{E001}--\texttt{E501}) comprising 25 pre-data static checks, 2 snapshot-binding gates (\texttt{E211}, \texttt{E213}), and 1 Level-3 engine-drift code (\texttt{E501}) that reject missing universes, undeclared tie policies, dimensional mismatches, undeclared pre-rounding, and unbacked prose numbers prior to claim evaluation; (3)~arbitrary-precision reduced rational arithmetic (\texttt{BigUint}/\texttt{Rat}, implemented with zero external crates in base $2^{32}$ limbs) with exact pre-rounded interval propagation ($\pm \frac{1}{2 \cdot 10^N}$) and single-point decimal rounding, eliminating IEEE-754 floating-point drift in evaluation; (4)~strong Kleene three-valued evaluation ($\{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$); and (5)~Level-3 cryptographic provenance via canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{written}, and composite \texttt{proof}) supporting causal incremental \texttt{recheck} across a 10-status lattice, engine-drift detection (\texttt{E501}), and offline RFC~6962/Ed25519 receipts (\texttt{psefo-ledger}). Around this strictly symbolic kernel, we introduce \texttt{psefo-neural}, a companion pure-Rust three-layer neuro-symbolic crate providing multilingual claim detection, an in-process RLVR reward oracle (median \textbf{157.9\,$\mu$s} per candidate evaluation on Apple~M4~Pro), and prose-to-claim alignment tooling. Our reference compiler passes \textbf{156/156} normative core conformance cases and \textbf{42/42} Level-3 recheck cases across 72 automated workspace tests, ships as a single native Rust binary embedding Model Context Protocol (MCP) and Language Server Protocol (LSP) servers with zero external runtime dependencies, and has been deployed across an operational proprietary editorial catalog of 46 regional volumes (81 \texttt{.psefo} files, 1,509 verified claims).
+Published prose---including reference books, civic reports, policy briefs, and summaries drafted by large language models (LLMs)---routinely embeds numerical statements such as rankings, totals, shares, and inter-annual movements whose provenance is detached from the tables that justify them. Whenever source snapshots are updated, rounding rules change, or text is translated into another language, prose silently drifts from evidence. We present \textbf{Psefo} (\texttt{psefo/1}, reference release \texttt{v0.3.0}), a total, deterministic declarative specification language and self-contained Rust compiler designed to decouple \emph{what a sentence states} from \emph{the frozen tabular rows that prove it}. Psefo enforces five structural guarantees: (1)~a lossless dual notation between indentation-sensitive \texttt{.psefo} text and a canonical JSON Abstract Syntax Tree (AST); (2)~a unified static type, dimensional, completeness, and integrity checker with 29 stable diagnostic codes (\texttt{E001}--\texttt{E501}) comprising 25 pre-data static checks, 3 snapshot and documentary integrity gates (\texttt{E211}, \texttt{E213}, \texttt{E402}), and 1 Level-3 engine-drift code (\texttt{E501}) that reject missing universes, undeclared tie policies, dimensional mismatches, undeclared pre-rounding, hash mismatches, and unbacked prose numbers prior to claim verification; (3)~arbitrary-precision reduced rational arithmetic (\texttt{BigUint}/\texttt{Rat}, implemented with zero external crates in base $2^{32}$ limbs) with exact pre-rounded interval propagation ($\pm \frac{1}{2 \cdot 10^N}$) and single-point decimal rounding, eliminating IEEE-754 floating-point drift in evaluation; (4)~strong Kleene three-valued evaluation ($\{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$); and (5)~Level-3 cryptographic provenance via canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{written}, and composite \texttt{proof}) supporting causal incremental \texttt{recheck} across a formally closed 10-status lattice, engine-drift detection (\texttt{E501}), documentary claims (\texttt{quote}, \texttt{absence}, \texttt{reference}, \texttt{adjudication}), and offline RFC~6962/Ed25519 receipts (\texttt{psefo-ledger}). Around this strictly symbolic kernel, we introduce \texttt{psefo-neural}, a companion pure-Rust three-layer neuro-symbolic crate providing multilingual claim detection, an in-process RLVR reward oracle (median \textbf{145.8\,$\mu$s} per candidate evaluation on Apple~M4~Pro), and prose-to-claim alignment tooling. Our reference \texttt{v0.3.0} workspace passes \textbf{156/156} normative core conformance cases and \textbf{42/42} Level-3 recheck cases across \textbf{118 automated workspace tests} (achieving \textbf{97.50\%} line coverage, \textbf{1,306} mutation-tested core mutants, and 4~\texttt{cargo-fuzz} harnesses), ships as a single native Rust binary embedding MCP/LSP servers alongside native Python (\texttt{PyO3}) and TypeScript/WASM SDKs, and is deployed across an operational proprietary editorial catalog totaling \textbf{369 \texttt{.psefo} files} across 5 data-driven book volumes.
 \end{psefiaabstract}
 
 \noindent{\sffamily\small\textbf{\textcolor{psefiaCobalt}{Keywords:}} Domain-Specific Languages · Fact Verification · Exact Rational Arithmetic · Interval Analysis · Kleene Three-Valued Logic · Cryptographic Provenance · Neuro-Symbolic RLVR.}
@@ -51,8 +51,8 @@ Literate programming~\cite{knuth1984literate} and computational notebooks couple
   };
   \node[panel=psefiaTerracotta] (p2) at (3.92,0) {
     \tikz\node[badge=psefiaTerracotta]{PANEL B · STATIC GATE};\\[5pt]
-    {\scriptsize\bfseries\color{psefiaInk}28 Codes \texttt{E001}--\texttt{E501}}\\[3pt]
-    {\tiny\color{psefiaMuted}25 pre-data static checks + 2 snapshot gates (\texttt{E211}, \texttt{E213}) + \texttt{E501} drift: universes, ties, units, rounding, prose.}
+    {\scriptsize\bfseries\color{psefiaInk}29 Codes \texttt{E001}--\texttt{E501}}\\[3pt]
+    {\tiny\color{psefiaMuted}25 pre-data static checks + 3 snapshot/hash gates (\texttt{E211}, \texttt{E213}, \texttt{E402}) + \texttt{E501} drift.}
   };
   \node[panel=psefiaEmerald] (p3) at (7.84,0) {
     \tikz\node[badge=psefiaEmerald]{PANEL C · EXACT KERNEL};\\[5pt]
@@ -62,7 +62,7 @@ Literate programming~\cite{knuth1984literate} and computational notebooks couple
   \node[panel=psefiaCobalt] (p4) at (11.76,0) {
     \tikz\node[badge=psefiaCobalt]{PANEL D · PROVENANCE};\\[5pt]
     {\scriptsize\bfseries\color{psefiaInk}Prints, Ledger \& RLVR}\\[3pt]
-    {\tiny\color{psefiaMuted}SHA-256 prints + RFC~6962 receipts, 10-status \texttt{recheck}, CLI/MCP/LSP + 158\,$\mu$s RLVR oracle.}
+    {\tiny\color{psefiaMuted}SHA-256 prints + RFC~6962 receipts, 10-status \texttt{recheck}, CLI/MCP/LSP + 145.8\,$\mu$s RLVR oracle.}
   };
   \draw[arr] (p1.east) -- (p2.west);
   \draw[arr] (p2.east) -- (p3.west);
@@ -76,10 +76,10 @@ Literate programming~\cite{knuth1984literate} and computational notebooks couple
 
 \begin{itemize}[leftmargin=1.6em,itemsep=2pt]
   \item \textbf{Total, dual-notation claim language (Section~\ref{sec:lang}).} Formal lexical specification, LL(1/2) off-side concrete syntax (\texttt{.psefo}), core abstract grammar, and schema-validated canonical JSON AST (\texttt{psefo/1}) with a lossless round-trip invariant.
-  \item \textbf{Formal static type, dimensional, and completeness semantics (Section~\ref{sec:static}).} Static inference rules enforcing 28 stable diagnostic codes (\texttt{E001}--\texttt{E501}: 25 pre-data static checks, 2 snapshot-binding gates, and 1 post-recheck drift code), inspired by dimension types~\cite{kennedy1994dimension} and refinement-style static invariants~\cite{rondon2008liquid}.
-  \item \textbf{Exact rational, pre-rounded interval, and Kleene $\mathbb{K}_3$ semantics (Section~\ref{sec:semantics}).} A zero-external-crate arbitrary-precision rational kernel (\texttt{BigUint}/\texttt{Rat}) combined with exact extended-rational intervals~\cite{moore1966interval,hickey2001interval,ieee1788_2015}, big-step operational semantics, Kleene $\mathbb{K}_3$~\cite{kleene1952introduction,codd1979rmt,libkin2016sql3vl}, and a Core Calculus Type Soundness theorem~\cite{wright1994soundness}.
-  \item \textbf{Level-3 cryptographic provenance, transparency ledger, and causal \texttt{recheck} (Section~\ref{sec:recheck}).} Canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{written}, and composite \texttt{proof}) enabling deterministic staleness attribution, a 10-status recheck lattice, engine-drift detection (\texttt{E501}), multilingual revision propagation, and offline RFC~6962/9162 Merkle + Ed25519 receipts~\cite{laurie2013rfc6962,laurie2021rfc9162,josefsson2017rfc8032}.
-  \item \textbf{Single-binary tooling, benchmarks, and pure-Rust neuro-symbolic RLVR (Sections~\ref{sec:arch}--\ref{sec:eval}).} One self-contained native Rust executable with zero external runtime dependencies serving CLI, MCP~\cite{mcp_spec}, and LSP~\cite{lsp_spec}, complemented by \texttt{psefo-neural} running at a measured 157.9\,$\mu$s per RLVR candidate~\cite{shao2024deepseekmath,lambert2024tulu3,deepseek2025r1}.
+  \item \textbf{Formal static type, dimensional, completeness, and integrity semantics (Section~\ref{sec:static}).} Static inference rules enforcing 29 stable diagnostic codes (\texttt{E001}--\texttt{E501}: 25 pre-data static checks, 3 snapshot/documentary-integrity gates including \texttt{E402}, and 1 post-recheck drift code), inspired by dimension types~\cite{kennedy1994dimension} and refinement-style static invariants~\cite{rondon2008liquid}.
+  \item \textbf{Exact rational, pre-rounded interval, and Kleene $\mathbb{K}_3$ semantics (Section~\ref{sec:semantics}).} A zero-external-crate arbitrary-precision rational kernel (\texttt{BigUint}/\texttt{Rat}) combined with exact extended-rational intervals~\cite{moore1966interval,hickey2001interval,ieee1788_2015}, big-step operational semantics, Kleene $\mathbb{K}_3$~\cite{kleene1952introduction,codd1979rmt,libkin2016sql3vl}, a Core Calculus Type Soundness theorem~\cite{wright1994soundness}, and explicit polynomial totality bounds.
+  \item \textbf{Level-3 cryptographic provenance, transparency ledger, and causal \texttt{recheck} (Section~\ref{sec:recheck}).} Canonical SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{written}, and composite \texttt{proof}) enabling deterministic staleness attribution, an exhaustive 10-status recheck transition function, engine-drift detection (\texttt{E501}), multilingual revision propagation, and offline RFC~6962/9162 Merkle + Ed25519 receipts~\cite{laurie2013rfc6962,laurie2021rfc9162,josefsson2017rfc8032}.
+  \item \textbf{Single-binary tooling, benchmarks, and pure-Rust neuro-symbolic RLVR (Sections~\ref{sec:arch}--\ref{sec:eval}).} One self-contained native Rust executable with zero external runtime dependencies serving CLI, MCP~\cite{mcp_spec}, and LSP~\cite{lsp_spec}, native Python (\texttt{PyO3}) and TypeScript/WASM bindings, complemented by \texttt{psefo-neural} running at a measured 145.8\,$\mu$s per RLVR candidate~\cite{shao2024deepseekmath,lambert2024tulu3,deepseek2025r1}.
 \end{itemize}
 
 \section{The Psefo/1 Language, Lexical Structure, and Formal Grammar}
@@ -192,14 +192,14 @@ For every syntactically valid \texttt{psefo/1} document $D$ accepted under vocab
   \mathrm{format}_{\Gamma,\mathcal{R}}\!\left(\mathrm{parse}_{\Gamma,\mathcal{R}}\!\left(\mathrm{format}_{\Gamma,\mathcal{R}}(T)\right)\right) &= \mathrm{format}_{\Gamma,\mathcal{R}}(T).
 \end{align*}
 \end{proposition}
-\begin{proof}[Proof sketch]
-Each AST node constructor in \texttt{src/model.rs} has a unique, non-overlapping keyword prefix in \texttt{src/format.rs}, canonical field ordering, deterministic string escaping, and explicit two-space block indentation (Unicode NFC normalization is applied separately in \texttt{src/prints.rs} prior to SHA-256 hashing). Parsing the formatted output deterministically recovers the identical AST constructor and normalized fields; the second equality follows immediately by applying $\mathrm{format}_{\Gamma,\mathcal{R}}$ to both sides of the first. Empirically, the textual round-trip is asserted across all 48 \texttt{format} cases (plus vocabulary blocks) in \texttt{conformance/cases.json}, and JSON AST round-trip across all 54 \texttt{verdict} cases.
+\begin{proof}
+We establish injective recovery $\mathrm{parse}_{\Gamma,\mathcal{R}}(\mathrm{format}_{\Gamma,\mathcal{R}}(T)) = T$ by structural induction over the finite AST nodes $T$ in \texttt{src/model.rs}. In the base case, every literal token (quoted UTF-8 strings escaped via canonical backslash sequences, exact signed decimals, ISO~8601 calendar dates validated against Gregorian rules, and 64-hex SHA-256 digests) serializes bijectively in \texttt{src/format.rs} under Unicode NFC normalization. In the inductive step, every top-level declaration (\texttt{period}, \texttt{dataset}, \texttt{universe}, \texttt{measure}, \texttt{term}, \texttt{psefo}, \texttt{claim}, \texttt{record}) and every statement/operand variant has a unique leading keyword or operator tag, fixed deterministic field order, and strict two-space off-side block indentation emitted by \texttt{src/format.rs} and uniquely bracketed into \texttt{Indent}/\texttt{Dedent} tokens by \texttt{src/lexer.rs}. Hence each constructor is disambiguated LL(1/2) by \texttt{src/parse.rs}, recovering the identical normalized tree $T$. Applying $\mathrm{format}_{\Gamma,\mathcal{R}}$ to both sides yields idempotence $\mathrm{format}(\mathrm{parse}(\mathrm{format}(T))) = \mathrm{format}(T)$. Empirically, round-trip invariance is asserted across all 48 \texttt{format} vectors and all 54 \texttt{verdict} AST vectors in \texttt{conformance/cases.json}, plus property-fuzzing in \texttt{tests/fuzz\_invariants.rs}.
 \end{proof}
 
 \section{Formal Static Semantics: Types, Dimensions, and Completeness (\texttt{E001}--\texttt{E501})}
 \label{sec:static}
 
-A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a compile-time error, not a runtime guess}. Prior to evaluating any claim, the compiler builds a symbol environment $\Gamma$ mapping declared periods, universes, terms, and measures to their dimensional types $\tau = \langle \mu, \beta, p, N_\bot \rangle$, and checks $\Gamma \vdash D : \mathsf{ok}$. Of the 28 stable diagnostic codes summarized in Table~\ref{tab:diagnostics}, \textbf{25 are purely static pre-data checks} (\texttt{E001}--\texttt{E003}, \texttt{E101}--\texttt{E105}, \texttt{E201}--\texttt{E210}, \texttt{E212}, \texttt{E301}--\texttt{E305}, \texttt{E401}), \textbf{2 are pre-evaluation snapshot-binding gates} requiring frozen table metadata or entity rows (\texttt{E211} entity resolution and \texttt{E213} SQL pre-rounding detection in \texttt{src/rounding.rs}), and \textbf{1 is a post-evaluation Level-3 \texttt{recheck} code} (\texttt{E501} engine drift). Figure~\ref{fig:typing} presents representative typing, dimensional, and completeness rules from \texttt{src/rules.rs} and \texttt{src/rounding.rs}.
+A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a compile-time error, not a runtime guess}. Prior to evaluating any claim, the compiler builds a symbol environment $\Gamma$ mapping declared periods, universes, terms, and measures to their dimensional types $\tau = \langle \mu, \beta, p, N_\bot \rangle$, and checks $\Gamma \vdash D : \mathsf{ok}$. Of the 29 stable diagnostic codes summarized in Table~\ref{tab:diagnostics}, \textbf{25 are purely static pre-data checks} (\texttt{E001}--\texttt{E003}, \texttt{E101}--\texttt{E105}, \texttt{E201}--\texttt{E210}, \texttt{E212}, \texttt{E301}--\texttt{E305}, \texttt{E401}), \textbf{3 are pre-evaluation snapshot and integrity gates} requiring frozen table metadata, entity rows, or byte digests (\texttt{E211} entity resolution, \texttt{E213} SQL pre-rounding detection in \texttt{src/rounding.rs}, and \texttt{E402} dataset/documentary SHA-256 verification), and \textbf{1 is a post-evaluation Level-3 \texttt{recheck} code} (\texttt{E501} engine drift). Figure~\ref{fig:typing} presents the representative typing, dimensional, completeness, and integrity rules from \texttt{src/rules.rs}, \texttt{src/rounding.rs}, and \texttt{src/book.rs}.
 
 \begin{figure}[tbp]
 \centering
@@ -243,6 +243,25 @@ A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a 
 }
 \]
 \[
+\infrule{T-Move / E104, E202, E207}{
+  \Gamma(m) = \langle \mu, \beta, \mathsf{series}(k), N_\bot \rangle \quad
+  t_1 \prec_{\mathrm{cal}} t_2 \quad
+  \mathsf{basis} \in \{\mathsf{points}, \mathsf{percent}, \mathsf{units}\} \quad
+  (\mu = \text{``\%''} \implies \mathsf{basis} \neq \mathsf{percent})
+}{
+  \Gamma \vdash \mathsf{move}(m, t_1, t_2, \mathsf{basis}) : \mathsf{ok}
+}
+\]
+\[
+\infrule{T-MeanWin / E105, E401}{
+  \mathsf{agg} \in \{\mathsf{simple\_mean}(m),\; \mathsf{weighted\_mean}(m, w)\} \quad
+  1 \le W \le 10{,}000 \quad
+  \Gamma \vdash m : \tau_{\mathrm{num}}
+}{
+  \Gamma \vdash \mathsf{agg}, \mathsf{window}(m, W) : \mathsf{ok}
+}
+\]
+\[
 \infrule{T-Passage / E301--E305}{
   \forall \ell.\; \mathrm{slots}(w_\ell) = \mathrm{dom}(\overline{c}) \quad
   \mathrm{bareNums}(w_\ell) = \emptyset \quad
@@ -251,14 +270,21 @@ A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a 
   \Gamma \vdash \mathsf{psefo}\; g\,(\overline{c}, \overline{\ell \mapsto w_\ell}) : \mathsf{ok}
 }
 \]
+\[
+\infrule{T-Integrity / E402}{
+  \forall t \in \mathrm{datasets}(D).\; \mathrm{sha256}(\mathcal{S}_{\mathrm{raw}}(t)) = \Gamma(t).\mathsf{sha256}
+}{
+  \Gamma, \mathcal{S}_{\mathrm{raw}} \vdash_{\mathrm{snap}} D : \mathsf{ok}
+}
+\]
 \end{psefiapanel}
-\caption{Selected static typing, dimensional, completeness, and snapshot-gate inference rules enforced prior to claim evaluation. \textsc{T-Diff} and \textsc{T-Share} type \texttt{Claim::Difference} and \texttt{Claim::Share}; \textsc{T-PreRound} is the pre-evaluation snapshot gate (\texttt{src/rounding.rs}) requiring any SQL-rounded column used in a comparison claim to declare \texttt{rounded} $N$ on its measure.}
+\caption{Representative static typing, dimensional, completeness, and snapshot/hash-integrity inference rules enforced prior to claim evaluation (\texttt{T-Diff}, \texttt{T-Share}, \texttt{T-Rank}, \texttt{T-Move}, \texttt{T-MeanWin}, \texttt{T-Passage}, \texttt{T-PreRound}, and \texttt{T-Integrity} for strict \texttt{E402} SHA-256 dataset/document pinning).}
 \label{fig:typing}
 \end{figure}
 
 \begin{table}[tbp]
 \centering
-\caption{Exact taxonomy of the 28 stable diagnostic codes enforced by the Psefo/1 compiler (\texttt{src/codes.rs}, \texttt{src/rules.rs}, \texttt{src/rounding.rs}; $3 + 5 + 13 + 5 + 1 + 1 = 28$, partitioned into 25 pre-data static codes, 2 snapshot-binding gates \texttt{E211}/\texttt{E213}, and 1 post-recheck code \texttt{E501}).}
+\caption{Exact taxonomy of the 29 stable diagnostic codes enforced by the Psefo/1 compiler (\texttt{src/codes.rs}, \texttt{src/rules.rs}, \texttt{src/rounding.rs}, \texttt{src/book.rs}; $3 + 5 + 13 + 5 + 2 + 1 = 29$, partitioned into 25 pre-data static codes, 3 snapshot/integrity gates \texttt{E211}/\texttt{E213}/\texttt{E402}, and 1 post-recheck drift code \texttt{E501}).}
 \label{tab:diagnostics}
 \small
 \begin{tabularx}{\textwidth}{@{}llrY@{}}
@@ -269,7 +295,7 @@ A core thesis of Psefo is that \emph{structural ambiguity in factual prose is a 
 \texttt{E101}--\texttt{E105} & Completeness & 5 & Missing comparison universe (\texttt{E101}), undeclared \texttt{without\_ties}/\texttt{tied\_with} (\texttt{E102}), missing required clause (\texttt{E103}), change missing \texttt{points}/\texttt{percent}/\texttt{times} (\texttt{E104}), mean missing \texttt{simple}/\texttt{weighted\_by} (\texttt{E105}). \\
 \texttt{E201}--\texttt{E213} & Types, Units \& Gates & 13 & Incompatible units/bases (\texttt{E201}) or periods (\texttt{E202}), undefined names (\texttt{E203}), duplicates (\texttt{E204}), vacuous limits (\texttt{E205}), invalid \texttt{share\_of}/percent/derived or cyclic term composition (\texttt{E206}--\texttt{E210}), size mismatch (\texttt{E212}); plus pre-evaluation snapshot gates for missing/ambiguous entities (\texttt{E211}) and undeclared SQL pre-rounding (\texttt{E213}). \\
 \texttt{E301}--\texttt{E305} & Passages \& Slots & 5 & Missing span across languages (\texttt{E301}), paragraph-count mismatch (\texttt{E302}), unknown slot reference (\texttt{E303}), unused passage claim (\texttt{E304}), unbacked literal number in prose outside \texttt{\{slot\}} (\texttt{E305}). \\
-\texttt{E401} & Domain Bounds & 1 & Numeric parameter out of valid domain (e.g., percentile outside $[0,100]$, \texttt{top 0}, rolling window $> 10{,}000$, decimals $> 15$). \\
+\texttt{E401}--\texttt{E402} & Bounds \& Integrity & 2 & Numeric parameter out of valid domain (\texttt{E401}: percentile outside $[0,100]$, \texttt{top 0}, rolling window $> 10{,}000$, decimals $> 15$); frozen dataset or documentary artifact SHA-256 mismatch (\texttt{E402}). \\
 \texttt{E501} & Engine Drift & 1 & Identical inputs and archived SHA-256 prints produced a divergent verdict during Level-3 \texttt{recheck}. \\
 \bottomrule
 \end{tabularx}
@@ -454,6 +480,24 @@ Let $\mathbb{I}_{\overline{\mathbb{Q}}} = \{[a,b] \mid a,b \in \overline{\mathbb
 }
 \]
 \[
+\infrule{E-Absent}{
+  \Gamma(m) = \langle t, k, N_\bot \rangle \quad
+  \mathcal{S}(t, x, k) = \bot \quad
+  \Gamma(m).\mathsf{absent} = c_0 \in \mathbb{Q}
+}{
+  \mathcal{S}, \Gamma \vdash m(x) \Downarrow I(c_0, \bot)
+}
+\]
+\[
+\infrule{E-Move}{
+  \mathcal{S}, \Gamma \vdash m(t_1) \Downarrow X_1 \quad
+  \mathcal{S}, \Gamma \vdash m(t_2) \Downarrow X_2 \quad
+  X_1, X_2 \in \mathbb{I}_{\overline{\mathbb{Q}}}
+}{
+  \mathcal{S}, \Gamma \vdash \mathsf{move}(m, t_1, t_2, \mathsf{points}) \Downarrow X_2 - X_1
+}
+\]
+\[
 \infrule{E-Cmp}{
   \mathcal{S}, \Gamma \vdash e_1 \Downarrow X \quad
   \mathcal{S}, \Gamma \vdash e_2 \Downarrow Y \quad
@@ -469,16 +513,16 @@ Let $\mathbb{I}_{\overline{\mathbb{Q}}} = \{[a,b] \mid a,b \in \overline{\mathbb
 }
 \]
 \end{psefiapanel}
-\caption{Core big-step operational semantics of $\mathsf{Psefo}_{\mathrm{core}}$, where $I(v, \bot) = [v, v]$ and $\mathrm{round}_\bot$ is the identity.}
+\caption{Core big-step operational semantics of $\mathsf{Psefo}_{\mathrm{core}}$ (\textsc{E-Base}, \textsc{E-Div}, \textsc{E-Absent}, \textsc{E-Move}, \textsc{E-Cmp}, \textsc{E-Undef}), where $I(v, \bot) = [v, v]$ and $\mathrm{round}_\bot$ is the identity.}
 \label{fig:opsem}
 \end{figure}
 
 \begin{theorem}[Type Soundness of $\mathsf{Psefo}_{\mathrm{core}}$]
 \label{thm:soundness}
-If a $\mathsf{Psefo}_{\mathrm{core}}$ document $D$ satisfies the static semantics $\Gamma \vdash D : \mathsf{ok}$ (including derived-measure and term acyclicity under \texttt{E209}) and the snapshot-binding gates against a finite frozen JSONL snapshot $\mathcal{S}$, then evaluation of every claim $\phi \in D$ terminates in a unique deterministic verdict $v \in \{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$ without runtime dimensional mismatches, undeclared tie ambiguity, division-by-zero traps, or unbacked prose numbers.
+If a $\mathsf{Psefo}_{\mathrm{core}}$ document $D$ satisfies the static semantics $\Gamma \vdash D : \mathsf{ok}$ (including derived-measure and term acyclicity under \texttt{E209}) and the snapshot/integrity gates ($\Gamma, \mathcal{M}_{\mathrm{sql}}, \mathcal{S}_{\mathrm{raw}} \vdash_{\mathrm{snap}} D : \mathsf{ok}$) against a finite frozen JSONL snapshot $\mathcal{S}$, then evaluation of every claim $\phi \in D$ terminates in a unique deterministic verdict $v \in \{\mathsf{true}, \mathsf{false}, \mathsf{unproven}\}$ without runtime dimensional mismatches, undeclared tie ambiguity, division-by-zero traps, hash tampering, or unbacked prose numbers.
 \end{theorem}
-\begin{proof}[Proof sketch]
-Following syntactic type soundness~\cite{wright1994soundness}, by structural induction on the finite AST of $\phi$ and well-founded induction on the acyclic derived-measure and term dependency DAGs enforced by \texttt{E209} (with no loops or general recursion in Figure~\ref{fig:bnf}). Static well-typedness discharges dimensional compatibility (\textsc{T-Diff}, \textsc{T-Share}), universe cardinality and tie specification (\textsc{T-Rank}), pre-rounding declaration (\textsc{T-PreRound}), and passage slot invariants (\textsc{T-Passage}) prior to claim evaluation. During evaluation, every partial data condition (absent row without \texttt{absent is}, or zero-containing divisor $0 \in [c,d]$ in \textsc{E-Div}) reduces deterministically to $\bot$, which \textsc{E-Undef} lifts to $\mathsf{unproven} \in \mathbb{K}_3$; Kleene connectives are total on $\mathbb{K}_3$.
+\begin{proof}
+We proceed following syntactic type soundness~\cite{wright1994soundness} by structural induction over the finite AST of claim $\phi$ paired with well-founded induction over the acyclic dependency DAG of derived measures and terms (cycles rejected statically by \texttt{E209}; no general recursion or loops exist in Figure~\ref{fig:bnf}). For any base expression $m(x)$, \textsc{T-Integrity} (\texttt{E402}) ensures the frozen snapshot bytes match their pinned digest, and static typing guarantees $\Gamma(m)$ exists (\texttt{E203}); thus either $\mathcal{S}(t,x,k) \in \mathbb{Q}$ (\textsc{E-Base}), or an explicit declaration supplies $c_0$ (\textsc{E-Absent}), or the lookup yields $\bot$. Binary arithmetic, derived ratios, movements (\textsc{T-Move}/\textsc{E-Move}), and rolling windows (\textsc{T-MeanWin}) preserve $\mathbb{I}_{\overline{\mathbb{Q}}} \cup \{\bot\}$, mapping zero-containing divisors ($0 \in [c,d]$) and universe size mismatches cleanly to $\bot$. At comparison boundaries, \textsc{T-Diff}, \textsc{T-Share}, and \textsc{T-PreRound} guarantee dimensional, period, and pre-rounding compatibility so exactly one of \textsc{E-Cmp} or \textsc{E-Undef} applies, producing a unique element of $\mathbb{K}_3$. Boolean connectives (\texttt{and}, \texttt{or}, \texttt{not}) are total functions on $\mathbb{K}_3$ (Table~\ref{tab:kleene}).
 \end{proof}
 
 \begin{proposition}[Interval Soundness]
@@ -489,10 +533,13 @@ Suppose every latent unrounded value $v^\star$ lies within its pre-rounded inter
 By structural induction on expressions and formulas. Base intervals enclose $v^\star$ by Definition~\ref{def:interval}. Each extended-rational interval operator ($+, -, \text{scaling}, \div$ whenever $0 \notin [c,d]$, and monotone $\mathrm{round}_d$) encloses the exact image of its pointwise rational counterpart~\cite{moore1966interval,hickey2001interval} (subdistributive over-approximation and indeterminate-infinity widening only enlarge intervals, preserving enclosure). At native precision $d = N$, upstream half-away-from-zero rounding guarantees $\mathrm{round}_N(v^\star) = v$, whereas \texttt{exact} comparisons retain $I(v, N)$ without collapsing it to a point. Atomic predicates return $\mathsf{true}$ only when the relation holds for every pair in $X \times Y$, and $\mathsf{false}$ only when it fails for every pair. Strong Kleene connectives are monotone under the information order $\mathsf{U} \sqsubseteq \mathsf{T}, \mathsf{F}$, preserving soundness across arbitrary Boolean combinations.
 \end{proof}
 
-\begin{proposition}[Totality, Determinism, and Operation Bound]
+\begin{proposition}[Totality, Determinism, and Polynomial Operation Bound]
 \label{prop:totality}
-Psefo has no loops, recursion, user-defined functions, randomness, network calls, or wall-clock dependencies, and enforces explicit static bounds on rolling windows ($\texttt{MAX\_WINDOW} = 10{,}000$ via \texttt{E401}), derived-measure nesting depth ($\texttt{MAX\_DERIVED\_DEPTH} = 32$), decimal precision ($\texttt{MAX\_DECIMALS} = 15$), and decimal literal exponents ($\texttt{MAX\_DEC\_EXP} = 10{,}000$). Every statically valid document $D$ evaluated against a finite JSONL snapshot $\mathcal{S}$ terminates in a polynomial number of rational arithmetic operations in $|D| + |\mathcal{S}|$ and produces bit-identical verdicts across architectures and operating systems.
+Psefo has no loops, recursion, user-defined functions, randomness, network calls, or wall-clock dependencies, and enforces explicit static bounds on rolling windows ($W_{\max} = \texttt{MAX\_WINDOW} = 10{,}000$ via \texttt{E401}), derived-measure nesting depth ($D_{\max} = \texttt{MAX\_DERIVED\_DEPTH} = 32$), decimal precision ($\texttt{MAX\_DECIMALS} = 15$), and decimal literal exponents ($\texttt{MAX\_DEC\_EXP} = 10{,}000$). Every statically valid document $D$ evaluated against a finite JSONL snapshot $\mathcal{S}$ terminates in $O\!\left(|D| \cdot (|\mathcal{S}| \log |\mathcal{S}| + D_{\max} \cdot |\mathcal{S}| + W_{\max})\right)$ rational arithmetic operations and produces bit-identical verdicts across architectures and operating systems.
 \end{proposition}
+\begin{proof}
+Static acyclicity (\texttt{E209}) ensures every document expands at most $D_{\max} \le 32$ derived layers over a finite number $|D|$ of claims without iteration or recursion. Each claim reads rows from at most one universe of cardinality $n \le |\mathcal{S}|$, requiring at most a linear pass ($O(n)$) for sums/means/extrema, a deterministic comparison sort ($O(n \log n)$) for ranks/medians/quantiles using exact reduced fractions, and at most $W_{\max} \le 10{,}000$ steps per rolling window evaluation. Decimal parsing exponents are bounded by $10^{10{,}000}$ (\texttt{E401}), guaranteeing finite rational limb lengths. Because every integer/rational operation uses deterministic base-$2^{32}$ \texttt{BigUint}/\texttt{Rat} arithmetic in normalized representation with no floating-point rounding modes, hashing, randomness, or wall-clock dependence, verdicts and result strings are invariant across CPUs and operating systems.
+\end{proof}
 
 \section{Cryptographic Provenance and Level-3 Recheck}
 \label{sec:recheck}
@@ -555,7 +602,28 @@ In addition, \texttt{prints::proof} derives a composite \texttt{proof} digest bi
 \label{fig:recheck-panels}
 \end{figure}
 
-During incremental maintenance, \texttt{psefo recheck} compares each archived \texttt{record} against a fresh evaluation and classifies every claim into an exhaustive \textbf{10-status causal lattice} (\texttt{RecheckStatus} in \texttt{src/recheck.rs}; Table~\ref{tab:recheck}, Figure~\ref{fig:recheck-panels}), attributing causal provenance across \{\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{engine}, \texttt{unknown}\}. In particular, if all recorded prints and the engine string remain identical yet the fresh verdict diverges, Psefo emits status \texttt{drift} with diagnostic \texttt{E501}, flagging a compiler regression rather than blaming the author or dataset. When a claim is \texttt{broken}, \texttt{unsettled}, or \texttt{refused} (and additionally \texttt{gone} for quoting passages), \texttt{recheck::revise} automatically identifies which multilingual \texttt{psefo} passages and language branches require editorial revision.
+During incremental maintenance, \texttt{psefo recheck} compares each archived snapshot $s_{\mathrm{old}} = (v_0, \varepsilon_0, a_0, \vec{p}_0)$ against a fresh snapshot $s_{\mathrm{new}} = (v_1, \varepsilon_1, a_1, \vec{p}_1)$ (or refusal code $r_{\mathrm{err}}$) via the deterministic total transition function $\delta_{\mathrm{rec}}$ implemented in \texttt{src/recheck.rs} (Table~\ref{tab:recheck}, Figure~\ref{fig:recheck-panels}):
+\[
+\delta_{\mathrm{rec}}(s_{\mathrm{old}}, s_{\mathrm{new}}, r_{\mathrm{err}}) =
+\begin{cases}
+  \texttt{new}           & \text{if } s_{\mathrm{old}} = \bot, \\
+  \texttt{refused}(r_{\mathrm{err}}) & \text{else if } r_{\mathrm{err}} \neq \bot, \\
+  \texttt{gone}          & \text{else if } s_{\mathrm{new}} = \bot, \\
+  \texttt{drift}(\texttt{E501}) & \text{else if } C = \emptyset \;\land\; v_0 \neq v_1, \\
+  \texttt{same}          & \text{else if } v_0 = v_1 \in \{\mathsf{T},\mathsf{U}\} \;\land\; a_0 = a_1, \\
+  \texttt{moved}         & \text{else if } v_0 = v_1 \in \{\mathsf{T},\mathsf{U}\} \;\land\; a_0 \neq a_1, \\
+  \texttt{broken}        & \text{else if } v_0 \in \{\mathsf{T},\mathsf{U}\} \;\land\; v_1 = \mathsf{F}, \\
+  \texttt{unsettled}     & \text{else if } v_0 \in \{\mathsf{T},\mathsf{F}\} \;\land\; v_1 = \mathsf{U}, \\
+  \texttt{repaired}      & \text{else if } v_0 \in \{\mathsf{F},\mathsf{U}\} \;\land\; v_1 = \mathsf{T}, \\
+  \texttt{still\_failing} & \text{if } v_0 = \mathsf{F} \;\land\; v_1 = \mathsf{F},
+\end{cases}
+\]
+where the causal provenance set $C \subseteq \{\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{engine}, \texttt{unknown}\}$ compares the three input prints $(\vec{p}_0, \vec{p}_1)$ and engine versions $(\varepsilon_0, \varepsilon_1)$. Human approval signatures remain $\mathsf{keeps}$ solely on \{\texttt{same}, \texttt{moved}, \texttt{drift}\} when $\texttt{claim}, \texttt{unknown} \notin C$, and drop ($\mathsf{falls}$) otherwise. When a claim is \texttt{broken}, \texttt{unsettled}, or \texttt{refused} (and additionally \texttt{gone} for quoting passages), \texttt{recheck::revise} flags every multilingual \texttt{psefo} passage needing revision.
+
+\begin{proposition}[Exhaustive and Disjoint Recheck Partition]
+\label{prop:recheck}
+Under the precedence ordering above ($s_{\mathrm{old}} = \bot \succ r_{\mathrm{err}} \neq \bot \succ s_{\mathrm{new}} = \bot \succ (C = \emptyset \land v_0 \neq v_1)$ followed by the ordered case split on $\mathbb{K}_3 \times \mathbb{K}_3$ and answer identity $a_0 = a_1$), $\delta_{\mathrm{rec}}$ defines a total, mutually exclusive, and exhaustive partition over all possible pairs of archived and fresh claim evaluations into the 10 states of \texttt{RecheckStatus}.
+\end{proposition}
 
 \begin{table}[tbp]
 \centering
@@ -627,15 +695,15 @@ A central architectural lesson of autoformalization~\cite{wu2022autoformalizatio
 \section{Evaluation, Conformance, and Benchmarks}
 \label{sec:eval}
 
-We evaluate the reference Rust implementation (\texttt{psefo 0.1.0}, Rust edition~2024, MSRV~1.88) along four axes: normative specification conformance, reproducible microsecond execution latency, exact rational soundness against IEEE-754 traps, and operational editorial deployment.
+We evaluate the reference Rust implementation (\texttt{psefo 0.3.0}, Rust edition~2024, MSRV~1.88, compiled on \texttt{rustc 1.98.1}) along four axes: normative specification conformance and mutation/fuzz hardening, reproducible microsecond execution latency, exact rational soundness against IEEE-754 traps, and operational editorial deployment.
 
-\subsection{Normative Conformance Suite}
+\subsection{Normative Conformance, Coverage, and Mutation Suite}
 
-Table~\ref{tab:conformance} summarizes the automated test suite executed continuously in CI across native Rust and WebAssembly targets (\texttt{cargo test --workspace --all-features}). Every normative case passes with zero skipped cases.
+Table~\ref{tab:conformance} summarizes the automated workspace test suite executed continuously in CI across native Rust and WebAssembly targets (\texttt{cargo test --workspace --all-features}, totaling \textbf{118 tests} with zero skipped cases). In \texttt{v0.3.0}, workspace line coverage reaches \textbf{97.50\%} (95.39\% regions, 89.02\% functions), with every core kernel module reaching 98.0\%--100.0\% line coverage, alongside \texttt{cargo-mutants} evaluation across \textbf{1,306 core mutants} (\textbf{99.1\%} kill rate in \texttt{src/rules.rs} and \textbf{90.8\%} in \texttt{src/eval.rs}) and 4~\texttt{cargo-fuzz} harnesses under \texttt{fuzz/}.
 
 \begin{table}[tbp]
 \centering
-\caption{Exact verification coverage of the reference \texttt{psefo 0.1.0} workspace (\texttt{cargo test --workspace --all-features}, 72 integration/unit test functions across four crates executing 156 + 42 normative cases, all 28 diagnostic codes, systemic soundness regressions, and RFC~6962/Ed25519 ledger proofs).}
+\caption{Exact verification coverage of the reference \texttt{psefo 0.3.0} workspace (\texttt{cargo test --workspace --all-features}, 118 integration/unit test functions across four crates executing 156 + 42 normative cases, all 29 diagnostic codes, systemic soundness regressions, mutation-kill suites, deterministic fuzzers, and RFC~6962/Ed25519 ledger proofs).}
 \label{tab:conformance}
 \small
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.8cm}Yr@{}}
@@ -646,15 +714,16 @@ Table~\ref{tab:conformance} summarizes the automated test suite executed continu
 \texttt{conformance/recheck.json} & Level-3 \texttt{recheck} (24), prints (12), passage revisions (6), \texttt{E501} drift & 42 / 42 \\
 \texttt{tests/cli.rs} & End-to-end CLI subcommands, deterministic exit codes, JSON output & 12 / 12 \\
 \texttt{tests/put.rs} \& \texttt{tests/day.rs} & Record edits, calendar date validation (leap years, impossible dates) & 12 / 12 \\
-\texttt{tests/error\_codes\_complete.rs} & Explicit triggers for all 28/28 codes (\texttt{E001}--\texttt{E501}), signed intervals, cycles & 8 / 8 \\
+\texttt{tests/error\_codes\_complete.rs} & Explicit triggers for all 29/29 codes (\texttt{E001}--\texttt{E501}), signed intervals, cycles & 8 / 8 \\
+\texttt{tests/eval\_and\_rules\_coverage.rs} \& \texttt{parse\_and\_format\_coverage.rs} & Boundary semantic branches, rolling windows, formatter round-trips & 16 / 16 \\
+\texttt{tests/mutation\_kills.rs} \& \texttt{tests/fuzz\_invariants.rs} & Core mutant regression guards and deterministic property invariants & 12 / 12 \\
 \texttt{tests/audit\_regressions.rs} & Pre-rounded exactness, \texttt{lacks}, movement polarity, window bounds, overflows & 6 / 6 \\
-\texttt{tests/mcp.rs} \& \texttt{tests/lsp.rs} & 10 MCP tools + 3 prompts (4) \& multi-file UTF-16 LSP + codeAction (2) & 6 / 6 \\
-\texttt{tests/grammar\_complete.rs} & Derived measures, rolling windows, movements, multilingual passages & 5 / 5 \\
-\texttt{tests/contract.rs} & JSON Schema parity (\texttt{psefo-1} AST + \texttt{psefo-check-1}), 28-code registry & 5 / 5 \\
-\texttt{tests/exact\_arithmetic.rs} & \texttt{BigUint}/\texttt{Rat} exactness, trillion cents, sub-$10^{-9}$ ratios, rounding & 4 / 4 \\
-\texttt{neural/tests/\{layers,cli\}.rs} & Pure-Rust L1 detector, L2 RLVR oracle, L3 alignment, and 6 CLI subcommands & 5 / 5 \\
-\texttt{ledger/tests/ledger.rs} & Exhaustive RFC~6962 Merkle proofs, Ed25519 receipts, security guards, 6 CLI cmds & 4 / 4 \\
-\texttt{wasm/tests/bindings.rs} & All 11 \texttt{psefo-wasm} browser bindings incl.\ offline \texttt{verify\_receipt} & 1 / 1 \\
+\texttt{tests/mcp.rs}, \texttt{lsp.rs} \& \texttt{mcp\_lsp\_cli\_coverage.rs} & 10 MCP tools + 3 prompts \& multi-file UTF-16 LSP + codeAction coverage & 10 / 10 \\
+\texttt{tests/grammar\_complete.rs} \& \texttt{contract.rs} & Derived measures, windows, passages, JSON Schema parity (\texttt{psefo-1}, \texttt{psefo-check-1}) & 10 / 10 \\
+\texttt{tests/exact\_arithmetic.rs} \& \texttt{v02\_features.rs} & \texttt{BigUint}/\texttt{Rat} exactness, trillion cents, strict \texttt{E402}, documentary claims & 8 / 8 \\
+\texttt{neural/tests/*} & Pure-Rust L1 detector, L2 RLVR oracle, L3 alignment, and neural CLI & 9 / 9 \\
+\texttt{ledger/tests/*} \& unit tests & RFC~6962 Merkle proofs, Ed25519 receipts, security guards, Merkle fuzzing & 9 / 9 \\
+\texttt{wasm/tests/bindings.rs} & \texttt{psefo-wasm} browser bindings incl.\ offline \texttt{verify\_receipt} & 2 / 2 \\
 \texttt{tests/prints.rs} \& \texttt{src/rounding.rs} & SHA-256 print sensitivity and SQL pre-rounding unit detection & 2 / 2 \\
 \bottomrule
 \end{tabularx}
@@ -689,40 +758,40 @@ To substantiate the microsecond RLVR claim empirically, Table~\ref{tab:bench} an
 
   % Bars scaled: 250us -> 4.2cm
   \foreach \y/\w/\col/\val/\lbl in {
-    -1.20/0.79/psefiaEmerald/46.9\,\mu\text{s}/parse + format (5 claims),
-    -1.95/2.65/psefiaOchreDark/157.9\,\mu\text{s}/RLVR oracle score (1 cand.),
-    -2.70/3.49/psefiaSlate/207.5\,\mu\text{s}/parse + static rules (5 claims),
-    -3.45/3.81/psefiaCobalt/226.7\,\mu\text{s}/full psefo check (5 claims)
+    -1.20/0.75/psefiaEmerald/44.8\,\mu\text{s}/parse + format (5 claims),
+    -1.95/2.45/psefiaOchreDark/145.8\,\mu\text{s}/RLVR oracle score (1 cand.),
+    -2.70/3.75/psefiaCobalt/223.0\,\mu\text{s}/full psefo check (5 claims),
+    -3.45/3.92/psefiaSlate/233.4\,\mu\text{s}/parse + static rules (5 claims)
   } {
     \node[anchor=west, font=\sffamily\tiny\bfseries, color=psefiaInk] at (7.92,\y+0.26) {\lbl};
     \fill[\col, rounded corners=1.5pt] (7.92,\y-0.14) rectangle ({7.92+\w},\y+0.12);
     \node[anchor=west, font=\ttfamily\tiny\bfseries, color=\col] at ({8.02+\w},\y-0.01) {$\val$};
   }
-  \node[anchor=west, font=\sffamily\tiny, color=psefiaMuted] at (7.92,-4.08) {Single-threaded \texttt{--release} (LTO): 6,255 RLVR evals/s · 21,860 claims/s.};
+  \node[anchor=west, font=\sffamily\tiny, color=psefiaMuted] at (7.92,-4.08) {Single-threaded \texttt{--release} (LTO): 6,792 RLVR evals/s · 21,212 claims/s.};
 \end{tikzpicture}
-\caption{Neuro-symbolic RLVR reward structure and empirical latency: (A)~sequentially gated reward values $R(c) \in [0.00, 1.10]$ in \texttt{PsefoOracle::score}; (B)~measured single-threaded median latencies on Apple~M4~Pro.}
+\caption{Neuro-symbolic RLVR reward structure and empirical latency: (A)~sequentially gated reward values $R(c) \in [0.00, 1.10]$ in \texttt{PsefoOracle::score}; (B)~measured single-threaded median latencies on Apple~M4~Pro (\texttt{psefo 0.3.0}).}
 \label{fig:rlvr-bench}
 \end{figure}
 
 \begin{table}[tbp]
 \centering
-\caption{Single-threaded release-mode latency and throughput on Apple~M4~Pro (\texttt{rustc 1.98.1}, LTO enabled, reproducible via \texttt{cargo run --release -p psefo-neural --example bench}).}
+\caption{Single-threaded release-mode latency and throughput on Apple~M4~Pro (\texttt{rustc 1.98.1}, \texttt{psefo 0.3.0}, LTO enabled, reproducible via \texttt{cargo run --release -p psefo-neural --example bench}).}
 \label{tab:bench}
 \small
 \begin{tabularx}{\textwidth}{@{}Yrrrr@{}}
 \toprule
 \textbf{Workload} & \textbf{p50} & \textbf{p95} & \textbf{p99} & \textbf{Throughput} \\
 \midrule
-Canonical \texttt{parse + format} round-trip (5 claims) & 46.9\,$\mu$s & 54.8\,$\mu$s & 57.0\,$\mu$s & 21,186 docs/s \\
-In-process RLVR \texttt{PsefoOracle::score} (1 candidate) & 157.9\,$\mu$s & 179.8\,$\mu$s & 193.4\,$\mu$s & 6,255 evals/s \\
-\texttt{parse + static rules} (\texttt{examples/library}, 5 claims) & 207.5\,$\mu$s & 238.0\,$\mu$s & 267.2\,$\mu$s & 4,778 books/s \\
-Full \texttt{psefo check} (parse + static + \texttt{BigUint}/\texttt{Rat}, 5 claims) & 226.7\,$\mu$s & 247.6\,$\mu$s & 275.4\,$\mu$s & 21,860 claims/s \\
-All 156 cases in \texttt{conformance/cases.json} (full eval) & 5.03\,ms & 5.55\,ms & 6.08\,ms & 32.6\,$\mu$s/case \\
+Canonical \texttt{parse + format} round-trip (5 claims) & 44.8\,$\mu$s & 71.5\,$\mu$s & 75.5\,$\mu$s & 20,161 docs/s \\
+In-process RLVR \texttt{PsefoOracle::score} (1 candidate) & 145.8\,$\mu$s & 155.5\,$\mu$s & 179.8\,$\mu$s & 6,792 evals/s \\
+\texttt{parse + static rules} (\texttt{examples/library}, 5 claims) & 233.4\,$\mu$s & 271.4\,$\mu$s & 329.9\,$\mu$s & 4,261 books/s \\
+Full \texttt{psefo check} (parse + static + \texttt{BigUint}/\texttt{Rat}, 5 claims) & 223.0\,$\mu$s & 273.5\,$\mu$s & 298.8\,$\mu$s & 21,212 claims/s \\
+All 156 cases in \texttt{conformance/cases.json} (full eval) & 5.36\,ms & 5.80\,ms & 6.08\,ms & 34.2\,$\mu$s/case \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-At 157.9\,$\mu$s median latency per end-to-end RLVR candidate evaluation (6,255 evaluations/s on a single core), symbolic reward verification is orders of magnitude faster than LLM token generation, eliminating verifier bottlenecks during reinforcement learning rollouts.
+At 145.8\,$\mu$s median latency per end-to-end RLVR candidate evaluation (6,792 evaluations/s on a single core), symbolic reward verification is orders of magnitude faster than LLM token generation, eliminating verifier bottlenecks during reinforcement learning rollouts.
 
 \subsection{Exactness Versus IEEE-754 Floating-Point}
 
@@ -747,38 +816,41 @@ Half-away-from-zero: $49.95$, $-0.05$ (1~dec.); $0.005$ (2~dec.) & Binary $49.95
 
 \subsection{Operational Editorial Deployment}
 
-To stress-test expressiveness beyond synthetic conformance cases, we deployed Psefo across an operational regional civic-data publishing catalog comprising \textbf{46 volumes} (\textbf{81 \texttt{.psefo} source files} and \textbf{1,509 declarative quantitative claims} backed by frozen JSONL indicator snapshots). The catalog exercises rankings, per-capita ratios, shares, inter-annual movements, exclusions, and multilingual passages, confirming that the grammar is rich enough for real editorial manuscripts while catching ambiguous superlatives (\texttt{E101}), undeclared ties (\texttt{E102}), and unbacked prose literals (\texttt{E305}) before publication. Note that while the core compiler, conformance suite, and latency harness are fully public and reproducible in the repository, the editorial book corpus itself is proprietary and is cited here solely as an operational expressiveness validation.
+To stress-test expressiveness beyond synthetic conformance cases, we deployed Psefo across an operational regional civic-data publishing catalog initially comprising 46 chapters (1,509 verified claims) and now spanning \textbf{369 \texttt{.psefo} source files} across five data-driven book projects backed by frozen JSONL indicator snapshots. The catalog exercises rankings, per-capita ratios, shares, inter-annual movements, documentary evidence, exclusions, and multilingual passages, confirming that the grammar is rich enough for real editorial manuscripts while catching ambiguous superlatives (\texttt{E101}), undeclared ties (\texttt{E102}), hash mismatches (\texttt{E402}), and unbacked prose literals (\texttt{E305}) before publication. Note that while the core compiler, conformance suite, and latency harness are fully public and reproducible in the repository, the editorial book corpus itself is proprietary and is cited here solely as an operational expressiveness validation.
 
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Table-based and neuro-symbolic fact verification} Benchmarks such as FEVER~\cite{thorne2018fever}, TabFact~\cite{chen2020tabfact}, and FEVEROUS~\cite{aly2021feverous} formulated factual verification over prose and tables as supervised neural classification, while atomic-fact evaluators such as FActScore~\cite{min2023factscore} decompose long-form LLM generations into fine-grained claims checked against retrieval corpora. Program-aided approaches including Binder~\cite{cheng2023binder} and ProgramFC~\cite{pan2023programfc} bridge neural models and symbolic execution by compiling claims into SQL or Python programs. Unlike untyped SQL/Python generation, Psefo provides a total, domain-specific formal language with static dimensional/tie/prose-slot checks, exact rational and pre-rounded interval semantics, and cryptographic provenance; neural modules (Layer~1 and Layer~3 in \texttt{psefo-neural}) assist strictly outside the symbolic judgment boundary.
+\paragraph{Table-based and neuro-symbolic fact verification} Benchmarks such as FEVER~\cite{thorne2018fever}, TabFact~\cite{chen2020tabfact}, and FEVEROUS~\cite{aly2021feverous} formulated factual verification over prose and tables as supervised neural classification, while atomic-fact evaluators such as FActScore~\cite{min2023factscore} decompose long-form LLM generations into fine-grained claims checked against retrieval corpora. Program-aided approaches including Binder~\cite{cheng2023binder}, ProgramFC~\cite{pan2023programfc}, DATER~\cite{ye2023dater}, and Chain-of-Table~\cite{wang2024chainoftable} bridge neural models and symbolic execution by decomposing questions/evidence or iteratively mutating tables via generated SQL/Python operations. Unlike untyped SQL/Python generation, Psefo provides a total, domain-specific formal language with static dimensional/tie/prose-slot checks, exact rational and pre-rounded interval semantics, and cryptographic provenance; neural modules (Layer~1 and Layer~3 in \texttt{psefo-neural}) assist strictly outside the symbolic judgment boundary.
 
-\paragraph{Formal theorem provers, autoformalization, and RLVR} General proof assistants such as Lean~4~\cite{demoura2021lean4} supply expressive dependent type theory for arbitrary mathematics, and recent work pairs LLMs with formal verifiers for autoformalization~\cite{wu2022autoformalization}, proof-assistant RL/MCTS (\textsc{DeepSeek-Prover-V1.5}~\cite{xin2024deepseekprover}), Group Relative Policy Optimization (\textsc{DeepSeekMath}~\cite{shao2024deepseekmath}), and Reinforcement Learning with Verifiable Rewards (RLVR) in \textsc{T\"{u}lu~3}~\cite{lambert2024tulu3} and \textsc{DeepSeek-R1}~\cite{deepseek2025r1}. Psefo targets a deliberately narrower, high-impact domain: \emph{tabular quantitative prose}. By trading Turing completeness for totality, built-in unit/period/tie checking, and exact pre-rounded intervals, Psefo requires no tactic proofs and evaluates candidate claims in $\sim$158\,$\mu$s---serving both non-programmer editors and high-throughput RLVR rollouts.
+\paragraph{Controlled natural languages and verifiable publishing} Controlled natural languages such as Attempto Controlled English (ACE)~\cite{fuchs2008ace} constrain English syntax to compile deterministically into general first-order discourse representation structures. Psefo shares ACE's rejection of ambiguity at parse time, but restricts its target calculus to finite tabular aggregations and exact rational arithmetic so totality, millisecond/microsecond checking, and multilingual \texttt{\{slot\}} binding (\texttt{E305}) hold unconditionally.
+
+\paragraph{Formal theorem provers, autoformalization, and RLVR} General proof assistants such as Lean~4~\cite{demoura2021lean4} supply expressive dependent type theory for arbitrary mathematics, and recent work pairs LLMs with formal verifiers for autoformalization~\cite{wu2022autoformalization}, proof-assistant RL/MCTS (\textsc{DeepSeek-Prover-V1.5}~\cite{xin2024deepseekprover}), Group Relative Policy Optimization (\textsc{DeepSeekMath}~\cite{shao2024deepseekmath}), and Reinforcement Learning with Verifiable Rewards (RLVR) in \textsc{T\"{u}lu~3}~\cite{lambert2024tulu3} and \textsc{DeepSeek-R1}~\cite{deepseek2025r1}. Psefo targets a deliberately narrower, high-impact domain: \emph{tabular quantitative prose}. By trading Turing completeness for totality, built-in unit/period/tie checking, and exact pre-rounded intervals, Psefo requires no tactic proofs and evaluates candidate claims in $\sim$146\,$\mu$s---serving both non-programmer editors and high-throughput RLVR rollouts.
 
 \paragraph{Type systems, dimension types, and refinement checks} Static unit and base checking in Psefo (\texttt{E201}) draws from dimension types pioneered by Kennedy~\cite{kennedy1994dimension}, extended to tabular bases, periods (\texttt{E202}), and cardinality/tie completeness (\texttt{E101}--\texttt{E102}, \texttt{E212}) in the spirit of lightweight static refinement disciplines such as Liquid Types~\cite{rondon2008liquid}, with syntactic soundness guarantees~\cite{wright1994soundness}.
 
-\paragraph{Exact decimal/interval arithmetic and three-valued database logic} Floating-point rounding pitfalls~\cite{goldberg1991floating,ieee754_2019} motivated decimal arithmetic standards~\cite{cowlishaw2003decimal} and interval analysis~\cite{moore1966interval,hickey2001interval,ieee1788_2015}. Psefo combines exact arbitrary-precision rationals with closed extended-rational pre-rounded intervals and Strong Kleene three-valued logic~\cite{kleene1952introduction}. In contrast to SQL's three-valued \texttt{NULL} propagation---whose anomalies for certain answers were analyzed by Codd~\cite{codd1979rmt} and Libkin~\cite{libkin2016sql3vl}---Psefo separates missing rows, pre-rounded overlap, and zero-crossing denominators cleanly into $\mathsf{unproven}$ without silently coercing unknown comparisons to \texttt{false}.
+\paragraph{Exact decimal/interval arithmetic and many-valued database logic} Floating-point rounding pitfalls~\cite{goldberg1991floating,ieee754_2019} motivated decimal arithmetic standards~\cite{cowlishaw2003decimal} and interval analysis~\cite{moore1966interval,hickey2001interval,ieee1788_2015}. Where classical interval arithmetic suffers error blow-up across correlated subexpressions, \emph{Affine Arithmetic} (Comba and Stolfi; de~Figueiredo and Stolfi~\cite{figueiredo1997affine}) tracks first-order noise symbols $\varepsilon_i$ to eliminate linear dependency widening. On the logical side, in contrast to SQL's three-valued \texttt{NULL} anomalies analyzed by Codd~\cite{codd1979rmt} and Libkin~\cite{libkin2016sql3vl}, Psefo pairs exact rationals with Strong Kleene $\mathbb{K}_3$~\cite{kleene1952introduction} for missingness/uncertainty; modeling mutually contradictory multi-source documents would naturally motivate Belnap's four-valued logic $\mathcal{FOUR}$ ($\{\mathsf{T},\mathsf{F},\mathsf{None},\mathsf{Both}\}$)~\cite{belnap1977four}.
 
-\paragraph{Data provenance and cryptographic transparency logs} Database provenance frameworks such as provenance semirings~\cite{green2007provenance} and the survey by Cheney et al.~\cite{cheney2009provenance} track how output tuples derive from source rows inside query engines. Psefo complements fine-grained query provenance by attaching deterministic, canonically serialized~\cite{rundgren2020rfc8785} SHA-256 prints (\texttt{claim}, \texttt{measures}, \texttt{data}, \texttt{written}, \texttt{proof}) directly to published prose and anchoring them in an append-only tamper-evident log (\texttt{psefo-ledger}) modeled on Crosby and Wallach~\cite{crosby2009tamper}, Certificate Transparency RFC~6962/9162~\cite{laurie2013rfc6962,laurie2021rfc9162}, and Ed25519 signatures~\cite{josefsson2017rfc8032}.
+\paragraph{Data provenance, verifiable artifacts, and cryptographic logs} Database provenance semirings~\cite{green2007provenance,cheney2009provenance} track tuple derivation inside query engines, while W3C~\textsc{PROV-DM}~\cite{moreau2013prov} standardizes conceptual entity-activity-agent lineage, C2PA Content Credentials~\cite{c2pa2026spec} embed signed provenance manifests into media/document bytes, and Sigstore~\cite{newman2022sigstore} pairs OIDC certificates with Rekor transparency logs for software supply chains. Psefo complements these ecosystems by binding deterministic, RFC~8785-inspired~\cite{rundgren2020rfc8785} SHA-256 claim prints directly into an append-only RFC~6962/9162 Merkle transparency log~\cite{crosby2009tamper,laurie2013rfc6962,laurie2021rfc9162} with Ed25519 checkpoints~\cite{josefsson2017rfc8032} verifiable offline in native Rust or WebAssembly.
 
-\paragraph{Literate programming and reproducible publishing} Systems rooted in Knuth's literate programming~\cite{knuth1984literate} (e.g., Jupyter, R~Markdown, Quarto) interleave prose with general-purpose scripting languages. Because scripts are Turing-complete and depend on mutable runtime environments, they do not statically reject missing universes (\texttt{E101}), undeclared ties (\texttt{E102}), or unbacked prose numbers (\texttt{E305}), nor do they propagate pre-rounded intervals under Kleene $\mathbb{K}_3$ logic.
+\paragraph{Literate programming and reproducible publishing} Systems rooted in Knuth's literate programming~\cite{knuth1984literate} (e.g., Jupyter, R~Markdown, Quarto) interleave prose with general-purpose scripting languages. Because scripts are Turing-complete and depend on mutable runtime environments, they do not statically reject missing universes (\texttt{E101}), undeclared ties (\texttt{E102}), hash tampering (\texttt{E402}), or unbacked prose numbers (\texttt{E305}), nor do they propagate pre-rounded intervals under Kleene $\mathbb{K}_3$ logic.
 
 \section{Limitations and Future Work}
 \label{sec:limitations}
 
-Psefo intentionally restricts its scope to verifiable quantitative claims over frozen tabular snapshots. Four boundaries merit explicit discussion:
+Systematic comparison with the literature highlights five concrete scientific and engineering boundaries of \texttt{psefo/1}:
 \begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
-  \item \textbf{Semantic prose-to-claim gap.} While \texttt{E305} prevents unbacked numbers inside a \texttt{psefo} passage, a symbolic compiler alone cannot guarantee that the natural-language wording around a \texttt{\{slot\}} faithfully paraphrases the underlying claim (e.g., writing ``rose by \texttt{\{drop\}}'' when the claim computed a fall). Layer~3 of \texttt{psefo-neural} provides reference alignment and hard-negative tooling; systematic precision/recall/F1 evaluation of Layer~1 and Layer~3 across large multilingual benchmarks remains future work.
-  \item \textbf{Zero-crossing interval division and dependency widening.} While \texttt{Interval::over} handles all zero-free signed intervals ($c > 0$ or $d < 0$), division by an interval spanning zero ($0 \in [c,d]$) conservatively yields \texttt{unproven} rather than two-ray extended intervals, and standard interval arithmetic over-approximates correlated occurrences of the same pre-rounded variable (Moore's dependency effect).
-  \item \textbf{Statistical inference beyond descriptive aggregates.} Psefo verifies exact deterministic statements (totals, ratios, shares, rankings, rolling windows, movements). Inferential statistics (confidence intervals from sampling designs, regressions, causal estimators) are outside \texttt{psefo/1} and intentionally left to specialized statistical frameworks.
-  \item \textbf{Upstream data-acquisition attestation and federated witnessing.} Psefo pins frozen JSONL snapshots via \texttt{print data} (table-level SHA-256), documents extraction queries via \texttt{psefo sql}, and anchors prints into offline RFC~6962/Ed25519 receipts via \texttt{psefo-ledger} (\texttt{psefo-receipt/1}), assuming upstream collection fidelity. Extending \texttt{psefo-ledger} with multi-witness log gossiping and hardware-attested data-ingestion pipelines remains future work.
+  \item \textbf{Semantic prose-to-claim gap, reward hacking, and empirical L1/L3 benchmarks.} While \texttt{E305} guarantees that every non-calendar number inside a \texttt{psefo} passage sits in a verified \texttt{\{slot\}}, the symbolic kernel alone cannot verify that natural-language polarity around a slot agrees with the formal AST (e.g., writing ``rose by \texttt{\{drop\}}'' when the claim measures a fall), leaving an avenue for semantic reward hacking during unguided RLVR. Layer~3 of \texttt{psefo-neural} supplies alignment and hard-negative synthesis tooling, but large-scale precision/recall/F1 evaluation across multilingual claim-detection and alignment benchmarks remains future work.
+  \item \textbf{Interval dependency widening and zero-crossing division.} While \texttt{Interval::over} is sound for all zero-free signed intervals ($c > 0$ or $d < 0$), division by an interval spanning zero ($0 \in [c,d]$) collapses conservatively to \texttt{unproven} rather than two-ray extended arithmetic, and classical interval propagation over-approximates expressions with repeated correlated variables ($x - x \neq 0$). Lifting \texttt{Exact} to \emph{exact rational Affine Arithmetic}~\cite{figueiredo1997affine} would preserve linear correlations while retaining exact $\mathbb{Q}$ endpoints.
+  \item \textbf{Single-table slices and multi-source conflict adjudication ($\mathcal{FOUR}$).} Claims in \texttt{psefo/1} evaluate against single frozen JSONL projections (pre-joined via declared extraction SQL rather than dynamic multi-table joins inside the kernel), and $\mathbb{K}_3$ cannot natively represent \emph{contradictory} claims backed by rival authoritative tables without selecting a preferred source. Supporting Belnap's four-valued $\mathcal{FOUR}$~\cite{belnap1977four} conflict state (\texttt{Both}) and normalized multi-table snapshots is a natural \texttt{psefo/2} extension.
+  \item \textbf{Statistical inference and privacy-preserving disclosure bounds.} Psefo targets exact deterministic statements (totals, ratios, shares, rankings, rolling windows, movements). Inferential statistics (sampling variance, regressions, causal estimators) and censored/differentially private range tables are intentionally outside \texttt{psefo/1}.
+  \item \textbf{Interoperable lineage standards and upstream attestation.} Psefo pins frozen bytes via \texttt{E402}/\texttt{print data} and anchors receipts in \texttt{psefo-ledger} (\texttt{psefo-receipt/1}), assuming upstream extraction fidelity. Exporting \texttt{psefo-receipt/1} bundles natively as W3C~\textsc{PROV-DM}~\cite{moreau2013prov} graphs, C2PA~\cite{c2pa2026spec} assertions, and Sigstore~\cite{newman2022sigstore} Rekor OIDC attestations remains future work.
 \end{enumerate}
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We presented Psefo (\texttt{psefo/1}), a total declarative language and self-contained Rust compiler that closes the gap between quantitative prose and frozen tabular evidence. By combining a lossless dual-notation AST, 28 stable diagnostic codes (25 pre-data static rules, 2 pre-evaluation snapshot gates, and 1 engine-drift check), arbitrary-precision exact rational arithmetic (base $2^{32}$ limbs), pre-rounded interval propagation, strong Kleene three-valued logic, Level-3 cryptographic \texttt{recheck}, and offline RFC~6962/Ed25519 receipts---paired with built-in MCP/LSP servers and a pure-Rust neuro-symbolic RLVR oracle running in 157.9\,$\mu$s per candidate---Psefo turns factual claims in multilingual books, reports, and AI-assisted workflows into reproducible, machine-checked artefacts.
+We presented Psefo (\texttt{psefo/1}, reference release \texttt{v0.3.0}), a total declarative language and self-contained Rust compiler that closes the gap between quantitative prose and frozen tabular evidence. By combining a lossless dual-notation AST, 29 stable diagnostic codes (25 pre-data static rules, 3 snapshot/hash-integrity gates including \texttt{E402}, and 1 engine-drift check), arbitrary-precision exact rational arithmetic (base $2^{32}$ limbs), pre-rounded interval propagation, strong Kleene three-valued logic, formally partitioned Level-3 cryptographic \texttt{recheck}, and offline RFC~6962/Ed25519 receipts---paired with built-in MCP/LSP servers, Python/TypeScript SDKs, and a pure-Rust neuro-symbolic RLVR oracle running in 145.8\,$\mu$s per candidate---Psefo turns factual claims in multilingual books, reports, and AI-assisted workflows into reproducible, machine-checked artefacts.
 
 \bibliographystyle{plainnat}
 \bibliography{references}

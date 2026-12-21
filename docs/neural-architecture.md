@@ -17,7 +17,7 @@ Psefo's core guarantee is mathematical and cryptographic soundness over finite f
 | Three-valued logic (`true` / `false` / `unproven`) | Sound Kleene logic; missing cells never become `0` | Probabilistic; tends to hallucinate plausible values |
 | Cryptographic provenance (`SHA-256` prints & Merkle receipts) | Bit-exact, verifiable offline in Rust or WASM | Impossible to guarantee |
 | Determinism & auditability | Identical input → identical verdict forever | Sensitive to weights, temperature, hardware, batching |
-| Runtime cost | `144.2 µs` median on CPU, single native binary | GPU / high latency |
+| Runtime cost | `145.8 µs` median on CPU, single native binary | GPU / high latency |
 
 Replacing the evaluator with a neural network would break the core invariant ("true in this frozen version of these data, proven deterministically").
 
@@ -37,9 +37,9 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
   [Layer 2] Autoformalizer + Closed-Loop RLVR  ◄── Vocabulary & Frozen JSONL
          │  candidate .psefo block                      ▲
          ▼                                              │
-  [Symbolic Kernel] psefo (parse · 28 static rules · BigUint/Rat · 4 SHA-256 prints)
+  [Symbolic Kernel] psefo (parse · 29 diagnostic codes · BigUint/Rat · 4 SHA-256 prints)
          │                                              │
-         ├──► E001–E501 / false / unproven ─────────────┘  (exact RLVR reward in ~144 µs)
+         ├──► E001–E501 / false / unproven ─────────────┘  (exact RLVR reward in ~146 µs)
          │
          ▼  true + canonical reading
   [Layer 3] Prose ↔ Claim Semantic Alignment Checker
@@ -56,7 +56,7 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
 ### Layer 2: Autoformalizer & Microsecond RLVR Reward Oracle
 
 - **Task:** Translate natural-language prose plus document vocabulary (`universe`, `measure`, `period`) into canonical `.psefo` syntax and repair diagnostics in a closed loop.
-- **Measured Performance:** In-process `PsefoOracle::score` evaluates candidates in **144.2 µs median** (`6,759 evals/s` on a single Apple M4 Pro core) with zero IPC overhead.
+- **Measured Performance:** In-process `PsefoOracle::score` evaluates candidates in **145.8 µs median** (`6,792 evals/s` on a single Apple M4 Pro core) with zero IPC overhead.
 - **Exact Verifiable Reward Components:**
   - `R_parse = +0.20` when the candidate parses cleanly without `E001`–`E003`.
   - `R_type  = +0.30` when all static completeness, unit, period, and rounding checks (`E101`–`E213`) pass.
@@ -82,7 +82,7 @@ Every repository using Psefo automatically generates verified, high-signal train
 
 ## 4. Pure-Rust Workspace Crate (`psefo-neural`)
 
-All three layers ship in the workspace crate `neural/` (`psefo-neural` v0.1.0 on crates.io), linking directly to `psefo` in-process:
+All three layers ship in the workspace crate `neural/` (`psefo-neural` v0.3.0 on crates.io), linking directly to `psefo` in-process:
 
 ```sh
 cargo install psefo-neural

@@ -1,4 +1,4 @@
-\begin{thebibliography}{36}
+\begin{thebibliography}{44}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -13,6 +13,12 @@ Rami Aly, Zhijiang Guo, Michael~Sejr Schlichtkrull, James Thorne, Andreas
   structured information.
 \newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)
   Datasets and Benchmarks Track}, 2021.
+
+\bibitem[Belnap(1977)]{belnap1977four}
+Nuel~D. Belnap.
+\newblock How a computer should think.
+\newblock In Gilbert Ryle, editor, \emph{Contemporary Aspects of Philosophy},
+  pages 30--56. Oriel Press, 1977.
 
 \bibitem[Chen et~al.(2020)Chen, Wang, Chen, Zhang, Wang, Li, Zhou, and
   Wang]{chen2020tabfact}
@@ -38,6 +44,12 @@ Zhoujun Cheng, Tianbao Xie, Peng Shi, Chengzu Li, Rahul Nadkarni, Yushi Hu,
 \newblock In \emph{International Conference on Learning Representations
   (ICLR)}, 2023.
 
+\bibitem[{Coalition for Content Provenance and Authenticity
+  (C2PA)}(2026)]{c2pa2026spec}
+{Coalition for Content Provenance and Authenticity (C2PA)}.
+\newblock Content credentials: {C2PA} technical specification.
+\newblock \url{https://c2pa.org/specifications/}, 2026.
+
 \bibitem[Codd(1979)]{codd1979rmt}
 Edgar~F. Codd.
 \newblock Extending the database relational model to capture more meaning.
@@ -57,6 +69,12 @@ Scott~A. Crosby and Dan~S. Wallach.
 \newblock In \emph{Proceedings of the 18th {USENIX} Security Symposium}, pages
   317--334, 2009.
 
+\bibitem[de~Figueiredo and Stolfi(1997)]{figueiredo1997affine}
+Luiz~Henrique de~Figueiredo and Jorge Stolfi.
+\newblock \emph{Self-Validated Numerical Methods and Applications}.
+\newblock Brazilian Mathematics Colloquium Monograph. IMPA --- Instituto
+  Nacional de Matem\'atica Pura e Aplicada, 1997.
+
 \bibitem[de~Moura and Ullrich(2021)]{demoura2021lean4}
 Leonardo de~Moura and Sebastian Ullrich.
 \newblock The {Lean 4} theorem prover and programming language.
@@ -69,6 +87,13 @@ Leonardo de~Moura and Sebastian Ullrich.
 \newblock {DeepSeek-R1}: Incentivizing reasoning capability in {LLMs} via
   reinforcement learning.
 \newblock \emph{arXiv preprint arXiv:2501.12948}, 2025.
+
+\bibitem[Fuchs et~al.(2008)Fuchs, Kaljurand, and Kuhn]{fuchs2008ace}
+Norbert~E. Fuchs, Kaarel Kaljurand, and Tobias Kuhn.
+\newblock Attempto controlled english for knowledge representation.
+\newblock In \emph{Reasoning Web}, volume 5224 of \emph{Lecture Notes in
+  Computer Science}, pages 104--124. Springer, 2008.
+\newblock \doi{10.1007/978-3-540-85658-0_3}.
 
 \bibitem[Goldberg(1991)]{goldberg1991floating}
 David Goldberg.
@@ -187,10 +212,24 @@ Ramon~E. Moore.
 \newblock \emph{Interval Analysis}.
 \newblock Prentice-Hall, Englewood Cliffs, NJ, 1966.
 
+\bibitem[Moreau and Missier(2013)]{moreau2013prov}
+Luc Moreau and Paul Missier.
+\newblock {PROV-DM}: The {PROV} data model.
+\newblock W3C Recommendation, 2013.
+\newblock \url{https://www.w3.org/TR/prov-dm/}.
+
 \bibitem[{National Institute of Standards and Technology}(2015)]{fips180_4}
 {National Institute of Standards and Technology}.
 \newblock Secure hash standard ({SHS}).
 \newblock FIPS PUB 180-4, 2015.
+
+\bibitem[Newman et~al.(2022)Newman, Meyers, and
+  Torres-Arias]{newman2022sigstore}
+Zachary Newman, John~Speed Meyers, and Santiago Torres-Arias.
+\newblock Sigstore: Software signing for everybody.
+\newblock In \emph{Proceedings of the 2022 {ACM SIGSAC} Conference on Computer
+  and Communications Security ({CCS})}, pages 2353--2367, 2022.
+\newblock \doi{10.1145/3548606.3560596}.
 
 \bibitem[Pan et~al.(2023)Pan, Wu, Lu, Luu, Wang, Kan, and
   Nakov]{pan2023programfc}
@@ -233,6 +272,16 @@ James Thorne, Andreas Vlachos, Christos Christodoulopoulos, and Arpit Mittal.
   Technologies (NAACL-HLT)}, pages 809--819, 2018.
 \newblock \doi{10.18653/v1/N18-1074}.
 
+\bibitem[Wang et~al.(2024)Wang, Zhang, Li, Eisenschlos, Perot, Wang,
+  Miculicich, Fujii, Shang, Lee, and Pfister]{wang2024chainoftable}
+Zilong Wang, Hao Zhang, Chun-Liang Li, Julian~Martin Eisenschlos, Vincent
+  Perot, Zifeng Wang, Lesly Miculicich, Yasuhisa Fujii, Jingbo Shang, Chen-Yu
+  Lee, and Tomas Pfister.
+\newblock {Chain-of-Table}: Evolving tables in the reasoning chain for table
+  understanding.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2024.
+
 \bibitem[Wright and Felleisen(1994)]{wright1994soundness}
 Andrew~K. Wright and Matthias Felleisen.
 \newblock A syntactic approach to type soundness.
@@ -257,5 +306,13 @@ Huajian Xin, Z.~Z. Ren, Junxiao Song, Zhihong Shao, Wanjia Zhao, Haocheng Wang,
   reinforcement learning and {Monte-Carlo} tree search.
 \newblock In \emph{International Conference on Learning Representations
   (ICLR)}, 2025.
+
+\bibitem[Ye et~al.(2023)Ye, Hui, Yang, Li, Huang, and Li]{ye2023dater}
+Yunhu Ye, Binyuan Hui, Min Yang, Binhua Li, Fei Huang, and Yongbin Li.
+\newblock Large language models are versatile decomposers: Decompose evidence
+  and questions for table-based reasoning.
+\newblock In \emph{Proceedings of the 46th International {ACM SIGIR} Conference
+  on Research and Development in Information Retrieval}, pages 174--184, 2023.
+\newblock \doi{10.1145/3539618.3591708}.
 
 \end{thebibliography}

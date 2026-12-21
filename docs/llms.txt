@@ -1,6 +1,6 @@
 # Psefo (`psefo/1`)
 
-> Total, deterministic declarative specification language and pure-Rust Level-3 verification compiler that proves quantitative claims in prose against frozen tabular snapshots using exact rational arithmetic (`BigUint`/`Rat`), pre-rounded intervals (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), 28 static diagnostic codes (`E001`–`E501`), built-in MCP/LSP servers, a 158 µs in-process RLVR oracle (`psefo-neural`), and offline RFC 6962 + Ed25519 receipts (`psefo-ledger`).
+> Total, deterministic declarative specification language and pure-Rust Level-3 verification compiler that proves quantitative claims in prose against frozen tabular snapshots using exact rational arithmetic (`BigUint`/`Rat`), pre-rounded intervals (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), 29 stable diagnostic codes (`E001`–`E501`, incl. strict `E402` SHA-256 pinning), built-in MCP/LSP servers, a 145.8 µs in-process RLVR oracle (`psefo-neural`), and offline RFC 6962 + Ed25519 receipts (`psefo-ledger`).
 
 - Website & Live WASM Verifier: https://psefo.psefia.com/
 - Complete Documentation (15 pages, searchable `#anchors`): https://psefo.psefia.com/docs.html
@@ -43,7 +43,7 @@
 - Claims, Summaries & Filters: https://psefo.psefia.com/docs.html#statements
 - Time Series, Passages & Dates: https://psefo.psefia.com/docs.html#series-passages
 - Normative Standard (RFC): https://psefo.psefia.com/docs.html#standard
-- All 28 Diagnostic Codes (`#e001`–`#e501`): https://psefo.psefia.com/docs.html#diagnostics
+- All 29 Diagnostic Codes (`#e001`–`#e501`): https://psefo.psefia.com/docs.html#diagnostics
 - Exact Rationals & Kleene K3: https://psefo.psefia.com/docs.html#semantics
 - Prints, Recheck & E501 Drift: https://psefo.psefia.com/docs.html#recheck
 - EBNF Grammar & Schemas: https://psefo.psefia.com/docs.html#grammar

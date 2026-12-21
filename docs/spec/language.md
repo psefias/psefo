@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.1.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.3.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -41,7 +41,7 @@ A **time series** is a measure declared `during each year` (where `year` is a da
 
 ## 3. Complete Static Diagnostic Table (`E001`–`E501`)
 
-All static rules (`E001`–`E401`) execute **before reading any data row**. Every refusal carries its stable code in `reasons` and follows `file:line CODE: what is wrong — what to write`:
+All static rules (`E001`–`E401`) execute **before reading any data row** (`E402` validates frozen dataset/document SHA-256 digests). Every refusal carries its stable code in `reasons` and follows `file:line CODE: what is wrong — what to write`:
 
 ```text
 north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "North"
@@ -76,6 +76,7 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `E304` | Passage Integrity | Paragraph count mismatch across language branches of the same `psefo` passage |
 | `E305` | Passage Integrity | Unbacked literal number appearing in prose outside a verified `{slot}` binding |
 | `E401` | Bounds | Numeric literal or decimal exponent exceeds supported safe rational bounds |
+| `E402` | Snapshot Integrity | Frozen dataset or documentary artifact SHA-256 mismatch (`check`, `recheck`, `record`, `recheck_diff`) |
 | `E501` | Provenance Drift | Level-3 engine drift: all recorded prints and engine version match, yet the fresh verdict diverges |
 
 ---

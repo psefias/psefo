@@ -53,7 +53,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | **Live Browser Compiler (WASM)** | [psefo.psefia.com](https://psefo.psefia.com/) |
 | **Normative Standard (RFC 2119)** | [psefo.psefia.com/docs.html#standard](https://psefo.psefia.com/docs.html#standard) |
 | **Language Reference &amp; Statements** | [psefo.psefia.com/docs.html#statements](https://psefo.psefia.com/docs.html#statements) |
-| **28 Diagnostic Codes (`E001`–`E501`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
+| **29 Diagnostic Codes (`E001`–`E501`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
 | **Formal Grammar (EBNF)** | [psefo.psefia.com/docs.html#grammar](https://psefo.psefia.com/docs.html#grammar) |
 | **JSON Schemas &amp; Live Validator** | [psefo.psefia.com/schema-check.html](https://psefo.psefia.com/schema-check.html) |
 | **Offline Claim Receipt Verifier (WASM)** | [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt) |
@@ -68,7 +68,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | Crate | Package | Role |
 |---|---|---|
 | `psefo` | [crates.io/crates/psefo](https://crates.io/crates/psefo) | Level-3 compiler, exact-rational kernel, CLI, 10-tool MCP & multi-file UTF-16 LSP |
-| `psefo-neural` | [crates.io/crates/psefo-neural](https://crates.io/crates/psefo-neural) | Pure-Rust claim detector (L1), 144 µs RLVR oracle (L2) & alignment verifier (L3) |
+| `psefo-neural` | [crates.io/crates/psefo-neural](https://crates.io/crates/psefo-neural) | Pure-Rust claim detector (L1), 145.8 µs RLVR oracle (L2) & alignment verifier (L3) |
 | `psefo-ledger` | [crates.io/crates/psefo-ledger](https://crates.io/crates/psefo-ledger) | RFC 6962 Merkle + Ed25519 claim transparency ledger (`psefo-receipt/1`) |
 | `wasm/` | `psefo-wasm` | WebAssembly target powering the browser workbench & offline receipt verifier |
 
