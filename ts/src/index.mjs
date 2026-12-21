@@ -12,15 +12,18 @@ import initWasm, {
   recheck_diff as wasmRecheckDiff,
   seal as wasmSeal,
   build_receipts as wasmBuildReceipts,
+  build_receipts_hybrid as wasmBuildReceiptsHybrid,
   sign_receipt as wasmSignReceipt,
+  sign_receipt_hybrid as wasmSignReceiptHybrid,
   derive_pubkey as wasmDerivePubkey,
   verify_receipt as wasmVerifyReceipt,
+  export_receipt as wasmExportReceipt,
   day as wasmDay,
   schema as wasmSchema,
   codes as wasmCodes,
 } from '../wasm/psefo_wasm.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export class PsefoError extends Error {
   constructor(message) {
@@ -209,7 +212,7 @@ export async function seal(source, tables = {}, options = {}) {
 
 /**
  * Build canonical RFC 6962 `psefo-receipt/1` receipts in JS/WASM (Ed25519-signed when `options.secretKeyHex` is provided,
- * or canonical unsigned receipts otherwise).
+ * and hybrid NIST PQC when `options.pqAlgorithm` is `'ml-dsa-65'` or `'slh-dsa-sha2-128s'`).
  */
 export async function buildReceipts(source, tables = {}, options = {}) {
   await init();
@@ -218,16 +221,30 @@ export async function buildReceipts(source, tables = {}, options = {}) {
   const origin = options.origin ?? 'psefo.local';
   const timestamp = options.timestamp ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const secretKeyHex = options.secretKeyHex ?? undefined;
+  const pqAlgorithm = options.pqAlgorithm ?? undefined;
+  const pqSeedHex = options.pqSeedHex ?? undefined;
   const docsJson = normalizeDocuments(options.documents);
+  if (pqAlgorithm || pqSeedHex) {
+    return JSON.parse(
+      wrapWasm(() =>
+        wasmBuildReceiptsHybrid(textsJson, tablesJson, origin, timestamp, secretKeyHex, pqAlgorithm, pqSeedHex, docsJson)
+      )
+    );
+  }
   return JSON.parse(wrapWasm(() => wasmBuildReceipts(textsJson, tablesJson, origin, timestamp, secretKeyHex, docsJson)));
 }
 
 /**
- * Sign (or re-sign) a canonical `psefo-receipt/1` receipt with a 32-byte hex Ed25519 secret key.
+ * Sign (or re-sign) a canonical `psefo-receipt/1` receipt with an Ed25519 key (and optional hybrid NIST PQC algorithm).
  */
-export async function signReceipt(receipt, secretKeyHex) {
+export async function signReceipt(receipt, secretKeyHex, options = {}) {
   await init();
   const raw = typeof receipt === 'string' ? receipt : JSON.stringify(receipt);
+  const pqAlgorithm = typeof options === 'string' ? options : options?.pqAlgorithm;
+  const pqSeedHex = typeof options === 'object' ? options?.pqSeedHex : undefined;
+  if (pqAlgorithm || pqSeedHex) {
+    return JSON.parse(wrapWasm(() => wasmSignReceiptHybrid(raw, secretKeyHex, pqAlgorithm, pqSeedHex)));
+  }
   return JSON.parse(wrapWasm(() => wasmSignReceipt(raw, secretKeyHex)));
 }
 
@@ -240,12 +257,21 @@ export async function derivePubkey(secretKeyHex) {
 }
 
 /**
- * Offline verification of a `psefo-receipt/1` cryptographic claim receipt (RFC 6962 Merkle + Ed25519).
+ * Offline verification of a `psefo-receipt/1` cryptographic claim receipt (RFC 6962 Merkle + Ed25519 + optional PQC).
  */
 export async function verifyReceipt(receipt, pinnedPubkey) {
   await init();
   const raw = typeof receipt === 'string' ? receipt : JSON.stringify(receipt);
   return JSON.parse(wrapWasm(() => wasmVerifyReceipt(raw, pinnedPubkey ?? undefined)));
+}
+
+/**
+ * Export a `psefo-receipt/1` receipt as W3C PROV-DM (`'prov-dm'`), C2PA assertion (`'c2pa'`), or Sigstore Rekor (`'sigstore'`).
+ */
+export async function exportReceipt(receipt, format = 'prov-dm', assetSha256) {
+  await init();
+  const raw = typeof receipt === 'string' ? receipt : JSON.stringify(receipt);
+  return JSON.parse(wrapWasm(() => wasmExportReceipt(raw, format, assetSha256 ?? undefined)));
 }
 
 /**

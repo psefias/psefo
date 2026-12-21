@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "psefo"
-version = "0.3.0"
+version = "0.4.0"
 description = "Native Rust exact-rational verification compiler, RLVR reward oracle, and RFC 6962 receipt verifier for Python"
 readme = "README.md"
 requires-python = ">=3.9"

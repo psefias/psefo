@@ -15,6 +15,7 @@ import {
   signReceipt,
   derivePubkey,
   verifyReceipt,
+  exportReceipt,
   formatDay,
   codes,
   schema,
@@ -55,7 +56,7 @@ const RANK_CLAIM = `claim beta.first
 `;
 
 test('version, diagnostic codes, and JSON schema', async () => {
-  assert.equal(VERSION, '0.3.0');
+  assert.equal(VERSION, '0.4.0');
   const c = await codes();
   assert.ok(c.E101);
   assert.ok(c.E305);
@@ -305,4 +306,28 @@ test('seal and recheckDiff between two unrecorded snapshots', async () => {
   const rec = await recheck(sealed.files, { loans: CITIES_ROWS });
   assert.equal(rec.clean, true);
   assert.equal(rec.recheck['beta.first'].status, 'same');
+});
+
+test('hybrid PQC receipts (ML-DSA-65 / SLH-DSA) and PROV-DM / C2PA / Sigstore export', async () => {
+  const sk = '55'.repeat(32);
+  const built = await buildReceipts(RANK_CLAIM, { loans: CITIES_ROWS }, {
+    vocab: CITIES_VOCAB,
+    origin: 'psefia.com/ts-pqc',
+    timestamp: '2026-12-21T09:00:00Z',
+    secretKeyHex: sk,
+    pqAlgorithm: 'ml-dsa-65',
+  });
+  const receipt = built.receipts['beta.first'];
+  assert.equal(receipt.checkpoint.pq_algorithm, 'ml-dsa-65');
+  const rep = await verifyReceipt(receipt);
+  assert.equal(rep.valid, true);
+  assert.equal(rep.pq_algorithm, 'ml-dsa-65');
+  assert.equal(rep.pq_signature_valid, true);
+
+  const prov = await exportReceipt(receipt, 'prov-dm');
+  assert.equal(prov.prefix.prov, 'http://www.w3.org/ns/prov#');
+  const c2pa = await exportReceipt(receipt, 'c2pa', 'c'.repeat(64));
+  assert.equal(c2pa.label, 'com.psefia.psefo.receipt.v1');
+  const sigstore = await exportReceipt(receipt, 'sigstore');
+  assert.equal(sigstore.kind, 'hashedrekord');
 });

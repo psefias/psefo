@@ -628,17 +628,21 @@ textarea.code-editor {
       try {
         const rep = JSON.parse(receiptWasm.verify_receipt(jsonInput.value, null));
         const ms = (performance.now() - t0).toFixed(2);
-        timingLabel.textContent = ms + ' ms · WASM (Ed25519 + RFC 6962)';
+        const pqBadge = rep.pq_algorithm ? ' + ' + esc(rep.pq_algorithm) : '';
+        timingLabel.textContent = ms + ' ms · WASM (RFC 6962 + Ed25519' + pqBadge + ')';
         verdictBanner.className = 'verdict-banner ok';
         verdictTitle.textContent = 'Cryptographic claim receipt verified offline';
         verdictMeta.textContent = rep.claim_id + ' · ' + rep.verdict;
+        const pqRow = rep.pq_algorithm
+          ? ' · <strong>PQC (' + esc(rep.pq_algorithm) + '):</strong> ' + (rep.pq_signature_valid ? '✓ valid' : '✗ invalid')
+          : '';
         resultDetails.innerHTML =
           '<div class="ok-note">' +
           '<strong>Origin:</strong> <code>' + esc(rep.origin) + '</code> · <strong>Tree size:</strong> ' + rep.tree_size + ' (leaf #' + rep.index + ')<br>' +
           '<strong>Proof print:</strong> ' + (rep.proof_print_valid ? '✓ valid' : '✗ mismatch') +
           ' · <strong>RFC 6962 leaf:</strong> ' + (rep.leaf_hash_valid ? '✓ valid' : '✗ mismatch') +
           ' · <strong>Merkle path:</strong> ' + (rep.inclusion_valid ? '✓ valid' : '✗ failed') +
-          ' · <strong>Ed25519 signature:</strong> ' + (rep.signature_valid ? '✓ valid' : '✗ invalid') + '<br>' +
+          ' · <strong>Ed25519 signature:</strong> ' + (rep.signature_valid ? '✓ valid' : '✗ invalid') + pqRow + '<br>' +
           '<strong>Root hash:</strong> <code>' + esc(rep.root_hash) + '</code><br>' +
           '<strong>Publisher key:</strong> <code>' + esc(rep.public_key) + '</code>' +
           '</div>';
@@ -708,7 +712,7 @@ textarea.code-editor {
     if (schemas[m]) {
       schemaPreview.textContent = JSON.stringify(schemas[m], null, 2);
     } else if (m === 'receipt') {
-      schemaPreview.textContent = '// Verified offline via compiled Rust WASM (psefo_wasm::verify_receipt)\n// Checks: SHA-256 proof print + RFC 6962 leaf hash + O(log N) Merkle inclusion proof + Ed25519 signature.';
+      schemaPreview.textContent = '// Verified offline via compiled Rust WASM (psefo_wasm::verify_receipt)\n// Checks: SHA-256 proof print + RFC 6962 leaf hash + O(log N) Merkle inclusion proof + Ed25519 + optional NIST FIPS 204/205 PQC signature.';
     } else if (m === 'custom') {
       schemaPreview.textContent = customSchemaInput.value;
     }

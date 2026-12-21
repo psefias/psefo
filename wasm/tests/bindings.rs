@@ -193,3 +193,47 @@ fn wasm_documentary_claims_and_recheck_diff_without_old_tables() {
     assert_eq!(diff["clean"], true);
     assert_eq!(diff["recheck"]["q.doc"]["status"], "new");
 }
+
+#[test]
+fn wasm_hybrid_pqc_and_provenance_exporters() {
+    let texts = json!({ "book.psefo": BOOK, "chapter.psefo": CHAPTER }).to_string();
+    let tables = json!({ "loans": LOANS_JSONL }).to_string();
+    let sk = "44".repeat(32);
+
+    for (algo, expected_len) in [("ml-dsa-65", 3309 * 2), ("slh-dsa-sha2-128s", 7856 * 2)] {
+        let built: Value = serde_json::from_str(
+            &psefo_wasm::build_receipts_hybrid(
+                &texts,
+                &tables,
+                "psefia.com/wasm-pqc",
+                "2026-12-21T09:00:00Z",
+                Some(sk.clone()),
+                Some(algo.into()),
+                None,
+                None,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let receipt_str = serde_json::to_string(&built["receipts"]["beta.share"]).unwrap();
+        let rep: Value = serde_json::from_str(&psefo_wasm::verify_receipt(&receipt_str, None).unwrap()).unwrap();
+        assert_eq!(rep["valid"], true);
+        assert_eq!(rep["pq_algorithm"], algo);
+        assert_eq!(rep["pq_signature_valid"], true);
+        assert_eq!(built["checkpoint"]["pq_signature"].as_str().unwrap().len(), expected_len);
+    }
+
+    // Build unsigned -> hybrid sign -> export PROV-DM, C2PA, Sigstore
+    let unsigned: Value = serde_json::from_str(
+        &psefo_wasm::build_receipts(&texts, &tables, "psefia.com/wasm-pqc", "2026-12-21T09:00:00Z", None, None).unwrap(),
+    )
+    .unwrap();
+    let u_str = serde_json::to_string(&unsigned["receipts"]["beta.share"]).unwrap();
+    let h_str = psefo_wasm::sign_receipt_hybrid(&u_str, &sk, Some("ml-dsa-65".into()), None).unwrap();
+    let prov: Value = serde_json::from_str(&psefo_wasm::export_receipt(&h_str, "prov-dm", None).unwrap()).unwrap();
+    assert_eq!(prov["prefix"]["prov"], "http://www.w3.org/ns/prov#");
+    let c2pa: Value = serde_json::from_str(&psefo_wasm::export_receipt(&h_str, "c2pa", Some("b".repeat(64))).unwrap()).unwrap();
+    assert_eq!(c2pa["label"], "com.psefia.psefo.receipt.v1");
+    let sigstore: Value = serde_json::from_str(&psefo_wasm::export_receipt(&h_str, "sigstore", None).unwrap()).unwrap();
+    assert_eq!(sigstore["kind"], "hashedrekord");
+}

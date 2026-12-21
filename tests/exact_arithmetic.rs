@@ -131,3 +131,33 @@ fn exact_half_away_from_zero_rounding() {
     assert_eq!(Rat::parse_decimal("276").unwrap().div(&Rat::parse_decimal("1000").unwrap()).unwrap().to_exact_string(), "69/250");
     assert_eq!(Rat::parse_decimal("552").unwrap().div(&Rat::parse_decimal("2000").unwrap()).unwrap().to_exact_string(), "69/250");
 }
+
+#[test]
+fn affine_rational_arithmetic_eliminates_dependency_widening() {
+    use psefo::value::{AffineRat, Exact};
+
+    let lo = Rat::parse_decimal("9.95").unwrap();
+    let hi = Rat::parse_decimal("10.05").unwrap();
+    let x = AffineRat::from_bounds(1, &lo, &hi);
+    let y = AffineRat::from_bounds(2, &Rat::parse_decimal("4.95").unwrap(), &Rat::parse_decimal("5.05").unwrap());
+
+    // Classical interval subtraction widens [9.95, 10.05] - [9.95, 10.05] to [-0.10, +0.10].
+    let classical_diff = x.to_interval().minus(&x.to_interval());
+    assert_ne!(classical_diff.lo, classical_diff.hi);
+
+    // AffineRat preserves symbol correlation so x - x == [0, 0] exact!
+    let affine_self_diff = x.sub(&x);
+    assert_eq!(affine_self_diff.to_interval().lo, Exact::Fin(Rat::zero()));
+    assert_eq!(affine_self_diff.to_interval().hi, Exact::Fin(Rat::zero()));
+
+    // (x + y) - x collapses identically to y's exact bounds [4.95, 5.05]
+    let canceled = x.add(&y).sub(&x).to_interval();
+    assert_eq!(canceled, y.to_interval());
+
+    // Affine multiplication & non-zero division keep sound enclosures
+    let prod = x.mul(&y).to_interval();
+    assert!(prod.lo <= Exact::Fin(Rat::from_i64(50)));
+    assert!(prod.hi >= Exact::Fin(Rat::from_i64(50)));
+    assert!(x.over(&y).is_some());
+    assert!(x.over(&x.sub(&x)).is_none());
+}

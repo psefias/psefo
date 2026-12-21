@@ -56,7 +56,7 @@ class FakeDataFrame:
 
 class TestPsefoBindings(unittest.TestCase):
     def test_version_and_metadata(self) -> None:
-        self.assertEqual(psefo.__version__, "0.3.0")
+        self.assertEqual(psefo.__version__, "0.4.0")
         c = psefo.codes()
         self.assertIn("E101", c)
         self.assertIn("E305", c)
@@ -275,6 +275,34 @@ claim d.adj
         diff = psefo.recheck_diff(RANK_CLAIM, {"loans": CITIES_ROWS}, RANK_CLAIM, {"loans": rows_v2}, vocab=CITIES_VOCAB)
         self.assertFalse(diff["clean"])
         self.assertEqual(diff["recheck"]["beta.first"]["status"], "broken")
+
+        # 6: Hybrid PQC receipts (ML-DSA-65), PROV-DM/C2PA/Sigstore export, and alignment-gated RLVR
+        hybrid = psefo.build_receipts(
+            RANK_CLAIM,
+            {"loans": CITIES_ROWS},
+            vocab=CITIES_VOCAB,
+            origin="psefia.com/py-pqc",
+            timestamp="2026-12-21T09:00:00Z",
+            secret_key_hex=sk,
+            pq_algorithm="ml-dsa-65",
+        )
+        h_rec = hybrid["receipts"]["beta.first"]
+        h_rep = psefo.verify_receipt(h_rec, pinned_pubkey=pk)
+        self.assertTrue(h_rep["valid"])
+        self.assertEqual(h_rep["pq_algorithm"], "ml-dsa-65")
+        self.assertTrue(h_rep["pq_signature_valid"])
+        self.assertEqual(psefo.export_receipt(h_rec, "prov-dm")["prefix"]["prov"], "http://www.w3.org/ns/prov#")
+        self.assertEqual(psefo.export_receipt(h_rec, "sigstore")["kind"], "hashedrekord")
+
+        ok_rlvr = psefo.score_rlvr_aligned(
+            RANK_CLAIM, CITIES_VOCAB, "Beta is 1st highest among 4 cities without ties.", {"loans": CITIES_ROWS}
+        )
+        self.assertFalse(ok_rlvr["reward_hacked"])
+        bad_rlvr = psefo.score_rlvr_aligned(
+            RANK_CLAIM, CITIES_VOCAB, "Beta is the lowest ranked city.", {"loans": CITIES_ROWS}
+        )
+        self.assertTrue(bad_rlvr["reward_hacked"])
+        self.assertLess(bad_rlvr["total"], 0.5)
 
 
 if __name__ == "__main__":

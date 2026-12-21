@@ -4,6 +4,14 @@ All notable changes to `psefo` will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-21
+
+### Added
+- **Hybrid Post-Quantum Checkpoint Signatures (`psefo-ledger`, WASM, TypeScript, Python)**: Co-signs `SignedCheckpoint` (`psefo-checkpoint/1`) with pure-Rust NIST FIPS 204 `ML-DSA-65` (default in `psefo-ledger keygen`) and NIST FIPS 205 `SLH-DSA-SHA2-128s` (`--pq slh-dsa-sha2-128s`), preserving backwards compatibility with classical Ed25519 receipts (`docs/spec/sample-receipt.json`) and rejecting partial PQC downgrade stripping.
+- **Interoperable Provenance Exporters (`psefo-ledger export`, WASM, TypeScript, Python)**: Exports `psefo-receipt/1` bundles to W3C PROV-DM (`PROV-JSON`), C2PA Content Credentials assertions (`com.psefia.psefo.receipt.v1`), and Sigstore Rekor `hashedrekord` payloads.
+- **Multilingual Semantic Polarity Guards, Anti-Reward-Hacking RLVR, & Empirical F1 Harness (`psefo-neural`)**: Added EN/PT/ES/FR/DE trend/comparator/negation/ordinal/value guards in `AlignmentChecker::check`, 3 new hard-negative mutation families, `PsefoOracle::score_with_alignment` (`score_rlvr_aligned` in Python), and `psefo-neural eval` (`F1 = 0.9500` structural / `0.9762` hybrid precision on 484 real editorial claims).
+- **Next-Generation Exact Kernel Foundations (`src/value.rs`, `src/multi.rs`)**: Added `AffineRat` (exact rational Affine Arithmetic eliminating linear dependency widening $x - x = 0$) and Belnap four-valued `Verdict4` + multi-source adjudication (`evaluate_multi_source`) + deterministic unique-key `N:1`/`1:1` multi-table joins (`join_tables`).
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

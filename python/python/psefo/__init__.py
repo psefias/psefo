@@ -213,20 +213,49 @@ def build_receipts(
     secret_key_hex: str | None = None,
     vocab: str | None = None,
     documents: Mapping[str, str] | None = None,
+    pq_algorithm: str | None = None,
+    pq_seed_hex: str | None = None,
 ) -> dict[str, Any]:
-    """Build canonical RFC 6962 `psefo-receipt/1` receipts (Ed25519-signed when `secret_key_hex` is supplied)."""
+    """Build canonical RFC 6962 `psefo-receipt/1` receipts (Ed25519 + optional hybrid FIPS 204/205 PQC)."""
     texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
     tables_json = _normalize_tables(tables or {})
     docs_json = _normalize_documents(documents)
     return json.loads(
-        _call(_psefo.build_receipts_json, texts_json, tables_json, origin, timestamp, secret_key_hex, docs_json)
+        _call(
+            _psefo.build_receipts_json,
+            texts_json,
+            tables_json,
+            origin,
+            timestamp,
+            secret_key_hex,
+            docs_json,
+            pq_algorithm,
+            pq_seed_hex,
+        )
     )
 
 
-def sign_receipt(receipt: str | Mapping[str, Any], secret_key_hex: str) -> dict[str, Any]:
-    """Sign a canonical `psefo-receipt/1` receipt with a 32-byte hex Ed25519 secret key."""
+def sign_receipt(
+    receipt: str | Mapping[str, Any],
+    secret_key_hex: str,
+    *,
+    pq_algorithm: str | None = None,
+    pq_seed_hex: str | None = None,
+) -> dict[str, Any]:
+    """Sign a canonical `psefo-receipt/1` receipt with an Ed25519 key (and optional hybrid PQC algorithm)."""
     raw = receipt if isinstance(receipt, str) else json.dumps(receipt, ensure_ascii=False)
-    return json.loads(_call(_psefo.sign_receipt_json, raw, secret_key_hex))
+    return json.loads(_call(_psefo.sign_receipt_json, raw, secret_key_hex, pq_algorithm, pq_seed_hex))
+
+
+def export_receipt(
+    receipt: str | Mapping[str, Any],
+    fmt: str = "prov-dm",
+    *,
+    asset_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Export a `psefo-receipt/1` receipt as W3C PROV-DM (`prov-dm`), C2PA (`c2pa`), or Sigstore (`sigstore`)."""
+    raw = receipt if isinstance(receipt, str) else json.dumps(receipt, ensure_ascii=False)
+    return json.loads(_call(_psefo.export_receipt_json, raw, fmt, asset_sha256))
 
 
 def derive_pubkey(secret_key_hex: str) -> str:
@@ -254,6 +283,19 @@ def score_rlvr(
     """Evaluate a single candidate `.psefo` output with the microsecond in-process RLVR oracle."""
     tables_json = _normalize_tables(tables) if tables is not None else None
     return json.loads(_call(_psefo.score_rlvr_json, candidate, vocab, tables_json, expected))
+
+
+def score_rlvr_aligned(
+    candidate: str,
+    vocab: str,
+    prose: str,
+    tables: Mapping[str, Any] | None = None,
+    *,
+    expected: str = "true",
+) -> dict[str, Any]:
+    """Evaluate a candidate `.psefo` output with Layer 3 alignment gating to prevent RLVR reward hacking."""
+    tables_json = _normalize_tables(tables) if tables is not None else None
+    return json.loads(_call(_psefo.score_rlvr_aligned_json, candidate, vocab, prose, tables_json, expected))
 
 
 def score_rlvr_batch(

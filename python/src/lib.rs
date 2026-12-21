@@ -13,6 +13,7 @@ use psefo::{
     rules,
 };
 use psefo_ledger::{
+    export::{ExportFormat, export_receipt as ledger_export_receipt},
     schema::{ClaimReceipt, LedgerEntry},
     signing,
 };
@@ -301,9 +302,10 @@ fn seal_json(py: Python<'_>, texts_json: &str, tables_json: &str, at: &str, docu
     .map_err(py_err)
 }
 
-/// Build canonical RFC 6962 `psefo-receipt/1` receipts (Ed25519-signed if `secret_key_hex` is provided).
+/// Build canonical RFC 6962 `psefo-receipt/1` receipts (Ed25519 + optional hybrid PQC).
 #[pyfunction]
-#[pyo3(signature = (texts_json, tables_json, origin, timestamp, secret_key_hex = None, documents_json = None))]
+#[pyo3(signature = (texts_json, tables_json, origin, timestamp, secret_key_hex = None, documents_json = None, pq_algorithm = None, pq_seed_hex = None))]
+#[allow(clippy::too_many_arguments)]
 fn build_receipts_json(
     py: Python<'_>,
     texts_json: &str,
@@ -312,6 +314,8 @@ fn build_receipts_json(
     timestamp: &str,
     secret_key_hex: Option<&str>,
     documents_json: Option<&str>,
+    pq_algorithm: Option<&str>,
+    pq_seed_hex: Option<&str>,
 ) -> PyResult<String> {
     let texts_owned = texts_json.to_owned();
     let tables_owned = tables_json.to_owned();
@@ -319,6 +323,8 @@ fn build_receipts_json(
     let ts_owned = timestamp.to_owned();
     let sk_owned = secret_key_hex.map(str::to_owned);
     let docs_owned = documents_json.map(str::to_owned);
+    let pq_algo_owned = pq_algorithm.map(str::to_owned);
+    let pq_seed_owned = pq_seed_hex.map(str::to_owned);
     py.allow_threads(move || {
         let store = parse_store(&tables_owned, docs_owned.as_deref())?;
         let texts: Texts = read_json("texts", &texts_owned)?;
@@ -350,8 +356,12 @@ fn build_receipts_json(
                 dp,
             ));
         }
-        let signed = sk_owned.as_deref().map(str::trim).is_some_and(|s| !s.is_empty());
-        let (checkpoint, receipts) = signing::build_receipts(ledger_entries, &origin_owned, &ts_owned, sk_owned.as_deref())?;
+        let kp = match sk_owned.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(sk) => Some(signing::resolve_signing_keypair(sk, pq_algo_owned.as_deref(), pq_seed_owned.as_deref())?),
+            None => None,
+        };
+        let signed = kp.is_some();
+        let (checkpoint, receipts) = signing::build_receipts_with_keypair(ledger_entries, &origin_owned, &ts_owned, kp.as_ref())?;
         let mut receipt_map = Map::new();
         for r in receipts {
             receipt_map.insert(r.entry.claim_id.clone(), serde_json::to_value(r).map_err(|e| e.to_string())?);
@@ -370,15 +380,41 @@ fn build_receipts_json(
     .map_err(py_err)
 }
 
-/// Sign a canonical `psefo-receipt/1` receipt JSON with a 32-byte hex Ed25519 secret key.
+/// Sign a canonical `psefo-receipt/1` receipt JSON with an Ed25519 key and optional hybrid PQC algorithm.
 #[pyfunction]
-fn sign_receipt_json(py: Python<'_>, receipt_json: &str, secret_key_hex: &str) -> PyResult<String> {
+#[pyo3(signature = (receipt_json, secret_key_hex, pq_algorithm = None, pq_seed_hex = None))]
+fn sign_receipt_json(
+    py: Python<'_>,
+    receipt_json: &str,
+    secret_key_hex: &str,
+    pq_algorithm: Option<&str>,
+    pq_seed_hex: Option<&str>,
+) -> PyResult<String> {
     let raw = receipt_json.to_owned();
     let sk = secret_key_hex.to_owned();
+    let pq_algo = pq_algorithm.map(str::to_owned);
+    let pq_seed = pq_seed_hex.map(str::to_owned);
     py.allow_threads(move || {
         let receipt: ClaimReceipt = read_json("receipt", &raw)?;
-        let signed = signing::sign_receipt(receipt, &sk)?;
+        let kp = signing::resolve_signing_keypair(&sk, pq_algo.as_deref(), pq_seed.as_deref())?;
+        let signed = signing::sign_receipt_with_keypair(receipt, &kp)?;
         serde_json::to_string(&signed).map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Export a `psefo-receipt/1` receipt as W3C PROV-DM (`prov-dm`), C2PA (`c2pa`), or Sigstore (`sigstore`).
+#[pyfunction]
+#[pyo3(signature = (receipt_json, format = "prov-dm", asset_sha256 = None))]
+fn export_receipt_json(py: Python<'_>, receipt_json: &str, format: &str, asset_sha256: Option<&str>) -> PyResult<String> {
+    let raw = receipt_json.to_owned();
+    let fmt_owned = format.to_owned();
+    let asset_owned = asset_sha256.map(str::to_owned);
+    py.allow_threads(move || {
+        let receipt: ClaimReceipt = read_json("receipt", &raw)?;
+        let fmt = ExportFormat::parse(&fmt_owned)?;
+        let out = ledger_export_receipt(&receipt, fmt, asset_owned.as_deref().map(str::trim).filter(|s| !s.is_empty()))?;
+        serde_json::to_string(&out).map_err(|e| e.to_string())
     })
     .map_err(py_err)
 }
@@ -424,6 +460,34 @@ fn score_rlvr_json(
         };
         let oracle = PsefoOracle;
         let breakdown = oracle.score(&cand, &vocab, data.as_ref(), exp);
+        serde_json::to_string(&breakdown).map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Alignment-gated RLVR reward oracle preventing semantic reward hacking between prose and AST.
+#[pyfunction]
+#[pyo3(signature = (candidate_psefo, vocabulary_psefo, prose, tables_json = None, expected = "true"))]
+fn score_rlvr_aligned_json(
+    py: Python<'_>,
+    candidate_psefo: &str,
+    vocabulary_psefo: &str,
+    prose: &str,
+    tables_json: Option<&str>,
+    expected: &str,
+) -> PyResult<String> {
+    let cand = candidate_psefo.to_owned();
+    let vocab = vocabulary_psefo.to_owned();
+    let sent = prose.to_owned();
+    let tbl = tables_json.map(str::to_owned);
+    let exp = parse_expected_verdict(expected).map_err(py_err)?;
+    py.allow_threads(move || {
+        let data = match tbl {
+            Some(ref raw) => Some(parse_frozen_data(raw)?),
+            None => None,
+        };
+        let checker = AlignmentChecker::structural();
+        let breakdown = PsefoOracle.score_with_alignment(&cand, &vocab, data.as_ref(), exp, &sent, &checker);
         serde_json::to_string(&breakdown).map_err(|e| e.to_string())
     })
     .map_err(py_err)
@@ -541,9 +605,11 @@ fn _psefo(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(seal_json, m)?)?;
     m.add_function(wrap_pyfunction!(build_receipts_json, m)?)?;
     m.add_function(wrap_pyfunction!(sign_receipt_json, m)?)?;
+    m.add_function(wrap_pyfunction!(export_receipt_json, m)?)?;
     m.add_function(wrap_pyfunction!(derive_pubkey, m)?)?;
     m.add_function(wrap_pyfunction!(verify_receipt_json, m)?)?;
     m.add_function(wrap_pyfunction!(score_rlvr_json, m)?)?;
+    m.add_function(wrap_pyfunction!(score_rlvr_aligned_json, m)?)?;
     m.add_function(wrap_pyfunction!(score_rlvr_batch_json, m)?)?;
     m.add_function(wrap_pyfunction!(detect_claims_json, m)?)?;
     m.add_function(wrap_pyfunction!(audit_prose_json, m)?)?;

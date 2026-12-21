@@ -7,7 +7,7 @@
 //! - `999_999_999_999_999.01 + 0.02 == 999_999_999_999_999.03` is exact.
 //! - Half-away-from-zero decimal rounding (`49.95 → 50.0`, `-0.05 → -0.1`) is mathematically exact.
 //! - Pre-rounded columns (`rounded N`) expand by exact `± 1 / (2 * 10^N)`.
-use std::cmp::Ordering;
+use std::{cmp::Ordering, collections::BTreeMap};
 
 pub type Tri = Option<bool>;
 
@@ -278,6 +278,9 @@ impl Rat {
     }
     pub fn from_i64(v: i64) -> Self {
         if v == 0 { Self::zero() } else { Self { neg: v < 0, num: BigUint::from_u64(v.unsigned_abs()), den: BigUint::one() } }
+    }
+    pub fn abs(&self) -> Self {
+        Self { neg: false, num: self.num.clone(), den: self.den.clone() }
     }
     pub fn from_parts(neg: bool, num: BigUint, den: BigUint) -> Self {
         debug_assert!(!den.is_zero());
@@ -686,4 +689,121 @@ pub fn all(ts: impl IntoIterator<Item = Tri>) -> Tri {
 /// True wins, then unknown (Kleene three-valued disjunction).
 pub fn any(ts: impl IntoIterator<Item = Tri>) -> Tri {
     all(ts.into_iter().map(|t| t.map(|x| !x))).map(|x| !x)
+}
+
+/// Exact rational Affine Arithmetic form:
+/// $\hat{x} = x_0 + \sum_{i \in S} x_i \varepsilon_i + e_{\mathrm{nl}} \varepsilon_{\mathrm{nl}}$
+/// where all coefficients are reduced rationals (`Rat`) and each noise symbol $\varepsilon_i \in [-1, 1]$.
+///
+/// Tracks first-order correlations across shared pre-rounded cells so linear dependencies cancel
+/// exactly ($\hat{x} - \hat{x} = 0$) instead of widening via classical Moore interval arithmetic.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AffineRat {
+    pub center: Rat,
+    pub terms: BTreeMap<u64, Rat>,
+    pub nonlin: Rat,
+}
+
+impl AffineRat {
+    /// Exact constant (zero noise symbols).
+    pub fn constant(x: Rat) -> Self {
+        Self { center: x, terms: BTreeMap::new(), nonlin: Rat::zero() }
+    }
+
+    /// Introduce an independent pre-rounded uncertainty symbol `sym_id` for closed `[lo, hi]`.
+    pub fn from_bounds(sym_id: u64, lo: &Rat, hi: &Rat) -> Self {
+        let half = Rat::from_i64(1).div(&Rat::from_i64(2)).unwrap();
+        let center = lo.add(hi).mul(&half);
+        let radius = hi.sub(lo).mul(&half).abs();
+        let mut terms = BTreeMap::new();
+        if !radius.is_zero() {
+            terms.insert(sym_id, radius);
+        }
+        Self { center, terms, nonlin: Rat::zero() }
+    }
+
+    /// Total first-order + non-linear radius $\sum |x_i| + |e_{\mathrm{nl}}| \in \mathbb{Q}_{\ge 0}$.
+    pub fn radius(&self) -> Rat {
+        let mut r = self.nonlin.abs();
+        for coeff in self.terms.values() {
+            r = r.add(&coeff.abs());
+        }
+        r
+    }
+
+    /// Sound closed interval enclosure `[center - radius, center + radius]`.
+    pub fn to_interval(&self) -> Interval {
+        let rad = self.radius();
+        Interval { lo: Exact::Fin(self.center.sub(&rad)), hi: Exact::Fin(self.center.add(&rad)) }
+    }
+
+    /// Exact affine addition preserving shared noise correlations.
+    pub fn add(&self, other: &Self) -> Self {
+        let mut terms = self.terms.clone();
+        for (&id, coeff) in &other.terms {
+            let sum = match terms.get(&id) {
+                Some(prev) => prev.add(coeff),
+                None => coeff.clone(),
+            };
+            if sum.is_zero() {
+                terms.remove(&id);
+            } else {
+                terms.insert(id, sum);
+            }
+        }
+        Self { center: self.center.add(&other.center), terms, nonlin: self.nonlin.abs().add(&other.nonlin.abs()) }
+    }
+
+    /// Exact affine subtraction ($\hat{x} - \hat{x} = 0$ identically when noise IDs match).
+    pub fn sub(&self, other: &Self) -> Self {
+        self.add(&other.scale(&Rat::from_i64(-1)))
+    }
+
+    /// Exact rational scalar multiplication.
+    pub fn scale(&self, k: &Rat) -> Self {
+        if k.is_zero() {
+            return Self::constant(Rat::zero());
+        }
+        let mut terms = BTreeMap::new();
+        for (&id, coeff) in &self.terms {
+            let prod = coeff.mul(k);
+            if !prod.is_zero() {
+                terms.insert(id, prod);
+            }
+        }
+        Self { center: self.center.mul(k), terms, nonlin: self.nonlin.abs().mul(&k.abs()) }
+    }
+
+    /// Sound affine multiplication folding quadratic noise cross-products into `nonlin`.
+    pub fn mul(&self, other: &Self) -> Self {
+        let center = self.center.mul(&other.center);
+        let mut terms = BTreeMap::new();
+        for (&id, coeff) in &self.terms {
+            let c = coeff.mul(&other.center);
+            if !c.is_zero() {
+                terms.insert(id, c);
+            }
+        }
+        for (&id, coeff) in &other.terms {
+            let c = coeff.mul(&self.center);
+            let sum = terms.get(&id).map_or_else(|| c.clone(), |prev| prev.add(&c));
+            if sum.is_zero() {
+                terms.remove(&id);
+            } else {
+                terms.insert(id, sum);
+            }
+        }
+        let nonlin = self
+            .center
+            .abs()
+            .mul(&other.nonlin.abs())
+            .add(&other.center.abs().mul(&self.nonlin.abs()))
+            .add(&self.radius().mul(&other.radius()));
+        Self { center, terms, nonlin }
+    }
+
+    /// Sound division via interval reciprocal enclosure whenever `0` lies strictly outside `other.to_interval()`.
+    pub fn over(&self, other: &Self) -> Option<Interval> {
+        self.to_interval().over(&other.to_interval())
+    }
 }

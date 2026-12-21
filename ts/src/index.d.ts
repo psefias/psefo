@@ -29,10 +29,14 @@ export interface RecheckDiffOptions {
   newDocuments?: Record<string, string>;
 }
 
+export type PqAlgorithm = 'ml-dsa-65' | 'slh-dsa-sha2-128s' | 'none';
+
 export interface BuildReceiptsOptions extends CheckOptions {
   origin?: string;
   timestamp?: string;
   secretKeyHex?: string;
+  pqAlgorithm?: PqAlgorithm;
+  pqSeedHex?: string;
 }
 
 export interface Diagnostic {
@@ -150,7 +154,8 @@ export function buildReceipts(
 
 export function signReceipt(
   receipt: string | Record<string, unknown>,
-  secretKeyHex: string
+  secretKeyHex: string,
+  options?: { pqAlgorithm?: PqAlgorithm; pqSeedHex?: string }
 ): Promise<Record<string, unknown>>;
 
 export function derivePubkey(secretKeyHex: string): Promise<string>;
@@ -158,6 +163,12 @@ export function derivePubkey(secretKeyHex: string): Promise<string>;
 export function verifyReceipt(
   receipt: string | Record<string, unknown>,
   pinnedPubkey?: string
+): Promise<Record<string, unknown>>;
+
+export function exportReceipt(
+  receipt: string | Record<string, unknown>,
+  format?: 'prov-dm' | 'c2pa' | 'sigstore',
+  assetSha256?: string
 ): Promise<Record<string, unknown>>;
 
 export function formatDay(day: string, language?: string): Promise<string>;

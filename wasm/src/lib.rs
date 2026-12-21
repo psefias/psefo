@@ -12,6 +12,7 @@ use psefo::{
     rules,
 };
 use psefo_ledger::{
+    export::{ExportFormat, export_receipt as ledger_export_receipt},
     schema::{ClaimReceipt, LedgerEntry},
     signing,
 };
@@ -248,6 +249,23 @@ pub fn build_receipts(
     secret_key_hex: Option<String>,
     documents: Option<String>,
 ) -> Result<String, String> {
+    build_receipts_hybrid(texts, tables, origin, timestamp, secret_key_hex, None, None, documents)
+}
+
+/// Build canonical RFC 6962 `psefo-receipt/1` receipts with optional hybrid post-quantum co-signatures
+/// (`pq_algorithm`: `"ml-dsa-65"` | `"slh-dsa-sha2-128s"` | `"none"`).
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn build_receipts_hybrid(
+    texts: &str,
+    tables: &str,
+    origin: &str,
+    timestamp: &str,
+    secret_key_hex: Option<String>,
+    pq_algorithm: Option<String>,
+    pq_seed_hex: Option<String>,
+    documents: Option<String>,
+) -> Result<String, String> {
     let store = parse_store(tables, documents.as_deref())?;
     let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&store), false)?;
     let (answers, warnings) = book::check(&b, &store)?;
@@ -277,8 +295,12 @@ pub fn build_receipts(
             dp,
         ));
     }
-    let signed = secret_key_hex.as_deref().map(str::trim).is_some_and(|s| !s.is_empty());
-    let (checkpoint, receipts) = signing::build_receipts(ledger_entries, origin, timestamp, secret_key_hex.as_deref())?;
+    let kp = match secret_key_hex.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(sk) => Some(signing::resolve_signing_keypair(sk, pq_algorithm.as_deref(), pq_seed_hex.as_deref())?),
+        None => None,
+    };
+    let signed = kp.is_some();
+    let (checkpoint, receipts) = signing::build_receipts_with_keypair(ledger_entries, origin, timestamp, kp.as_ref())?;
     let mut receipt_map = Map::new();
     for r in receipts {
         receipt_map.insert(r.entry.claim_id.clone(), serde_json::to_value(r).map_err(|e| e.to_string())?);
@@ -298,9 +320,30 @@ pub fn build_receipts(
 /// Sign (or re-sign) a canonical `psefo-receipt/1` receipt JSON with a 32-byte hex Ed25519 secret key.
 #[wasm_bindgen]
 pub fn sign_receipt(receipt_json: &str, secret_key_hex: &str) -> Result<String, String> {
+    sign_receipt_hybrid(receipt_json, secret_key_hex, None, None)
+}
+
+/// Sign (or re-sign) a canonical `psefo-receipt/1` receipt JSON with hybrid Ed25519 + NIST PQC (`ML-DSA-65` / `SLH-DSA`).
+#[wasm_bindgen]
+pub fn sign_receipt_hybrid(
+    receipt_json: &str,
+    secret_key_hex: &str,
+    pq_algorithm: Option<String>,
+    pq_seed_hex: Option<String>,
+) -> Result<String, String> {
     let receipt: ClaimReceipt = read("receipt", receipt_json)?;
-    let signed = signing::sign_receipt(receipt, secret_key_hex)?;
+    let kp = signing::resolve_signing_keypair(secret_key_hex, pq_algorithm.as_deref(), pq_seed_hex.as_deref())?;
+    let signed = signing::sign_receipt_with_keypair(receipt, &kp)?;
     serde_json::to_string(&signed).map_err(|e| e.to_string())
+}
+
+/// Export a `psefo-receipt/1` receipt as W3C PROV-DM (`"prov-dm"`), C2PA assertion (`"c2pa"`), or Sigstore `"sigstore"`.
+#[wasm_bindgen]
+pub fn export_receipt(receipt_json: &str, format: &str, asset_sha256: Option<String>) -> Result<String, String> {
+    let receipt: ClaimReceipt = read("receipt", receipt_json)?;
+    let fmt = ExportFormat::parse(format)?;
+    let val = ledger_export_receipt(&receipt, fmt, asset_sha256.as_deref().map(str::trim).filter(|s| !s.is_empty()))?;
+    serde_json::to_string(&val).map_err(|e| e.to_string())
 }
 
 /// Derive the lowercase-hex Ed25519 public key from a 32-byte hex secret key.

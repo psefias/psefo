@@ -7,6 +7,7 @@ pub mod eval;
 pub mod format;
 pub mod lexer;
 pub mod model;
+pub mod multi;
 pub mod parse;
 pub mod prints;
 pub mod recheck;

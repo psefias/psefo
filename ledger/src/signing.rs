@@ -514,16 +514,37 @@ pub fn derive_pubkey(secret_key_hex: &str) -> Result<String, String> {
     Ok(KeyPair::from_secret_hex(secret_key_hex)?.public_hex())
 }
 
-/// Build canonical RFC 6962 `psefo-receipt/1` receipts from a batch of `LedgerEntry` leaves.
-///
-/// When `secret_key_hex` is `Some`, the Merkle root checkpoint is signed with Ed25519 and every
-/// returned receipt verifies offline via `verify_receipt`. When `None`, returns canonical unsigned
-/// receipts (`public_key: ""`, `signature: ""`) ready for external/HSM signing via `sign_receipt`.
-pub fn build_receipts(
+/// Derive a classical or hybrid Ed25519 + NIST PQC `KeyPair` from a 32-byte Ed25519 secret key
+/// and optional `pq_algorithm` (`"ml-dsa-65"` | `"slh-dsa-sha2-128s"`) + optional 32-byte `pq_seed_hex`.
+pub fn resolve_signing_keypair(
+    ed_secret_hex: &str,
+    pq_algorithm: Option<&str>,
+    pq_seed_hex: Option<&str>,
+) -> Result<KeyPair, String> {
+    let ed_seed = decode_hex_32(ed_secret_hex.trim())?;
+    let algo_opt = match pq_algorithm.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => PqAlgorithm::parse(raw)?,
+        None => None,
+    };
+    match algo_opt {
+        None => Ok(KeyPair::from_seed(ed_seed)),
+        Some(algo) => {
+            let pq_seed = match pq_seed_hex.map(str::trim).filter(|s| !s.is_empty()) {
+                Some(h) => decode_hex_32(h)?,
+                None => derive_seed_32(b"psefo-hybrid-pq-derived-v1", &ed_seed),
+            };
+            Ok(KeyPair::from_hybrid_seeds(ed_seed, algo, pq_seed))
+        }
+    }
+}
+
+/// Build canonical RFC 6962 `psefo-receipt/1` receipts from a batch of `LedgerEntry` leaves,
+/// signed with an explicit `KeyPair` (classical Ed25519 or hybrid PQC) when supplied.
+pub fn build_receipts_with_keypair(
     entries: Vec<LedgerEntry>,
     origin: &str,
     timestamp: &str,
-    secret_key_hex: Option<&str>,
+    keypair: Option<&KeyPair>,
 ) -> Result<(SignedCheckpoint, Vec<ClaimReceipt>), String> {
     if entries.is_empty() {
         return Err("cannot build receipts for an empty entry list".into());
@@ -537,8 +558,8 @@ pub fn build_receipts(
     let leaves: Vec<Hash32> = entries.iter().map(LedgerEntry::compute_leaf_hash).collect();
     let root = merkle_root(&leaves);
     let tree_size = entries.len() as u64;
-    let checkpoint = match secret_key_hex.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(sk) => KeyPair::from_secret_hex(sk)?.sign_checkpoint(origin, tree_size, &root, timestamp),
+    let checkpoint = match keypair {
+        Some(kp) => kp.sign_checkpoint(origin, tree_size, &root, timestamp),
         None => SignedCheckpoint {
             schema: CHECKPOINT_SCHEMA.to_owned(),
             origin: origin.to_owned(),
@@ -565,21 +586,44 @@ pub fn build_receipts(
     Ok((checkpoint, receipts))
 }
 
-/// Sign (or re-sign) a `ClaimReceipt`'s checkpoint with an Ed25519 secret key and verify all invariants.
-pub fn sign_receipt(mut receipt: ClaimReceipt, secret_key_hex: &str) -> Result<ClaimReceipt, String> {
-    let kp = KeyPair::from_secret_hex(secret_key_hex.trim())?;
+/// Build canonical RFC 6962 `psefo-receipt/1` receipts from a batch of `LedgerEntry` leaves.
+///
+/// When `secret_key_hex` is `Some`, the Merkle root checkpoint is signed with Ed25519 and every
+/// returned receipt verifies offline via `verify_receipt`. When `None`, returns canonical unsigned
+/// receipts (`public_key: ""`, `signature: ""`) ready for external/HSM signing via `sign_receipt`.
+pub fn build_receipts(
+    entries: Vec<LedgerEntry>,
+    origin: &str,
+    timestamp: &str,
+    secret_key_hex: Option<&str>,
+) -> Result<(SignedCheckpoint, Vec<ClaimReceipt>), String> {
+    let kp = match secret_key_hex.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(sk) => Some(KeyPair::from_secret_hex(sk)?),
+        None => None,
+    };
+    build_receipts_with_keypair(entries, origin, timestamp, kp.as_ref())
+}
+
+/// Sign (or re-sign) a `ClaimReceipt`'s checkpoint with a classical or hybrid PQC `KeyPair` and verify all invariants.
+pub fn sign_receipt_with_keypair(mut receipt: ClaimReceipt, keypair: &KeyPair) -> Result<ClaimReceipt, String> {
     let root_bytes = decode_hex_32(&receipt.checkpoint.root_hash)?;
-    receipt.checkpoint = kp.sign_checkpoint(
+    receipt.checkpoint = keypair.sign_checkpoint(
         receipt.checkpoint.origin.clone(),
         receipt.checkpoint.tree_size,
         &root_bytes,
         receipt.checkpoint.timestamp.clone(),
     );
-    let report = verify_receipt(&receipt, Some(&kp.public_hex()))?;
+    let report = verify_receipt(&receipt, Some(&keypair.public_hex()))?;
     if !report.valid {
         return Err("signed receipt failed post-sign verification (check entry prints and inclusion proof)".into());
     }
     Ok(receipt)
+}
+
+/// Sign (or re-sign) a `ClaimReceipt`'s checkpoint with an Ed25519 secret key and verify all invariants.
+pub fn sign_receipt(receipt: ClaimReceipt, secret_key_hex: &str) -> Result<ClaimReceipt, String> {
+    let kp = KeyPair::from_secret_hex(secret_key_hex.trim())?;
+    sign_receipt_with_keypair(receipt, &kp)
 }
 
 #[cfg(test)]
