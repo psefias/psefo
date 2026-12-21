@@ -284,4 +284,5 @@ measure double_v
     assert_eq!(res["verdicts"]["c1"]["verdict4"], "true");
     assert_eq!(res["verdicts"]["c2"]["verdict4"], "both");
     assert_eq!(res["summary"]["both"], 1);
+    assert!(psefo_wasm::check_multi_source(&texts, "{}").is_err());
 }

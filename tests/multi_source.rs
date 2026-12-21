@@ -296,3 +296,52 @@ measure grand_val
     let ev = psefo::Evaluator::new(&v, &entries, &mr);
     assert_eq!(ev.evaluate(&entries["t"]).verdict, Verdict::Unproven);
 }
+
+#[test]
+fn multi_source_edge_cases_and_join_collision_errors() {
+    use psefo::multi::JoinSpec;
+
+    // Empty sources rejected
+    let empty = MemoryRows(HashMap::new());
+    struct DummyFrozen(MemoryRows);
+    impl psefo::Rows for DummyFrozen {
+        fn rows(&self, data: &str) -> &[Row] {
+            self.0.rows(data)
+        }
+    }
+    impl Frozen for DummyFrozen {
+        fn sha(&self, _: &str) -> Option<String> {
+            None
+        }
+    }
+    let dummy = DummyFrozen(empty);
+    let b = book(vec![("v.psefo".into(), "period p\n  covers 2026\n".into())], None, true).unwrap();
+    assert!(evaluate_multi_source(&b, &[]).is_err());
+    assert!(evaluate_multi_source(&b, &[("s", &dummy)]).is_ok());
+
+    // Remaining Verdict4 lattice arms
+    assert_eq!(Verdict4::from_k3(Verdict::Unproven), Verdict4::Unproven);
+    assert_eq!(Verdict4::True.negate(), Verdict4::False);
+    assert_eq!(Verdict4::False.negate(), Verdict4::True);
+    assert_eq!(Verdict4::Unproven.negate(), Verdict4::Unproven);
+    assert_eq!(Verdict4::Both.truth_and(Verdict4::Both), Verdict4::Both);
+    assert_eq!(Verdict4::Both.truth_and(Verdict4::True), Verdict4::Both);
+    assert_eq!(Verdict4::Both.truth_and(Verdict4::False), Verdict4::False);
+    assert_eq!(Verdict4::Both.knowledge_join(Verdict4::True), Verdict4::Both);
+    assert_eq!(Verdict4::False.knowledge_join(Verdict4::True), Verdict4::Both);
+
+    // Join errors: missing right key & column collision without prefix
+    let left: Vec<Row> = vec![[("id".into(), json!(1)), ("pop".into(), json!(10))].into_iter().collect()];
+    let missing_rk: Vec<Row> = vec![[("other".into(), json!(1))].into_iter().collect()];
+    let spec_no_prefix = JoinSpec { left_key: "id".into(), right_key: "rk".into(), right_prefix: String::new() };
+    assert!(join_tables(&left, &missing_rk, &spec_no_prefix).is_err());
+
+    let collide_r: Vec<Row> = vec![[("rk".into(), json!(1)), ("pop".into(), json!(20))].into_iter().collect()];
+    let err = join_tables(&left, &collide_r, &spec_no_prefix).unwrap_err();
+    assert!(err.contains("collision"), "{err}");
+
+    // Empty prefix succeeds when columns don't collide
+    let clean_r: Vec<Row> = vec![[("rk".into(), json!(1)), ("city".into(), json!("Alfa"))].into_iter().collect()];
+    let ok = join_tables(&left, &clean_r, &spec_no_prefix).unwrap();
+    assert_eq!(ok.rows[0]["city"], json!("Alfa"));
+}

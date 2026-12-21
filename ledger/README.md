@@ -2,18 +2,19 @@
 
 Append-only **Cryptographic Claim Transparency Ledger** for [`psefo`](https://crates.io/crates/psefo) (`psefo/1`), built in pure Rust.
 
-Anchors Psefo's canonical SHA-256 prints (`written`, `claim`, `measures`, `data`, `proof`) into an **RFC 6962 / RFC 9162 domain-separated Merkle tree** with **Ed25519 signed checkpoints** and self-contained offline receipts (`psefo-receipt/1`) verifiable natively or in browser WebAssembly.
+Anchors Psefo's canonical SHA-256 prints (`written`, `claim`, `measures`, `data`, `proof`) into an **RFC 6962 / RFC 9162 domain-separated Merkle tree** with **Ed25519** + **hybrid NIST Post-Quantum (`FIPS 204 ML-DSA-65` / `FIPS 205 SLH-DSA`)** signed checkpoints, self-contained offline receipts (`psefo-receipt/1`), and native **W3C PROV-DM, C2PA, and Sigstore Rekor** exporters verifiable natively or in browser WebAssembly.
 
 ## Install & Usage
 
 ```bash
 cargo install psefo-ledger
 
-psefo-ledger keygen  --out publisher.key.json
+psefo-ledger keygen  --out publisher.key.json          # includes ML-DSA-65 hybrid PQC key (--pq slh-dsa-sha2-128s or none)
 psefo-ledger init    --dir ledger/ --origin "example.org/psefo-log"
 psefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json
 psefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json
 psefo-ledger verify  receipt.json [--pubkey <HEX>]
+psefo-ledger export  receipt.json --format prov-dm      # prov-dm | c2pa | sigstore
 psefo-ledger inspect --ledger ledger/
 ```
 

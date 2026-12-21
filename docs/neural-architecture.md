@@ -82,7 +82,7 @@ Every repository using Psefo automatically generates verified, high-signal train
 
 ## 4. Pure-Rust Workspace Crate (`psefo-neural`)
 
-All three layers ship in the workspace crate `neural/` (`psefo-neural` v0.4.0 on crates.io), linking directly to `psefo` in-process:
+All three layers ship in the workspace crate `neural/` (`psefo-neural` v0.5.0 on crates.io), linking directly to `psefo` in-process:
 
 ```sh
 cargo install psefo-neural

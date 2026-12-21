@@ -4,7 +4,7 @@ All notable changes to `psefo` will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-21
 
 ### Added
 - **Declarative `.psefo` Multi-Table `join` Clauses (`universe` & `measure`)**: Added bounded `N:1` / `1:1` equi-join syntax (`join "right" on left_col = right_col [prefix "p_"]`) in `src/model.rs`, `src/parse.rs`, `src/format.rs`, `src/rows.rs`, `src/rules.rs`, `spec/grammar.ebnf`, and `spec/psefo-1.schema.json`. Joined tables are automatically included in `print data`, duplicate right keys and unprefixed collisions fail safely to `unproven`, and `some row (...)` validates identical join projections (`E209`).

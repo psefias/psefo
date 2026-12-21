@@ -1,6 +1,6 @@
 {
   "name": "psefo",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "mcpName": "io.github.psefias/psefo",
   "description": "WebAssembly-backed TypeScript/JavaScript bindings for Psefo: exact-rational verification compiler, Level-3 causal recheck, and offline RFC 6962 + Ed25519 receipt verifier",
   "license": "Apache-2.0",

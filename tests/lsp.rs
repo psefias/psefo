@@ -291,6 +291,41 @@ claim c.fix
     let toks = recv(&mut stdout);
     assert!(!toks["result"]["data"].as_array().unwrap().is_empty());
 
+    // Hover on joined universe & measure in an open document
+    let join_uri = format!("{root_uri}/join_hover.psefo");
+    let join_text = "period p\n  covers 2026\n\nuniverse joined_u\n  from \"l\"\n  join \"r\" on rid = id prefix \"r_\"\n  key id\n  size 1\n\nmeasure joined_m\n  from \"l\"\n  join \"r\" on rid = id prefix \"r_\"\n  value r_v\n  unit \"pts\"\n  during p\n\nclaim jc\n  joined_m of id 1 in joined_u is 1\n";
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": join_uri, "languageId": "psefo", "version": 1, "text": join_text } }
+        }),
+    );
+    let _ = recv(&mut stdout);
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "textDocument/hover",
+            "params": { "textDocument": { "uri": join_uri }, "position": { "line": 17, "character": 4 } }
+        }),
+    );
+    let jh = recv(&mut stdout);
+    assert!(jh["result"]["contents"]["value"].as_str().unwrap().contains("joined with"), "{jh}");
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "textDocument/hover",
+            "params": { "textDocument": { "uri": join_uri }, "position": { "line": 17, "character": 24 } }
+        }),
+    );
+    let jh2 = recv(&mut stdout);
+    assert!(jh2["result"]["contents"]["value"].as_str().unwrap().contains("joined with"), "{jh2}");
+
     send(&mut stdin, &json!({ "jsonrpc": "2.0", "id": 7, "method": "shutdown", "params": null }));
     let _ = recv(&mut stdout);
     send(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }));

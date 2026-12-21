@@ -13,7 +13,7 @@ npm install psefo
 ## Quickstart
 
 ```ts
-import { check, diagnose, recheck, verifyReceipt } from 'psefo';
+import { check, checkMultiSource, diagnose, recheck, verifyReceipt, exportReceipt } from 'psefo';
 
 const vocab = `period y2026
   covers 2026
@@ -51,6 +51,8 @@ const rows = [
 
 const res = await check(claim, { loans: rows }, { vocab });
 console.log(res.ok, res.verdicts['beta.first'], res.prints['beta.first'].proof);
+const four = await checkMultiSource(claim, { ibge: { loans: rows }, tse: { loans: rows } }, { vocab });
+console.log(four.verdicts['beta.first'].verdict4);
 ```
 
 ## Links

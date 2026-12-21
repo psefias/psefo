@@ -336,4 +336,26 @@ fn check_supports_multi_source_belnap_four_adjudication() {
     let (code2, out2, _) = b.run("check vocab.psefo claims.psefo --source ibge=src_a --source tse=src_b", "");
     assert_eq!(code2, 0);
     assert!(out2.contains("1 true, 0 false, 0 unproven, 0 both"), "{out2}");
+
+    // Plain-text reporting for false, unproven, both, and invalid --source combinations
+    b.write("claims.psefo", "claim c.false\n  total of \"Alfa\" in cities\n  is 999\n");
+    let (code_f, out_f, _) = b.run("check vocab.psefo claims.psefo --source ibge=src_a --source tse=src_b", "");
+    assert_eq!(code_f, 1);
+    assert!(out_f.contains("false   ") && out_f.contains("0 true, 1 false, 0 unproven, 0 both"), "{out_f}");
+
+    b.write("src_a/stats.jsonl", "{\"id\":1,\"city\":\"Alfa\",\"v\":null}\n");
+    b.write("src_b/stats.jsonl", "{\"id\":1,\"city\":\"Alfa\",\"v\":null}\n");
+    let (code_u, out_u, _) = b.run("check vocab.psefo claims.psefo --source ibge=src_a --source tse=src_b", "");
+    assert_eq!(code_u, 1);
+    assert!(out_u.contains("unproven") && out_u.contains("0 true, 0 false, 1 unproven, 0 both"), "{out_u}");
+
+    b.write("src_a/stats.jsonl", "{\"id\":1,\"city\":\"Alfa\",\"v\":999}\n");
+    b.write("src_b/stats.jsonl", "{\"id\":1,\"city\":\"Alfa\",\"v\":100}\n");
+    let (code_b, out_b, _) = b.run("check vocab.psefo claims.psefo --source ibge=src_a --source tse=src_b", "");
+    assert_eq!(code_b, 1);
+    assert!(out_b.contains("both    ") && out_b.contains("0 true, 0 false, 0 unproven, 1 both"), "{out_b}");
+
+    assert_eq!(b.run("check vocab.psefo claims.psefo --source missing_eq", "").0, 2);
+    assert_eq!(b.run("check vocab.psefo claims.psefo --data src_a --source ibge=src_a", "").0, 2);
+    assert_eq!(b.run("fmt vocab.psefo --source ibge=src_a", "").0, 2);
 }
