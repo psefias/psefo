@@ -16,6 +16,7 @@ pub mod rows;
 pub mod rules;
 #[cfg(feature = "schema")]
 pub mod schema;
+pub mod strong;
 pub mod value;
 
 pub use eval::{Evaluation, Evaluator, Verdict};
