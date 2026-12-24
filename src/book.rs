@@ -449,16 +449,32 @@ fn controls<'a>(b: &'a Book, rows: &'a dyn Frozen) -> impl Iterator<Item = Resul
 /// A cell without a value says nothing; one that is not a number is refused.
 fn controlled(id: &str, c: &Control, rows: &[Row]) -> Result<Option<String>, String> {
     let only = c.only.as_ref().map(|f| format!(" for {}", crate::format::filter(f))).unwrap_or_default();
-    let of = format!("{}{only} in \"{id}\"", c.column);
+    let per = if let Published::Every { per, .. } = &c.states { per.as_ref() } else { None };
+    let of = format!("{}{}{only} in \"{id}\"", c.column, per.map(|p| format!(" / {p}")).unwrap_or_default());
     let source = c.origin.source.as_deref().unwrap_or_default();
     let read: Vec<(usize, &Row)> = rows.iter().enumerate().filter(|(_, r)| matches(r, c.only.as_ref())).collect();
     if read.is_empty() {
         return Err(format!("E404: {of} cannot be controlled: no row to read"));
     }
+    let number = |r: &Row, column: &str| {
+        let v = r.get(column).filter(|v| !v.is_null());
+        v.map(|v| exact(v).ok_or_else(|| format!("E404: {of} cannot be controlled: {v} is not a number"))).transpose()
+    };
     let mut values = vec![];
     for (i, r) in read {
-        if let Some(v) = r.get(&c.column).filter(|v| !v.is_null()) {
-            values.push((i, r, exact(v).ok_or_else(|| format!("E404: {of} cannot be controlled: {v} is not a number"))?))
+        let Some(x) = number(r, &c.column)? else { continue };
+        let Some(per) = per else {
+            values.push((i, r, x));
+            continue;
+        };
+        let Some(y) = number(r, per)? else { continue };
+        match x.div(&y) {
+            Some(q) => values.push((i, r, q)),
+            // nothing for nobody says nothing; something for nobody is wrong
+            None if x.is_zero() => {}
+            None => {
+                return Err(format!("E404: {of} cannot be controlled: row {} has {} for 0 of {per}", i + 1, x.format_short(15)));
+            }
         }
     }
     if values.is_empty() {
@@ -487,7 +503,7 @@ fn controlled(id: &str, c: &Control, rows: &[Row]) -> Result<Option<String>, Str
                 Ok(Some(format!("{what}, inside {declared} because {}", t.because)))
             }
         }
-        Published::Every { every } => {
+        Published::Every { every, .. } => {
             let inside = |x: &Rat| {
                 every.given().all(|(sign, o)| {
                     let Operand::Number(n) = o else { return false };

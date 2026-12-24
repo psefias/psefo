@@ -287,12 +287,18 @@
           "properties": {
             "every": {
               "$ref": "#/$defs/Bounds"
+            },
+            "per": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
             "every"
           ],
-          "description": "The limits are numbers."
+          "description": "The limits are numbers, of the column or of the column divided by another in the same row."
         }
       ],
       "description": "What a source outside the data says of a column: its total, `control total people for year 2022 is 203_080_756`, or a\nlimit of every row, `control every price <= 200_000`."

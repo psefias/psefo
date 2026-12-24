@@ -200,3 +200,32 @@ fn the_format_and_the_tree_keep_tolerances_and_limits() {
     let again: psefo::model::Dataset = serde_json::from_value(t["datasets"]["cities"].clone()).unwrap();
     assert_eq!(&again, b.all.datasets()["cities"]);
 }
+
+#[test]
+fn a_limit_may_be_of_one_column_by_another() {
+    let rows = |last: &str| {
+        let first = r#"{"city":1,"year":2022,"cost":1000,"houses":10}"#;
+        let empty = r#"{"city":2,"year":2022,"cost":0,"houses":0}"#;
+        let open = r#"{"city":3,"year":2022,"cost":null,"houses":4}"#;
+        [first, empty, open, last].map(str::to_owned)
+    };
+    let check = |control: &str, last: &str| run(control, &rows(last).each_ref().map(String::as_str));
+    let each = "  control every cost / houses for year 2022 <= 100\n    source \"Rule of the programme\"\n";
+    assert_eq!(check(each, r#"{"city":4,"year":2022,"cost":300,"houses":3}"#), Ok(Verdict::True));
+    let e = check(each, r#"{"city":4,"year":2022,"cost":301,"houses":3}"#).unwrap_err();
+    assert!(e.contains("E404") && e.contains("cost / houses") && e.contains("row 4 (city 4)") && e.contains("100.33"), "{e}");
+    let e = check(each, r#"{"city":4,"year":2022,"cost":5,"houses":0}"#).unwrap_err();
+    assert!(e.contains("E404") && e.contains("row 4 has 5 for 0 of houses"), "{e}");
+    assert!(check(each, r#"{"city":4,"year":2022,"cost":5,"houses":"many"}"#).unwrap_err().contains("not a number"));
+    assert!(check(&each.replace("/ houses", "/ homes"), "{\"city\":4}").unwrap_err().contains("no number"));
+    // the column alone and the column by another are two controls; a total has no division
+    let alone = each.replace(" / houses", "").replace("<= 100", "<= 5000");
+    assert_eq!(check(&format!("{each}{alone}"), "{\"city\":4}"), Ok(Verdict::True));
+    assert!(check(&each.repeat(2), "{\"city\":4}").unwrap_err().contains("E204"));
+    assert!(check(&each.replace("every", "total"), "{\"city\":4}").unwrap_err().contains("E002"));
+
+    let b = book(vec![("a.psefo".into(), text(each))], None, true).unwrap();
+    assert!(psefo::format(&b.read[0].document, &b.vocabulary, None).contains(each));
+    let t = tree(&b).unwrap();
+    assert_eq!(t["datasets"]["cities"]["controls"][0]["per"], "houses");
+}
