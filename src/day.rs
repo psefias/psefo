@@ -49,6 +49,52 @@ pub fn moment_problem(s: &str) -> Option<String> {
     }
     problem(&s[..10])
 }
+/// The months as each language of `LANGUAGES` writes them in full.
+const LONG: [[&str; 12]; 5] = [
+    ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
+    ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+];
+/// A day, a month or a year in full: "18 de novembro de 2026", "November 2026", "2026".
+pub fn long(date: &str, language: &str) -> Result<String, String> {
+    let Some(at) = LANGUAGES.iter().position(|l| *l == language) else {
+        return Err(format!("\"{language}\" is not a language of the text: {}", LANGUAGES.join(", ")));
+    };
+    let whole = match date.len() {
+        4 => format!("{date}-01-01"),
+        7 => format!("{date}-01"),
+        _ => date.to_owned(),
+    };
+    if problem(&whole).is_some() {
+        return Err(format!("there is no {date} in the calendar"));
+    }
+    let (y, m, d) = parts(&whole).unwrap_or_default();
+    let month = LONG[at][m - 1];
+    Ok(match (date.len(), language) {
+        (4, _) => date.to_owned(),
+        (7, "pt" | "es") => format!("{month} de {y}"),
+        (7, _) => format!("{month} {y}"),
+        (_, "pt") => format!("{d}{} de {month} de {y}", if d == 1 { "º" } else { "" }),
+        (_, "es") => format!("{d} de {month} de {y}"),
+        (_, "fr") => format!("{d}{} {month} {y}", if d == 1 { "er" } else { "" }),
+        (_, "de") => format!("{d}. {month} {y}"),
+        _ => format!("{month} {d}, {y}"),
+    })
+}
+/// What a period covers, in full: "2021–2022", "May 2021 to June 2022".
+pub fn span(covers: &str, language: &str) -> Result<String, String> {
+    let Some((from, to)) = covers.split_once('/') else { return long(covers, language) };
+    let (a, b) = (long(from, language)?, long(to, language)?);
+    Ok(match language {
+        _ if from.len() == 4 && to.len() == 4 => format!("{a}–{b}"),
+        "pt" | "es" => format!("{a} a {b}"),
+        "fr" => format!("{a} à {b}"),
+        "de" => format!("{a} bis {b}"),
+        _ => format!("{a} to {b}"),
+    })
+}
 /// The day as a language prints it: 13/11/2026 in pt, es and fr, 13.11.2026 in de, Nov. 13, 2026 in en.
 pub fn print(day: &str, language: &str) -> Result<String, String> {
     if let Some(why) = problem(day) {

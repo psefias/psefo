@@ -319,6 +319,7 @@ fn kill_rounding_sql_looks_rounded_and_undeclared_mutants() {
         rows: 22,
         sha256: "a".repeat(64),
         controls: vec![],
+        public: vec![],
         notes: vec![],
         sql: Some("SELECT ROUND(csql, 1) AS csql FROM t".into()),
         collection: None,

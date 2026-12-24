@@ -674,6 +674,16 @@ impl Writer<'_> {
                     let total = digits(&c.is.to_string());
                     format!("control total {}{only} is {total}\n    {}", column(&c.column), origin(&c.origin).join(" "))
                 }));
+                let said = |n: &Names| n.iter().map(|(l, w)| format!(" {l} {}", quote(w))).collect::<String>();
+                out.extend(d.public.iter().map(|p| {
+                    let table = p.table.as_ref().map(|t| format!("\n    table {}", quote(t))).unwrap_or_default();
+                    format!(
+                        "public\n    institution{}\n    survey{}\n    covers {}{table}",
+                        said(&p.institution),
+                        said(&p.survey),
+                        p.covers.replace('/', " to ")
+                    )
+                }));
                 out.extend(notes(&d.notes));
                 out.extend(given("collection", &d.collection));
                 out.extend(given("rule", &d.rule));

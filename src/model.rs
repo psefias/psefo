@@ -757,6 +757,9 @@ pub struct Dataset {
     /// The totals somebody else published: rows that do not add up to them are refused.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub controls: Vec<Control>,
+    /// Who published the data, as the reader is told: the tables and figures that read them are credited from it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub public: Vec<PublicSource>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -767,6 +770,32 @@ pub struct Dataset {
     pub rule: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
+}
+/// Who published the data, in the words of each language: institution, survey, what it covers and its table.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct PublicSource {
+    pub institution: Names,
+    pub survey: Names,
+    /// A year, a month, a day, or two of them with "/" between.
+    pub covers: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<String>,
+}
+impl PublicSource {
+    /// "National Statistics, Census, 2022, table 4709". None when it does not speak the language.
+    pub fn said(&self, language: &str) -> Option<String> {
+        let covers = crate::day::span(&self.covers, language).ok()?;
+        let table = match language {
+            "pt" => "tabela",
+            "en" => "table",
+            "es" => "tabla",
+            "fr" => "tableau",
+            _ => "Tabelle",
+        };
+        let table = self.table.as_ref().map(|t| format!(", {table} {t}")).unwrap_or_default();
+        Some(format!("{}, {}, {covers}{table}", self.institution.get(language)?, self.survey.get(language)?))
+    }
 }
 /// The total of a column, as a source outside the data gives it: `control total people for year 2022 is 203_080_756`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

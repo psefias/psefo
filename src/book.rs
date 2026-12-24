@@ -2,9 +2,10 @@
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
     eval::{Cell, TableRow},
-    model::{Block, Body, Control, Document, Entry, Figure, Filter, Kind, Names, Passage, Record, Table},
+    model::{Block, Body, Control, Document, Entry, Figure, Filter, Kind, Names, Passage, PublicSource, Record, Table},
     parse, parse_without_rows, prints,
     rows::{exact, matches},
+    rules::Use,
     value::Rat,
 };
 use indexmap::IndexMap;
@@ -106,7 +107,20 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         }
     }
     let vocabulary = all.vocabulary();
-    Ok(Book { files, read, all, vocabulary })
+    let b = Book { files, read, all, vocabulary };
+    let datasets = b.all.datasets();
+    for (id, p) in b.all.psefos() {
+        for (what, read) in shown(&b, id, p) {
+            for name in prints::tables_of(&b.vocabulary, read) {
+                let public = datasets.get(name.as_str()).map_or(&[][..], |d| &d.public);
+                if let Some(l) = languages(p).into_iter().find(|l| public.iter().any(|s| s.said(l).is_none())) {
+                    return Err(format!("E301: {what} speaks \"{l}\" and the public source of dataset \"{name}\" does not"));
+                }
+            }
+        }
+    }
+    drop(datasets);
+    Ok(b)
 }
 
 /// Puts the keys the engine recorded where the text has names.
@@ -134,17 +148,67 @@ fn queried(b: &Book, e: &Entry) -> String {
 pub struct Prose {
     pub claims: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub figures: Vec<Figure>,
+    pub figures: Vec<Credited<Figure>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub tables: Vec<Table>,
+    pub tables: Vec<Credited<Table>>,
     pub texts: IndexMap<String, String>,
 }
+/// A figure or a table with its public source in each language, from the datasets it reads.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Credited<T> {
+    #[serde(flatten)]
+    pub shown: T,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub source: Names,
+}
+/// The public source of some datasets in each language; the first of them that has none.
+fn credit<'a>(b: &'a Book, read: Use, languages: impl Iterator<Item = &'a String>) -> Result<Names, String> {
+    let datasets = b.all.datasets();
+    let mut sources: Vec<&PublicSource> = vec![];
+    for name in prints::tables_of(&b.vocabulary, read) {
+        let Some(d) = datasets.get(name.as_str()) else { continue };
+        if d.public.is_empty() {
+            return Err(name);
+        }
+        for s in &d.public {
+            if !sources.contains(&s) {
+                sources.push(s)
+            }
+        }
+    }
+    if sources.is_empty() {
+        return Ok(Names::new());
+    }
+    Ok(languages
+        .filter_map(|l| Some((l.clone(), sources.iter().map(|s| s.said(l)).collect::<Option<Vec<_>>>()?.join("; "))))
+        .collect())
+}
+/// The languages a psefo speaks: those of its texts, or of its tables when it has no text.
+fn languages(p: &Passage) -> indexmap::IndexSet<&String> {
+    if p.texts.is_empty() {
+        p.tables.iter().map(|t| &t.titles).chain(p.figures.iter().map(|f| &f.titles)).flat_map(Names::keys).collect()
+    } else {
+        p.texts.keys().collect()
+    }
+}
+/// What each figure and each table of a psefo reads, and how it is called.
+fn shown<'a>(b: &'a Book, id: &'a str, p: &'a Passage) -> impl Iterator<Item = (String, Use)> + 'a {
+    let figures = p.figures.iter().enumerate().map(move |(i, f)| (format!("figure {} of psefo {id}", i + 1), Use::of_figure(f)));
+    let tables = p.tables.iter().enumerate();
+    figures.chain(tables.map(move |(i, t)| (format!("table {} of psefo {id}", i + 1), Use::of_table(t, &b.vocabulary.terms))))
+}
 impl Prose {
-    fn of(p: &Passage) -> Self {
+    fn of(b: &Book, p: &Passage) -> Self {
+        let source = |read: Use| credit(b, read, languages(p).into_iter()).unwrap_or_default();
         Prose {
             claims: p.entries.keys().cloned().collect(),
-            figures: p.figures.clone(),
-            tables: p.tables.clone(),
+            figures: p.figures.iter().map(|f| Credited { source: source(Use::of_figure(f)), shown: f.clone() }).collect(),
+            tables: p
+                .tables
+                .iter()
+                .map(|t| Credited { source: source(Use::of_table(t, &b.vocabulary.terms)), shown: t.clone() })
+                .collect(),
             texts: p.texts.clone(),
         }
     }
@@ -216,7 +280,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     }
     if !psefos.is_empty() {
         tree["psefos"] =
-            psefos.iter().map(|(id, p)| (id.to_string(), json!(Prose::of(p)))).collect::<serde_json::Map<_, _>>().into()
+            psefos.iter().map(|(id, p)| (id.to_string(), json!(Prose::of(b, p)))).collect::<serde_json::Map<_, _>>().into()
     }
     Ok(tree)
 }
@@ -328,6 +392,13 @@ pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Ta
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
     verify_datasets(b, rows)?;
     let mut warnings = rounding(b, rows)?;
+    for (id, p) in b.all.psefos() {
+        for (what, read) in shown(b, id, p) {
+            if let Err(name) = credit(b, read, languages(p).into_iter()) {
+                warnings.push(format!("{what} has no source for its reader: dataset \"{name}\" has no public source"))
+            }
+        }
+    }
     for (id, list) in tables(b, rows)? {
         for (i, t) in list.iter().enumerate() {
             let open: Vec<_> = t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).collect();
