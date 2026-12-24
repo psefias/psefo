@@ -29,6 +29,7 @@ const HELP: &str = "psefo: claims checked against frozen data
   psefo tree FILE... [--data DIR]            the tree, as JSON; without --data, values and verdicts come from the records
   psefo tree FILE... --published             the same without who wrote and who checked: what a reader of the package gets
   psefo tables FILE... --data DIR            the rows of the tables of each psefo, read from the data, as JSON
+  psefo figures FILE... --data DIR           the points of the figures of each psefo, read from the data, as JSON
   psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
   psefo sql NAME FILE... [--set REGION=NORTH]... the query of a dataset, ready to run; --setup: what the database runs before it
   psefo fmt FILE... [--data DIR] [--write]   the canonical text
@@ -207,7 +208,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         return Ok(true);
     }
     let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
-    if !["check", "recheck", "fmt", "tree", "tables", "record", "sql"].contains(&command) || files.is_empty() {
+    if !["check", "recheck", "fmt", "tree", "tables", "figures", "record", "sql"].contains(&command) || files.is_empty() {
         return Err(HELP.into());
     }
     if !sources.is_empty() && (command != "check" || data.is_some()) {
@@ -250,6 +251,10 @@ fn run(args: &[String]) -> Result<bool, String> {
         "tree" => println!("{:#}", if flag("--published") { book::published(book::tree(&b)?) } else { book::tree(&b)? }),
         "tables" => {
             let read = book::tables(&b, folder.as_ref().ok_or("tables needs --data")?)?;
+            println!("{}", serde_json::to_string_pretty(&read).map_err(|e| e.to_string())?)
+        }
+        "figures" => {
+            let read = book::figures(&b, folder.as_ref().ok_or("figures needs --data")?)?;
             println!("{}", serde_json::to_string_pretty(&read).map_err(|e| e.to_string())?)
         }
         "record" => {
