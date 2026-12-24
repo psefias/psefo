@@ -2018,6 +2018,7 @@ impl<'a> Parser<'a> {
                 }
                 all_used.insert(id.clone());
             }
+            Self::check_in_full(passage, body, tok)?;
             if let Some(num) = loose {
                 return Self::fail_at("E305", format!("loose number \"{num}\" in {lang} has no backing statement"), tok);
             }
@@ -2070,6 +2071,7 @@ impl<'a> Parser<'a> {
                     }
                     all_used.insert(id);
                 }
+                Self::check_in_full(passage, words, tok)?;
                 if let Some(num) = loose.filter(|_| states) {
                     return Self::fail_at(
                         "E305",
@@ -2111,7 +2113,18 @@ impl<'a> Parser<'a> {
         }
         Ok(())
     }
-    /// Extract `{id}` / `{=id1 id2}` spans and detect the first unbacked numeric literal outside spans.
+    /// `{id in_full}` writes a day in full, so its statement is a day.
+    fn check_in_full(passage: &Passage, words: &str, tok: &Token) -> Read<()> {
+        let spans = words.split('{').filter_map(|x| x.split('}').next()?.trim().strip_suffix(IN_FULL));
+        for id in spans.map(str::trim) {
+            let day = |e: &Entry| e.value.as_ref().and_then(Value::as_str).is_some_and(|d| crate::day::problem(d).is_none());
+            if passage.entries.get(id).is_some_and(|e| !day(e)) {
+                return Self::fail_at("E210", format!("\"{id}\" is not a day: only a day is written in_full"), tok);
+            }
+        }
+        Ok(())
+    }
+    /// Extract `{id}` / `{id in_full}` / `{=id1 id2}` spans and detect the first unbacked numeric literal outside spans.
     fn scan_prose(text: &str) -> (Vec<String>, Option<String>) {
         let chars: Vec<char> = text.chars().collect();
         let mut spans = vec![];
@@ -2140,7 +2153,7 @@ impl<'a> Parser<'a> {
                         }
                     }
                 } else if !trimmed.is_empty() {
-                    spans.push(trimmed.to_owned());
+                    spans.push(trimmed.strip_suffix(IN_FULL).unwrap_or(trimmed).trim_end().to_owned());
                 }
                 plain.push(' ');
                 i += rel + 2;
@@ -2444,6 +2457,8 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// What follows the id of a day in a text to write it in full.
+const IN_FULL: &str = " in_full";
 const VOCABULARY: [&str; 4] = ["period", "universe", "measure", "term"];
 
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document

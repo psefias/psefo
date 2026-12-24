@@ -179,7 +179,7 @@ fn is_valid_slot_body(inner: &str) -> bool {
     !body.is_empty() && body.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-' | ',' | ' '))
 }
 
-/// Extract `{id}`, `{=id1 id2}`, `{{id}}`, or `{{=id1, id2}}` claim markers from a sentence.
+/// Extract `{id}`, `{id in_full}`, `{=id1 id2}`, `{{id}}`, or `{{=id1, id2}}` claim markers from a sentence.
 pub fn extract_linked_ids(sentence: &str) -> Vec<String> {
     let mut ids = Vec::new();
     let bytes = sentence.as_bytes();
@@ -193,6 +193,8 @@ pub fn extract_linked_ids(sentence: &str) -> Vec<String> {
                 let inner = &sentence[i + open_len..i + open_len + rel];
                 if is_valid_slot_body(inner) {
                     let body = inner.trim().trim_start_matches('=');
+                    // `{id in_full}` writes the day of one statement in full
+                    let body = body.strip_suffix(" in_full").unwrap_or(body);
                     for part in body.split(|c: char| c == ',' || c.is_whitespace()) {
                         let cid = part.trim();
                         if !cid.is_empty() {

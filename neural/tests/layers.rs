@@ -122,6 +122,7 @@ fn layer1_baseline_detector_single_brace_and_neural_training() {
     // Supports BOTH Psefo/1 single-brace `{id}` / `{=id1 id2}` AND legacy `{{...}}`
     assert_eq!(extract_linked_ids("In Beta, {beta.share} borrowed a book.{=beta.first}"), vec!["beta.share", "beta.first"]);
     assert_eq!(extract_linked_ids("In Beta, 62.0% borrowed.{{=beta.share, beta.first}}"), vec!["beta.share", "beta.first"]);
+    assert_eq!(extract_linked_ids("The law is of {law.day in_full}."), vec!["law.day"]);
 
     let prose = "# Report\n\n\
         In Beta, 62.0% of the people borrowed a book in 2026, the highest share of the four cities.{=beta.share beta.first}\n\

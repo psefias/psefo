@@ -747,13 +747,14 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
             }
             if let Some(lang) = args.get("language").and_then(Value::as_str) {
                 let formatted = day::print(date, lang)?;
-                Ok(json!({ "date": date, "language": lang, "formatted": formatted }))
+                Ok(json!({ "date": date, "language": lang, "formatted": formatted, "in_full": day::long(date, lang)? }))
             } else {
-                let mut all = Map::new();
+                let (mut all, mut full) = (Map::new(), Map::new());
                 for lang in day::LANGUAGES {
                     all.insert(lang.to_owned(), Value::String(day::print(date, lang)?));
+                    full.insert(lang.to_owned(), Value::String(day::long(date, lang)?));
                 }
-                Ok(json!({ "date": date, "formatted": all }))
+                Ok(json!({ "date": date, "formatted": all, "in_full": full }))
             }
         }
         "psefo_codes" => {
