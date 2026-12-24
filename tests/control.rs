@@ -34,6 +34,12 @@ fn text(controls: &str) -> String {
         "dataset \"cities\"\n  source \"Library survey\"\n  rows 4\n  sha256 \"{sha}\"\n{controls}  note \"Frozen once.\"\n\nperiod y2022\n  covers 2022\n\nuniverse libraries\n  from \"loans\"\n  key city\n  size 1\n\nmeasure rate\n  from \"loans\"\n  value rate\n  unit \"books\"\n  during y2022\n\nclaim rate.one\n  rate of key 1 in libraries\n  is 12\n"
     )
 }
+/// The remarks of a check that refuses nothing.
+fn said(controls: &str, rows: &[&str]) -> Vec<String> {
+    let d = data(rows);
+    let b = book(vec![("a.psefo".into(), text(controls))], Some(&d), false).unwrap();
+    check(&b, &d).unwrap().1
+}
 const CONTROL: &str = "  control total people for year 2022 is 1500\n    source \"Census 2022\" link \"https://example.org/census\" accessed 2026-12-24\n";
 
 fn run(controls: &str, rows: &[&str]) -> Result<Verdict, String> {
@@ -121,4 +127,76 @@ fn the_format_and_the_tree_keep_it() {
     // a dataset without a control keeps the tree it had
     let plain = book(vec![("a.psefo".into(), text(""))], None, true).unwrap();
     assert!(tree(&plain).unwrap()["datasets"]["cities"].get("controls").is_none());
+}
+
+const NEAR: &str =
+    "  control total people for year 2022 is 1460 within 3% because \"the source was revised\"\n    source \"Census 2022\"\n";
+
+#[test]
+fn a_declared_tolerance_lets_a_small_difference_pass_and_says_it() {
+    // 1500 is 40 more than 1460, and 3% of it is 43.8
+    assert_eq!(run(NEAR, &GOOD), Ok(Verdict::True));
+    let w = said(NEAR, &GOOD);
+    assert!(w.iter().any(|w| w.contains("40 more") && w.contains("the source was revised")), "{w:?}");
+    assert!(said(CONTROL, &GOOD).is_empty());
+    let e = run(&NEAR.replace("3%", "2%"), &GOOD).unwrap_err();
+    assert!(e.contains("E404") && e.contains("outside the 2% declared"), "{e}");
+    // without %, it is in the unit of the column, and its edge is inside
+    assert_eq!(run(&NEAR.replace("3%", "40"), &GOOD), Ok(Verdict::True));
+    assert!(run(&NEAR.replace("3%", "39"), &GOOD).is_err());
+}
+
+#[test]
+fn a_tolerance_says_why() {
+    let refused = |to: &str, code: &str| {
+        let e = run(&NEAR.replace("within 3% because \"the source was revised\"", to), &GOOD).unwrap_err();
+        assert!(e.contains(code), "{to}: {e}");
+    };
+    refused("within 3%", "E103");
+    refused("within 3% because \"\"", "E103");
+    refused("within 0 because \"x\"", "E205");
+    refused("within 100% because \"x\"", "E205");
+}
+
+const EVERY: &str = "  control every people for year 2022 > 0 and <= 1000\n    source \"Rule of the programme\"\n";
+
+#[test]
+fn a_limit_of_every_row_refuses_the_book() {
+    assert_eq!(run(EVERY, &GOOD), Ok(Verdict::True));
+    let e = run(&EVERY.replace("1000", "900"), &GOOD).unwrap_err();
+    for part in ["E404", "1 row(s)", "row 1 (city 1)", "1000", "<= 900", "Rule of the programme"] {
+        assert!(e.contains(part), "{part}: {e}");
+    }
+    let e = run(&EVERY.replace("> 0", "> 1000").replace("1000\n", "5000\n"), &GOOD).unwrap_err();
+    assert!(e.contains("2 row(s)"), "{e}");
+    assert!(run(&EVERY.replace("2022", "1991"), &GOOD).unwrap_err().contains("no row"));
+}
+
+#[test]
+fn a_limit_is_a_limit() {
+    let refused = |to: &str, code: &str| {
+        let e = run(&EVERY.replace("> 0 and <= 1000", to), &GOOD).unwrap_err();
+        assert!(e.contains(code), "{to}: {e}");
+    };
+    refused("", "E103");
+    refused("> 10 and < 5", "E205");
+    refused("> 1 and > 2", "E204");
+    refused("is 5", "E103");
+    refused("<= 5 within 3%", "E103");
+    assert!(run(&EVERY.repeat(2), &GOOD).unwrap_err().contains("E204"));
+    // a total and a limit of one column are two controls
+    assert_eq!(run(&format!("{CONTROL}{EVERY}"), &GOOD), Ok(Verdict::True));
+}
+
+#[test]
+fn the_format_and_the_tree_keep_tolerances_and_limits() {
+    let both = format!("{}{EVERY}", NEAR.replace("1460", "1_460_000"));
+    let b = book(vec![("a.psefo".into(), text(&both))], None, true).unwrap();
+    assert!(psefo::format(&b.read[0].document, &b.vocabulary, None).contains(&both));
+    let t = tree(&b).unwrap();
+    let c = &t["datasets"]["cities"]["controls"];
+    assert_eq!(c[0]["within"], serde_json::json!({ "value": 3, "percent": true, "because": "the source was revised" }));
+    assert_eq!(c[1]["every"], serde_json::json!({ "gt": 0, "lte": 1000 }));
+    let again: psefo::model::Dataset = serde_json::from_value(t["datasets"]["cities"].clone()).unwrap();
+    assert_eq!(&again, b.all.datasets()["cities"]);
 }

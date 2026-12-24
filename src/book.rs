@@ -3,8 +3,8 @@ use crate::{
     Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
     eval::{Cell, TableRow},
     model::{
-        Block, Body, Condition, Control, Document, Entry, Figure, Filter, Kind, Names, Panel, Passage, PublicSource, Record,
-        Table,
+        Block, Body, Condition, Control, Document, Entry, Figure, Filter, Kind, Names, Operand, Panel, Passage, PublicSource,
+        Published, Record, Sign, Table,
     },
     parse, parse_without_rows, prints,
     rows::{exact, matches},
@@ -439,39 +439,83 @@ pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
             ));
         }
     }
-    let wrong: Vec<String> = b
-        .all
-        .datasets()
-        .into_iter()
-        .flat_map(|(id, d)| d.controls.iter().filter_map(move |c| uncontrolled(id, c, rows.rows(id))))
-        .collect();
+    let wrong: Vec<String> = controls(b, rows).filter_map(Result::err).collect();
     if wrong.is_empty() { Ok(()) } else { Err(wrong.join("\n")) }
 }
-/// What is wrong with a control total, if anything. A cell without a value adds nothing; one that is not a number is refused.
-fn uncontrolled(id: &str, c: &Control, rows: &[Row]) -> Option<String> {
+/// Each control of each dataset: why the rows are refused, or what to say of rows inside a tolerance.
+fn controls<'a>(b: &'a Book, rows: &'a dyn Frozen) -> impl Iterator<Item = Result<Option<String>, String>> + 'a {
+    b.all.datasets().into_iter().flat_map(move |(id, d)| d.controls.iter().map(move |c| controlled(id, c, rows.rows(id))))
+}
+/// A cell without a value says nothing; one that is not a number is refused.
+fn controlled(id: &str, c: &Control, rows: &[Row]) -> Result<Option<String>, String> {
     let only = c.only.as_ref().map(|f| format!(" for {}", crate::format::filter(f))).unwrap_or_default();
-    let what = format!("the total of {}{only} in \"{id}\"", c.column);
+    let of = format!("{}{only} in \"{id}\"", c.column);
     let source = c.origin.source.as_deref().unwrap_or_default();
-    let mut read = rows.iter().filter(|r| matches(r, c.only.as_ref())).peekable();
-    if read.peek().is_none() {
-        return Some(format!("E404: {what} cannot be made: no row to add"));
+    let read: Vec<(usize, &Row)> = rows.iter().enumerate().filter(|(_, r)| matches(r, c.only.as_ref())).collect();
+    if read.is_empty() {
+        return Err(format!("E404: {of} cannot be controlled: no row to read"));
     }
-    let mut total: Option<Rat> = None;
-    for v in read.filter_map(|r| r.get(&c.column)).filter(|v| !v.is_null()) {
-        let Some(x) = exact(v) else { return Some(format!("E404: {what} cannot be made: {v} is not a number")) };
-        total = Some(total.map_or_else(|| x.clone(), |t| t.add(&x)));
+    let mut values = vec![];
+    for (i, r) in read {
+        if let Some(v) = r.get(&c.column).filter(|v| !v.is_null()) {
+            values.push((i, r, exact(v).ok_or_else(|| format!("E404: {of} cannot be controlled: {v} is not a number"))?))
+        }
     }
-    let Some(total) = total else { return Some(format!("E404: {what} cannot be made: no number in that column")) };
-    let difference = total.sub(&Rat::from_f64(c.is.0)?);
-    (!difference.is_zero()).then(|| {
-        format!(
-            "E404: {what} is {} and {source} says {}: {} {}",
-            total.format_short(15),
-            c.is,
-            difference.abs().format_short(15),
-            if difference.is_neg() { "less" } else { "more" }
-        )
-    })
+    if values.is_empty() {
+        return Err(format!("E404: {of} cannot be controlled: no number in that column"));
+    }
+    let shown = |x: &Rat| x.format_short(15);
+    match &c.states {
+        Published::Total { is, within } => {
+            let total = values.iter().fold(Rat::zero(), |t, (_, _, x)| t.add(x));
+            let published = Rat::from_f64(is.0).unwrap_or_else(Rat::zero);
+            let difference = total.sub(&published);
+            if difference.is_zero() {
+                return Ok(None);
+            }
+            let side = if difference.is_neg() { "less" } else { "more" };
+            let what =
+                format!("the total of {of} is {} and {source} says {is}: {} {side}", shown(&total), shown(&difference.abs()));
+            let Some(t) = within else { return Err(format!("E404: {what}")) };
+            let value = Rat::from_f64(t.value.0).unwrap_or_else(Rat::zero);
+            let share = || published.abs().mul(&value).div(&Rat::from_u64(100)).unwrap_or_else(Rat::zero);
+            let may = if t.percent { share() } else { value.clone() };
+            let declared = format!("the {}{} declared", t.value, if t.percent { "%" } else { "" });
+            if difference.abs() > may {
+                Err(format!("E404: {what}, outside {declared}"))
+            } else {
+                Ok(Some(format!("{what}, inside {declared} because {}", t.because)))
+            }
+        }
+        Published::Every { every } => {
+            let inside = |x: &Rat| {
+                every.given().all(|(sign, o)| {
+                    let Operand::Number(n) = o else { return false };
+                    Rat::from_f64(n.0).is_some_and(|n| match sign {
+                        Sign::Gt => *x > n,
+                        Sign::Gte => *x >= n,
+                        Sign::Lt => *x < n,
+                        Sign::Lte => *x <= n,
+                        Sign::Equals => *x == n,
+                    })
+                })
+            };
+            let mut outside = values.iter().filter(|(_, _, x)| !inside(x));
+            let Some((i, row, x)) = outside.next() else { return Ok(None) };
+            let limits = every.given().map(|(s, o)| match o {
+                Operand::Number(n) => format!("{} {n}", s.mark()),
+                _ => s.mark().to_owned(),
+            });
+            let limits = limits.collect::<Vec<_>>().join(" and ");
+            let first = row.iter().next().map(|(k, v)| format!(" ({k} {v})")).unwrap_or_default();
+            Err(format!(
+                "E404: {} row(s) of {of} are not {limits}, as {source} says; the first is row {}{first}: {}",
+                outside.count() + 1,
+                i + 1,
+                shown(x)
+            ))
+        }
+    }
 }
 
 /// The rows of the tables of each psefo, in the order they are written, read from the frozen rows.
@@ -546,6 +590,7 @@ fn every_step(e: &Entry) -> bool {
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
     verify_datasets(b, rows)?;
     let mut warnings = rounding(b, rows)?;
+    warnings.extend(controls(b, rows).filter_map(Result::ok).flatten());
     warnings.extend(strong_words(b));
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {

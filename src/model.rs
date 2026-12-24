@@ -800,16 +800,40 @@ impl PublicSource {
         Some(format!("{}, {}, {covers}{table}", self.institution.get(language)?, self.survey.get(language)?))
     }
 }
-/// The total of a column, as a source outside the data gives it: `control total people for year 2022 is 203_080_756`.
+/// What a source outside the data says of a column: its total, `control total people for year 2022 is 203_080_756`, or a
+/// limit of every row, `control every price <= 200_000`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Control {
     pub column: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub only: Option<Filter>,
-    pub is: Num,
+    #[serde(flatten)]
+    pub states: Published,
     #[serde(flatten)]
     pub origin: Origin,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum Published {
+    Total {
+        is: Num,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within: Option<Tolerance>,
+    },
+    /// The limits are numbers.
+    Every { every: Bounds },
+}
+/// How far from the published total the rows may be, and why they are.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Tolerance {
+    pub value: Num,
+    /// The value is a percentage of the published total.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub percent: bool,
+    pub because: String,
 }
 /// A source outside the data: who says it, where and when it was read.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

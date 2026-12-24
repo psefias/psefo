@@ -685,8 +685,17 @@ impl Writer<'_> {
                 out.push(format!("sha256 {}", quote(&d.sha256)));
                 out.extend(d.controls.iter().map(|c| {
                     let only = c.only.as_ref().map(|f| format!(" for {}", filter(f))).unwrap_or_default();
-                    let total = digits(&c.is.to_string());
-                    format!("control total {}{only} is {total}\n    {}", column(&c.column), origin(&c.origin).join(" "))
+                    let (kind, states) = match &c.states {
+                        Published::Total { is, within } => {
+                            let within = within.as_ref().map(|t| {
+                                let sign = if t.percent { "%" } else { "" };
+                                format!(" within {}{sign} because {}", digits(&t.value.to_string()), quote(&t.because))
+                            });
+                            ("total", format!("is {}{}", digits(&is.to_string()), within.unwrap_or_default()))
+                        }
+                        Published::Every { every } => ("every", self.signed(every, "")),
+                    };
+                    format!("control {kind} {}{only} {states}\n    {}", column(&c.column), origin(&c.origin).join(" "))
                 }));
                 out.extend(d.public.iter().map(|p| {
                     let table = p.table.as_ref().map(|t| format!("\n    table {}", quote(t))).unwrap_or_default();

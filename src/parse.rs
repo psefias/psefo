@@ -1361,8 +1361,9 @@ impl<'a> Parser<'a> {
             } else if self.is_word(0, "control") {
                 let at = self.token().clone();
                 let c = self.control()?;
-                if controls.iter().any(|o| o.column == c.column && o.only == c.only) {
-                    return Self::fail_at("E204", format!("the total of {} is given twice", c.column), &at);
+                let kind = |c: &Control| std::mem::discriminant(&c.states);
+                if controls.iter().any(|o| o.column == c.column && o.only == c.only && kind(o) == kind(&c)) {
+                    return Self::fail_at("E204", format!("the control of {} is given twice", c.column), &at);
                 }
                 controls.push(c)
             } else if self.word("public") {
@@ -1393,23 +1394,73 @@ impl<'a> Parser<'a> {
         let table = self.string_after("table", "the number of the table")?;
         Ok(PublicSource { institution, survey, covers, table })
     }
-    /// The total of a column, as somebody else published it.
+    /// What somebody else published of a column: its total, or a limit of every row.
     fn control(&mut self) -> Read<Control> {
         self.need("control")?;
-        self.need("total")?;
+        let every = self.word("every");
+        if !every && !self.word("total") {
+            return self.fail("E002", format!("expected \"total\" or \"every\", found {}", self.seen()));
+        }
         let column = self.name("a column")?;
         let only = self.filter_after("for")?;
-        self.need("is")?;
-        let at = self.token().clone();
-        let is = self.number("the total")?;
-        if Rat::parse_decimal(&at.text.replace('_', "")) != Rat::from_f64(is) {
-            return Self::fail_at("E401", "the total has more digits than a number keeps", &at);
-        }
+        let states = if every { Published::Every { every: self.row_limits()? } } else { self.total()? };
         let origin = self.origin()?;
         if origin.source.is_none() {
-            return self.fail("E103", "a control total says who published it: source \"National Statistics, Census 2022\"");
+            return self.fail("E103", "a control says who published it: source \"National Statistics, Census 2022\"");
         }
-        Ok(Control { column, only, is: Num(is), origin })
+        Ok(Control { column, only, states, origin })
+    }
+    /// A number a control compares with, kept whole.
+    fn whole_number(&mut self, what: &str) -> Read<Num> {
+        let at = self.token().clone();
+        let n = self.number(what)?;
+        if Rat::parse_decimal(&at.text.replace('_', "")) != Rat::from_f64(n) {
+            return Self::fail_at("E401", format!("{what} has more digits than a number keeps"), &at);
+        }
+        Ok(Num(n))
+    }
+    fn total(&mut self) -> Read<Published> {
+        self.need("is")?;
+        let is = self.whole_number("the total")?;
+        if !self.word("within") {
+            return Ok(Published::Total { is, within: None });
+        }
+        let at = self.token().clone();
+        let value = self.whole_number("the tolerance")?;
+        let percent = self.mark("%");
+        if value.0 <= 0.0 || percent && value.0 >= 100.0 {
+            return Self::fail_at("E205", "a tolerance is above 0, and below 100%", &at);
+        }
+        self.need_or("because", "E103", "Say why the data differ from the source: because \"…\"")?;
+        let because = self.string("the reason")?;
+        if because.trim().is_empty() {
+            return self.fail("E103", "the reason of the tolerance is empty");
+        }
+        Ok(Published::Total { is, within: Some(Tolerance { value, percent, because }) })
+    }
+    fn row_limits(&mut self) -> Read<Bounds> {
+        let at = self.token().clone();
+        let mut limits = Bounds::default();
+        while let Some(sign) = self.sign(0) {
+            let t = self.next();
+            let n = self.whole_number("the limit")?;
+            if limits.slot(sign).replace(Operand::Number(n)).is_some() {
+                return Self::fail_at("E204", format!("the limit \"{}\" is given twice", t.text), &t);
+            }
+            if !(self.is_word(0, "and") && self.sign(1).is_some()) {
+                break;
+            }
+            self.next();
+        }
+        let value = |o: &Option<Operand>| if let Some(Operand::Number(n)) = o { Some(n.0) } else { None };
+        let (low, high) = (value(&limits.gt).or(value(&limits.gte)), value(&limits.lt).or(value(&limits.lte)));
+        if limits.given().next().is_none() {
+            return self.fail("E103", format!("a control of every row says its limit: <= 200_000, found {}", self.seen()));
+        }
+        if low.zip(high).is_some_and(|(a, b)| a > b) {
+            return Self::fail_at("E205", "no number is inside these limits", &at);
+        }
+        Ok(limits)
     }
     fn record(&mut self) -> Read<Record> {
         use crate::eval::Verdict;
