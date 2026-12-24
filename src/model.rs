@@ -931,6 +931,9 @@ pub struct Figure {
     pub from: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub to: Option<Value>,
+    /// What the figure says of itself, by language; its numbers come from claims, as in the texts.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub titles: Names,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1035,6 +1038,12 @@ impl Document {
     }
     pub fn records(&self) -> IndexMap<&str, &Record> {
         self.blocks.iter().filter_map(|b| if let Body::Record(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn sections(&self) -> IndexMap<&str, &Section> {
+        self.blocks.iter().filter_map(|b| if let Body::Section(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn psefos(&self) -> IndexMap<&str, &Passage> {
+        self.blocks.iter().filter_map(|b| if let Body::Psefo(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }
     /// The entries, with the defaults written above them.
     pub fn entries(&self) -> IndexMap<String, Entry> {

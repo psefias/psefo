@@ -1701,7 +1701,18 @@ impl<'a> Parser<'a> {
         } else {
             (None, None)
         };
-        Ok(Figure { scalar, by, over, from, to })
+        let mut titles = Names::new();
+        while self.token().kind != T::End {
+            let at = self.token().clone();
+            let lang = self.name("a language")?;
+            if !crate::day::LANGUAGES.contains(&lang.as_str()) {
+                return Self::fail_at("E002", format!("expected a language and the title of the figure, found \"{lang}\""), &at);
+            }
+            if titles.insert(lang.clone(), self.string("the title of the figure")?).is_some() {
+                return Self::fail_at("E204", format!("language \"{lang}\" is given twice"), &at);
+            }
+        }
+        Ok(Figure { scalar, by, over, from, to, titles })
     }
     fn psefo(&mut self) -> Read<Passage> {
         // Sub-blocks inside a psefo passage start at column 3 (2-space indent).
@@ -1810,6 +1821,32 @@ impl<'a> Parser<'a> {
             let paras = body.split("\n\n").filter(|p| !p.trim().is_empty()).count();
             para_counts.push((lang.as_str(), paras));
             spans_by_lang.insert(lang.as_str(), spans);
+        }
+        // a figure speaks every language of the text, and takes its numbers from the same claims
+        for title in passage.figures.iter().filter(|f| !f.titles.is_empty()).map(|f| &f.titles) {
+            for (lang, tok) in text_lines {
+                let Some(words) = title.get(lang) else {
+                    return Self::fail_at("E301", format!("the title of a figure is missing in \"{lang}\""), tok);
+                };
+                let (spans, loose) = Self::scan_prose(words);
+                for id in spans {
+                    if !passage.entries.contains_key(&id) {
+                        return Self::fail_at(
+                            "E303",
+                            format!("unknown span \"{{{id}}}\" in the title of a figure, in {lang}"),
+                            tok,
+                        );
+                    }
+                    all_used.insert(id);
+                }
+                if let Some(num) = loose {
+                    return Self::fail_at(
+                        "E305",
+                        format!("loose number \"{num}\" in the title of a figure, in {lang}, has no backing statement"),
+                        tok,
+                    );
+                }
+            }
         }
         if let Some((_, want)) = para_counts.first().copied() {
             for (lang, got) in para_counts.iter().skip(1) {
@@ -1952,11 +1989,27 @@ impl<'a> Parser<'a> {
             }
             "cited" | "unchecked" => {
                 let id = self.name("an id")?;
-                // what is cited may be a day, for the text to print; nothing here checks it
-                let day = if kind == "cited" && self.token().kind != T::End && !self.is_word(0, "source") {
-                    Some(self.day()?.into())
-                } else {
+                // what is cited may be a day, or the words of the source ("12.527", "art. 5"), for the text to print;
+                // nothing here checks them
+                let value = if kind != "cited" || self.token().kind == T::End || self.is_word(0, "source") {
                     None
+                } else if self.token().kind == T::String {
+                    let at = self.token().clone();
+                    let words = self.string("the words of the source")?;
+                    // 04/10/2026 is two days: a day is written as a day, never as words
+                    let numeric: Vec<&str> = words.trim().split(['/', '-', '.']).collect();
+                    if numeric.len() == 3
+                        && numeric.iter().all(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit()))
+                        && numeric.iter().any(|x| x.len() == 4)
+                    {
+                        return Self::fail_at("E002", format!("expected a whole date (2026-11-18), found \"{words}\""), &at);
+                    }
+                    if words.trim().is_empty() {
+                        return self.fail("E002", "what is cited is empty: write the words of the source, or none");
+                    }
+                    Some(words.into())
+                } else {
+                    Some(self.day()?.into())
                 };
                 let (origin, reason, notes) = (self.origin()?, self.string_after("because", "the reason")?, self.notes()?);
                 if kind == "cited" && origin.source.is_none() {
@@ -1969,7 +2022,7 @@ impl<'a> Parser<'a> {
                     id,
                     Body::Entry(Entry {
                         kind: if kind == "cited" { Kind::Cited } else { Kind::Unchecked },
-                        value: day,
+                        value,
                         origin,
                         reason,
                         notes,

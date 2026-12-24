@@ -4,6 +4,17 @@ All notable changes to `psefo` will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Prose in the tree**: `psefo tree` (and WASM `tree`) returns `sections` (titles, and the psefos of each in order) and `psefos` (texts by language, figures, and the names of the claims, which stay in `numbers`). A set of claims without prose keeps the tree it had.
+- **Words of a source**: `cited law.number "12.527"` prints what the source says, as written, in every language. It is counted as cited, never as checked.
+- **Titles of a figure**: `figure shows … by …` takes a title for each language of the texts (`E301` when one is missing), whose numbers come from the claims of the psefo (`E303`, `E305`).
+
+### Fixed
+- A claim named in two `psefo` blocks, or in a `psefo` and outside it, is refused with both files; the last one silently replaced the others.
+- A `section` that contains a `psefo` nobody wrote is refused.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

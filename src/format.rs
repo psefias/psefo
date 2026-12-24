@@ -765,7 +765,8 @@ impl Writer<'_> {
                     (Some(a), Some(b)) => format!(" from {} to {}", cell(a), cell(b)),
                     _ => String::new(),
                 };
-                parts.push(format!("  figure shows {} by {}{over}{range}", scalar(&f.scalar), column(&f.by)));
+                let titles: String = f.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t))).collect();
+                parts.push(format!("  figure shows {} by {}{over}{range}{titles}", scalar(&f.scalar), column(&f.by)));
             }
             for (lang, text) in &p.texts {
                 let body = text
@@ -816,7 +817,9 @@ impl Writer<'_> {
                     format!("{kind} {} {}", word(&b.id), quote(e.reason.as_deref().unwrap_or_default()))
                 }
                 Body::Entry(e) if e.kind == Kind::Cited => {
-                    format!("{kind} {}{}", word(&b.id), day(e).map(|d| format!(" {d}")).unwrap_or_default())
+                    let cited =
+                        day(e).map(|d| if crate::day::problem(d).is_none() { format!(" {d}") } else { format!(" {}", quote(d)) });
+                    format!("{kind} {}{}", word(&b.id), cited.unwrap_or_default())
                 }
                 _ => format!("{kind} {}", word(&b.id)),
             }

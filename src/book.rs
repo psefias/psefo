@@ -1,10 +1,11 @@
 //! A book: many texts read together, checked, recorded and shown as one tree. No file and no network here either.
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Rows, Verdict, Vocabulary,
-    model::{Block, Body, Document, Entry, Filter, Kind, Names, Record},
+    model::{Block, Body, Document, Entry, Figure, Filter, Kind, Names, Passage, Record},
     parse, parse_without_rows, prints,
 };
 use indexmap::IndexMap;
+use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -64,10 +65,30 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                 Body::Dataset(_) => "dataset",
                 Body::Database(_) => "database",
                 Body::Prelude { .. } => "prelude",
+                Body::Section(_) => "section",
+                Body::Psefo(_) => "psefo",
                 _ => continue,
             };
             if let Some(other) = seen.insert((kind, b.id.clone()), f) {
                 return Err(format!("{f}:{}: {kind} {} is already in {other}", b.line, b.id));
+            }
+            // a claim inside a psefo has the same names to choose from as one outside
+            if let Body::Psefo(p) = &b.body {
+                for id in p.entries.keys() {
+                    if let Some(other) = seen.insert(("claim", id.clone()), f) {
+                        return Err(format!("{f}:{}: claim {id} of psefo {} is already in {other}", b.line, b.id));
+                    }
+                }
+            }
+        }
+    }
+    let psefos = all.psefos();
+    for ((f, _), p) in files.iter().zip(&read) {
+        for b in &p.document.blocks {
+            if let Body::Section(section) = &b.body
+                && let Some(name) = section.contains.iter().find(|name| !psefos.contains_key(name.as_str()))
+            {
+                return Err(format!("{f}:{}: section {} contains \"{name}\" and there is no psefo \"{name}\"", b.line, b.id));
             }
         }
     }
@@ -102,6 +123,21 @@ fn resolve(v: &mut Value, entities: &IndexMap<String, Filter>) {
 
 fn queried(b: &Book, e: &Entry) -> String {
     prints::queried(e, e.prelude.as_ref().and_then(|p| b.all.preludes().get(p.as_str()).copied()))
+}
+
+/// A psefo in the tree: its texts as written, the figures it shows, and the names of its claims, which are in `numbers`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Prose {
+    pub claims: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub figures: Vec<Figure>,
+    pub texts: IndexMap<String, String>,
+}
+impl Prose {
+    fn of(p: &Passage) -> Self {
+        Prose { claims: p.entries.keys().cloned().collect(), figures: p.figures.clone(), texts: p.texts.clone() }
+    }
 }
 
 /// The tree a reader gets: every entry with its recorded answer. A claim changed after its record is stale and has none.
@@ -162,9 +198,17 @@ pub fn tree(b: &Book) -> Result<Value, String> {
         }
     }
     let v = &b.vocabulary;
-    Ok(
-        json!({ "version": "psefo/1", "original": original, "databases": b.all.databases(), "datasets": b.all.datasets(), "preludes": b.all.preludes(), "periods": v.periods, "universes": v.universes, "measures": v.measures, "terms": v.terms, "numbers": numbers }),
-    )
+    let mut tree = json!({ "version": "psefo/1", "original": original, "databases": b.all.databases(), "datasets": b.all.datasets(), "preludes": b.all.preludes(), "periods": v.periods, "universes": v.universes, "measures": v.measures, "terms": v.terms, "numbers": numbers });
+    // a set of claims without prose keeps the tree it had
+    let (sections, psefos) = (b.all.sections(), b.all.psefos());
+    if !sections.is_empty() {
+        tree["sections"] = json!(sections)
+    }
+    if !psefos.is_empty() {
+        tree["psefos"] =
+            psefos.iter().map(|(id, p)| (id.to_string(), json!(Prose::of(p)))).collect::<serde_json::Map<_, _>>().into()
+    }
+    Ok(tree)
 }
 
 /// Who wrote a claim and who checked it are for the people who make the book, not for its readers.
@@ -302,9 +346,12 @@ pub fn recheck_diff(
 pub fn not_checked(b: &Book) -> Option<String> {
     let entries = b.all.entries();
     let of = |yes: &dyn Fn(&Entry) -> bool| entries.values().filter(|e| e.claim.is_none() && yes(e)).count();
-    let dates = of(&|e| e.kind == Kind::Cited && e.value.is_some());
+    let is_date = |e: &Entry| {
+        e.kind == Kind::Cited && e.value.as_ref().and_then(Value::as_str).is_some_and(|d| crate::day::problem(d).is_none())
+    };
+    let dates = of(&is_date);
     let out: Vec<String> = [
-        (of(&|e| e.kind == Kind::Cited && e.value.is_none()), "cited"),
+        (of(&|e| e.kind == Kind::Cited && !is_date(e)), "cited"),
         (dates, if dates == 1 { "cited date" } else { "cited dates" }),
         (of(&|e| e.kind == Kind::Unchecked), "unchecked"),
         (of(&|e| e.query.is_some()), "with a query of their own"),
