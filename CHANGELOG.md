@@ -4,6 +4,15 @@ All notable changes to `psefo` will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Prose in the tree**: `psefo tree` (and WASM `tree`) returns `sections` (titles, and the psefos of each in order) and `psefos` (texts by language, figures, and the names of the claims, which stay in `numbers`). A set of claims without prose keeps the tree it had.
+
+### Fixed
+- A claim named in two `psefo` blocks, or in a `psefo` and outside it, is refused with both files; the last one silently replaced the others.
+- A `section` that contains a `psefo` nobody wrote is refused.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

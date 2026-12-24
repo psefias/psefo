@@ -60,6 +60,25 @@
       "additionalProperties": {
         "$ref": "#/$defs/Statement"
       }
+    },
+    "sections": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Section"
+      },
+      "description": "The chapters, each with its psefos in order."
+    },
+    "psefos": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Prose"
+      }
     }
   },
   "required": [
@@ -2438,6 +2457,82 @@
       "required": [
         "at",
         "pair"
+      ]
+    },
+    "Section": {
+      "type": "object",
+      "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "contains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Prose": {
+      "type": "object",
+      "properties": {
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "figures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Figure"
+          }
+        },
+        "texts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "claims",
+        "figures",
+        "texts"
+      ],
+      "description": "A psefo in the tree: its texts as written, the figures it shows, and the names of its claims, which are in `numbers`."
+    },
+    "Figure": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "by": {
+          "type": "string"
+        },
+        "over": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": true,
+        "to": true
+      },
+      "required": [
+        "measure",
+        "by"
       ]
     }
   }

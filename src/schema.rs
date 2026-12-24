@@ -21,6 +21,11 @@ pub struct Tree {
     measures: IndexMap<String, Measure>,
     terms: IndexMap<String, Term>,
     numbers: IndexMap<String, Statement>,
+    /// The chapters, each with its psefos in order.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sections: Option<IndexMap<String, Section>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    psefos: Option<IndexMap<String, crate::book::Prose>>,
 }
 /// An entry, with what the engine recorded of it. A stale record has no check, evaluation nor signatures.
 #[derive(Serialize, JsonSchema)]
