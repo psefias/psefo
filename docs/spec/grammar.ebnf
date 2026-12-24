@@ -32,9 +32,12 @@ import      = "import" STRING ;
 section     = "section" NAME [ "as" ( "presentation" | "method" | "appendix" ) ] { LANGUAGE STRING }
               [ "question" said ] "contains" NAME { "," NAME } ;   (* a chapter, unless it says "as"; its question opens it *)
 part        = "part" NAME said "contains" NAME { "," NAME } ;      (* sections, in order *)
-psefo       = "psefo" NAME { claim | cited | unchecked | gap | figure | table } { TEXT } ;
+psefo       = "psefo" NAME { claim | cited | unchecked | gap | figure | table | panel } { TEXT } ;
 gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
-figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] { LANGUAGE STRING } ;   (* its title, in every language of the texts *)
+figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] { LANGUAGE STRING }
+              { "words" COLUMN said | "says" STRING said | "note" said } ;   (* its title; the name of its columns; words of the data *)
+(* Numbers side by side: statements of the psefo, each with what it is. The word panel is not reserved. *)
+panel       = "panel" said "shows" ID said { "shows" ID said } ;
 (* The rows are entities of a universe and the cells are read from the frozen rows: no number is typed. "column" prints a
    measure; "words" prints a column of the data as it is; "says" gives a word of the data in each language. The words
    column, words and says are not reserved. *)
@@ -48,11 +51,12 @@ universe    = "universe" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLU
               { "lacks" cell STRING [ scope ] "because" STRING } { label } ;
 measure     = "measure" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ]
               ( "value" COLUMN | "ratio" columns "/" columns | "sum" COLUMN | "count_rows" | "leader_of" COLUMN "by" COLUMN )
-              "unit" STRING [ "base" STRING ] "during" [ "each" ] NAME [ "rounded" INTEGER ] [ "absent" "is" "0" "because" STRING ]
+              unit [ "base" STRING ] "during" [ "each" ] NAME [ "rounded" INTEGER ] [ "absent" "is" "0" "because" STRING ]
               [ "partial" "because" STRING [ "top_by" COLUMN ] ] { label } ;
 term        = "term" NAME "means" cond_expr { "and" cond_expr } { label }
               { "wording" LANGUAGE STRING { "," STRING } } [ "computed_in" STRING ] ;
-derived     = "measure" NAME "is" part ( "share_of" | "/" | "+" | "-" ) part "unit" STRING [ "base" STRING ] { label } ;
+derived     = "measure" NAME "is" part ( "share_of" | "/" | "+" | "-" ) part unit [ "base" STRING ] { label } ;
+unit        = "unit" STRING { LANGUAGE STRING } ;            (* the unit, and how each language says it *)
 part        = scalar [ "over" INTEGER NAME ] ;               (* over 4 ano: the year and the three before it *)
 label       = "name" LANGUAGE STRING ;
 columns     = COLUMN | "(" COLUMN { "+" COLUMN } ")" ;

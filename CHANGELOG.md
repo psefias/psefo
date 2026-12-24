@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Control totals of a dataset**: `control total population for year 2022 is 203_080_756` with its own `source` states a total published outside the data. `check`, `tables`, `recheck` and `record` refuse the whole book when the frozen rows do not add up to it (`E404`).
 - **Public source of a dataset**: `public institution … survey … covers … table …`, in the words of each language. The tree credits every table and figure of a `psefo` from the datasets it reads (`source`), and `check` warns of the ones without a source. A file name shown to the reader is refused.
 - **Structure of a book**: `book … contains`, `part`, `section … as presentation | method | appendix` and the `question` that opens a chapter. The tree gives `contents` and `parts`; what is written and not in the book, or twice in it, is refused.
+- **Figures in the words of the reader**: `unit "…" pt "…" en "…"` in a `measure`, and `words`, `says` and `note` in a `figure`. `check` warns of the name of a measure or a column, a unit or a word of the data that would be shown raw.
+- **Panels**: `panel` with `shows <id> pt "…" en "…"`, numbers side by side from the statements of the `psefo`.
 - **Days, months and years in full**: `day::long` and `day::span` ("18 de novembro de 2026", "November 2026", "2021–2022").
 
 ### Fixed

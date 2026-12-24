@@ -38,6 +38,8 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "column",
     "words",
     "says",
+    "panel",
+    "shows",
     "period",
     "universe",
     "measure",

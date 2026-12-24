@@ -321,6 +321,7 @@ fn fuzz_evaluator_random_tables_never_panics_and_is_deterministic() {
             partial: None,
             derived: None,
             unit: "pts".into(),
+            unit_names: Default::default(),
             base: None,
             period: When::Named("p".into()),
             name: IndexMap::new(),

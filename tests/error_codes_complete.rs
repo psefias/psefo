@@ -458,6 +458,7 @@ fn indirect_derived_measure_cycle_caught_by_rules_and_eval_guarded() {
             right: DerivedPart { scalar: Scalar { measure: dep.into(), only: None }, over: None },
         }),
         unit: "people".into(),
+        unit_names: Default::default(),
         base: None,
         period: When::Named("p".into()),
         rounded: None,

@@ -72,7 +72,7 @@ fn a_missing_source_is_said_and_a_missing_language_is_refused() {
         warnings.iter().any(|w| w.contains("table 1 of psefo loans.table") && w.contains("\"people\" has no public source")),
         "{warnings:?}"
     );
-    assert!(!warnings.iter().any(|w| w.contains("figure 1")), "{warnings:?}");
+    assert!(!warnings.iter().any(|w| w.contains("figure 1") && w.contains("no public source")), "{warnings:?}");
     let t = tree(&b).unwrap();
     assert!(t["psefos"]["loans.table"]["tables"][0].get("source").is_none(), "half a source is not a source");
 

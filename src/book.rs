@@ -2,7 +2,7 @@
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
     eval::{Cell, TableRow},
-    model::{Block, Body, Control, Document, Entry, Figure, Filter, Kind, Names, Passage, PublicSource, Record, Table},
+    model::{Block, Body, Control, Document, Entry, Figure, Filter, Kind, Names, Panel, Passage, PublicSource, Record, Table},
     parse, parse_without_rows, prints,
     rows::{exact, matches},
     rules::Use,
@@ -203,6 +203,8 @@ pub struct Prose {
     pub figures: Vec<Credited<Figure>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<Credited<Table>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub panels: Vec<Credited<Panel>>,
     pub texts: IndexMap<String, String>,
 }
 /// A figure or a table with its public source in each language, from the datasets it reads.
@@ -236,19 +238,59 @@ fn credit<'a>(b: &'a Book, read: Use, languages: impl Iterator<Item = &'a String
         .filter_map(|l| Some((l.clone(), sources.iter().map(|s| s.said(l)).collect::<Option<Vec<_>>>()?.join("; "))))
         .collect())
 }
-/// The languages a psefo speaks: those of its texts, or of its tables when it has no text.
+/// What the claims a panel shows read.
+fn of_panel(b: &Book, p: &Passage, panel: &Panel) -> Use {
+    let mut all = Use::default();
+    for claim in panel.shows.keys().filter_map(|id| p.entries.get(id)?.claim.as_ref()) {
+        let u = Use::of(claim, &b.vocabulary.terms);
+        all.measures.extend(u.measures);
+        all.universes.extend(u.universes);
+    }
+    all
+}
+/// The languages a psefo speaks: those of its texts, or of what it shows when it has no text.
 fn languages(p: &Passage) -> indexmap::IndexSet<&String> {
     if p.texts.is_empty() {
-        p.tables.iter().map(|t| &t.titles).chain(p.figures.iter().map(|f| &f.titles)).flat_map(Names::keys).collect()
+        let titles = p.tables.iter().map(|t| &t.titles).chain(p.figures.iter().map(|f| &f.titles));
+        titles.chain(p.panels.iter().map(|x| &x.titles)).flat_map(Names::keys).collect()
     } else {
         p.texts.keys().collect()
     }
 }
-/// What each figure and each table of a psefo reads, and how it is called.
+/// What the reader of a figure would see raw: the name of a measure or of a column, a unit, a word of the data.
+fn raw(b: &Book, f: &Figure, spoken: &indexmap::IndexSet<&String>, rows: &dyn Rows) -> Vec<String> {
+    let mut out = vec![];
+    if spoken.is_empty() {
+        return out;
+    }
+    let Some(m) = b.vocabulary.measures.get(&f.scalar.measure) else { return out };
+    let missing = |n: &Names| spoken.iter().find(|l| !n.contains_key(**l)).map(|l| l.to_string());
+    if let Some(l) = missing(&m.name) {
+        out.push(format!("measure \"{}\" has no name in \"{l}\"", f.scalar.measure))
+    }
+    if let Some(l) = missing(&m.unit_names).filter(|_| m.unit != "%") {
+        out.push(format!("unit \"{}\" of \"{}\" has no words in \"{l}\"", m.unit, f.scalar.measure))
+    }
+    let columns: Vec<&String> = std::iter::once(&f.by).chain(&f.over).collect();
+    out.extend(columns.iter().filter(|c| !f.words.contains_key(**c)).map(|c| format!("column \"{c}\" has no words")));
+    // names of places are the same in every language: only a figure that says some words of the data says them all
+    if !f.says.is_empty() && !m.data.is_empty() {
+        let mut said = indexmap::IndexSet::new();
+        for r in rows.rows(&m.data).iter().filter(|r| matches(r, m.only.as_ref()) && matches(r, f.scalar.only.as_ref())) {
+            said.extend(columns.iter().filter_map(|c| r.get(*c)?.as_str()).filter(|w| !f.says.contains_key(*w)))
+        }
+        out.extend(said.iter().map(|w| format!("\"{w}\" is not said in the other languages")))
+    }
+    out
+}
+/// What each figure, table and panel of a psefo reads, and how it is called.
 fn shown<'a>(b: &'a Book, id: &'a str, p: &'a Passage) -> impl Iterator<Item = (String, Use)> + 'a {
     let figures = p.figures.iter().enumerate().map(move |(i, f)| (format!("figure {} of psefo {id}", i + 1), Use::of_figure(f)));
+    let panels = p.panels.iter().enumerate().map(move |(i, x)| (format!("panel {} of psefo {id}", i + 1), of_panel(b, p, x)));
     let tables = p.tables.iter().enumerate();
-    figures.chain(tables.map(move |(i, t)| (format!("table {} of psefo {id}", i + 1), Use::of_table(t, &b.vocabulary.terms))))
+    figures
+        .chain(tables.map(move |(i, t)| (format!("table {} of psefo {id}", i + 1), Use::of_table(t, &b.vocabulary.terms))))
+        .chain(panels)
 }
 impl Prose {
     fn of(b: &Book, p: &Passage) -> Self {
@@ -261,6 +303,7 @@ impl Prose {
                 .iter()
                 .map(|t| Credited { source: source(Use::of_table(t, &b.vocabulary.terms)), shown: t.clone() })
                 .collect(),
+            panels: p.panels.iter().map(|x| Credited { source: source(of_panel(b, p, x)), shown: x.clone() }).collect(),
             texts: p.texts.clone(),
         }
     }
@@ -451,6 +494,10 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
     verify_datasets(b, rows)?;
     let mut warnings = rounding(b, rows)?;
     for (id, p) in b.all.psefos() {
+        for (i, f) in p.figures.iter().enumerate() {
+            let why = raw(b, f, &languages(p), rows);
+            warnings.extend(why.into_iter().map(|w| format!("figure {} of psefo {id} shows its reader a raw word: {w}", i + 1)))
+        }
         for (what, read) in shown(b, id, p) {
             if let Err(name) = credit(b, read, languages(p).into_iter()) {
                 warnings.push(format!("{what} has no source for its reader: dataset \"{name}\" has no public source"))
