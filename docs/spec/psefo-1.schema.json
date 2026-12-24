@@ -2491,6 +2491,12 @@
             "$ref": "#/$defs/Figure"
           }
         },
+        "tables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Table"
+          }
+        },
         "texts": {
           "type": "object",
           "additionalProperties": {
@@ -2501,6 +2507,7 @@
       "required": [
         "claims",
         "figures",
+        "tables",
         "texts"
       ],
       "description": "A psefo in the tree: its texts as written, the figures it shows, and the names of its claims, which are in `numbers`."
@@ -2541,6 +2548,131 @@
         "measure",
         "by"
       ]
+    },
+    "Table": {
+      "type": "object",
+      "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "over": {
+          "type": "string"
+        },
+        "in": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "except": {
+          "type": "array",
+          "items": true
+        },
+        "subset": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        },
+        "top": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Top"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The first (or last) rows, in order; without it, all of them in the order of the data."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TableColumn"
+          }
+        },
+        "says": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": "Words of the data as each language says them."
+        },
+        "note": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "titles",
+        "over",
+        "columns"
+      ],
+      "description": "A table of the entities of a universe. Its numbers are read from the frozen rows: none is typed."
+    },
+    "TableColumn": {
+      "type": "object",
+      "properties": {
+        "shows": {
+          "$ref": "#/$defs/Shown"
+        },
+        "decimals": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "shows",
+        "titles"
+      ]
+    },
+    "Shown": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "measure": {
+              "$ref": "#/$defs/Scalar"
+            }
+          },
+          "required": [
+            "measure"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "words": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "words"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "What a column of a table shows: a measure of each row, or a column of the data printed as it is written."
     }
   }
 }

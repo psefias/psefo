@@ -935,6 +935,44 @@ pub struct Figure {
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub titles: Names,
 }
+/// What a column of a table shows: a measure of each row, or a column of the data printed as it is written.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub enum Shown {
+    Measure(Scalar),
+    Words(String),
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct TableColumn {
+    pub shows: Shown,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decimals: Option<u32>,
+    pub titles: Names,
+}
+/// A table of the entities of a universe. Its numbers are read from the frozen rows: none is typed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Table {
+    pub titles: Names,
+    pub over: String,
+    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Filter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subset: Vec<Condition>,
+    /// The first (or last) rows, in order; without it, all of them in the order of the data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top: Option<Top>,
+    pub columns: Vec<TableColumn>,
+    /// Words of the data as each language says them.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub says: IndexMap<String, Names>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub note: Names,
+}
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Passage {
@@ -942,6 +980,8 @@ pub struct Passage {
     pub entries: IndexMap<String, Entry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub figures: Vec<Figure>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tables: Vec<Table>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub texts: IndexMap<String, String>,
 }

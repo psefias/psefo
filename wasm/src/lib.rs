@@ -142,6 +142,14 @@ pub fn check(texts: &str, tables: &str, documents: Option<String>) -> Result<Str
     serde_json::to_string(&book::check(&b, &store)?.0).map_err(|e| e.to_string())
 }
 
+/// The rows of the tables of each psefo, read from the frozen rows: {"psefo": [[{"key", "name", "cells": [{"number": "6.85"}]}]]}.
+#[wasm_bindgen]
+pub fn read_tables(texts: &str, tables: &str) -> Result<String, String> {
+    let store = parse_store(tables, None)?;
+    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&store), false)?;
+    serde_json::to_string(&book::tables(&b, &store)?).map_err(|e| e.to_string())
+}
+
 /// Full verification returning verdicts, real SHA-256 prints (`claim`, `measures`, `data`, `proof`), and warnings.
 /// Enforces strict `dataset.sha256` validation (`E402`) and supports optional archived `documents` for documentary claims.
 #[wasm_bindgen]

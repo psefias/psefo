@@ -132,7 +132,7 @@ fn first_rule_code(src: &str, v: &Vocabulary, rows: &MemoryRows) -> &'static str
 }
 
 #[test]
-fn all_28_error_codes_have_explicit_triggers() {
+fn every_error_code_has_a_trigger() {
     let (v, rows) = base_vocab_and_rows();
     let mut triggered: HashSet<&'static str> = HashSet::new();
     let mut hit = |code: &'static str, expected: &'static str| {
@@ -290,6 +290,27 @@ claim c_round
         let err = psefo::book::check(&b, &frozen).unwrap_err();
         assert!(err.contains("E402"), "expected E402, got {err}");
         hit("E402", "E402");
+    }
+
+    // A table that cannot be read (E403): there is no row for the universe it lists
+    {
+        let text = "period y\n  covers 2022\n\nuniverse cities\n  from \"cities\"\n  key city\n  size 2\n\nmeasure loans\n  from \"cities\"\n  value loans\n  unit \"books\"\n  during y\n\npsefo t\n\n  table of all cities\n    en \"Loans\"\n    column loans en \"Books\"\n";
+        struct Empty(MemoryRows);
+        impl psefo::Rows for Empty {
+            fn rows(&self, data: &str) -> &[psefo::Row] {
+                self.0.rows(data)
+            }
+        }
+        impl psefo::book::Frozen for Empty {
+            fn sha(&self, _: &str) -> Option<String> {
+                None
+            }
+        }
+        let frozen = Empty(MemoryRows::default());
+        let b = psefo::book::book(vec![("t.psefo".into(), text.into())], Some(&frozen), false).unwrap();
+        let err = psefo::book::check(&b, &frozen).unwrap_err();
+        assert!(err.contains("E403"), "expected E403, got {err}");
+        hit("E403", "E403");
     }
 
     // Engine drift (E501): identical prints and engine, divergent verdict

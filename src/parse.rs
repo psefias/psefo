@@ -1714,6 +1714,72 @@ impl<'a> Parser<'a> {
         }
         Ok(Figure { scalar, by, over, from, to, titles })
     }
+    /// `pt "…" en "…"`: the words of one thing, in each language.
+    fn in_languages(&mut self, what: &str) -> Read<Names> {
+        let mut out = Names::new();
+        while self.token().kind == T::Name && crate::day::LANGUAGES.contains(&self.token().text.as_str()) {
+            let at = self.next();
+            if out.insert(at.text.clone(), self.string(what)?).is_some() {
+                return Self::fail_at("E204", format!("language \"{}\" is given twice", at.text), &at);
+            }
+        }
+        if out.is_empty() {
+            return self.fail("E103", format!("{what} is missing: a language and its words, found {}", self.seen()));
+        }
+        Ok(out)
+    }
+    fn table(&mut self) -> Read<Table> {
+        self.need_or("of", "E101", "Say what the rows are: \"table of all cities\", \"table of top 10 cities by loans\"")?;
+        let mut top = None;
+        if self.is_word(0, "top") || self.is_word(0, "bottom") {
+            let bottom = self.next().text == "bottom";
+            let at = self.token().clone();
+            let n = self.integer("how many")?;
+            if n == 0 {
+                return Self::fail_at("E401", format!("the {} 0 is nobody", if bottom { "bottom" } else { "top" }), &at);
+            }
+            top = Some((n, bottom));
+        } else {
+            self.need("all")?;
+        }
+        let Set { over, scope, except, subset } = self.set()?;
+        let top = match top {
+            Some((n, bottom)) => {
+                self.need_or("by", "E101", "Say what puts them first: \"of top 10 cities by population\"")?;
+                Some(Top { n, by: self.scalar()?, bottom })
+            }
+            None => None,
+        };
+        let titles = self.in_languages("the title of the table")?;
+        let (mut columns, mut says, mut note) = (vec![], IndexMap::new(), Names::new());
+        while self.token().kind != T::End {
+            let at = self.token().clone();
+            if self.word("column") {
+                let shows = Shown::Measure(self.scalar()?);
+                let decimals = self.decimals()?;
+                columns.push(TableColumn { shows, decimals, titles: self.in_languages("the title of the column")? });
+            } else if self.word("words") {
+                let shows = Shown::Words(self.name("a column")?);
+                columns.push(TableColumn { shows, decimals: None, titles: self.in_languages("the title of the column")? });
+            } else if self.word("says") {
+                let word = self.string("a word of the data")?;
+                if says.insert(word.clone(), self.in_languages("how each language says it")?).is_some() {
+                    return Self::fail_at("E204", format!("\"{word}\" is said twice"), &at);
+                }
+            } else if self.word("note") {
+                if !note.is_empty() {
+                    return Self::fail_at("E204", "a table has one note", &at);
+                }
+                note = self.in_languages("the note of the table")?;
+            } else {
+                return self.fail("E002", format!("inside a table, expected column, words, says or note, found {}", self.seen()));
+            }
+        }
+        if columns.is_empty() {
+            return self.fail("E103", "a table has no column: write \"column <measure>\" or \"words <column>\"");
+        }
+        Ok(Table { titles, over, scope, except, subset, top, columns, says, note })
+    }
     fn psefo(&mut self) -> Read<Passage> {
         // Sub-blocks inside a psefo passage start at column 3 (2-space indent).
         let mut groups: Vec<Vec<Token>> = vec![];
@@ -1726,6 +1792,7 @@ impl<'a> Parser<'a> {
         }
         let mut passage = Passage::default();
         let mut text_lines: IndexMap<String, Token> = IndexMap::new();
+        let mut table_languages: IndexMap<String, Token> = IndexMap::new();
         for g in groups {
             let head = &g[0];
             let kind = if head.kind == T::Name { head.text.as_str() } else { "" };
@@ -1767,6 +1834,18 @@ impl<'a> Parser<'a> {
                     }
                     passage.figures.push(fig);
                 }
+                "table" => {
+                    let at = sub.next();
+                    let table = sub.table()?;
+                    for (u, es) in sub.entities {
+                        self.entities.entry(u).or_default().extend(es);
+                    }
+                    let heads = table.columns.iter().map(|c| &c.titles).chain(table.says.values());
+                    for lang in std::iter::once(&table.titles).chain(heads).chain([&table.note]).flat_map(|n| n.keys()) {
+                        table_languages.entry(lang.clone()).or_insert_with(|| at.clone());
+                    }
+                    passage.tables.push(table);
+                }
                 "claim" | "cited" | "unchecked" | "gap" => {
                     let b = sub.block()?;
                     for (u, es) in sub.entities {
@@ -1783,7 +1862,7 @@ impl<'a> Parser<'a> {
                     return Self::fail_at(
                         "E002",
                         format!(
-                            "inside a psefo, expected claim, cited, unchecked, gap, figure or a language, found {}",
+                            "inside a psefo, expected claim, cited, unchecked, gap, figure, table or a language, found {}",
                             Self::describe(head)
                         ),
                         head,
@@ -1791,11 +1870,12 @@ impl<'a> Parser<'a> {
                 }
             }
         }
-        Self::check_passage_texts(&passage, &text_lines)?;
+        // a psefo may be only its table: the table says which languages it speaks
+        Self::check_passage_texts(&passage, if text_lines.is_empty() { &table_languages } else { &text_lines })?;
         Ok(passage)
     }
     fn check_passage_texts(passage: &Passage, text_lines: &IndexMap<String, Token>) -> Read<()> {
-        if passage.texts.is_empty() {
+        if text_lines.is_empty() {
             return Ok(());
         }
         let known: Vec<&str> = passage.entries.keys().map(String::as_str).collect();
@@ -1822,27 +1902,31 @@ impl<'a> Parser<'a> {
             para_counts.push((lang.as_str(), paras));
             spans_by_lang.insert(lang.as_str(), spans);
         }
-        // a figure speaks every language of the text, and takes its numbers from the same claims
-        for title in passage.figures.iter().filter(|f| !f.titles.is_empty()).map(|f| &f.titles) {
+        // a figure and a table speak every language of the text, and take their numbers from the same claims
+        let figures = passage.figures.iter().filter(|f| !f.titles.is_empty()).map(|f| ("the title of a figure", &f.titles, true));
+        // the head of a column and a word of the data say what a thing is ("per 100 000 people"): they state no number
+        let tables = passage.tables.iter().flat_map(|t| {
+            std::iter::once(("the title of a table", &t.titles, true))
+                .chain(t.columns.iter().map(|c| ("the title of a column", &c.titles, false)))
+                .chain(t.says.values().map(|w| ("a word of a table", w, false)))
+                .chain((!t.note.is_empty()).then_some(("the note of a table", &t.note, true)))
+        });
+        for (what, words, states) in figures.chain(tables) {
             for (lang, tok) in text_lines {
-                let Some(words) = title.get(lang) else {
-                    return Self::fail_at("E301", format!("the title of a figure is missing in \"{lang}\""), tok);
+                let Some(words) = words.get(lang) else {
+                    return Self::fail_at("E301", format!("{what} is missing in \"{lang}\""), tok);
                 };
                 let (spans, loose) = Self::scan_prose(words);
                 for id in spans {
                     if !passage.entries.contains_key(&id) {
-                        return Self::fail_at(
-                            "E303",
-                            format!("unknown span \"{{{id}}}\" in the title of a figure, in {lang}"),
-                            tok,
-                        );
+                        return Self::fail_at("E303", format!("unknown span \"{{{id}}}\" in {what}, in {lang}"), tok);
                     }
                     all_used.insert(id);
                 }
-                if let Some(num) = loose {
+                if let Some(num) = loose.filter(|_| states) {
                     return Self::fail_at(
                         "E305",
-                        format!("loose number \"{num}\" in the title of a figure, in {lang}, has no backing statement"),
+                        format!("loose number \"{num}\" in {what}, in {lang}, has no backing statement"),
                         tok,
                     );
                 }
