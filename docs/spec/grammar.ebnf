@@ -69,7 +69,7 @@ dataset     = "dataset" STRING origin [ "database" STRING ] "rows" INTEGER "sha2
    them the whole book. A total is exact unless it says how far it may be and why. A cell without a value says nothing.
    The words control, every and within are not reserved. *)
 control     = "control" ( "total" COLUMN [ "for" filter ] "is" NUMBER [ "within" NUMBER [ "%" ] "because" STRING ]
-                        | "every" COLUMN [ "for" filter ] sign NUMBER { "and" sign NUMBER } ) origin ;
+                        | "every" COLUMN [ "/" COLUMN ] [ "for" filter ] sign NUMBER { "and" sign NUMBER } ) origin ;
 (* Who published the data, as the reader is told. The tables and the figures of a book are credited from it, so it speaks
    every language of the psefos that read the dataset. The words public, institution and survey are not reserved. *)
 public      = "public" "institution" said "survey" said "covers" DATE [ "to" DATE ] [ "table" STRING ] ;

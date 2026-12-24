@@ -822,8 +822,12 @@ pub enum Published {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         within: Option<Tolerance>,
     },
-    /// The limits are numbers.
-    Every { every: Bounds },
+    /// The limits are numbers, of the column or of the column divided by another in the same row.
+    Every {
+        every: Bounds,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        per: Option<String>,
+    },
 }
 /// How far from the published total the rows may be, and why they are.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

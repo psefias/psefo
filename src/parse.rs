@@ -1361,7 +1361,10 @@ impl<'a> Parser<'a> {
             } else if self.is_word(0, "control") {
                 let at = self.token().clone();
                 let c = self.control()?;
-                let kind = |c: &Control| std::mem::discriminant(&c.states);
+                let kind = |c: &Control| match &c.states {
+                    Published::Total { .. } => (false, None),
+                    Published::Every { per, .. } => (true, per.clone()),
+                };
                 if controls.iter().any(|o| o.column == c.column && o.only == c.only && kind(o) == kind(&c)) {
                     return Self::fail_at("E204", format!("the control of {} is given twice", c.column), &at);
                 }
@@ -1402,8 +1405,9 @@ impl<'a> Parser<'a> {
             return self.fail("E002", format!("expected \"total\" or \"every\", found {}", self.seen()));
         }
         let column = self.name("a column")?;
+        let per = if every && self.mark("/") { Some(self.name("a column")?) } else { None };
         let only = self.filter_after("for")?;
-        let states = if every { Published::Every { every: self.row_limits()? } } else { self.total()? };
+        let states = if every { Published::Every { every: self.row_limits()?, per } } else { self.total()? };
         let origin = self.origin()?;
         if origin.source.is_none() {
             return self.fail("E103", "a control says who published it: source \"National Statistics, Census 2022\"");

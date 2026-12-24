@@ -693,9 +693,13 @@ impl Writer<'_> {
                             });
                             ("total", format!("is {}{}", digits(&is.to_string()), within.unwrap_or_default()))
                         }
-                        Published::Every { every } => ("every", self.signed(every, "")),
+                        Published::Every { every, .. } => ("every", self.signed(every, "")),
                     };
-                    format!("control {kind} {}{only} {states}\n    {}", column(&c.column), origin(&c.origin).join(" "))
+                    let per = match &c.states {
+                        Published::Every { per: Some(p), .. } => format!(" / {}", column(p)),
+                        _ => String::new(),
+                    };
+                    format!("control {kind} {}{per}{only} {states}\n    {}", column(&c.column), origin(&c.origin).join(" "))
                 }));
                 out.extend(d.public.iter().map(|p| {
                     let table = p.table.as_ref().map(|t| format!("\n    table {}", quote(t))).unwrap_or_default();
