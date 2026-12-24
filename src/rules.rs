@@ -83,8 +83,36 @@ pub fn invalid(body: &Body) -> Option<String> {
             Some("a print is of the claim as written, the claim, the measures or the data".into())
         }
         Body::Dataset(d) if d.rows == 0 => Some("a frozen table has at least one row".into()),
+        Body::Dataset(d) => d.public.iter().find_map(|p| {
+            let mut words = p.institution.values().chain(p.survey.values()).chain(&p.table);
+            if words.clone().any(|w| w.trim().is_empty()) {
+                return Some("a public source has an empty name".into());
+            }
+            if let Some((from, to)) = p.covers.split_once('/')
+                && from > to
+            {
+                return Some(format!("a public source covers {from} to {to}, which goes back in time"));
+            }
+            words.find_map(|w| file_name(w)).map(|f| format!("a public source shows the reader a file: \"{f}\""))
+        }),
         _ => None,
     }
+}
+
+/// The name of a file or of an internal table inside words a reader sees: "ufs_receita", "loans.jsonl". What is between
+/// braces is the id of a claim.
+pub fn file_name(words: &str) -> Option<&str> {
+    let mut inside = false;
+    words
+        .split(|c: char| {
+            inside = c == '{' || inside && c != '}';
+            inside || c == '}' || !(c.is_alphanumeric() || matches!(c, '_' | '.' | '-'))
+        })
+        .map(|w| w.trim_matches('.'))
+        .find(|w| {
+            w.trim_matches('_').contains('_')
+                || [".jsonl", ".json", ".csv", ".parquet", ".sql", ".psefo"].iter().any(|x| w.to_lowercase().ends_with(x))
+        })
 }
 
 /// What a claim reads of its vocabulary.
@@ -140,6 +168,29 @@ impl Use {
                 }
             }
         }
+    }
+    /// What a table of a book reads.
+    pub fn of_table(t: &Table, terms: &IndexMap<String, Term>) -> Self {
+        let mut u = Self::default();
+        u.universes.insert(t.over.clone());
+        for c in &t.subset {
+            u.condition(c, terms)
+        }
+        if let Some(top) = &t.top {
+            u.scalar(&top.by)
+        }
+        for c in &t.columns {
+            if let Shown::Measure(s) = &c.shows {
+                u.scalar(s)
+            }
+        }
+        u
+    }
+    /// What a figure of a book reads.
+    pub fn of_figure(f: &Figure) -> Self {
+        let mut u = Self::default();
+        u.scalar(&f.scalar);
+        u
     }
     fn scalar(&mut self, s: &Scalar) {
         self.measures.insert(s.measure.clone());

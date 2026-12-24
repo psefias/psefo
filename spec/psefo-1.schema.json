@@ -162,6 +162,13 @@
           },
           "description": "The totals somebody else published: rows that do not add up to them are refused."
         },
+        "public": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PublicSource"
+          },
+          "description": "Who published the data, as the reader is told: the tables and figures that read them are credited from it."
+        },
         "notes": {
           "type": "array",
           "items": {
@@ -244,6 +251,39 @@
       "type": "number",
       "format": "double",
       "description": "A number written as JSON writes it: 5, not 5.0."
+    },
+    "PublicSource": {
+      "type": "object",
+      "properties": {
+        "institution": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "survey": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "covers": {
+          "type": "string",
+          "description": "A year, a month, a day, or two of them with \"/\" between."
+        },
+        "table": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "institution",
+        "survey",
+        "covers"
+      ],
+      "description": "Who published the data, in the words of each language: institution, survey, what it covers and its table."
     },
     "Period": {
       "type": "object",
@@ -2536,13 +2576,13 @@
         "figures": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Figure"
+            "$ref": "#/$defs/Credited"
           }
         },
         "tables": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Table"
+            "$ref": "#/$defs/Credited2"
           }
         },
         "texts": {
@@ -2560,7 +2600,7 @@
       ],
       "description": "A psefo in the tree: its texts as written, the figures it shows, and the names of its claims, which are in `numbers`."
     },
-    "Figure": {
+    "Credited": {
       "type": "object",
       "properties": {
         "measure": {
@@ -2590,14 +2630,22 @@
             "type": "string"
           },
           "description": "What the figure says of itself, by language; its numbers come from claims, as in the texts."
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "measure",
-        "by"
-      ]
+        "by",
+        "source"
+      ],
+      "description": "A figure or a table with its public source in each language, from the datasets it reads."
     },
-    "Table": {
+    "Credited2": {
       "type": "object",
       "properties": {
         "titles": {
@@ -2658,14 +2706,21 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "titles",
         "over",
-        "columns"
+        "columns",
+        "source"
       ],
-      "description": "A table of the entities of a universe. Its numbers are read from the frozen rows: none is typed."
+      "description": "A figure or a table with its public source in each language, from the datasets it reads."
     },
     "TableColumn": {
       "type": "object",

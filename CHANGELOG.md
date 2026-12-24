@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Titles of a figure**: `figure shows … by …` takes a title for each language of the texts (`E301` when one is missing), whose numbers come from the claims of the psefo (`E303`, `E305`).
 - **Tables read from the data**: `table of all cities` / `table of top 10 cities by loans` inside a `psefo`, with `column <measure>`, `words <column>`, `says "WORD" pt … en …` and `note`. No cell is typed: `psefo tables FILE... --data DIR`, `book::tables` and WASM `read_tables` give the rows. `psefo check` refuses a table it cannot read (`E403`) and warns of the cells without a value.
 - **Control totals of a dataset**: `control total population for year 2022 is 203_080_756` with its own `source` states a total published outside the data. `check`, `tables`, `recheck` and `record` refuse the whole book when the frozen rows do not add up to it (`E404`).
+- **Public source of a dataset**: `public institution … survey … covers … table …`, in the words of each language. The tree credits every table and figure of a `psefo` from the datasets it reads (`source`), and `check` warns of the ones without a source. A file name shown to the reader is refused.
+- **Days, months and years in full**: `day::long` and `day::span` ("18 de novembro de 2026", "November 2026", "2021–2022").
 
 ### Fixed
 - A claim named in two `psefo` blocks, or in a `psefo` and outside it, is refused with both files; the last one silently replaced the others.

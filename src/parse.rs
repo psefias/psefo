@@ -1333,7 +1333,7 @@ impl<'a> Parser<'a> {
         let rows = self.integer("how many rows")?;
         self.need("sha256")?;
         let sha256 = self.print("the print of the rows")?;
-        let (mut notes, mut controls) = (vec![], Vec::<Control>::new());
+        let (mut notes, mut controls, mut public) = (vec![], Vec::<Control>::new(), vec![]);
         let (mut sql, mut collection, mut rule, mut query) = (None, None, None, None);
         loop {
             if self.word("sql") {
@@ -1365,6 +1365,8 @@ impl<'a> Parser<'a> {
                     return Self::fail_at("E204", format!("the total of {} is given twice", c.column), &at);
                 }
                 controls.push(c)
+            } else if self.word("public") {
+                public.push(self.public_source()?)
             } else {
                 break;
             }
@@ -1375,7 +1377,21 @@ impl<'a> Parser<'a> {
                 "a dataset of the database shows how it was extracted: \"sql\", \"query\", \"collection\", or \"rule\"",
             );
         }
-        Ok(Dataset { origin, database, rows, sha256, controls, notes, sql, collection, rule, query })
+        Ok(Dataset { origin, database, rows, sha256, controls, public, notes, sql, collection, rule, query })
+    }
+    /// Who published the data, in every language of the book.
+    fn public_source(&mut self) -> Read<PublicSource> {
+        let at = self.token().clone();
+        self.need("institution")?;
+        let institution = self.in_languages("the institution")?;
+        self.need("survey")?;
+        let survey = self.in_languages("the survey")?;
+        if let Some(l) = crate::day::LANGUAGES.iter().find(|l| institution.contains_key(**l) != survey.contains_key(**l)) {
+            return Self::fail_at("E301", format!("the institution and the survey do not both speak \"{l}\""), &at);
+        }
+        let covers = self.covers()?;
+        let table = self.string_after("table", "the number of the table")?;
+        Ok(PublicSource { institution, survey, covers, table })
     }
     /// The total of a column, as somebody else published it.
     fn control(&mut self) -> Read<Control> {
@@ -1470,12 +1486,14 @@ impl<'a> Parser<'a> {
             self.fail("E002", format!("expected a date, found {}", self.seen()))
         }
     }
-    fn period(&mut self) -> Read<Period> {
+    /// `covers 2021 to 2022`, kept as "2021/2022".
+    fn covers(&mut self) -> Read<String> {
         self.need("covers")?;
-        let mut covers = self.date()?;
-        if self.word("to") {
-            covers = format!("{covers}/{}", self.date()?)
-        }
+        let covers = self.date()?;
+        Ok(if self.word("to") { format!("{covers}/{}", self.date()?) } else { covers })
+    }
+    fn period(&mut self) -> Read<Period> {
+        let covers = self.covers()?;
         Ok(Period { covers, data_as_of: if self.word("data_as_of") { Some(self.date()?) } else { None }, name: self.labels()? })
     }
     fn joins(&mut self) -> Read<Vec<Join>> {
@@ -1938,6 +1956,9 @@ impl<'a> Parser<'a> {
                 let Some(words) = words.get(lang) else {
                     return Self::fail_at("E301", format!("{what} is missing in \"{lang}\""), tok);
                 };
+                if let Some(file) = crate::rules::file_name(words) {
+                    return Self::fail_at("E003", format!("{what}, in {lang}, shows the reader a file: \"{file}\""), tok);
+                }
                 let (spans, loose) = Self::scan_prose(words);
                 for id in spans {
                     if !passage.entries.contains_key(&id) {

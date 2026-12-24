@@ -106,7 +106,10 @@ pub fn measures(v: &Vocabulary, c: &Claim) -> String {
 
 /// The frozen tables a claim reads.
 pub fn tables(v: &Vocabulary, c: &Claim) -> Vec<String> {
-    let mut used = Use::of(c, &v.terms);
+    tables_of(v, Use::of(c, &v.terms))
+}
+/// The frozen tables behind what is used.
+pub fn tables_of(v: &Vocabulary, mut used: Use) -> Vec<String> {
     used.expand_derived(&v.measures);
     used.measures
         .iter()
