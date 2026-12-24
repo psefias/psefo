@@ -32,7 +32,7 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 | `universe` | A closed set of entities, optional bounded `N:1`/`1:1` `join`s, declared `size` (verified against row count), key, and label columns |
 | `measure` | A base column value (`from`, optional `join`s, `value`, `unit`, `during`) or derived measure (`is a (share_of \| / \| + \| -) b`, rolling `over N col`) |
 | `term` | A named reusable boolean condition citing measures (never another term) |
-| `database` / `dataset` | Frozen snapshot metadata, extraction SQL (`psefo sql`), row count, and table SHA-256 |
+| `database` / `dataset` | Frozen snapshot metadata, extraction SQL (`psefo sql`), row count, table SHA-256, and the `control total` somebody else published |
 | `psefo` / `section` / `figure` / `table` | Multilingual editorial passages binding `{claim_id}` slots to verified claims across languages |
 
 A **time series** is a measure declared `during each year` (where `year` is a data column). Every use must specify a point (`enrolled for year 2021`) or a movement (`rise in` / `fall in` / `change in ... from year 2024 to year 2025`, or `from the previous year` including `%` bounds), unless the universe itself ranges over those time points. Missing series points evaluate to `unproven`, even when `absent is 0`.
@@ -78,6 +78,7 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `E401` | Bounds | Numeric literal or decimal exponent exceeds supported safe rational bounds |
 | `E402` | Snapshot Integrity | Frozen dataset or documentary artifact SHA-256 mismatch (`check`, `recheck`, `record`, `recheck_diff`) |
 | `E403` | Tables | A `table` of a `psefo` cannot be read from the frozen rows: a column that is not there, a cut on a tie, a value that is not whole and says no `decimals` |
+| `E404` | Control Totals | The rows of a `dataset` do not add up to a `control total` it declares, or the total cannot be made (`check`, `tables`, `recheck`, `record`, `recheck_diff`); no claim of the book is answered |
 | `E501` | Provenance Drift | Level-3 engine drift: all recorded prints and engine version match, yet the fresh verdict diverges |
 
 ---
@@ -136,6 +137,7 @@ Dates are written `YYYY-MM-DD` in `.psefo` and frozen JSONL cells. Invalid calen
 ## 6. Frozen Data, Records, Prints, and Offline Receipts
 
 - `database` and `dataset` pin frozen snapshot metadata, SQL extraction queries (`psefo sql NAME`), row counts, and SHA-256 digests without executing live SQL.
+- `control total population for year 2022 is 203_080_756` in a `dataset`, followed by its own `source "…"`, states a total published outside the data. A SHA-256 proves that the rows are the frozen ones, not that they are right; the control refuses rows that were wrong when they were frozen. The sum is exact, a cell without a value adds nothing, and a wrong total refuses the whole book (`E404`), because a column of one table may already be divided into the columns of another.
 - `record` blocks are engine-emitted snapshots storing verdict, UTC timestamp, engine version, exact result, entity keys, optional human `signed` attestations, and the four canonical SHA-256 prints:
 
 | Print | Covers | Excludes |

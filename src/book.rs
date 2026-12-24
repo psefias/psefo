@@ -1,9 +1,11 @@
 //! A book: many texts read together, checked, recorded and shown as one tree. No file and no network here either.
 use crate::{
-    Evaluation, Evaluator, Parsed, Problem, Rows, Verdict, Vocabulary,
+    Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
     eval::{Cell, TableRow},
-    model::{Block, Body, Document, Entry, Figure, Filter, Kind, Names, Passage, Record, Table},
+    model::{Block, Body, Control, Document, Entry, Figure, Filter, Kind, Names, Passage, Record, Table},
     parse, parse_without_rows, prints,
+    rows::{exact, matches},
+    value::Rat,
 };
 use indexmap::IndexMap;
 use serde::Serialize;
@@ -255,7 +257,9 @@ pub fn rounding(b: &Book, folder: &dyn Frozen) -> Result<Vec<String>, String> {
     }
 }
 
-/// Verify that every declared `dataset` block's `sha256` matches the frozen table bytes passed to the engine (`E402`).
+/// Verify that the rows are the frozen ones: the `sha256` of every declared `dataset` (`E402`), then the totals somebody
+/// else published for it (`E404`). A wrong total refuses the whole book: what is counted wrong in one table may have been
+/// divided into another.
 pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
     for (id, d) in b.all.datasets() {
         if let Some(actual) = rows.sha(id)
@@ -267,7 +271,39 @@ pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
             ));
         }
     }
-    Ok(())
+    let wrong: Vec<String> = b
+        .all
+        .datasets()
+        .into_iter()
+        .flat_map(|(id, d)| d.controls.iter().filter_map(move |c| uncontrolled(id, c, rows.rows(id))))
+        .collect();
+    if wrong.is_empty() { Ok(()) } else { Err(wrong.join("\n")) }
+}
+/// What is wrong with a control total, if anything. A cell without a value adds nothing; one that is not a number is refused.
+fn uncontrolled(id: &str, c: &Control, rows: &[Row]) -> Option<String> {
+    let only = c.only.as_ref().map(|f| format!(" for {}", crate::format::filter(f))).unwrap_or_default();
+    let what = format!("the total of {}{only} in \"{id}\"", c.column);
+    let source = c.origin.source.as_deref().unwrap_or_default();
+    let mut read = rows.iter().filter(|r| matches(r, c.only.as_ref())).peekable();
+    if read.peek().is_none() {
+        return Some(format!("E404: {what} cannot be made: no row to add"));
+    }
+    let mut total: Option<Rat> = None;
+    for v in read.filter_map(|r| r.get(&c.column)).filter(|v| !v.is_null()) {
+        let Some(x) = exact(v) else { return Some(format!("E404: {what} cannot be made: {v} is not a number")) };
+        total = Some(total.map_or_else(|| x.clone(), |t| t.add(&x)));
+    }
+    let Some(total) = total else { return Some(format!("E404: {what} cannot be made: no number in that column")) };
+    let difference = total.sub(&Rat::from_f64(c.is.0)?);
+    (!difference.is_zero()).then(|| {
+        format!(
+            "E404: {what} is {} and {source} says {}: {} {}",
+            total.format_short(15),
+            c.is,
+            difference.abs().format_short(15),
+            if difference.is_neg() { "less" } else { "more" }
+        )
+    })
 }
 
 /// The rows of the tables of each psefo, in the order they are written, read from the frozen rows.

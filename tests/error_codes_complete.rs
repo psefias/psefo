@@ -313,6 +313,31 @@ claim c_round
         hit("E403", "E403");
     }
 
+    // Rows that do not add up to the total somebody else published (E404)
+    {
+        struct Cities(MemoryRows);
+        impl psefo::Rows for Cities {
+            fn rows(&self, data: &str) -> &[psefo::Row] {
+                self.0.rows(data)
+            }
+        }
+        impl psefo::book::Frozen for Cities {
+            fn sha(&self, _: &str) -> Option<String> {
+                None
+            }
+        }
+        let text = format!(
+            "dataset \"cities\"\n  source \"Survey\"\n  rows 1\n  sha256 \"{}\"\n  control total people is 10\n    source \"Census\"\n",
+            "a".repeat(64)
+        );
+        let row = json!({ "people": 11 }).as_object().unwrap().clone();
+        let frozen = Cities(MemoryRows(HashMap::from([("cities".to_owned(), vec![row])])));
+        let b = psefo::book::book(vec![("c.psefo".into(), text)], Some(&frozen), false).unwrap();
+        let err = psefo::book::check(&b, &frozen).unwrap_err();
+        assert!(err.contains("E404"), "expected E404, got {err}");
+        hit("E404", "E404");
+    }
+
     // Engine drift (E501): identical prints and engine, divergent verdict
     {
         use psefo::recheck::{Snapshot, compare};

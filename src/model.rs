@@ -754,6 +754,9 @@ pub struct Dataset {
     pub database: Option<String>,
     pub rows: u64,
     pub sha256: String,
+    /// The totals somebody else published: rows that do not add up to them are refused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub controls: Vec<Control>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -764,6 +767,17 @@ pub struct Dataset {
     pub rule: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
+}
+/// The total of a column, as a source outside the data gives it: `control total people for year 2022 is 203_080_756`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Control {
+    pub column: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub only: Option<Filter>,
+    pub is: Num,
+    #[serde(flatten)]
+    pub origin: Origin,
 }
 /// A source outside the data: who says it, where and when it was read.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

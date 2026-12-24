@@ -3,7 +3,7 @@
 
 Native Rust bindings (`PyO3`) for **Psefo** — the total, exact-rational verification compiler, microsecond RLVR reward oracle (`psefo-neural`), and offline RFC 6962 + Ed25519 receipt verifier (`psefo-ledger`).
 
-Zero Python runtime dependencies. Exact `BigUint`/`Rat` arithmetic (no IEEE-754 float drift) with live `AffineRat` correlation cancellation, pre-rounded interval semantics (`±0.5 × 10^-N`), Strong Kleene `K3` & Belnap `FOUR` (`check_multi_source`) logic, bounded `join`s, hybrid FIPS 204/205 PQC + PROV-DM/C2PA/Sigstore receipts, and 29 static diagnostic codes (`E001`–`E501`) running natively in-process with the Python GIL released.
+Zero Python runtime dependencies. Exact `BigUint`/`Rat` arithmetic (no IEEE-754 float drift) with live `AffineRat` correlation cancellation, pre-rounded interval semantics (`±0.5 × 10^-N`), Strong Kleene `K3` & Belnap `FOUR` (`check_multi_source`) logic, bounded `join`s, hybrid FIPS 204/205 PQC + PROV-DM/C2PA/Sigstore receipts, and 31 static diagnostic codes (`E001`–`E501`) running natively in-process with the Python GIL released.
 
 ## Install
 
