@@ -87,7 +87,13 @@ origin      = "source" STRING [ "link" STRING [ "accessed" DAY ] ] ;
 credit      = [ origin ] [ "written_by" STRING ] { "note" STRING } ;
 (* LANGUAGE: the one the signatures answer for first. "contains": the parts, and the sections outside them, in order; then
    every part, section and psefo is in the book exactly once. The words part, question and the three after "as" are not reserved. *)
-book        = "book" NAME "written_in" LANGUAGE [ "contains" NAME { "," NAME } ] ;
+book        = "book" NAME "written_in" LANGUAGE [ "contains" NAME { "," NAME } ] { front } ;
+(* What the book says of itself, in any order; author, credit, colophon and highlight may be said again. With any of them it has
+   a title, and says each thing in every language of the title. hook, blurb, highlight and cover take their numbers from
+   statements, as the texts do. None of the words is reserved. *)
+front       = ( "title" | "subtitle" | "author" | "edition" | "license" | "colophon" | "hook" | "blurb" | "highlight" | "cover" ) said
+            | "series" said [ "volume" NUMBER ] | "credit" said "names" STRING { "," STRING } | "published" DAY
+            | ( "publisher" | "isbn" | "format" | "style" | "accent" ) STRING ;
 (* STRING: the query answers a name. A queried value keeps its own query; its answer stays in its record. *)
 queried     = "queried" ID ( NUMBER | STRING ) [ "as" STRING ] [ "label" STRING ] [ "unit" STRING ] [ "base" STRING ] [ "during" STRING ] origin
               [ "written_by" STRING ] [ "ran_at" MOMENT ] { "note" STRING } [ "columns" STRING { "," STRING } ]

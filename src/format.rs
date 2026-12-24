@@ -122,6 +122,24 @@ fn raw_named(tag: &str, text: &Option<String>) -> Option<String> {
 fn said(n: &Names) -> String {
     n.iter().map(|(lang, w)| format!(" {lang} {}", quote(w))).collect()
 }
+/// What a book says of itself, in the order of its first pages.
+fn front_lines(f: &Front) -> Vec<String> {
+    let one = |word: &str, n: &Names| (!n.is_empty()).then(|| format!("{word}{}", said(n)));
+    let given = |word: &str, x: &Option<String>| x.as_ref().map(|x| format!("{word} {}", quote(x)));
+    let volume = f.volume.map(|v| format!(" volume {v}")).unwrap_or_default();
+    let mut out: Vec<Option<String>> = vec![one("title", &f.title), one("subtitle", &f.subtitle)];
+    out.extend(f.authors.iter().map(|n| one("author", n)));
+    out.extend([given("publisher", &f.publisher), one("series", &f.series).map(|s| s + &volume), one("edition", &f.edition)]);
+    out.extend([f.published.as_ref().map(|d| format!("published {d}")), given("isbn", &f.isbn), one("license", &f.license)]);
+    out.extend(f.credits.iter().map(|c| {
+        Some(format!("credit{} names {}", said(&c.role), c.names.iter().map(|n| quote(n)).collect::<Vec<_>>().join(", ")))
+    }));
+    out.extend(f.colophon.iter().map(|n| one("colophon", n)));
+    out.extend([one("hook", &f.hook), one("blurb", &f.blurb)]);
+    out.extend(f.highlights.iter().map(|n| one("highlight", n)));
+    out.extend([one("cover", &f.cover), given("format", &f.format), given("style", &f.style), given("accent", &f.accent)]);
+    out.into_iter().flatten().collect()
+}
 fn contains(list: &[String]) -> String {
     format!("contains {}", list.iter().map(|n| word(n)).collect::<Vec<_>>().join(", "))
 }
@@ -744,8 +762,11 @@ impl Writer<'_> {
                 );
                 out
             }
-            Body::Book { original, contains: list } => {
-                std::iter::once(format!("written_in {original}")).chain((!list.is_empty()).then(|| contains(list))).collect()
+            Body::Book { original, front, contains: list } => {
+                let mut out = vec![format!("written_in {original}")];
+                out.extend((!list.is_empty()).then(|| contains(list)));
+                out.extend(front_lines(front));
+                out
             }
             Body::Prelude { sql } => raw(&Some(sql.clone())).into_iter().collect(),
             Body::Entry(e) if e.query.is_some() || e.editorial => {

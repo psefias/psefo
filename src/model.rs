@@ -1017,6 +1017,77 @@ pub struct Figure {
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub note: Names,
 }
+/// What a book says of itself before its first page: who made it, how it is sold, how it looks. Nothing of it is a claim, so
+/// a number a reader is told here comes from one, as in the texts.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default, rename_all = "camelCase")]
+pub struct Front {
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub title: Names,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub subtitle: Names,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub authors: Vec<Names>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<String>,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub series: Names,
+    /// Its place in the series.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volume: Option<u64>,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub edition: Names,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub published: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub isbn: Option<String>,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub license: Names,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub credits: Vec<Credit>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub colophon: Vec<Names>,
+    /// What a shop says of it: one sentence, a paragraph and a list.
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub hook: Names,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub blurb: Names,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub highlights: Vec<Names>,
+    /// The words of the cover under the title.
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub cover: Names,
+    /// Names of the tool that prints the book: its trim size, its style and the colour of its cover.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Credit {
+    pub role: Names,
+    pub names: Vec<String>,
+}
+impl Front {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+    /// Everything a reader reads of it, and what each is.
+    pub fn said(&self) -> Vec<(&'static str, &Names)> {
+        let one = [("title", &self.title), ("subtitle", &self.subtitle), ("series", &self.series), ("edition", &self.edition)];
+        let shop = [("license", &self.license), ("hook", &self.hook), ("blurb", &self.blurb), ("cover", &self.cover)];
+        let mut out: Vec<_> = one.into_iter().chain(shop).filter(|(_, n)| !n.is_empty()).collect();
+        out.extend(self.authors.iter().map(|n| ("author", n)));
+        out.extend(self.credits.iter().map(|c| ("credit", &c.role)));
+        out.extend(self.colophon.iter().map(|n| ("colophon", n)));
+        out.extend(self.highlights.iter().map(|n| ("highlight", n)));
+        out
+    }
+}
 /// Numbers side by side, each a statement of the psefo with its words.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1137,6 +1208,7 @@ pub enum Body {
     Record(Record),
     Book {
         original: String,
+        front: Box<Front>,
         /// Its parts and the sections outside them, in order.
         contains: Vec<String>,
     },
@@ -1201,6 +1273,9 @@ impl Document {
     }
     pub fn records(&self) -> IndexMap<&str, &Record> {
         self.blocks.iter().filter_map(|b| if let Body::Record(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn front(&self) -> Option<&Front> {
+        self.blocks.iter().find_map(|b| if let Body::Book { front, .. } = &b.body { Some(&**front) } else { None })
     }
     pub fn contents(&self) -> &[String] {
         self.blocks
