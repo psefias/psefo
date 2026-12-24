@@ -155,6 +155,13 @@
         "sha256": {
           "type": "string"
         },
+        "controls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Control"
+          },
+          "description": "The totals somebody else published: rows that do not add up to them are refused."
+        },
         "notes": {
           "type": "array",
           "items": {
@@ -191,6 +198,52 @@
         "rows",
         "sha256"
       ]
+    },
+    "Control": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "only": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "is": {
+          "$ref": "#/$defs/Num"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accessed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "column",
+        "is"
+      ],
+      "description": "The total of a column, as a source outside the data gives it: `control total people for year 2022 is 203_080_756`."
+    },
+    "Num": {
+      "type": "number",
+      "format": "double",
+      "description": "A number written as JSON writes it: 5, not 5.0."
     },
     "Period": {
       "type": "object",
@@ -1016,11 +1069,6 @@
           "$ref": "#/$defs/Quantity"
         }
       ]
-    },
-    "Num": {
-      "type": "number",
-      "format": "double",
-      "description": "A number written as JSON writes it: 5, not 5.0."
     },
     "Quantity": {
       "type": "object",

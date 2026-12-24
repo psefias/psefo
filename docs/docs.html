@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Psefo Documentation — Complete psefo/1 Reference</title>
-<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, language syntax, all 30 diagnostic codes (E001–E501, incl. E402 SHA-256 integrity), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo-neural, and psefo-ledger.">
+<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, language syntax, all 31 diagnostic codes (E001–E501, incl. E402 SHA-256 integrity), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo-neural, and psefo-ledger.">
 <link rel="canonical" href="https://psefo.psefia.com/docs.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Psefo">
@@ -826,7 +826,7 @@ td { color: var(--ty-ink-2); }
             <div class="doc-card-desc">Build and verify your first <code>.psefo</code> claim against frozen JSONL rows in 2 minutes.</div>
           </a>
           <a class="doc-card" href="#diagnostics">
-            <div class="doc-card-title">30 Diagnostic Codes <span>→</span></div>
+            <div class="doc-card-title">31 Diagnostic Codes <span>→</span></div>
             <div class="doc-card-desc">Every code from <code>#e001</code> to <code>#e501</code> with filters, rules, and repair examples.</div>
           </a>
           <a class="doc-card" href="index.html">
@@ -845,7 +845,7 @@ td { color: var(--ty-ink-2); }
             <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.5.0</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
-              <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Integrity Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>30 stable diagnostic codes (<code>E001</code>–<code>E501</code>, incl. strict <code>E402</code> SHA-256 dataset/document pinning) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, and unbacked prose literals before evaluating any claim.</td></tr>
+              <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Integrity Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>31 stable diagnostic codes (<code>E001</code>–<code>E501</code>, incl. strict <code>E402</code> SHA-256 dataset/document pinning) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, and unbacked prose literals before evaluating any claim.</td></tr>
               <tr id="guarantee-rational"><td><strong>3. Exact Rationals &amp; Intervals</strong><a class="row-anchor" href="#guarantee-rational">#</a></td><td>Zero IEEE-754 <code>f64</code>: arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code> in base 2³² limbs) + exact pre-rounded intervals <code>± 1/(2·10^N)</code>.</td></tr>
               <tr id="guarantee-kleene"><td><strong>4. Strong Kleene K3 Logic</strong><a class="row-anchor" href="#guarantee-kleene">#</a></td><td>Every claim evaluates to <code>true</code>, <code>false</code>, or <code>unproven</code>. Missing rows and zero denominators never coerce silently to zero.</td></tr>
               <tr id="guarantee-provenance"><td><strong>5. Level-3 Provenance &amp; Ledger</strong><a class="row-anchor" href="#guarantee-provenance">#</a></td><td>Four canonical SHA-256 prints + composite <code>proof</code> print + 10-status causal <code>recheck</code> + offline RFC 6962/Ed25519 receipts via <code>psefo-ledger</code>.</td></tr>
@@ -1013,7 +1013,7 @@ psefo fmt     chapter.psefo --write</code></pre>
               <tr id="def-measure"><td><code>measure</code><a class="row-anchor" href="#def-measure">#</a></td><td>Base column, ratio of sums, count, or leader</td><td><code>from</code>, optional <code>join</code>s, <code>value</code> / <code>ratio</code> / <code>sum</code> / <code>count_rows</code> / <code>leader_of</code>, <code>unit</code>, <code>during [each]</code>, <code>rounded N</code>, <code>absent is 0 because</code></td></tr>
               <tr id="def-derived"><td><code>measure … is …</code><a class="row-anchor" href="#def-derived">#</a></td><td>Derived measure over existing measures</td><td><code>share_of</code>, <code>/</code>, <code>+</code>, <code>-</code>, same-file chaining, optional rolling window <code>over N col</code> (cycles rejected with <code>E209</code>)</td></tr>
               <tr id="def-term"><td><code>term</code><a class="row-anchor" href="#def-term">#</a></td><td>Named reusable boolean condition</td><td><code>means cond_expr</code> (cites measures, never another term), <code>wording</code></td></tr>
-              <tr id="def-dataset"><td><code>database</code> / <code>dataset</code><a class="row-anchor" href="#def-dataset">#</a></td><td>Frozen snapshot metadata &amp; extraction SQL</td><td><code>frozen_on</code>, <code>rows N</code>, <code>sha256 PRINT</code>, raw <code>sql</code></td></tr>
+              <tr id="def-dataset"><td><code>database</code> / <code>dataset</code><a class="row-anchor" href="#def-dataset">#</a></td><td>Frozen snapshot metadata &amp; extraction SQL</td><td><code>frozen_on</code>, <code>rows N</code>, <code>sha256 PRINT</code>, <code>control total COLUMN is N source "…"</code>, raw <code>sql</code></td></tr>
               <tr id="def-record"><td><code>record</code><a class="row-anchor" href="#def-record">#</a></td><td>Engine-generated provenance record</td><td>verdict, UTC <code>at</code>, <code>engine</code>, <code>result</code>, 4 SHA-256 <code>print</code>s, <code>signed</code></td></tr>
             </tbody>
           </table>
@@ -1179,7 +1179,7 @@ claim growth.prev
       <!-- PAGE 8: DIAGNOSTIC CODES (E001-E501) -->
       <section class="doc-page" id="diagnostics" data-group="Formal Specification" data-title="Diagnostic Codes (E001–E501)">
         <div class="breadcrumb">Formal Specification <span>/</span> Diagnostic Codes</div>
-        <h1 id="diagnostics-top">All 30 Diagnostic Codes (<code>E001</code>–<code>E501</code>)</h1>
+        <h1 id="diagnostics-top">All 31 Diagnostic Codes (<code>E001</code>–<code>E501</code>)</h1>
         <p class="lead">Static checks (<code>E001</code>–<code>E401</code>) execute <strong>before reading a single data row</strong>; <code>E402</code> verifies frozen dataset/document SHA-256 digests. Click any <code>#</code> link beside a code (e.g. <code>#e101</code>, <code>#e213</code>, <code>#e305</code>, <code>#e402</code>, <code>#e501</code>) to copy its direct permanent anchor URL.</p>
 
         <h2 id="diag-table">Complete Filterable Reference</h2>
@@ -1375,7 +1375,7 @@ claim growth.prev
               <tr id="mcp-psefo_fmt"><td><code>psefo_fmt</code><a class="row-anchor" href="#mcp-psefo_fmt">#</a></td><td>Format <code>.psefo</code> source into lossless canonical form.</td></tr>
               <tr id="mcp-psefo_sql"><td><code>psefo_sql</code><a class="row-anchor" href="#mcp-psefo_sql">#</a></td><td>Render parameterized frozen dataset SQL query.</td></tr>
               <tr id="mcp-psefo_schema"><td><code>psefo_schema</code><a class="row-anchor" href="#mcp-psefo_schema">#</a></td><td>Return Draft 2020-12 AST or check JSON Schema.</td></tr>
-              <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 30 stable diagnostic codes and descriptions.</td></tr>
+              <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 31 stable diagnostic codes and descriptions.</td></tr>
               <tr id="mcp-psefo_day"><td><code>psefo_day</code><a class="row-anchor" href="#mcp-psefo_day">#</a></td><td>Format ISO-8601 calendar dates into locale strings.</td></tr>
             </tbody>
           </table>
@@ -1539,6 +1539,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     ['E401', 'Runtime', 'Numeric literal or decimal exponent exceeds supported safe rational bounds.'],
     ['E402', 'Runtime', 'Dataset or documentary artifact SHA-256 mismatch: frozen bytes do not match declared sha256.'],
     ['E403', 'Runtime', 'A table of a psefo cannot be read from the frozen rows.'],
+    ['E404', 'Runtime', 'The frozen rows do not add up to a control total of their dataset.'],
     ['E501', 'Runtime', 'Level-3 engine drift: all recorded prints and engine version match yet fresh verdict diverges.']
   ];
 

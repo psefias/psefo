@@ -46,7 +46,7 @@ fn digits(s: &str) -> String {
     }
     format!("{sign}{out}{tail}")
 }
-fn filter(f: &Filter) -> String {
+pub(crate) fn filter(f: &Filter) -> String {
     f.iter()
         .map(|(k, v)| {
             format!(
@@ -669,6 +669,11 @@ impl Writer<'_> {
                 out.extend(given("database", &d.database));
                 out.push(format!("rows {}", d.rows));
                 out.push(format!("sha256 {}", quote(&d.sha256)));
+                out.extend(d.controls.iter().map(|c| {
+                    let only = c.only.as_ref().map(|f| format!(" for {}", filter(f))).unwrap_or_default();
+                    let total = digits(&c.is.to_string());
+                    format!("control total {}{only} is {total}\n    {}", column(&c.column), origin(&c.origin).join(" "))
+                }));
                 out.extend(notes(&d.notes));
                 out.extend(given("collection", &d.collection));
                 out.extend(given("rule", &d.rule));

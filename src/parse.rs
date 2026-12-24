@@ -3,6 +3,7 @@
 use crate::lexer::{Kind as T, Problem, Token, tokens};
 use crate::model::*;
 use crate::rows::{Rows, keys_of, text};
+use crate::value::Rat;
 use indexmap::IndexMap;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -434,11 +435,7 @@ impl<'a> Parser<'a> {
         if self.mark("/") {
             return Ok((Operand::Ratio { ratio: (n, Num(self.number("a number")?)) }, false));
         }
-        let op = if crate::value::Rat::parse_decimal(&raw) != crate::value::Rat::from_f64(v) {
-            Operand::Exact { exact: raw }
-        } else {
-            Operand::Number(n)
-        };
+        let op = if Rat::parse_decimal(&raw) != Rat::from_f64(v) { Operand::Exact { exact: raw } } else { Operand::Number(n) };
         Ok((op, self.mark("%")))
     }
     fn sign(&self, n: usize) -> Option<Sign> {
@@ -473,7 +470,7 @@ impl<'a> Parser<'a> {
         let raw = self.token().text.clone();
         let clean = raw.replace('_', "");
         let (value, percent) = (self.number("the printed number")?, self.mark("%"));
-        let exact = (crate::value::Rat::parse_decimal(&clean) != crate::value::Rat::from_f64(value)).then_some(clean);
+        let exact = (Rat::parse_decimal(&clean) != Rat::from_f64(value)).then_some(clean);
         let decimals = if self.word("exact") {
             None
         } else if self.word("decimals") {
@@ -1336,7 +1333,7 @@ impl<'a> Parser<'a> {
         let rows = self.integer("how many rows")?;
         self.need("sha256")?;
         let sha256 = self.print("the print of the rows")?;
-        let mut notes = self.notes()?;
+        let (mut notes, mut controls) = (vec![], Vec::<Control>::new());
         let (mut sql, mut collection, mut rule, mut query) = (None, None, None, None);
         loop {
             if self.word("sql") {
@@ -1361,6 +1358,13 @@ impl<'a> Parser<'a> {
                 query = Some(self.string("the query")?);
             } else if self.word("note") {
                 notes.push(self.string("the note")?);
+            } else if self.is_word(0, "control") {
+                let at = self.token().clone();
+                let c = self.control()?;
+                if controls.iter().any(|o| o.column == c.column && o.only == c.only) {
+                    return Self::fail_at("E204", format!("the total of {} is given twice", c.column), &at);
+                }
+                controls.push(c)
             } else {
                 break;
             }
@@ -1371,7 +1375,25 @@ impl<'a> Parser<'a> {
                 "a dataset of the database shows how it was extracted: \"sql\", \"query\", \"collection\", or \"rule\"",
             );
         }
-        Ok(Dataset { origin, database, rows, sha256, notes, sql, collection, rule, query })
+        Ok(Dataset { origin, database, rows, sha256, controls, notes, sql, collection, rule, query })
+    }
+    /// The total of a column, as somebody else published it.
+    fn control(&mut self) -> Read<Control> {
+        self.need("control")?;
+        self.need("total")?;
+        let column = self.name("a column")?;
+        let only = self.filter_after("for")?;
+        self.need("is")?;
+        let at = self.token().clone();
+        let is = self.number("the total")?;
+        if Rat::parse_decimal(&at.text.replace('_', "")) != Rat::from_f64(is) {
+            return Self::fail_at("E401", "the total has more digits than a number keeps", &at);
+        }
+        let origin = self.origin()?;
+        if origin.source.is_none() {
+            return self.fail("E103", "a control total says who published it: source \"National Statistics, Census 2022\"");
+        }
+        Ok(Control { column, only, is: Num(is), origin })
     }
     fn record(&mut self) -> Read<Record> {
         use crate::eval::Verdict;

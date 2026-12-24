@@ -162,7 +162,7 @@ fn wasm_all_twelve_bindings_work() {
 
     // 10. schema & 11. codes
     assert!(serde_json::from_str::<Value>(&psefo_wasm::schema()).unwrap().get("$schema").is_some());
-    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 30);
+    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 31);
 
     // 12. read_tables
     let table = "psefo loans\n\n  table of all cities\n    en \"Readers\"\n    words city en \"City\"\n    column reading decimals 1 en \"Share\"\n";

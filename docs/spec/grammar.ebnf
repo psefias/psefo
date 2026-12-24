@@ -58,7 +58,10 @@ columns     = COLUMN | "(" COLUMN { "+" COLUMN } ")" ;
 (* What the data are. One database a freeze; one dataset a frozen table, with the whole query that made it. *)
 database    = "database" STRING "frozen_on" DAY { "table" NAME "snapshot" STRING } [ SQL ] ;   (* SQL: run before the queries *)
 dataset     = "dataset" STRING origin [ "database" STRING ] "rows" INTEGER "sha256" PRINT
-              { "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL } ;
+              { control | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL } ;
+(* The total of a column as somebody else published it: rows that do not add up to it exactly are refused, and with them the
+   whole book. A cell without a value adds nothing. The word control is not reserved. *)
+control     = "control" "total" COLUMN [ "for" filter ] "is" NUMBER origin ;
 (* What the engine answered, one block a claim. Only the engine writes it, and no print covers it. *)
 (* MOMENT is 2026-12-16T13:58:19Z, with milliseconds or without, always UTC. "print data" is the sha256 of the frozen rows
    that were read: of a claim, the tables it reaches; of a queried number, the datasets its query names. *)

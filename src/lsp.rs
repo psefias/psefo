@@ -41,6 +41,8 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "term",
     "database",
     "dataset",
+    "control",
+    "total",
     "record",
     "queried",
     "editorial",
