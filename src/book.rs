@@ -3,8 +3,8 @@ use crate::{
     Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
     eval::{Cell, Point, TableRow},
     model::{
-        Block, Body, Condition, Control, Document, Entry, Figure, Filter, Kind, Names, Operand, Panel, Passage, PublicSource,
-        Published, Record, Sign, Table,
+        Block, Body, Condition, Control, Document, Entry, Figure, Filter, Front, Kind, Names, Operand, Panel, Passage,
+        PublicSource, Published, Record, Sign, Table,
     },
     parse, parse_without_rows, prints,
     rows::{exact, matches},
@@ -135,6 +135,17 @@ fn whole(all: &Document) -> Result<(), String> {
     for (id, part) in &parts {
         if let Some(name) = part.contains.iter().find(|s| !sections.contains_key(s.as_str())) {
             return Err(format!("part {id} contains \"{name}\" and there is no section \"{name}\""));
+        }
+    }
+    if let Some(front) = all.front().filter(|f| !f.is_empty()) {
+        let entries = all.entries();
+        for (what, words) in front.said() {
+            if let Some(id) = words.values().flat_map(|w| parse::statements(w)).find(|id| !entries.contains_key(id)) {
+                return Err(format!("E203: the {what} of the book says {{{id}}}, and there is no statement \"{id}\""));
+            }
+        }
+        if let Some(l) = psefos.values().flat_map(|p| languages(p)).find(|l| !front.title.contains_key(*l)) {
+            return Err(format!("E301: the title of the book is missing in \"{l}\", which its texts speak"));
         }
     }
     if contents.is_empty() {
@@ -373,6 +384,9 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     let mut tree = json!({ "version": "psefo/1", "original": original, "databases": b.all.databases(), "datasets": b.all.datasets(), "preludes": b.all.preludes(), "periods": v.periods, "universes": v.universes, "measures": v.measures, "terms": v.terms, "numbers": numbers });
     // a set of claims without prose keeps the tree it had
     let (sections, psefos) = (b.all.sections(), b.all.psefos());
+    if let Some(front) = b.all.front().filter(|f| !f.is_empty()) {
+        tree["front"] = json!(front)
+    }
     if !b.all.contents().is_empty() {
         tree["contents"] = json!(b.all.contents())
     }
@@ -612,6 +626,10 @@ fn strong_words(b: &Book) -> Vec<String> {
         }
     };
     let none = IndexMap::new();
+    let entries = b.all.entries();
+    for (what, names) in b.all.front().map(Front::said).unwrap_or_default() {
+        names.iter().for_each(|(l, w)| read(format!("the {what} of the book"), l, w, &entries))
+    }
     for (id, p) in b.all.parts() {
         p.titles.iter().for_each(|(l, w)| read(format!("the title of part {id}"), l, w, &none))
     }

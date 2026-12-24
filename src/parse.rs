@@ -71,6 +71,10 @@ struct Parser<'a> {
     entities: IndexMap<String, Filter>,
 }
 
+/// The statements a text prints or ties itself to.
+pub(crate) fn statements(text: &str) -> Vec<String> {
+    Parser::scan_prose(text).0
+}
 impl<'a> Parser<'a> {
     // ---- tokens
     fn ahead(&self, n: usize) -> &Token {
@@ -1817,6 +1821,75 @@ impl<'a> Parser<'a> {
         self.need("contains")?;
         Ok(Part { titles, contains: self.list(|p| p.name("a section"))? })
     }
+    /// What a book says of itself, a line each, in any order.
+    fn front(&mut self) -> Read<Front> {
+        let mut f = Front::default();
+        while self.token().kind != T::End {
+            let at = self.next();
+            let word = at.text.as_str();
+            let mut again = false;
+            let mut one = |slot: &mut Names, words: Names| again |= !std::mem::replace(slot, words).is_empty();
+            match word {
+                "title" => one(&mut f.title, self.in_languages("the title of the book")?),
+                "subtitle" => one(&mut f.subtitle, self.in_languages("the subtitle")?),
+                "edition" => one(&mut f.edition, self.in_languages("the edition")?),
+                "license" => one(&mut f.license, self.in_languages("the license")?),
+                "hook" => one(&mut f.hook, self.told("the hook")?),
+                "blurb" => one(&mut f.blurb, self.told("the blurb")?),
+                "cover" => one(&mut f.cover, self.told("the words of the cover")?),
+                "series" => {
+                    one(&mut f.series, self.in_languages("the series")?);
+                    if self.word("volume") {
+                        f.volume = Some(self.integer("its place in the series")?)
+                    }
+                }
+                "author" => f.authors.push(self.in_languages("the author")?),
+                "colophon" => f.colophon.push(self.in_languages("the colophon")?),
+                "highlight" => f.highlights.push(self.told("the highlight")?),
+                "credit" => {
+                    let role = self.in_languages("what they did")?;
+                    self.need_or("names", "E103", "Say who did it: names \"Ana\", \"Rui\"")?;
+                    f.credits.push(Credit { role, names: self.list(|p| p.string("a name"))? })
+                }
+                "published" => again = f.published.replace(self.day()?).is_some(),
+                "publisher" => again = f.publisher.replace(self.string("the publisher")?).is_some(),
+                "isbn" => again = f.isbn.replace(self.string("the ISBN")?).is_some(),
+                "format" => again = f.format.replace(self.string("the trim size")?).is_some(),
+                "style" => again = f.style.replace(self.string("the style")?).is_some(),
+                "accent" => again = f.accent.replace(self.string("a colour")?).is_some(),
+                _ => {
+                    let why = format!(
+                        "a book says its title, subtitle, author, publisher, series, edition, published, isbn, license, credit, colophon, hook, blurb, highlight, cover, format, style or accent, not \"{word}\""
+                    );
+                    return Self::fail_at("E002", why, &at);
+                }
+            }
+            if again {
+                return Self::fail_at("E204", format!("the {word} of the book is given twice"), &at);
+            }
+        }
+        if !f.is_empty() && f.title.is_empty() {
+            return self.fail("E103", "a book that says who made it says its title: title en \"…\"");
+        }
+        for (what, words) in f.said() {
+            if let Some(l) = f.title.keys().find(|l| !words.contains_key(*l)) {
+                return self.fail("E301", format!("the {what} of the book is missing in \"{l}\""));
+            }
+        }
+        Ok(f)
+    }
+    /// Words for the reader with no loose number in them.
+    fn told(&mut self, what: &str) -> Read<Names> {
+        let at = self.token().clone();
+        let words = self.in_languages(what)?;
+        for (lang, text) in &words {
+            if let (_, Some(num)) = Self::scan_prose(text) {
+                let why = format!("loose number \"{num}\" in {what}, in {lang}, has no backing statement");
+                return Self::fail_at("E305", why, &at);
+            }
+        }
+        Ok(words)
+    }
     fn figure(&mut self) -> Read<Figure> {
         self.need("shows")?;
         let scalar = self.scalar()?;
@@ -2432,7 +2505,8 @@ impl<'a> Parser<'a> {
                 self.need("written_in")?;
                 let original = self.name("a language")?;
                 let contains = if self.word("contains") { self.list(|p| p.name("a part or a section"))? } else { vec![] };
-                block(id, Body::Book { original, contains })
+                let front = Box::new(self.front()?);
+                block(id, Body::Book { original, front, contains })
             }
             "prelude" => {
                 let id = self.string("its name")?;
