@@ -2,7 +2,10 @@
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
     eval::{Cell, TableRow},
-    model::{Block, Body, Control, Document, Entry, Figure, Filter, Kind, Names, Panel, Passage, PublicSource, Record, Table},
+    model::{
+        Block, Body, Condition, Control, Document, Entry, Figure, Filter, Kind, Names, Panel, Passage, PublicSource, Record,
+        Table,
+    },
     parse, parse_without_rows, prints,
     rows::{exact, matches},
     rules::Use,
@@ -489,10 +492,61 @@ pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Ta
     Ok(out)
 }
 
+/// The strong words of the texts and the titles that no statement of their sentence is behind.
+fn strong_words(b: &Book) -> Vec<String> {
+    let mut out = vec![];
+    let mut read = |what: String, language: &str, words: &str, entries: &IndexMap<String, Entry>| {
+        for s in crate::strong::find(words, language) {
+            let spans = s.sentence.split('{').skip(1).filter_map(|x| x.split('}').next());
+            let ids = spans.flat_map(|x| x.trim_start_matches('=').split_whitespace());
+            let mut behind =
+                ids.filter_map(|id| entries.get(id)).filter(|e| !matches!(e.kind, Kind::Unchecked | Kind::Gap)).peekable();
+            let why = if behind.peek().is_none() {
+                "has no statement in its sentence"
+            } else if s.every_step && !behind.any(every_step) {
+                "says every step, and no statement of its sentence compares each one with the previous"
+            } else {
+                continue;
+            };
+            out.push(format!("strong word in {what}, in {language}: \"{}\" {why}: {}", s.word, s.sentence))
+        }
+    };
+    let none = IndexMap::new();
+    for (id, p) in b.all.parts() {
+        p.titles.iter().for_each(|(l, w)| read(format!("the title of part {id}"), l, w, &none))
+    }
+    for (id, s) in b.all.sections() {
+        s.titles.iter().for_each(|(l, w)| read(format!("the title of section {id}"), l, w, &none))
+    }
+    for (id, p) in b.all.psefos() {
+        let titles = p.figures.iter().flat_map(|f| [("a figure", &f.titles), ("a figure", &f.note)]);
+        let titles = titles.chain(p.tables.iter().flat_map(|t| [("a table", &t.titles), ("a table", &t.note)]));
+        for (what, words) in titles.chain(p.panels.iter().map(|x| ("a panel", &x.titles))) {
+            words.iter().for_each(|(l, w)| read(format!("{what} of psefo {id}"), l, w, &p.entries))
+        }
+        p.texts.iter().for_each(|(l, w)| read(format!("psefo {id}"), l, w, &p.entries))
+    }
+    out
+}
+/// Whether a claim compares each point of a series with the one before it.
+fn every_step(e: &Entry) -> bool {
+    fn has(c: &Condition) -> bool {
+        match c {
+            Condition::Previous { .. } => true,
+            Condition::Not { not } => has(not),
+            Condition::And { and } => and.iter().any(has),
+            Condition::Or { or } => or.iter().any(has),
+            _ => false,
+        }
+    }
+    e.claim.as_ref().is_some_and(|c| c.conditions().iter().any(has))
+}
+
 /// The verdict of every claim, in the order of the files.
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
     verify_datasets(b, rows)?;
     let mut warnings = rounding(b, rows)?;
+    warnings.extend(strong_words(b));
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {
             let why = raw(b, f, &languages(p), rows);
