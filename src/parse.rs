@@ -1569,6 +1569,11 @@ impl<'a> Parser<'a> {
         };
         Ok(DerivedPart { scalar, over })
     }
+    /// `"R$/hab." pt "reais por habitante" en "reais per person"`: the unit, and how each language says it.
+    fn unit_said(&mut self) -> Read<(String, Names)> {
+        let unit = self.string("the unit")?;
+        Ok((unit, if self.is_language() { self.in_languages("the unit")? } else { Names::new() }))
+    }
     fn measure(&mut self) -> Read<Measure> {
         if self.word("is") {
             let left = self.derived_part()?;
@@ -1585,7 +1590,7 @@ impl<'a> Parser<'a> {
             };
             let right = self.derived_part()?;
             self.need("unit")?;
-            let unit = self.string("the unit")?;
+            let (unit, unit_names) = self.unit_said()?;
             let base = self.string_after("base", "the base")?;
             let period = self
                 .vocabulary
@@ -1605,6 +1610,7 @@ impl<'a> Parser<'a> {
                 leader: None,
                 derived: Some(Derived { left, op, right }),
                 unit,
+                unit_names,
                 base,
                 period,
                 rounded: None,
@@ -1627,6 +1633,7 @@ impl<'a> Parser<'a> {
             leader: None,
             derived: None,
             unit: String::new(),
+            unit_names: Names::new(),
             base: None,
             period: When::Named(String::new()),
             rounded: None,
@@ -1655,7 +1662,7 @@ impl<'a> Parser<'a> {
             );
         }
         self.need("unit")?;
-        m.unit = self.string("the unit")?;
+        (m.unit, m.unit_names) = self.unit_said()?;
         m.base = self.string_after("base", "the base")?;
         self.need("during")?;
         let v = self.vocabulary;
@@ -1769,23 +1776,56 @@ impl<'a> Parser<'a> {
         } else {
             (None, None)
         };
-        let mut titles = Names::new();
+        let titles = if self.is_language() { self.in_languages("the title of the figure")? } else { Names::new() };
+        let (mut words, mut says, mut note) = (IndexMap::new(), IndexMap::new(), Names::new());
         while self.token().kind != T::End {
             let at = self.token().clone();
-            let lang = self.name("a language")?;
-            if !crate::day::LANGUAGES.contains(&lang.as_str()) {
-                return Self::fail_at("E002", format!("expected a language and the title of the figure, found \"{lang}\""), &at);
-            }
-            if titles.insert(lang.clone(), self.string("the title of the figure")?).is_some() {
-                return Self::fail_at("E204", format!("language \"{lang}\" is given twice"), &at);
+            if self.word("words") {
+                let column = self.name("a column")?;
+                if column != by && over.as_ref() != Some(&column) {
+                    return Self::fail_at("E203", format!("the figure is not by \"{column}\" nor over it"), &at);
+                }
+                if words.insert(column.clone(), self.in_languages("the name of the column")?).is_some() {
+                    return Self::fail_at("E204", format!("\"{column}\" is named twice"), &at);
+                }
+            } else if self.word("says") {
+                let word = self.string("a word of the data")?;
+                if says.insert(word.clone(), self.in_languages("how each language says it")?).is_some() {
+                    return Self::fail_at("E204", format!("\"{word}\" is said twice"), &at);
+                }
+            } else if self.word("note") {
+                if !note.is_empty() {
+                    return Self::fail_at("E204", "a figure has one note", &at);
+                }
+                note = self.in_languages("the note of the figure")?;
+            } else {
+                return self.fail("E002", format!("inside a figure, expected words, says or note, found {}", self.seen()));
             }
         }
-        Ok(Figure { scalar, by, over, from, to, titles })
+        Ok(Figure { scalar, by, over, from, to, titles, words, says, note })
+    }
+    fn panel(&mut self) -> Read<Panel> {
+        let titles = self.in_languages("the title of the panel")?;
+        let mut shows = IndexMap::new();
+        while self.word("shows") {
+            let at = self.token().clone();
+            let id = self.name("the id of a statement")?;
+            if shows.insert(id.clone(), self.in_languages("what the number is")?).is_some() {
+                return Self::fail_at("E204", format!("{id} is shown twice"), &at);
+            }
+        }
+        if shows.is_empty() {
+            return self.fail("E103", "a panel shows no number: write \"shows <id of a statement>\" and its words");
+        }
+        Ok(Panel { titles, shows })
+    }
+    fn is_language(&self) -> bool {
+        self.token().kind == T::Name && crate::day::LANGUAGES.contains(&self.token().text.as_str())
     }
     /// `pt "…" en "…"`: the words of one thing, in each language.
     fn in_languages(&mut self, what: &str) -> Read<Names> {
         let mut out = Names::new();
-        while self.token().kind == T::Name && crate::day::LANGUAGES.contains(&self.token().text.as_str()) {
+        while self.is_language() {
             let at = self.next();
             if out.insert(at.text.clone(), self.string(what)?).is_some() {
                 return Self::fail_at("E204", format!("language \"{}\" is given twice", at.text), &at);
@@ -1900,7 +1940,22 @@ impl<'a> Parser<'a> {
                     if sub.token().kind != T::End {
                         return sub.fail("E002", format!("unexpected {}", sub.seen()));
                     }
+                    let heads = fig.words.values().chain(fig.says.values());
+                    for lang in std::iter::once(&fig.titles).chain(heads).chain([&fig.note]).flat_map(|n| n.keys()) {
+                        table_languages.entry(lang.clone()).or_insert_with(|| head.clone());
+                    }
                     passage.figures.push(fig);
+                }
+                "panel" => {
+                    sub.next();
+                    let panel = sub.panel()?;
+                    if sub.token().kind != T::End {
+                        return sub.fail("E002", format!("inside a panel, expected shows, found {}", sub.seen()));
+                    }
+                    for lang in std::iter::once(&panel.titles).chain(panel.shows.values()).flat_map(|n| n.keys()) {
+                        table_languages.entry(lang.clone()).or_insert_with(|| head.clone());
+                    }
+                    passage.panels.push(panel);
                 }
                 "table" => {
                     let at = sub.next();
@@ -1930,7 +1985,7 @@ impl<'a> Parser<'a> {
                     return Self::fail_at(
                         "E002",
                         format!(
-                            "inside a psefo, expected claim, cited, unchecked, gap, figure, table or a language, found {}",
+                            "inside a psefo, expected claim, cited, unchecked, gap, figure, table, panel or a language, found {}",
                             Self::describe(head)
                         ),
                         head,
@@ -1938,7 +1993,7 @@ impl<'a> Parser<'a> {
                 }
             }
         }
-        // a psefo may be only its table: the table says which languages it speaks
+        // a psefo may be only its table, figure or panel: it says which languages the psefo speaks
         Self::check_passage_texts(&passage, if text_lines.is_empty() { &table_languages } else { &text_lines })?;
         Ok(passage)
     }
@@ -1971,7 +2026,28 @@ impl<'a> Parser<'a> {
             spans_by_lang.insert(lang.as_str(), spans);
         }
         // a figure and a table speak every language of the text, and take their numbers from the same claims
-        let figures = passage.figures.iter().filter(|f| !f.titles.is_empty()).map(|f| ("the title of a figure", &f.titles, true));
+        let figures = passage.figures.iter().flat_map(|f| {
+            (!f.titles.is_empty())
+                .then_some(("the title of a figure", &f.titles, true))
+                .into_iter()
+                .chain(f.words.values().map(|w| ("the name of a column of a figure", w, false)))
+                .chain(f.says.values().map(|w| ("a word of a figure", w, false)))
+                .chain((!f.note.is_empty()).then_some(("the note of a figure", &f.note, true)))
+        });
+        for id in passage.panels.iter().flat_map(|p| p.shows.keys()) {
+            if !passage.entries.contains_key(id) {
+                let why = format!(
+                    "a panel shows \"{id}\", which this psefo does not state{}",
+                    hint(nearest(id, known.iter().copied()))
+                );
+                return Self::fail_at("E303", why, &text_lines[0]);
+            }
+            all_used.insert(id.clone());
+        }
+        let panels = passage.panels.iter().flat_map(|p| {
+            std::iter::once(("the title of a panel", &p.titles, true))
+                .chain(p.shows.values().map(|w| ("a number of a panel", w, false)))
+        });
         // the head of a column and a word of the data say what a thing is ("per 100 000 people"): they state no number
         let tables = passage.tables.iter().flat_map(|t| {
             std::iter::once(("the title of a table", &t.titles, true))
@@ -1979,7 +2055,7 @@ impl<'a> Parser<'a> {
                 .chain(t.says.values().map(|w| ("a word of a table", w, false)))
                 .chain((!t.note.is_empty()).then_some(("the note of a table", &t.note, true)))
         });
-        for (what, words, states) in figures.chain(tables) {
+        for (what, words, states) in figures.chain(tables).chain(panels) {
             for (lang, tok) in text_lines {
                 let Some(words) = words.get(lang) else {
                     return Self::fail_at("E301", format!("{what} is missing in \"{lang}\""), tok);

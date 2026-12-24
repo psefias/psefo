@@ -197,6 +197,9 @@ pub struct Measure {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub derived: Option<Derived>,
     pub unit: String,
+    /// The unit as each language says it.
+    #[serde(default, rename = "unitNames", skip_serializing_if = "IndexMap::is_empty")]
+    pub unit_names: Names,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base: Option<String>,
     pub period: When,
@@ -977,6 +980,21 @@ pub struct Figure {
     /// What the figure says of itself, by language; its numbers come from claims, as in the texts.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub titles: Names,
+    /// What the reader is told instead of the name of a column.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub words: IndexMap<String, Names>,
+    /// Words of the data as each language says them.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub says: IndexMap<String, Names>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub note: Names,
+}
+/// Numbers side by side, each a statement of the psefo with its words.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Panel {
+    pub titles: Names,
+    pub shows: IndexMap<String, Names>,
 }
 /// What a column of a table shows: a measure of each row, or a column of the data printed as it is written.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1025,6 +1043,8 @@ pub struct Passage {
     pub figures: Vec<Figure>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<Table>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub panels: Vec<Panel>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub texts: IndexMap<String, String>,
 }

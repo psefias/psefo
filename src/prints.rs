@@ -79,6 +79,7 @@ pub fn measures(v: &Vocabulary, c: &Claim) -> String {
         if let Value::Object(o) = &mut x {
             o.shift_remove("name");
             o.shift_remove("wording");
+            o.shift_remove("unitNames");
         }
         x
     };

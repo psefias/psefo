@@ -518,6 +518,13 @@
         "unit": {
           "type": "string"
         },
+        "unitNames": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The unit as each language says it."
+        },
         "base": {
           "type": [
             "string",
@@ -2653,6 +2660,12 @@
             "$ref": "#/$defs/Credited2"
           }
         },
+        "panels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Credited3"
+          }
+        },
         "texts": {
           "type": "object",
           "additionalProperties": {
@@ -2664,6 +2677,7 @@
         "claims",
         "figures",
         "tables",
+        "panels",
         "texts"
       ],
       "description": "A psefo in the tree: its texts as written, the figures it shows, and the names of its claims, which are in `numbers`."
@@ -2698,6 +2712,32 @@
             "type": "string"
           },
           "description": "What the figure says of itself, by language; its numbers come from claims, as in the texts."
+        },
+        "words": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": "What the reader is told instead of the name of a column."
+        },
+        "says": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": "Words of the data as each language says them."
+        },
+        "note": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "source": {
           "type": "object",
@@ -2844,6 +2884,38 @@
         }
       ],
       "description": "What a column of a table shows: a measure of each row, or a column of the data printed as it is written."
+    },
+    "Credited3": {
+      "type": "object",
+      "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "shows": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "titles",
+        "shows",
+        "source"
+      ],
+      "description": "A figure or a table with its public source in each language, from the datasets it reads."
     }
   }
 }

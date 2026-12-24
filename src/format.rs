@@ -118,6 +118,10 @@ fn raw_named(tag: &str, text: &Option<String>) -> Option<String> {
         )
     })
 }
+/// The words of each language on one line: ` pt "…" en "…"`.
+fn said(n: &Names) -> String {
+    n.iter().map(|(lang, w)| format!(" {lang} {}", quote(w))).collect()
+}
 fn contains(list: &[String]) -> String {
     format!("contains {}", list.iter().map(|n| word(n)).collect::<Vec<_>>().join(", "))
 }
@@ -180,7 +184,6 @@ impl Writer<'_> {
         format!("{}{}", size.map(|n| format!("{n} ")).unwrap_or_default(), self.plain_set(set))
     }
     fn table(&self, t: &Table) -> String {
-        let said = |n: &Names| n.iter().map(|(lang, w)| format!(" {lang} {}", quote(w))).collect::<String>();
         let (which, by) = t.top.as_ref().map_or(("all".into(), String::new()), |t| {
             (format!("{} {}", if t.bottom { "bottom" } else { "top" }, t.n), format!(" by {}", scalar(&t.by)))
         });
@@ -622,8 +625,10 @@ impl Writer<'_> {
                         DerivedOp::Minus => "-",
                         DerivedOp::Plus => "+",
                     };
-                    let mut out =
-                        vec![format!("is {} {op} {}", part(&d.left), part(&d.right)), format!("unit {}", quote(&m.unit))];
+                    let mut out = vec![
+                        format!("is {} {op} {}", part(&d.left), part(&d.right)),
+                        format!("unit {}{}", quote(&m.unit), said(&m.unit_names)),
+                    ];
                     out.extend(given("base", &m.base));
                     out.extend(labels(&m.name));
                     return out;
@@ -644,7 +649,7 @@ impl Writer<'_> {
                 } else {
                     "count_rows".into()
                 });
-                out.push(format!("unit {}", quote(&m.unit)));
+                out.push(format!("unit {}{}", quote(&m.unit), said(&m.unit_names)));
                 out.extend(given("base", &m.base));
                 out.push(match &m.period {
                     When::Named(p) => format!("during {}", word(p)),
@@ -683,7 +688,6 @@ impl Writer<'_> {
                     let total = digits(&c.is.to_string());
                     format!("control total {}{only} is {total}\n    {}", column(&c.column), origin(&c.origin).join(" "))
                 }));
-                let said = |n: &Names| n.iter().map(|(l, w)| format!(" {l} {}", quote(w))).collect::<String>();
                 out.extend(d.public.iter().map(|p| {
                     let table = p.table.as_ref().map(|t| format!("\n    table {}", quote(t))).unwrap_or_default();
                     format!(
@@ -809,11 +813,21 @@ impl Writer<'_> {
                     (Some(a), Some(b)) => format!(" from {} to {}", cell(a), cell(b)),
                     _ => String::new(),
                 };
-                let titles: String = f.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t))).collect();
+                let mut titles: String = f.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t))).collect();
+                titles.extend(f.words.iter().map(|(c, n)| format!("\n    words {}{}", column(c), said(n))));
+                titles.extend(f.says.iter().map(|(w, n)| format!("\n    says {}{}", quote(w), said(n))));
+                if !f.note.is_empty() {
+                    titles += &format!("\n    note{}", said(&f.note))
+                }
                 parts.push(format!("  figure shows {} by {}{over}{range}{titles}", scalar(&f.scalar), column(&f.by)));
             }
             for t in &p.tables {
                 parts.push(self.table(t));
+            }
+            for p in &p.panels {
+                let titles = p.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t)));
+                let shows = p.shows.iter().map(|(id, n)| format!("\n    shows {}{}", word(id), said(n)));
+                parts.push(format!("  panel{}", titles.chain(shows).collect::<String>()));
             }
             for (lang, text) in &p.texts {
                 let body = text

@@ -34,7 +34,7 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 | `term` | A named reusable boolean condition citing measures (never another term) |
 | `database` / `dataset` | Frozen snapshot metadata, extraction SQL (`psefo sql`), row count, table SHA-256, the `control total` somebody else published, and the `public` source the reader is told |
 | `book` / `part` / `section` | The order of a book, its parts, and the title and the question that open each chapter |
-| `psefo` / `figure` / `table` | Multilingual editorial passages binding `{claim_id}` slots to verified claims across languages |
+| `psefo` / `figure` / `table` / `panel` | Multilingual editorial passages binding `{claim_id}` slots to verified claims across languages |
 
 A **time series** is a measure declared `during each year` (where `year` is a data column). Every use must specify a point (`enrolled for year 2021`) or a movement (`rise in` / `fall in` / `change in ... from year 2024 to year 2025`, or `from the previous year` including `%` bounds), unless the universe itself ranges over those time points. Missing series points evaluate to `unproven`, even when `absent is 0`.
 
@@ -138,6 +138,8 @@ Dates are written `YYYY-MM-DD` in `.psefo` and frozen JSONL cells. Invalid calen
 ## 6. Frozen Data, Records, Prints, and Offline Receipts
 
 - `database` and `dataset` pin frozen snapshot metadata, SQL extraction queries (`psefo sql NAME`), row counts, and SHA-256 digests without executing live SQL.
+- A `figure` says everything in the words of its reader: the measure by its `name`, the unit by `unit "R$/hab." pt "reais por habitante" en "reais per person"`, its columns by `words uf pt "Estado" en "State"`, the words of the data by `says "LARGE" pt "Grande" en "Large"`, and a `note`. `check` warns of each one that would reach the reader raw. Words change no print: a record stays as it is.
+- A `panel` puts numbers side by side: `shows <id> pt "…" en "…"` for statements of the same `psefo`. No number is typed in it, and it is credited as a table is.
 - `book NAME written_in pt contains opening, part_one, how` gives the order of a book: its `part`s and the `section`s outside them. A `part` has a title in each language and contains sections; a `section` is a chapter, or `as presentation`, `as method` or `as appendix`, and may open with its `question pt "…" en "…"`. A book that says what it contains has every part, section and `psefo` exactly once, and its titles speak every language its texts speak (`E301`).
 - `control total population for year 2022 is 203_080_756` in a `dataset`, followed by its own `source "…"`, states a total published outside the data. A SHA-256 proves that the rows are the frozen ones, not that they are right; the control refuses rows that were wrong when they were frozen. The sum is exact, a cell without a value adds nothing, and a wrong total refuses the whole book (`E404`), because a column of one table may already be divided into the columns of another.
 - `public institution pt "…" en "…" survey pt "…" en "…" covers 2022 table "4709"` in a `dataset` says who published it, in the words of each language. The tree gives every `table` and `figure` of a `psefo` its `source` in each language, made from the datasets it reads: nobody types it. A language of the `psefo` that the public source does not speak is refused (`E301`), a name of a file or of an internal table shown to the reader too (`E003`), and `check` warns of a table or a figure whose dataset has no public source.
