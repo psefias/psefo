@@ -118,6 +118,9 @@ fn raw_named(tag: &str, text: &Option<String>) -> Option<String> {
         )
     })
 }
+fn contains(list: &[String]) -> String {
+    format!("contains {}", list.iter().map(|n| word(n)).collect::<Vec<_>>().join(", "))
+}
 fn raw(sql: &Option<String>) -> Option<String> {
     raw_named("sql", sql)
 }
@@ -571,12 +574,18 @@ impl Writer<'_> {
         match body {
             Body::Defaults { source, by } => given("source", source).into_iter().chain(given("written_by", by)).collect(),
             Body::Import { .. } => vec![],
-            Body::Section(s) => s
-                .titles
-                .iter()
-                .map(|(l, t)| format!("{} {}", word(l), quote(t)))
-                .chain(std::iter::once(format!("contains {}", s.contains.iter().map(|n| word(n)).collect::<Vec<_>>().join(", "))))
-                .collect(),
+            Body::Section(s) => {
+                let mut out: Vec<_> = s.titles.iter().map(|(l, t)| format!("{l} {}", quote(t))).collect();
+                if !s.question.is_empty() {
+                    out.push(format!(
+                        "question{}",
+                        s.question.iter().map(|(l, t)| format!(" {l} {}", quote(t))).collect::<String>()
+                    ))
+                }
+                out.push(contains(&s.contains));
+                out
+            }
+            Body::Part(p) => p.titles.iter().map(|(l, t)| format!("{l} {}", quote(t))).chain([contains(&p.contains)]).collect(),
             Body::Psefo(_) => vec![],
             Body::Period(p) => std::iter::once(format!("covers {}", p.covers.replace('/', " to ")))
                 .chain(p.data_as_of.as_ref().map(|d| format!("data_as_of {d}")))
@@ -718,7 +727,9 @@ impl Writer<'_> {
                 );
                 out
             }
-            Body::Book { original } => vec![format!("written_in {original}")],
+            Body::Book { original, contains: list } => {
+                std::iter::once(format!("written_in {original}")).chain((!list.is_empty()).then(|| contains(list))).collect()
+            }
             Body::Prelude { sql } => raw(&Some(sql.clone())).into_iter().collect(),
             Body::Entry(e) if e.query.is_some() || e.editorial => {
                 let mut out: Vec<String> = given("label", &e.label)
@@ -818,6 +829,7 @@ impl Writer<'_> {
             Body::Defaults { .. } => "defaults",
             Body::Import { .. } => "import",
             Body::Section(_) => "section",
+            Body::Part(_) => "part",
             Body::Psefo(_) => "psefo",
             Body::Period(_) => "period",
             Body::Universe(_) => "universe",
@@ -857,6 +869,7 @@ impl Writer<'_> {
                         day(e).map(|d| if crate::day::problem(d).is_none() { format!(" {d}") } else { format!(" {}", quote(d)) });
                     format!("{kind} {}{}", word(&b.id), cited.unwrap_or_default())
                 }
+                Body::Section(Section { role: Some(role), .. }) => format!("{kind} {} as {}", word(&b.id), role.word()),
                 _ => format!("{kind} {}", word(&b.id)),
             }
         };

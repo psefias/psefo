@@ -69,7 +69,8 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                 Body::Dataset(_) => "dataset",
                 Body::Database(_) => "database",
                 Body::Prelude { .. } => "prelude",
-                Body::Section(_) => "section",
+                // a book contains parts and sections by name: one name is one of them
+                Body::Section(_) | Body::Part(_) => "section or part",
                 Body::Psefo(_) => "psefo",
                 _ => continue,
             };
@@ -96,6 +97,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
             }
         }
     }
+    whole(&all)?;
     let preludes = all.preludes();
     for ((f, _), p) in files.iter().zip(&read) {
         for b in &p.document.blocks {
@@ -121,6 +123,56 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
     }
     drop(datasets);
     Ok(b)
+}
+
+/// A book that says what it contains contains all that is written, once, and speaks every language from the title of a part
+/// down to its texts.
+fn whole(all: &Document) -> Result<(), String> {
+    let (contents, parts, sections, psefos) = (all.contents(), all.parts(), all.sections(), all.psefos());
+    for (id, part) in &parts {
+        if let Some(name) = part.contains.iter().find(|s| !sections.contains_key(s.as_str())) {
+            return Err(format!("part {id} contains \"{name}\" and there is no section \"{name}\""));
+        }
+    }
+    if contents.is_empty() {
+        return Ok(());
+    }
+    let mut placed: Vec<&str> = vec![];
+    for name in contents {
+        match parts.get(name.as_str()) {
+            Some(part) => placed.extend(part.contains.iter().map(String::as_str)),
+            None if sections.contains_key(name.as_str()) => placed.push(name),
+            None => return Err(format!("the book contains \"{name}\" and there is no part or section \"{name}\"")),
+        }
+    }
+    let printed: Vec<&str> = placed.iter().flat_map(|s| sections[s].contains.iter().map(String::as_str)).collect();
+    let named: Vec<&str> = contents.iter().map(String::as_str).filter(|n| parts.contains_key(n)).collect();
+    for (what, inside, written) in [
+        ("part", &named, parts.keys().collect::<Vec<_>>()),
+        ("section", &placed, sections.keys().collect()),
+        ("psefo", &printed, psefos.keys().collect()),
+    ] {
+        for id in written {
+            match inside.iter().filter(|x| *x == id).count() {
+                0 => return Err(format!("{what} {id} is not in the book: nothing it contains reaches it")),
+                1 => {}
+                _ => return Err(format!("{what} {id} is twice in the book")),
+            }
+        }
+    }
+    let speaks = |section: &str| -> indexmap::IndexSet<&String> {
+        sections[section].contains.iter().filter_map(|p| psefos.get(p.as_str())).flat_map(|p| languages(p)).collect()
+    };
+    let of_sections = sections.iter().map(|(id, s)| (format!("section {id}"), &s.titles, speaks(id)));
+    let titles = of_sections.chain(
+        parts.iter().map(|(id, p)| (format!("part {id}"), &p.titles, p.contains.iter().flat_map(|s| speaks(s)).collect())),
+    );
+    for (what, words, spoken) in titles {
+        if let Some(l) = spoken.into_iter().find(|l| !words.contains_key(*l)) {
+            return Err(format!("E301: the title of {what} is missing in \"{l}\", which its texts speak"));
+        }
+    }
+    Ok(())
 }
 
 /// Puts the keys the engine recorded where the text has names.
@@ -275,6 +327,12 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     let mut tree = json!({ "version": "psefo/1", "original": original, "databases": b.all.databases(), "datasets": b.all.datasets(), "preludes": b.all.preludes(), "periods": v.periods, "universes": v.universes, "measures": v.measures, "terms": v.terms, "numbers": numbers });
     // a set of claims without prose keeps the tree it had
     let (sections, psefos) = (b.all.sections(), b.all.psefos());
+    if !b.all.contents().is_empty() {
+        tree["contents"] = json!(b.all.contents())
+    }
+    if !b.all.parts().is_empty() {
+        tree["parts"] = json!(b.all.parts())
+    }
     if !sections.is_empty() {
         tree["sections"] = json!(sections)
     }
