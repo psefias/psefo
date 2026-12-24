@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Structure of a book**: `book … contains`, `part`, `section … as presentation | method | appendix` and the `question` that opens a chapter. The tree gives `contents` and `parts`; what is written and not in the book, or twice in it, is refused.
 - **Figures in the words of the reader**: `unit "…" pt "…" en "…"` in a `measure`, and `words`, `says` and `note` in a `figure`. `check` warns of the name of a measure or a column, a unit or a word of the data that would be shown raw.
 - **The book itself**: `title`, `author`, `series`, `edition`, `license`, `credit`, `blurb`, `cover`, `format` and the rest of what a book says before its first page, in its `book` block; `front` in the tree.
+- **Titles, references and maps**: `title` in a `psefo`, `{table NAME}` and `{figure NAME 2}` in its texts, and a `figure` drawn `as line` or `as map "NAME"`.
 - **Panels**: `panel` with `shows <id> pt "…" en "…"`, numbers side by side from the statements of the `psefo`.
 - **Points of the figures**: `psefo figures` (and WASM `read_figures`) returns the points of each `figure`, computed as a claim is, so that nobody computes them again to draw it. `check` warns of a figure that cannot be drawn and of a point without a value.
 - **Strong words**: `check` warns of "for the first time", "the largest", "always", "because of" and the like, in the five languages, in a sentence with no statement behind it, and of "year after year" when no statement compares each point with the previous.

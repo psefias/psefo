@@ -2699,6 +2699,12 @@
     "Prose": {
       "type": "object",
       "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "claims": {
           "type": "array",
           "items": {
@@ -2731,6 +2737,7 @@
         }
       },
       "required": [
+        "titles",
         "claims",
         "figures",
         "tables",
@@ -2751,6 +2758,17 @@
             "null"
           ],
           "additionalProperties": true
+        },
+        "as": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Drawn"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How it is drawn, when the columns do not say it: a line along `by`, or the map of that name in the tool that prints."
         },
         "by": {
           "type": "string"
@@ -2809,6 +2827,28 @@
         "source"
       ],
       "description": "A figure or a table with its public source in each language, from the datasets it reads."
+    },
+    "Drawn": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "line"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "map": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "map"
+          ],
+          "additionalProperties": false
+        }
+      ]
     },
     "Credited2": {
       "type": "object",

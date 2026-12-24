@@ -137,6 +137,28 @@ fn whole(all: &Document) -> Result<(), String> {
             return Err(format!("part {id} contains \"{name}\" and there is no section \"{name}\""));
         }
     }
+    for (id, p) in &psefos {
+        let titles =
+            p.figures.iter().flat_map(|f| [&f.titles, &f.note]).chain(p.tables.iter().flat_map(|t| [&t.titles, &t.note]));
+        for r in p.texts.values().chain(titles.chain([&p.titles]).flat_map(Names::values)).flat_map(|t| parse::references(t)) {
+            let there = psefos.get(r.psefo.as_str()).map_or(0, |x| if r.table { x.tables.len() } else { x.figures.len() });
+            if r.at == 0 || r.at > there {
+                return Err(format!(
+                    "E303: psefo {id} sends its reader to {{{r}}}, and psefo \"{}\" has {there} of them",
+                    r.psefo
+                ));
+            }
+        }
+    }
+    let of_sections = sections.values().flat_map(|s| s.titles.values().chain(s.question.values()));
+    let of_front = all.front().map(|f| f.said()).unwrap_or_default().into_iter().flat_map(|(_, n)| n.values());
+    if let Some(r) =
+        of_sections.chain(parts.values().flat_map(|p| p.titles.values())).chain(of_front).find_map(|t| parse::references(t).pop())
+    {
+        return Err(format!(
+            "E303: {{{r}}} is said in the words of a section, a part or the book: only a psefo sends its reader to a table"
+        ));
+    }
     if let Some(front) = all.front().filter(|f| !f.is_empty()) {
         let entries = all.entries();
         for (what, words) in front.said() {
@@ -212,6 +234,8 @@ fn queried(b: &Book, e: &Entry) -> String {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Prose {
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub titles: Names,
     pub claims: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub figures: Vec<Credited<Figure>>,
@@ -310,6 +334,7 @@ impl Prose {
     fn of(b: &Book, p: &Passage) -> Self {
         let source = |read: Use| credit(b, read, languages(p).into_iter()).unwrap_or_default();
         Prose {
+            titles: p.titles.clone(),
             claims: p.entries.keys().cloned().collect(),
             figures: p.figures.iter().map(|f| Credited { source: source(Use::of_figure(f)), shown: f.clone() }).collect(),
             tables: p
@@ -637,6 +662,7 @@ fn strong_words(b: &Book) -> Vec<String> {
         s.titles.iter().for_each(|(l, w)| read(format!("the title of section {id}"), l, w, &none))
     }
     for (id, p) in b.all.psefos() {
+        p.titles.iter().for_each(|(l, w)| read(format!("the title of psefo {id}"), l, w, &p.entries));
         let titles = p.figures.iter().flat_map(|f| [("a figure", &f.titles), ("a figure", &f.note)]);
         let titles = titles.chain(p.tables.iter().flat_map(|t| [("a table", &t.titles), ("a table", &t.note)]));
         for (what, words) in titles.chain(p.panels.iter().map(|x| ("a panel", &x.titles))) {
