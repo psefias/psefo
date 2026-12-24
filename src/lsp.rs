@@ -32,6 +32,8 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "section",
     "contains",
     "question",
+    "line",
+    "map",
     "title",
     "subtitle",
     "author",

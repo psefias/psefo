@@ -814,6 +814,9 @@ impl Writer<'_> {
     fn block(&self, b: &Block) -> String {
         if let Body::Psefo(p) = &b.body {
             let mut parts = vec![format!("psefo {}", word(&b.id))];
+            if !p.titles.is_empty() {
+                parts.push(format!("  title{}", said(&p.titles)))
+            }
             for (id, e) in &p.entries {
                 let mut sub = Block {
                     id: id.clone(),
@@ -846,6 +849,10 @@ impl Writer<'_> {
                 let range = match (&f.from, &f.to) {
                     (Some(a), Some(b)) => format!(" from {} to {}", cell(a), cell(b)),
                     _ => String::new(),
+                } + &match &f.drawn {
+                    Some(Drawn::Line) => " as line".to_owned(),
+                    Some(Drawn::Map(name)) => format!(" as map {}", quote(name)),
+                    None => String::new(),
                 };
                 let mut titles: String = f.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t))).collect();
                 titles.extend(f.words.iter().map(|(c, n)| format!("\n    words {}{}", column(c), said(n))));

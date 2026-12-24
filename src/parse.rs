@@ -71,6 +71,35 @@ struct Parser<'a> {
     entities: IndexMap<String, Filter>,
 }
 
+/// `{table NAME 2}`: a table or a figure a text sends its reader to. Who prints the book numbers it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Reference {
+    pub table: bool,
+    pub psefo: String,
+    /// Which of that psefo, from 1.
+    pub at: usize,
+}
+impl std::fmt::Display for Reference {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}", if self.table { "table" } else { "figure" }, self.psefo)?;
+        if self.at == 1 { Ok(()) } else { write!(f, " {}", self.at) }
+    }
+}
+fn reference(inside: &str) -> Option<Reference> {
+    let mut words = inside.split_whitespace();
+    let table = match words.next()? {
+        "table" => true,
+        "figure" => false,
+        _ => return None,
+    };
+    let psefo = words.next().filter(|p| format!(" {p}") != IN_FULL)?.to_owned();
+    let at = words.next().map_or(Some(1), |n| n.parse().ok())?;
+    words.next().is_none().then_some(Reference { table, psefo, at })
+}
+/// The tables and figures a text sends its reader to.
+pub(crate) fn references(text: &str) -> Vec<Reference> {
+    text.split('{').skip(1).filter_map(|x| reference(x.split_once('}')?.0.trim())).collect()
+}
 /// The statements a text prints or ties itself to.
 pub(crate) fn statements(text: &str) -> Vec<String> {
     Parser::scan_prose(text).0
@@ -1904,6 +1933,20 @@ impl<'a> Parser<'a> {
         } else {
             (None, None)
         };
+        let at = self.token().clone();
+        let drawn = if self.word("as") {
+            let how = self.name("line or map")?;
+            Some(match how.as_str() {
+                "line" => Drawn::Line,
+                "map" => Drawn::Map(self.string("the name of the map")?),
+                _ => return Self::fail_at("E002", format!("a figure is drawn as line or as map \"…\", not \"{how}\""), &at),
+            })
+        } else {
+            None
+        };
+        if drawn.is_some() && over.is_some() {
+            return Self::fail_at("E002", "a figure over a column is a line for each of its rows: it takes no \"as\"", &at);
+        }
         let titles = if self.is_language() { self.in_languages("the title of the figure")? } else { Names::new() };
         let (mut words, mut says, mut note) = (IndexMap::new(), IndexMap::new(), Names::new());
         while self.token().kind != T::End {
@@ -1930,7 +1973,7 @@ impl<'a> Parser<'a> {
                 return self.fail("E002", format!("inside a figure, expected words, says or note, found {}", self.seen()));
             }
         }
-        Ok(Figure { scalar, by, over, from, to, titles, words, says, note })
+        Ok(Figure { scalar, drawn, by, over, from, to, titles, words, says, note })
     }
     fn panel(&mut self) -> Read<Panel> {
         let titles = self.in_languages("the title of the panel")?;
@@ -2062,6 +2105,16 @@ impl<'a> Parser<'a> {
                     text_lines.insert(lang_tok.text.clone(), lang_tok.clone());
                     passage.texts.insert(lang_tok.text, body);
                 }
+                "title" => {
+                    sub.next();
+                    if !passage.titles.is_empty() {
+                        return Self::fail_at("E204", "a psefo has one title", head);
+                    }
+                    passage.titles = sub.in_languages("the title of the psefo")?;
+                    if sub.token().kind != T::End {
+                        return sub.fail("E002", format!("unexpected {}", sub.seen()));
+                    }
+                }
                 "figure" => {
                     sub.next();
                     let fig = sub.figure()?;
@@ -2113,7 +2166,7 @@ impl<'a> Parser<'a> {
                     return Self::fail_at(
                         "E002",
                         format!(
-                            "inside a psefo, expected claim, cited, unchecked, gap, figure, table, panel or a language, found {}",
+                            "inside a psefo, expected title, claim, cited, unchecked, gap, figure, table, panel or a language, found {}",
                             Self::describe(head)
                         ),
                         head,
@@ -2184,7 +2237,8 @@ impl<'a> Parser<'a> {
                 .chain(t.says.values().map(|w| ("a word of a table", w, false)))
                 .chain((!t.note.is_empty()).then_some(("the note of a table", &t.note, true)))
         });
-        for (what, words, states) in figures.chain(tables).chain(panels) {
+        let title = (!passage.titles.is_empty()).then_some(("the title of the psefo", &passage.titles, true));
+        for (what, words, states) in title.into_iter().chain(figures).chain(tables).chain(panels) {
             for (lang, tok) in text_lines {
                 let Some(words) = words.get(lang) else {
                     return Self::fail_at("E301", format!("{what} is missing in \"{lang}\""), tok);
@@ -2218,6 +2272,13 @@ impl<'a> Parser<'a> {
                         &text_lines[*lang],
                     );
                 }
+            }
+        }
+        let pointed: IndexMap<&str, HashSet<Reference>> =
+            passage.texts.iter().map(|(l, t)| (l.as_str(), references(t).into_iter().collect())).collect();
+        for (lang, own) in &pointed {
+            if let Some(r) = pointed.values().flatten().find(|r| !own.contains(*r)) {
+                return Self::fail_at("E301", format!("language \"{lang}\" is missing {{{r}}}"), &text_lines[*lang]);
             }
         }
         let all_spans: indexmap::IndexSet<&str> = spans_by_lang.values().flat_map(|v| v.iter().map(String::as_str)).collect();
@@ -2280,7 +2341,7 @@ impl<'a> Parser<'a> {
                             spans.push(id.to_owned());
                         }
                     }
-                } else if !trimmed.is_empty() {
+                } else if !trimmed.is_empty() && reference(trimmed).is_none() {
                     spans.push(trimmed.strip_suffix(IN_FULL).unwrap_or(trimmed).trim_end().to_owned());
                 }
                 plain.push(' ');

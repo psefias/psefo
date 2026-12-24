@@ -995,9 +995,19 @@ impl Vocabulary {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Drawn {
+    Line,
+    Map(String),
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Figure {
     #[serde(flatten)]
     pub scalar: Scalar,
+    /// How it is drawn, when the columns do not say it: a line along `by`, or the map of that name in the tool that prints.
+    #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
+    pub drawn: Option<Drawn>,
     pub by: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub over: Option<String>,
@@ -1136,6 +1146,9 @@ pub struct Table {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Passage {
+    /// The heading printed over it.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub titles: Names,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub entries: IndexMap<String, Entry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
