@@ -29,6 +29,7 @@ __all__ = [
     "audit_prose",
     "check_alignment",
     "extract_block",
+    "day_in_full",
     "format_day",
     "codes",
     "schema",
@@ -350,6 +351,11 @@ def extract_block(text: str) -> str:
 def format_day(day: str, language: str = "en") -> str:
     """Format an ISO date (`YYYY-MM-DD`) according to Psefo locale conventions."""
     return str(_call(_psefo.format_day, day, language))
+
+
+def day_in_full(date: str, language: str = "en") -> str:
+    """Write a day, a month or a year in full: `day_in_full("2026-11-18", "pt")` is `18 de novembro de 2026`."""
+    return str(_call(_psefo.day_in_full, date, language))
 
 
 def codes() -> dict[str, str]:

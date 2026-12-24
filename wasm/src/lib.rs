@@ -417,6 +417,12 @@ pub fn day(day: &str, language: &str) -> Result<String, String> {
     psefo::day::print(day, language)
 }
 
+/// A day, a month or a year in full, as `{id in_full}` prints it: "18 de novembro de 2026", "November 2026".
+#[wasm_bindgen]
+pub fn day_in_full(date: &str, language: &str) -> Result<String, String> {
+    psefo::day::long(date, language)
+}
+
 /// The JSON Schema of what `tree` returns.
 #[wasm_bindgen]
 pub fn schema() -> String {

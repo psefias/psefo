@@ -614,6 +614,12 @@ fn format_day(day: &str, language: &str) -> PyResult<String> {
     psefo::day::print(day, language).map_err(py_err)
 }
 
+/// A day, a month or a year in full in a language: "November 18, 2026".
+#[pyfunction]
+fn day_in_full(date: &str, language: &str) -> PyResult<String> {
+    psefo::day::long(date, language).map_err(py_err)
+}
+
 /// Return the JSON dictionary of all 29 stable diagnostic codes (`E001`–`E501`).
 #[pyfunction]
 fn codes_json() -> String {
@@ -656,6 +662,7 @@ fn _psefo(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(check_alignment_json, m)?)?;
     m.add_function(wrap_pyfunction!(extract_block, m)?)?;
     m.add_function(wrap_pyfunction!(format_day, m)?)?;
+    m.add_function(wrap_pyfunction!(day_in_full, m)?)?;
     m.add_function(wrap_pyfunction!(codes_json, m)?)?;
     m.add_function(wrap_pyfunction!(schema_json, m)?)?;
     m.add_function(wrap_pyfunction!(check_schema_json, m)?)?;

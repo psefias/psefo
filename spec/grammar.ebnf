@@ -168,7 +168,8 @@ LANGUAGE    = "pt" | "en" | "es" | "fr" | "de" ;
 (* The text of a language: LANGUAGE alone on a line, indented by two spaces, then the lines indented by four. It is
    prose, not tokens: only braces have a meaning. An empty line ends a paragraph; a line break inside one is a space. *)
 TEXT        = LANGUAGE { paragraph } ;
-paragraph   = [ "# " ] { character | "{{" | "}}" | "{" ID "}" | "{=" ID { " " ID } "}" } ;   (* "{{" prints a brace *)
+paragraph   = [ "# " ] { character | "{{" | "}}" | "{" ID [ " in_full" ] "}" | "{=" ID { " " ID } "}" } ;
+              (* "{{" prints a brace; in_full is for a day: 18 de novembro de 2026, November 18, 2026 *)
 
 (* A query: "sql" alone on a line, indented by two spaces, then its lines indented by four, kept as they are: nothing
    in them is a token or a comment of Psefo. It ends at the first line with less indentation; blank lines at its end are

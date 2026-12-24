@@ -186,6 +186,7 @@ measure irr
         self.assertEqual(extracted, "claim a\n  1 is 1")
         self.assertEqual(psefo.format_day("2026-11-18", "pt"), "18/11/2026")
         self.assertEqual(psefo.format_day("2026-11-18", "en"), "Nov. 18, 2026")
+        self.assertEqual(psefo.day_in_full("2026-11-18", "pt"), "18 de novembro de 2026")
 
     def test_invalid_receipt_raises_psefo_error(self) -> None:
         with self.assertRaises(psefo.PsefoError):

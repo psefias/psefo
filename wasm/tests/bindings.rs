@@ -1,5 +1,5 @@
-//! Unit & integration tests for all 12 `psefo-wasm` bindings (`tree`, `fmt`, `diagnose`, `check`,
-//! `check_full`, `recheck`, `verify_receipt`, `put`, `day`, `schema`, `codes`, `read_tables`).
+//! Unit & integration tests for all 13 `psefo-wasm` bindings (`tree`, `fmt`, `diagnose`, `check`,
+//! `check_full`, `recheck`, `verify_receipt`, `put`, `day`, `schema`, `codes`, `read_tables`, `day_in_full`).
 use psefo::Verdict;
 use psefo_ledger::{
     encoding::encode_hex,
@@ -40,7 +40,7 @@ const CHAPTER: &str = r#"claim beta.share
 const LOANS_JSONL: &str = "{\"id\":1,\"city\":\"Alfa\",\"people\":1000,\"readers\":500}\n{\"id\":2,\"city\":\"Beta\",\"people\":1000,\"readers\":620}\n";
 
 #[test]
-fn wasm_all_twelve_bindings_work() {
+fn wasm_all_thirteen_bindings_work() {
     let texts = json!({ "book.psefo": BOOK, "chapter.psefo": CHAPTER }).to_string();
     let tables = json!({ "loans": LOANS_JSONL }).to_string();
 
@@ -163,6 +163,9 @@ fn wasm_all_twelve_bindings_work() {
     // 10. schema & 11. codes
     assert!(serde_json::from_str::<Value>(&psefo_wasm::schema()).unwrap().get("$schema").is_some());
     assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 31);
+
+    // 13. day_in_full
+    assert_eq!(psefo_wasm::day_in_full("2026-11-18", "pt").unwrap(), "18 de novembro de 2026");
 
     // 12. read_tables
     let table = "psefo loans\n\n  table of all cities\n    en \"Readers\"\n    words city en \"City\"\n    column reading decimals 1 en \"Share\"\n";
