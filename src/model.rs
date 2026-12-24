@@ -1031,9 +1031,38 @@ pub struct Passage {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Section {
+    /// What it is, when it is not a chapter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<Role>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub titles: Names,
+    /// What the chapter asks, printed where it opens.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub question: Names,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contains: Vec<String>,
+}
+/// A section that is not a chapter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Presentation,
+    Method,
+    Appendix,
+}
+impl Role {
+    pub const ALL: [(&str, Role); 3] =
+        [("presentation", Role::Presentation), ("method", Role::Method), ("appendix", Role::Appendix)];
+    pub fn word(self) -> &'static str {
+        Self::ALL.iter().find(|(_, r)| *r == self).map_or("", |(w, _)| w)
+    }
+}
+/// Sections under one title.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Part {
+    pub titles: Names,
     pub contains: Vec<String>,
 }
 
@@ -1048,6 +1077,7 @@ pub enum Body {
         path: String,
     },
     Section(Section),
+    Part(Part),
     Psefo(Passage),
     Period(Period),
     Universe(Universe),
@@ -1059,6 +1089,8 @@ pub enum Body {
     Record(Record),
     Book {
         original: String,
+        /// Its parts and the sections outside them, in order.
+        contains: Vec<String>,
     },
     /// What runs before a query that says `after` its name.
     Prelude {
@@ -1105,7 +1137,7 @@ impl Document {
     }
     /// The language the book was written in.
     pub fn original(&self) -> Option<&str> {
-        self.blocks.iter().find_map(|b| if let Body::Book { original } = &b.body { Some(original.as_str()) } else { None })
+        self.blocks.iter().find_map(|b| if let Body::Book { original, .. } = &b.body { Some(original.as_str()) } else { None })
     }
     pub fn preludes(&self) -> IndexMap<&str, &str> {
         self.blocks
@@ -1121,6 +1153,15 @@ impl Document {
     }
     pub fn records(&self) -> IndexMap<&str, &Record> {
         self.blocks.iter().filter_map(|b| if let Body::Record(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn contents(&self) -> &[String] {
+        self.blocks
+            .iter()
+            .find_map(|b| if let Body::Book { contains, .. } = &b.body { Some(&contains[..]) } else { None })
+            .unwrap_or(&[])
+    }
+    pub fn parts(&self) -> IndexMap<&str, &Part> {
+        self.blocks.iter().filter_map(|b| if let Body::Part(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }
     pub fn sections(&self) -> IndexMap<&str, &Section> {
         self.blocks.iter().filter_map(|b| if let Body::Section(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()

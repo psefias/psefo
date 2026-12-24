@@ -61,6 +61,25 @@
         "$ref": "#/$defs/Statement"
       }
     },
+    "contents": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "The parts of the book and the sections outside them, in order."
+    },
+    "parts": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Part"
+      }
+    },
     "sections": {
       "type": [
         "object",
@@ -2547,7 +2566,7 @@
         "pair"
       ]
     },
-    "Section": {
+    "Part": {
       "type": "object",
       "properties": {
         "titles": {
@@ -2562,7 +2581,56 @@
             "type": "string"
           }
         }
+      },
+      "required": [
+        "titles",
+        "contains"
+      ],
+      "description": "Sections under one title."
+    },
+    "Section": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, when it is not a chapter."
+        },
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "question": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What the chapter asks, printed where it opens."
+        },
+        "contains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
+    },
+    "Role": {
+      "type": "string",
+      "enum": [
+        "presentation",
+        "method",
+        "appendix"
+      ],
+      "description": "A section that is not a chapter."
     },
     "Prose": {
       "type": "object",

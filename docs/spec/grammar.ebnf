@@ -23,13 +23,15 @@
    - Contextual identifiers: in `COLUMN` positions, any plain name (including keywords) is accepted without backquotes.
    - Digits may be grouped with underscores (`157_646_356`); canonical form groups integers with 5+ digits. *)
 file        = { block } ;
-block       = import | period | universe | measure | derived | term | defaults | claim | cited | unchecked | section | psefo
+block       = import | part | period | universe | measure | derived | term | defaults | claim | cited | unchecked | section | psefo
             | database | dataset | record | book | queried | editorial | gap | prelude ;
 import      = "import" STRING ;
 
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements are indented by two
    spaces and its texts follow them. *)
-section     = "section" NAME { LANGUAGE STRING } "contains" NAME { "," NAME } ;
+section     = "section" NAME [ "as" ( "presentation" | "method" | "appendix" ) ] { LANGUAGE STRING }
+              [ "question" said ] "contains" NAME { "," NAME } ;   (* a chapter, unless it says "as"; its question opens it *)
+part        = "part" NAME said "contains" NAME { "," NAME } ;      (* sections, in order *)
 psefo       = "psefo" NAME { claim | cited | unchecked | gap | figure | table } { TEXT } ;
 gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
 figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] { LANGUAGE STRING } ;   (* its title, in every language of the texts *)
@@ -77,7 +79,9 @@ record      = "record" ID ( "true" | "false" | "unproven" ) "at" MOMENT "engine"
 defaults    = "defaults" [ "source" STRING ] [ "written_by" STRING ] ;   (* for the claims below it *)
 origin      = "source" STRING [ "link" STRING [ "accessed" DAY ] ] ;
 credit      = [ origin ] [ "written_by" STRING ] { "note" STRING } ;
-book        = "book" NAME "written_in" LANGUAGE ;            (* the language the signatures answer for first *)
+(* LANGUAGE: the one the signatures answer for first. "contains": the parts, and the sections outside them, in order; then
+   every part, section and psefo is in the book exactly once. The words part, question and the three after "as" are not reserved. *)
+book        = "book" NAME "written_in" LANGUAGE [ "contains" NAME { "," NAME } ] ;
 (* STRING: the query answers a name. A queried value keeps its own query; its answer stays in its record. *)
 queried     = "queried" ID ( NUMBER | STRING ) [ "as" STRING ] [ "label" STRING ] [ "unit" STRING ] [ "base" STRING ] [ "during" STRING ] origin
               [ "written_by" STRING ] [ "ran_at" MOMENT ] { "note" STRING } [ "columns" STRING { "," STRING } ]

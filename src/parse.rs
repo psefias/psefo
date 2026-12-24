@@ -1718,14 +1718,42 @@ impl<'a> Parser<'a> {
     }
 
     fn section(&mut self) -> Read<Section> {
-        let mut titles = Names::new();
-        while !self.is_word(0, "contains") && self.token().kind != T::End {
-            let lang = self.name("a language")?;
-            titles.insert(lang, self.string("the title")?);
+        let role = if self.word("as") {
+            let at = self.token().clone();
+            let word = self.name("what the section is")?;
+            match Role::ALL.iter().find(|(w, _)| *w == word) {
+                Some((_, role)) => Some(*role),
+                None => {
+                    return Self::fail_at(
+                        "E002",
+                        format!("a section is a chapter, or as presentation, as method or as appendix, not \"{word}\""),
+                        &at,
+                    );
+                }
+            }
+        } else {
+            None
+        };
+        let titles = if self.is_word(0, "contains") { Names::new() } else { self.in_languages("the title of the section")? };
+        let at = self.token().clone();
+        let question = if self.word("question") { self.in_languages("the question of the section")? } else { Names::new() };
+        for (lang, words) in &question {
+            if let (_, Some(num)) = Self::scan_prose(words) {
+                let why = format!("loose number \"{num}\" in the question of the section, in {lang}, has no backing statement");
+                return Self::fail_at("E305", why, &at);
+            }
+        }
+        if let Some(lang) = titles.keys().find(|l| !question.is_empty() && !question.contains_key(*l)) {
+            return Self::fail_at("E301", format!("the question of the section is missing in \"{lang}\""), &at);
         }
         self.need("contains")?;
         let contains = self.list(|p| p.name("a passage"))?;
-        Ok(Section { titles, contains })
+        Ok(Section { role, titles, question, contains })
+    }
+    fn part(&mut self) -> Read<Part> {
+        let titles = self.in_languages("the title of the part")?;
+        self.need("contains")?;
+        Ok(Part { titles, contains: self.list(|p| p.name("a section"))? })
     }
     fn figure(&mut self) -> Read<Figure> {
         self.need("shows")?;
@@ -2096,6 +2124,10 @@ impl<'a> Parser<'a> {
                 let id = self.name("a section")?;
                 block(id, Body::Section(self.section()?))
             }
+            "part" => {
+                let id = self.name("a part")?;
+                block(id, Body::Part(self.part()?))
+            }
             "psefo" => {
                 let id = self.name("a passage")?;
                 block(id, Body::Psefo(self.psefo()?))
@@ -2255,7 +2287,8 @@ impl<'a> Parser<'a> {
                 let id = self.name("its name")?;
                 self.need("written_in")?;
                 let original = self.name("a language")?;
-                block(id, Body::Book { original })
+                let contains = if self.word("contains") { self.list(|p| p.name("a part or a section"))? } else { vec![] };
+                block(id, Body::Book { original, contains })
             }
             "prelude" => {
                 let id = self.string("its name")?;
@@ -2287,6 +2320,7 @@ impl<'a> Parser<'a> {
                         "defaults",
                         "import",
                         "section",
+                        "part",
                         "psefo",
                         "period",
                         "universe",
@@ -2304,7 +2338,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, cited, unchecked, gap, defaults, import, section, psefo, period, universe, measure, term, prelude, database, dataset, record, queried, editorial or book, not {}{}",
+                        "a block starts with claim, cited, unchecked, gap, defaults, import, part, section, psefo, period, universe, measure, term, prelude, database, dataset, record, queried, editorial or book, not {}{}",
                         Self::describe(&head),
                         hint(near)
                     ),
