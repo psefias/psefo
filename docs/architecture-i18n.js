@@ -15,7 +15,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'external', process: 'process', datastore: 'data store', dataflow: 'data flow' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Declarative front-end', tip: 'Off-side parser, lossless canonical formatter, and psefo/1 JSON AST schema.' },
-      { id: 'static',   step: 3, label: 'Static gate',           tip: '29 stable codes E001–E501 block ambiguous rankings, units, and ties early.' },
+      { id: 'static',   step: 3, label: 'Static gate',           tip: '30 stable codes E001–E501 block ambiguous rankings, units, and ties early.' },
       { id: 'kernel',   step: 4, label: 'Exact kernel',          tip: 'BigUint/Rat arithmetic, exact intervals, Kleene logic, and 4 SHA-256 prints.' },
       { id: 'rlvr',     step: 7, label: 'Pure-Rust RLVR',        tip: 'psefo-neural detects claims, scores candidates in microseconds, and checks alignment.' }
     ],
@@ -71,7 +71,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'externo', process: 'processo', datastore: 'armazenamento', dataflow: 'fluxo de dados' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Front-end declarativo', tip: 'Parser por indentação, formatador canônico sem perdas e schema JSON AST psefo/1.' },
-      { id: 'static',   step: 3, label: 'Portão estático',       tip: '29 códigos estáveis E001–E501 bloqueiam rankings, unidades e empates ambíguos antes dos dados.' },
+      { id: 'static',   step: 3, label: 'Portão estático',       tip: '30 códigos estáveis E001–E501 bloqueiam rankings, unidades e empates ambíguos antes dos dados.' },
       { id: 'kernel',   step: 4, label: 'Núcleo exato',          tip: 'Aritmética BigUint/Rat, intervalos exatos, lógica de Kleene e 4 prints SHA-256.' },
       { id: 'rlvr',     step: 7, label: 'Loop RLVR (Rust)',      tip: 'psefo-neural detecta claims, pontua candidatos em microssegundos e valida alinhamento.' }
     ],
@@ -102,10 +102,10 @@ window.PSEFO_ARCH_I18N = {
       e_rlvr_back: 'recompensa RLVR (+0.2/+0.3/+0.5)'
     },
     steps: {
-      s0: ['Visão Geral: Verificação Simbólica + RLVR', 'Compilador Nível 3 & Pipeline Neuro-Simbólico em Rust', 'O Psefo compila afirmações declarativas (`.psefo`) contra **snapshots JSONL congelados** em um **núcleo racional exato** (`BigUint`/`Rat`) sem desvio `f64`, com **29 códigos estáticos (`E001`–`E501`)**, **4 impressões SHA-256** e o loop RLVR em Rust puro (`psefo-neural`). Clique em **Próximo** (`→`) para percorrer cada etapa.'],
+      s0: ['Visão Geral: Verificação Simbólica + RLVR', 'Compilador Nível 3 & Pipeline Neuro-Simbólico em Rust', 'O Psefo compila afirmações declarativas (`.psefo`) contra **snapshots JSONL congelados** em um **núcleo racional exato** (`BigUint`/`Rat`) sem desvio `f64`, com **30 códigos estáticos (`E001`–`E501`)**, **4 impressões SHA-256** e o loop RLVR em Rust puro (`psefo-neural`). Clique em **Próximo** (`→`) para percorrer cada etapa.'],
       s1: ['1. Afirmações Declarativas & Dados Congelados', 'Código .psefo → Parser + JSONL Congelado', 'O Psefo separa **o que uma frase afirma** (`.psefo`) dos **snapshots tabulares congelados** (`*.jsonl` fixados por SHA-256). O motor não abre bancos, não executa SQL e nunca lê relógio durante a avaliação.'],
       s2: ['2. Parser por Indentação & AST Canônica', 'Código .psefo → Parser & AST psefo/1 → Verificador', 'Analisa blocos por indentação, medidas derivadas (`share_of`, `/`, `+`, `-`, média móvel `over N`), `join`s restritos, variações (`rise`/`fall`/`change`), `or` de Kleene, `except`/`where` e passagens multilíngues (`E301`–`E305`). Garante **round-trip sem perdas**: `parse(format(parse(D))) == parse(D)`.'],
-      s3: ['3. Verificador Estático (E001–E501)', 'Parser & AST → Verificador → AST [válida]', 'Antes de ler uma única linha, **29 códigos estáveis** rejeitam universos ausentes (`E101`), empates não declarados (`E102`), choques de unidade/período (`E201`–`E202`), limites vazios (`E205`), pré-arredondamento omitido (`E213`) e números soltos na prosa (`E305`).'],
+      s3: ['3. Verificador Estático (E001–E501)', 'Parser & AST → Verificador → AST [válida]', 'Antes de ler uma única linha, **30 códigos estáveis** rejeitam universos ausentes (`E101`), empates não declarados (`E102`), choques de unidade/período (`E201`–`E202`), limites vazios (`E205`), pré-arredondamento omitido (`E213`) e números soltos na prosa (`E305`).'],
       s4: ['4. Motor Racional Exato & Lógica de Kleene', 'JSONL Congelado → SHA-256 & Intervalos → Motor Exato', 'Zero erro de ponto flutuante `f64`. Toda agregação, razão, percentual e variação usa **racionais reduzidos de precisão arbitrária (`BigUint`/`Rat`)**, arredondamento decimal exato, intervalos `± 1/(2·10^N)` com cancelamento afim `AffineRat`, e **lógica Kleene K3 / Belnap FOUR** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 Prints SHA-256 & Recheck Nível 3', 'Motor Racional Exato → 4 Prints · Recheck · Veredicto', 'Quatro impressões SHA-256 (`claim`, `measures`, `data`, `written`) conduzem o **`recheck` incremental Nível 3** (42/42): classifica `same`, `moved`, `broken`, `unsettled`, detecta deriva do motor (`E501`) e aponta quais passagens precisam de revisão.'],
       s6: ['6. Binário Nativo Único: CLI, MCP & LSP', '4 Prints · Veredicto → CLI · MCP · LSP', 'Um único executável Rust sem dependências alimenta CI (`psefo check`, `record`, `recheck`, `fmt`, `tree`, `schema`), agentes via **Model Context Protocol** (`psefo mcp`) e editores via **Language Server Protocol** (`psefo lsp`).'],
@@ -127,7 +127,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'externo', process: 'proceso', datastore: 'almacén', dataflow: 'flujo de datos' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Front-end declarativo', tip: 'Parser por sangría, formateador canónico sin pérdidas y schema JSON AST psefo/1.' },
-      { id: 'static',   step: 3, label: 'Puerta estática',       tip: '29 códigos estables E001–E501 bloquean rankings, unidades y empates ambiguos.' },
+      { id: 'static',   step: 3, label: 'Puerta estática',       tip: '30 códigos estables E001–E501 bloquean rankings, unidades y empates ambiguos.' },
       { id: 'kernel',   step: 4, label: 'Núcleo exacto',         tip: 'Aritmética BigUint/Rat, intervalos exactos, lógica de Kleene y 4 huellas SHA-256.' },
       { id: 'rlvr',     step: 7, label: 'Bucle RLVR (Rust)',     tip: 'psefo-neural detecta afirmaciones, evalúa en microsegundos y verifica alineación.' }
     ],
@@ -158,10 +158,10 @@ window.PSEFO_ARCH_I18N = {
       e_rlvr_back: 'recompensa RLVR (+0.2/+0.3/+0.5)'
     },
     steps: {
-      s0: ['Resumen: Verificación Simbólica + RLVR', 'Compilador Nivel 3 y Pipeline Neuro-Simbólico en Rust', 'Psefo compila afirmaciones declarativas (`.psefo`) contra **instantáneas JSONL congeladas** en un **núcleo racional exacto** (`BigUint`/`Rat`) sin deriva `f64`, con **29 códigos estáticos (`E001`–`E501`)**, **4 huellas SHA-256** y el ciclo RLVR en Rust puro (`psefo-neural`).'],
+      s0: ['Resumen: Verificación Simbólica + RLVR', 'Compilador Nivel 3 y Pipeline Neuro-Simbólico en Rust', 'Psefo compila afirmaciones declarativas (`.psefo`) contra **instantáneas JSONL congeladas** en un **núcleo racional exacto** (`BigUint`/`Rat`) sin deriva `f64`, con **30 códigos estáticos (`E001`–`E501`)**, **4 huellas SHA-256** y el ciclo RLVR en Rust puro (`psefo-neural`).'],
       s1: ['1. Afirmaciones Declarativas y Datos Congelados', 'Fuente .psefo → Parser + JSONL Congelado', 'Separa **lo que afirma una oración** (`.psefo`) de las **tablas congeladas** (`*.jsonl` fijadas con SHA-256). No abre bases de datos, no ejecuta SQL ni lee el reloj del sistema.'],
       s2: ['2. Parser por Indentación y AST Canónico', 'Fuente .psefo → Parser y AST → Verificador', 'Analiza medidas derivadas (`share_of`, `/`, `+`, `-`, `over N`), `join`s acotados, variaciones (`rise`/`fall`/`change`), `or` de Kleene, `except`/`where` y pasajes multilingües (`E301`–`E305`) con **ida y vuelta sin pérdida**.'],
-      s3: ['3. Verificador Estático (E001–E501)', 'Parser y AST → Verificador → AST [válido]', 'Antes de leer una fila, **29 códigos estables** rechazan universos faltantes (`E101`), empates omitidos (`E102`), choques de unidad/periodo (`E201`–`E202`), prerredondeo no declarado (`E213`) y números sueltos (`E305`).'],
+      s3: ['3. Verificador Estático (E001–E501)', 'Parser y AST → Verificador → AST [válido]', 'Antes de leer una fila, **30 códigos estables** rechazan universos faltantes (`E101`), empates omitidos (`E102`), choques de unidad/periodo (`E201`–`E202`), prerredondeo no declarado (`E213`) y números sueltos (`E305`).'],
       s4: ['4. Motor Racional Exacto y Kleene', 'JSONL Congelado → Intervalos → Motor Exacto', 'Cero deriva IEEE-754 `f64`. Cada cálculo usa **racionales exactos (`BigUint`/`Rat`)**, intervalos `± 1/(2·10^N)` con cancelación afín `AffineRat`, y **lógica Kleene K3 / Belnap FOUR** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 Huellas SHA-256 y Recheck Nivel 3', 'Motor Exacto → 4 Prints · Recheck · Veredicto', 'Cuatro huellas SHA-256 (`claim`, `measures`, `data`, `written`) impulsan el **`recheck` incremental Nivel 3** (42/42), clasificando `same`, `moved`, `broken`, `unsettled` y deriva del motor (`E501`).'],
       s6: ['6. Binario Nativo Único: CLI, MCP y LSP', '4 Prints · Veredicto → CLI · MCP · LSP', 'Un ejecutable Rust sin dependencias impulsa CI (`psefo check`, `recheck`, `fmt`, `tree`, `schema`), agentes via **MCP** (`psefo mcp`) e IDEs via **LSP** (`psefo lsp`).'],
@@ -183,7 +183,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'externe', process: 'processus', datastore: 'stockage', dataflow: 'flux de données' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Frontal déclaratif',  tip: 'Analyseur off-side, formateur canonique sans perte et schéma JSON psefo/1.' },
-      { id: 'static',   step: 3, label: 'Filtre statique',     tip: '29 codes stables E001–E501 rejettent classements, unités et égalités ambigus.' },
+      { id: 'static',   step: 3, label: 'Filtre statique',     tip: '30 codes stables E001–E501 rejettent classements, unités et égalités ambigus.' },
       { id: 'kernel',   step: 4, label: 'Noyau exact',         tip: 'Arithmétique BigUint/Rat, intervalles exacts, logique de Kleene et 4 empreintes SHA-256.' },
       { id: 'rlvr',     step: 7, label: 'Boucle RLVR (Rust)',  tip: 'psefo-neural détecte les assertions, évalue en microsecondes et vérifie l’alignement.' }
     ],
@@ -214,7 +214,7 @@ window.PSEFO_ARCH_I18N = {
       e_rlvr_back: 'récompense RLVR (+0.2/+0.3/+0.5)'
     },
     steps: {
-      s0: ['Vue d’ensemble : Vérification Symbolique + RLVR', 'Compilateur Niveau 3 & Pipeline Neuro-Symbolique Rust', 'Psefo compile des assertions déclaratives (`.psefo`) contre des **instantanés JSONL figés** via un **noyau rationnel exact** (`BigUint`/`Rat`), **29 codes statiques (`E001`–`E501`)**, **4 empreintes SHA-256** et une boucle RLVR pur Rust (`psefo-neural`).'],
+      s0: ['Vue d’ensemble : Vérification Symbolique + RLVR', 'Compilateur Niveau 3 & Pipeline Neuro-Symbolique Rust', 'Psefo compile des assertions déclaratives (`.psefo`) contre des **instantanés JSONL figés** via un **noyau rationnel exact** (`BigUint`/`Rat`), **30 codes statiques (`E001`–`E501`)**, **4 empreintes SHA-256** et une boucle RLVR pur Rust (`psefo-neural`).'],
       s1: ['1. Assertions Déclaratives & Données Figées', 'Source .psefo → Parseur + JSONL Figé', 'Sépare **ce qu’affirme une phrase** (`.psefo`) des **tables figées** (`*.jsonl` scellées par SHA-256). Aucune base de données, aucun SQL, aucune lecture d’horloge.'],
       s2: ['2. Parseur par Indentation & AST Canonique', 'Source .psefo → Parseur & AST → Vérificateur', 'Analyse mesures dérivées (`share_of`, `/`, `+`, `-`, `over N`), jointures bornées `join`, variations (`rise`/`fall`/`change`), `or` de Kleene, `except`/`where` et passages multilingues (`E301`–`E305`) avec **aller-retour sans perte**.'],
       s3: ['3. Vérificateur Statique (E001–E501)', 'Parseur & AST → Vérificateur → AST [valide]', 'Avant de lire une ligne, **29 diagnostics stables** rejettent univers manquants (`E101`), égalités non déclarées (`E102`), incompatibilités d’unité/période (`E201`–`E202`), pré-arrondi omis (`E213`) et nombres isolés (`E305`).'],

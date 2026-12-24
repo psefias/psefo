@@ -1,7 +1,8 @@
 //! A book: many texts read together, checked, recorded and shown as one tree. No file and no network here either.
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Rows, Verdict, Vocabulary,
-    model::{Block, Body, Document, Entry, Figure, Filter, Kind, Names, Passage, Record},
+    eval::{Cell, TableRow},
+    model::{Block, Body, Document, Entry, Figure, Filter, Kind, Names, Passage, Record, Table},
     parse, parse_without_rows, prints,
 };
 use indexmap::IndexMap;
@@ -132,11 +133,18 @@ pub struct Prose {
     pub claims: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub figures: Vec<Figure>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tables: Vec<Table>,
     pub texts: IndexMap<String, String>,
 }
 impl Prose {
     fn of(p: &Passage) -> Self {
-        Prose { claims: p.entries.keys().cloned().collect(), figures: p.figures.clone(), texts: p.texts.clone() }
+        Prose {
+            claims: p.entries.keys().cloned().collect(),
+            figures: p.figures.clone(),
+            tables: p.tables.clone(),
+            texts: p.texts.clone(),
+        }
     }
 }
 
@@ -262,10 +270,43 @@ pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
     Ok(())
 }
 
+/// The rows of the tables of each psefo, in the order they are written, read from the frozen rows.
+pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<TableRow>>>, String> {
+    verify_datasets(b, rows)?;
+    let entries = b.all.entries();
+    let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
+    let mut out = IndexMap::new();
+    for (id, p) in b.all.psefos().into_iter().filter(|(_, p)| !p.tables.is_empty()) {
+        let read = p
+            .tables
+            .iter()
+            .enumerate()
+            .map(|(i, t)| evaluator.read_table(t).map_err(|why| format!("E403: table {} of psefo {id}: {why}", i + 1)))
+            .collect::<Result<_, _>>()?;
+        out.insert(id.to_owned(), read);
+    }
+    Ok(out)
+}
+
 /// The verdict of every claim, in the order of the files.
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
     verify_datasets(b, rows)?;
-    let warnings = rounding(b, rows)?;
+    let mut warnings = rounding(b, rows)?;
+    for (id, list) in tables(b, rows)? {
+        for (i, t) in list.iter().enumerate() {
+            let open: Vec<_> = t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).collect();
+            let mut open = open.into_iter().filter_map(|(r, c)| if let Cell::Missing(why) = c { Some((r, why)) } else { None });
+            if let Some((r, why)) = open.next() {
+                let more = open.count();
+                warnings.push(format!(
+                    "table {} of psefo {id}: {} cell(s) without a value; the first is of {}: {why}",
+                    i + 1,
+                    more + 1,
+                    r.name
+                ))
+            }
+        }
+    }
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
     Ok((entries.iter().filter(|(_, e)| e.claim.is_some()).map(|(id, e)| (id.clone(), evaluator.evaluate(e))).collect(), warnings))

@@ -176,6 +176,24 @@ impl Writer<'_> {
         };
         format!("{}{}", size.map(|n| format!("{n} ")).unwrap_or_default(), self.plain_set(set))
     }
+    fn table(&self, t: &Table) -> String {
+        let said = |n: &Names| n.iter().map(|(lang, w)| format!(" {lang} {}", quote(w))).collect::<String>();
+        let (which, by) = t.top.as_ref().map_or(("all".into(), String::new()), |t| {
+            (format!("{} {}", if t.bottom { "bottom" } else { "top" }, t.n), format!(" by {}", scalar(&t.by)))
+        });
+        let quals = self.qualifiers(&t.over, t.scope.as_ref(), &t.except, &t.subset);
+        let mut lines = vec![format!("  table of {which} {}{}{quals}{by}", word(&t.over), scope(t.scope.as_ref()))];
+        lines.extend(t.titles.iter().map(|(lang, w)| format!("    {lang} {}", quote(w))));
+        lines.extend(t.columns.iter().map(|c| match &c.shows {
+            Shown::Measure(s) => format!("    column {}{}{}", scalar(s), decimals(c.decimals), said(&c.titles)),
+            Shown::Words(w) => format!("    words {}{}", column(w), said(&c.titles)),
+        }));
+        lines.extend(t.says.iter().map(|(w, n)| format!("    says {}{}", quote(w), said(n))));
+        if !t.note.is_empty() {
+            lines.push(format!("    note{}", said(&t.note)))
+        }
+        lines.join("\n")
+    }
     fn quantity(&self, q: &Quantity) -> String {
         if let Some(o) = &q.over {
             let how = match &q.summary {
@@ -767,6 +785,9 @@ impl Writer<'_> {
                 };
                 let titles: String = f.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t))).collect();
                 parts.push(format!("  figure shows {} by {}{over}{range}{titles}", scalar(&f.scalar), column(&f.by)));
+            }
+            for t in &p.tables {
+                parts.push(self.table(t));
             }
             for (lang, text) in &p.texts {
                 let body = text

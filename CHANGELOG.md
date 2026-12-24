@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Prose in the tree**: `psefo tree` (and WASM `tree`) returns `sections` (titles, and the psefos of each in order) and `psefos` (texts by language, figures, and the names of the claims, which stay in `numbers`). A set of claims without prose keeps the tree it had.
 - **Words of a source**: `cited law.number "12.527"` prints what the source says, as written, in every language. It is counted as cited, never as checked.
 - **Titles of a figure**: `figure shows … by …` takes a title for each language of the texts (`E301` when one is missing), whose numbers come from the claims of the psefo (`E303`, `E305`).
+- **Tables read from the data**: `table of all cities` / `table of top 10 cities by loans` inside a `psefo`, with `column <measure>`, `words <column>`, `says "WORD" pt … en …` and `note`. No cell is typed: `psefo tables FILE... --data DIR`, `book::tables` and WASM `read_tables` give the rows. `psefo check` refuses a table it cannot read (`E403`) and warns of the cells without a value.
 
 ### Fixed
 - A claim named in two `psefo` blocks, or in a `psefo` and outside it, is refused with both files; the last one silently replaced the others.

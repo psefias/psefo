@@ -30,9 +30,15 @@ import      = "import" STRING ;
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements are indented by two
    spaces and its texts follow them. *)
 section     = "section" NAME { LANGUAGE STRING } "contains" NAME { "," NAME } ;
-psefo       = "psefo" NAME { claim | cited | unchecked | gap | figure } { TEXT } ;
+psefo       = "psefo" NAME { claim | cited | unchecked | gap | figure | table } { TEXT } ;
 gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
 figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] { LANGUAGE STRING } ;   (* its title, in every language of the texts *)
+(* The rows are entities of a universe and the cells are read from the frozen rows: no number is typed. "column" prints a
+   measure; "words" prints a column of the data as it is; "says" gives a word of the data in each language. The words
+   column, words and says are not reserved. *)
+table       = "table" "of" ( "all" set | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
+              { "column" scalar [ decimals ] said | "words" COLUMN said | "says" STRING said | "note" said } ;   (* at least one column *)
+said        = LANGUAGE STRING { LANGUAGE STRING } ;
 
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
 universe    = "universe" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ] "key" COLUMN [ "label" COLUMN ] "size" INTEGER

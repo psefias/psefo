@@ -89,6 +89,20 @@ impl Found {
         })
     }
 }
+/// A cell as it is read: digits with a decimal point, for each language to write in its own way.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Cell {
+    Number(String),
+    Words(String),
+    Missing(String),
+}
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TableRow {
+    pub key: String,
+    pub name: String,
+    pub cells: Vec<Cell>,
+}
 struct Member {
     key: String,
     name: String,
@@ -815,6 +829,77 @@ impl<'a> Evaluator<'a> {
         }
         x.list = all.into_iter().take(n).map(|a| a.1).collect();
         Ok(())
+    }
+    /// The rows of a table, read from the frozen rows. A cell without a value says why; a table that cannot be read is refused.
+    pub fn read_table(&self, t: &Table) -> Result<Vec<TableRow>, String> {
+        let u = self.universe(&t.over);
+        let mut x = self.members(&t.over, t.scope.as_ref());
+        if let Some(p) = x.problem {
+            return Err(p);
+        }
+        self.apply_qualifiers(&mut x, &t.over, &t.except, &t.subset)?;
+        if let Some(top) = &t.top {
+            self.keep_top(&mut x, top, &t.over)?
+        }
+        let own = self.grouped(&u.data, &u.joins, &u.key)?;
+        for c in &t.columns {
+            if let Shown::Words(w) = &c.shows
+                && !own.table.iter().any(|r| r.contains_key(w))
+            {
+                return Err(format!("{} has no column \"{w}\"", u.data));
+            }
+        }
+        let mut out = vec![];
+        for m in &x.list {
+            let rows: Vec<&Row> =
+                own.at(&m.key).into_iter().filter(|r| matches(r, u.only.as_ref()) && matches(r, t.scope.as_ref())).collect();
+            let cells = t.columns.iter().map(|c| self.table_cell(t, c, m, &rows)).collect::<Result<_, String>>()?;
+            out.push(TableRow { key: m.key.clone(), name: m.name.clone(), cells });
+        }
+        for (key, name) in &x.lacking {
+            let why = || u.lacks.iter().find(|l| text(&l.key) == *key).map(|l| l.because.clone()).unwrap_or_default();
+            let cells = t
+                .columns
+                .iter()
+                .map(|c| match &c.shows {
+                    Shown::Words(w) if Some(w) == u.label.as_ref() => Cell::Words(name.clone()),
+                    Shown::Words(w) if *w == u.key => Cell::Words(key.clone()),
+                    _ => Cell::Missing(why()),
+                })
+                .collect();
+            out.push(TableRow { key: key.clone(), name: name.clone(), cells });
+        }
+        Ok(out)
+    }
+    fn table_cell(&self, t: &Table, c: &TableColumn, m: &Member, rows: &[&Row]) -> Result<Cell, String> {
+        let s = match &c.shows {
+            Shown::Words(w) => {
+                let found: BTreeSet<String> = rows.iter().filter_map(|r| r.get(w)).filter(|v| !v.is_null()).map(text).collect();
+                return match found.len() {
+                    0 => Ok(Cell::Missing(format!("no {w}"))),
+                    1 => Ok(Cell::Words(found.into_iter().next().unwrap_or_default())),
+                    n => Err(format!("{} has {n} different {w}", m.name)),
+                };
+            }
+            Shown::Measure(s) => s,
+        };
+        let found = self.at(s, &t.over, &m.key);
+        let decimals = c.decimals.or(self.of(s).rounded);
+        Ok(match &found {
+            Found::Names(names) => Cell::Words(names.join(", ")),
+            Found::Day(d) => Cell::Words(d.clone()),
+            Found::Nothing(why) => Cell::Missing(why.clone()),
+            Found::Number(..) => match found.printed(decimals).filter(Interval::is_point).map(|i| i.lo) {
+                Some(Exact::Fin(x)) => match decimals {
+                    Some(d) => Cell::Number(x.format_fixed(d)),
+                    None if x == x.round(0) => Cell::Number(x.format_fixed(0)),
+                    None => {
+                        return Err(format!("{} of {} is not whole: say how many decimals the column has", s.measure, m.name));
+                    }
+                },
+                _ => Cell::Missing(format!("{} was frozen with fewer decimals than the column prints", s.measure)),
+            },
+        })
     }
     /// The entities without a value widen the answer: they may fall anywhere.
     fn summary(&self, s: &Summary, scalar: &Scalar, over: &str, x: &Members) -> Found {
