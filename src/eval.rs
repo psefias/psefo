@@ -103,6 +103,14 @@ pub struct TableRow {
     pub name: String,
     pub cells: Vec<Cell>,
 }
+/// A point of a figure: the words of its columns as the data have them, and its value.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Point {
+    pub by: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub over: Option<String>,
+    pub value: Cell,
+}
 struct Member {
     key: String,
     name: String,
@@ -187,6 +195,14 @@ fn hundred(unit: &str) -> Rat {
 }
 
 /// One value of some rows: how the measure turns them into a number or a name.
+/// Whether a cell is between two others, both included: as numbers when they are, else as words (a day is one).
+fn from_to(v: &Json, from: Option<&Json>, to: Option<&Json>) -> bool {
+    let side = |limit: &Json| match (exact(v), exact(limit)) {
+        (Some(a), Some(b)) => a.cmp(&b),
+        _ => text(v).cmp(&text(limit)),
+    };
+    from.is_none_or(|x| side(x).is_ge()) && to.is_none_or(|x| side(x).is_le())
+}
 fn value_of(m: &Measure, rows: &[&Row]) -> Found {
     let own: Vec<&Row> = rows.iter().copied().filter(|r| matches(r, m.only.as_ref())).collect();
     let partial = |p: &Partial| Found::Nothing(format!("the extract is partial ({})", p.because));
@@ -870,6 +886,56 @@ impl<'a> Evaluator<'a> {
             out.push(TableRow { key: key.clone(), name: name.clone(), cells });
         }
         Ok(out)
+    }
+    /// The points of a figure, in the order of the data, read from the frozen rows. A point without a value says why.
+    pub fn read_figure(&self, f: &Figure) -> Result<Vec<Point>, String> {
+        let m = self.of(&f.scalar);
+        if m.derived.is_some() {
+            return Err(format!("{} is made of other measures: a figure shows a measure of one dataset", f.scalar.measure));
+        }
+        if let Some(why) = self.outside(&f.scalar, None) {
+            return Err(why);
+        }
+        let data = self.grouped(&m.data, &m.joins, &f.by)?;
+        for c in std::iter::once(&f.by).chain(&f.over) {
+            if !data.table.iter().any(|r| r.contains_key(c)) {
+                return Err(format!("{} has no column \"{c}\"", m.data));
+            }
+        }
+        let mut points: IndexMap<(String, Option<String>), Vec<&Row>> = IndexMap::new();
+        for r in data.table.iter().map(|r| -> &Row { r }) {
+            if !matches(r, m.only.as_ref()) || !matches(r, f.scalar.only.as_ref()) {
+                continue;
+            }
+            let Some(by) = r.get(&f.by).filter(|v| !v.is_null()) else { continue };
+            let over = match &f.over {
+                None => None,
+                Some(c) => match r.get(c).filter(|v| !v.is_null()) {
+                    Some(v) if from_to(v, f.from.as_ref(), f.to.as_ref()) => Some(text(v)),
+                    _ => continue,
+                },
+            };
+            points.entry((text(by), over)).or_default().push(r)
+        }
+        if points.is_empty() {
+            return Err(format!("no row of {} is in the figure", m.data));
+        }
+        Ok(points
+            .into_iter()
+            .map(|((by, over), rows)| {
+                let found = self.value_of(m, &rows);
+                let value = match &found {
+                    Found::Names(names) => Cell::Words(names.join(", ")),
+                    Found::Day(d) => Cell::Words(d.clone()),
+                    Found::Nothing(why) => Cell::Missing(why.clone()),
+                    Found::Number(..) => match found.printed(m.rounded).filter(Interval::is_point).map(|i| i.lo) {
+                        Some(Exact::Fin(x)) => Cell::Number(m.rounded.map_or_else(|| x.format_short(15), |d| x.format_fixed(d))),
+                        _ => Cell::Missing(format!("{} has no one value there", f.scalar.measure)),
+                    },
+                };
+                Point { by, over, value }
+            })
+            .collect())
     }
     fn table_cell(&self, t: &Table, c: &TableColumn, m: &Member, rows: &[&Row]) -> Result<Cell, String> {
         let s = match &c.shows {

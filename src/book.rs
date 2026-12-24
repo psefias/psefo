@@ -1,7 +1,7 @@
 //! A book: many texts read together, checked, recorded and shown as one tree. No file and no network here either.
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
-    eval::{Cell, TableRow},
+    eval::{Cell, Point, TableRow},
     model::{
         Block, Body, Condition, Control, Document, Entry, Figure, Filter, Kind, Names, Operand, Panel, Passage, PublicSource,
         Published, Record, Sign, Table,
@@ -552,6 +552,46 @@ pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Ta
     Ok(out)
 }
 
+/// The points of the figures of each psefo, in the order they are written, read from the frozen rows.
+pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Point>>>, String> {
+    verify_datasets(b, rows)?;
+    let entries = b.all.entries();
+    let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
+    let mut out = IndexMap::new();
+    for (id, p) in b.all.psefos().into_iter().filter(|(_, p)| !p.figures.is_empty()) {
+        let read = p.figures.iter().enumerate();
+        let read =
+            read.map(|(i, f)| evaluator.read_figure(f).map_err(|why| format!("E403: figure {} of psefo {id}: {why}", i + 1)));
+        out.insert(id.to_owned(), read.collect::<Result<_, _>>()?);
+    }
+    Ok(out)
+}
+
+/// The figures that cannot be drawn, whole or in part.
+fn open_figures(b: &Book, rows: &dyn Frozen) -> Vec<String> {
+    let entries = b.all.entries();
+    let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
+    let mut out = vec![];
+    for (id, p) in b.all.psefos() {
+        for (i, f) in p.figures.iter().enumerate() {
+            let what = format!("figure {} of psefo {id}", i + 1);
+            let points = match evaluator.read_figure(f) {
+                Ok(points) => points,
+                Err(why) => {
+                    out.push(format!("{what} cannot be drawn: {why}"));
+                    continue;
+                }
+            };
+            let mut open = points.iter().filter_map(|x| if let Cell::Missing(why) = &x.value { Some((x, why)) } else { None });
+            if let Some((x, why)) = open.next() {
+                let first = std::iter::once(&x.by).chain(&x.over).map(String::as_str).collect::<Vec<_>>().join(", ");
+                out.push(format!("{what}: {} point(s) without a value; the first is of {first}: {why}", open.count() + 1))
+            }
+        }
+    }
+    out
+}
+
 /// The strong words of the texts and the titles that no statement of their sentence is behind.
 fn strong_words(b: &Book) -> Vec<String> {
     let mut out = vec![];
@@ -619,6 +659,7 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
             }
         }
     }
+    warnings.extend(open_figures(b, rows));
     for (id, list) in tables(b, rows)? {
         for (i, t) in list.iter().enumerate() {
             let open: Vec<_> = t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).collect();

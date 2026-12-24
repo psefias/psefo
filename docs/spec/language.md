@@ -138,6 +138,7 @@ Dates are written `YYYY-MM-DD` in `.psefo` and frozen JSONL cells. Invalid calen
 ## 6. Frozen Data, Records, Prints, and Offline Receipts
 
 - `database` and `dataset` pin frozen snapshot metadata, SQL extraction queries (`psefo sql NAME`), row counts, and SHA-256 digests without executing live SQL.
+- `psefo figures FILE... --data DIR` gives the points of every `figure`, as `psefo tables` gives the rows of every `table`: `{"by", "over", "value"}`, computed as a claim is. Two rows in one point are not one number, and the point says so. `check` warns of a point without a value and of a figure that cannot be drawn.
 - A `figure` says everything in the words of its reader: the measure by its `name`, the unit by `unit "R$/hab." pt "reais por habitante" en "reais per person"`, its columns by `words uf pt "Estado" en "State"`, the words of the data by `says "LARGE" pt "Grande" en "Large"`, and a `note`. `check` warns of each one that would reach the reader raw. Words change no print: a record stays as it is.
 - A `panel` puts numbers side by side: `shows <id> pt "…" en "…"` for statements of the same `psefo`. No number is typed in it, and it is credited as a table is.
 - `{law.day}` prints a day in the short form of each language and `{law.day in_full}` in its long form: 1º de janeiro de 2026, January 1, 2026, 1 de enero de 2026, 1er janvier 2026, 1. Januar 2026. The day is a statement of the `psefo`, with its source; `in_full` after anything else is refused (`E210`).

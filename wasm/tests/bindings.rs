@@ -1,5 +1,5 @@
 //! Unit & integration tests for all 13 `psefo-wasm` bindings (`tree`, `fmt`, `diagnose`, `check`,
-//! `check_full`, `recheck`, `verify_receipt`, `put`, `day`, `schema`, `codes`, `read_tables`, `day_in_full`).
+//! `check_full`, `recheck`, `verify_receipt`, `put`, `day`, `schema`, `codes`, `read_tables`, `read_figures`, `day_in_full`).
 use psefo::Verdict;
 use psefo_ledger::{
     encoding::encode_hex,
@@ -172,6 +172,12 @@ fn wasm_all_thirteen_bindings_work() {
     let with_table = json!({ "book.psefo": BOOK, "table.psefo": table }).to_string();
     let read: Value = serde_json::from_str(&psefo_wasm::read_tables(&with_table, &tables).unwrap()).unwrap();
     assert_eq!(read["loans"][0][1]["cells"], json!([{ "words": "Beta" }, { "number": "62.0" }]));
+
+    // 14. read_figures
+    let figure = "psefo loans\n\n  figure shows reading by city\n    en \"Readers\"\n    words city en \"City\"\n";
+    let with_figure = json!({ "book.psefo": BOOK, "figure.psefo": figure }).to_string();
+    let read: Value = serde_json::from_str(&psefo_wasm::read_figures(&with_figure, &tables).unwrap()).unwrap();
+    assert_eq!(read["loans"][0][1], json!({ "by": "Beta", "value": { "number": "62" } }));
 
     // Error paths
     assert!(psefo_wasm::tree("not-json", false).is_err());
