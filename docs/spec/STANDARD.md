@@ -52,7 +52,7 @@ A conforming evaluator:
    - **Statement Completeness (`E101`–`E105`):** missing universe (`E101`), undeclared tie policy (`E102`), missing claim assertion (`E103`), missing change unit basis (`E104`), unweighted/ambiguous mean (`E105`).
    - **Static Type, Domain & Rounding (`E201`–`E213`):** unit/base mismatch (`E201`), period mismatch (`E202`), undefined identifier (`E203`), duplicate definition (`E204`), vacuous bound (`E205`), invalid `share_of` containment (`E206`), percent-on-percentage change (`E207`), grain mismatch (`E208`), invalid arithmetic/zero divisor/derived-measure cycle (`E209`), unsupported formula shape (`E210`), invalid scope/selector (`E211`), duplicate/self tie entity (`E212`), undeclared pre-rounded comparison (`E213`).
    - **Multilingual Passage Integrity (`E301`–`E305`):** unknown or duplicate `{slot}` bindings, unused claims, paragraph parity mismatches, and unbacked prose numbers outside verified slots (`E305`).
-   - **Numeric Bounds & Integrity (`E401`–`E404`):** unsupported numeric range/exponent overflow (`E401`); frozen dataset or documentary SHA-256 mismatch (`E402`); a table that cannot be read from the frozen rows (`E403`); frozen rows that do not add up to a control total of their dataset (`E404`).
+   - **Numeric Bounds & Integrity (`E401`–`E404`):** unsupported numeric range/exponent overflow (`E401`); frozen dataset or documentary SHA-256 mismatch (`E402`); a table that cannot be read from the frozen rows (`E403`); frozen rows that are not what a control of their dataset says, a total or a limit of every row (`E404`).
    - **Engine Drift (`E501`):** Level-3 regression alarm when all recorded prints and engine version match yet the fresh verdict diverges.
 
 ---

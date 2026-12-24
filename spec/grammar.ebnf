@@ -65,9 +65,11 @@ columns     = COLUMN | "(" COLUMN { "+" COLUMN } ")" ;
 database    = "database" STRING "frozen_on" DAY { "table" NAME "snapshot" STRING } [ SQL ] ;   (* SQL: run before the queries *)
 dataset     = "dataset" STRING origin [ "database" STRING ] "rows" INTEGER "sha256" PRINT
               { control | public | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL } ;
-(* The total of a column as somebody else published it: rows that do not add up to it exactly are refused, and with them the
-   whole book. A cell without a value adds nothing. The word control is not reserved. *)
-control     = "control" "total" COLUMN [ "for" filter ] "is" NUMBER origin ;
+(* What somebody else published of a column: its total, or a limit of every row. Rows that are not so are refused, and with
+   them the whole book. A total is exact unless it says how far it may be and why. A cell without a value says nothing.
+   The words control, every and within are not reserved. *)
+control     = "control" ( "total" COLUMN [ "for" filter ] "is" NUMBER [ "within" NUMBER [ "%" ] "because" STRING ]
+                        | "every" COLUMN [ "for" filter ] sign NUMBER { "and" sign NUMBER } ) origin ;
 (* Who published the data, as the reader is told. The tables and the figures of a book are credited from it, so it speaks
    every language of the psefos that read the dataset. The words public, institution and survey are not reserved. *)
 public      = "public" "institution" said "survey" said "covers" DATE [ "to" DATE ] [ "table" STRING ] ;

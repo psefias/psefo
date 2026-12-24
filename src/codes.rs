@@ -29,6 +29,6 @@ pub const CODES: [(&str, &str); 31] = [
     ("E401", "a number out of its range: percentile 101, the top 0"),
     ("E402", "dataset or document sha256 mismatch: frozen bytes do not match declared sha256"),
     ("E403", "a table cannot be read from the frozen rows"),
-    ("E404", "the frozen rows do not add up to a control total of their dataset"),
+    ("E404", "the frozen rows are not what a control of their dataset says: a total, or a limit of every row"),
     ("E501", "engine drift: identical inputs and prints produced a different verdict"),
 ];
