@@ -32,7 +32,7 @@ import      = "import" STRING ;
 section     = "section" NAME { LANGUAGE STRING } "contains" NAME { "," NAME } ;
 psefo       = "psefo" NAME { claim | cited | unchecked | gap | figure } { TEXT } ;
 gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
-figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] ;
+figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] { LANGUAGE STRING } ;   (* its title, in every language of the texts *)
 
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
 universe    = "universe" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ] "key" COLUMN [ "label" COLUMN ] "size" INTEGER
@@ -72,7 +72,8 @@ queried     = "queried" ID ( NUMBER | STRING ) [ "as" STRING ] [ "label" STRING 
               [ "fills" STRING { "," STRING } ] [ "after" STRING ] "sql" RAW [ "rows" RAW ] ;   (* rows: one JSON list a line *)
 prelude     = "prelude" STRING "sql" RAW ;                   (* what runs before the queries that say after it *)
 editorial   = "editorial" ID NUMBER [ "as" STRING ] [ "label" STRING ] [ "during" STRING ] origin { "note" STRING } ;
-cited       = "cited" ID [ DAY ] origin { "note" STRING } ;
+(* A day is printed in the form of each language; a STRING is the words of the source, "12.527", printed as written. *)
+cited       = "cited" ID [ DAY | STRING ] origin { "note" STRING } ;
 unchecked   = "unchecked" ID [ origin ] "because" STRING { "note" STRING } ;
 claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] credit ;
 

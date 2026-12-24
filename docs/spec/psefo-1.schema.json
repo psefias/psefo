@@ -2528,7 +2528,14 @@
           ]
         },
         "from": true,
-        "to": true
+        "to": true,
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What the figure says of itself, by language; its numbers come from claims, as in the texts."
+        }
       },
       "required": [
         "measure",

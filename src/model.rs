@@ -931,6 +931,9 @@ pub struct Figure {
     pub from: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub to: Option<Value>,
+    /// What the figure says of itself, by language; its numbers come from claims, as in the texts.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub titles: Names,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

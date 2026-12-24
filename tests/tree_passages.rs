@@ -40,3 +40,34 @@ fn a_chapter_names_only_psefos_that_exist() {
     let e = read(&[("intro.psefo", INTRO)]).unwrap_err();
     assert!(e.contains("there is no psefo \"loans.alfa\""), "{e}");
 }
+
+fn law(cited: &str, title_en: &str) -> String {
+    format!(
+        "psefo law\n\n  cited law.number {cited}\n    source \"Law 12.527, of 2011\"\n\n  figure shows loans by city\n    pt \"Livros, Lei {{law.number}}\"{title_en}\n\n  pt\n    A Lei {{law.number}} vale.\n\n  en\n    Law {{law.number}} is in force.\n"
+    )
+}
+
+#[test]
+fn the_words_of_a_source_are_kept_as_written() {
+    let text = law("\"12.527\"", "\n    en \"Books, Law {law.number}\"");
+    let files = [("vocab.psefo", VOCAB), ("law.psefo", text.as_str())];
+    let t = read(&files).unwrap();
+    assert_eq!(t["numbers"]["law.number"]["value"], "12.527");
+    assert_eq!(t["psefos"]["law"]["figures"][0]["titles"]["en"], "Books, Law {law.number}");
+    let b = book(files.iter().map(|(f, t)| (f.to_string(), t.to_string())).collect(), None, true).unwrap();
+    assert_eq!(psefo::format(&b.read[1].document, &b.vocabulary, None), text);
+    assert!(psefo::book::not_checked(&b).unwrap().contains("1 cited"));
+    assert!(!psefo::book::not_checked(&b).unwrap().contains("date"));
+}
+
+#[test]
+fn a_figure_speaks_every_language_and_types_no_number() {
+    let missing = law("\"12.527\"", "");
+    assert!(read(&[("vocab.psefo", VOCAB), ("law.psefo", &missing)]).unwrap_err().contains("E301"));
+    let typed = law("\"12.527\"", "\n    en \"Books, 9100\"");
+    assert!(read(&[("vocab.psefo", VOCAB), ("law.psefo", &typed)]).unwrap_err().contains("E305"));
+    // nothing, and a day written as words, which may be two days
+    for cited in ["\" \"", "\"04/10/2026\"", "\"2026-10-04\"", "\"4.10.2026\""] {
+        assert!(read(&[("vocab.psefo", VOCAB), ("law.psefo", &law(cited, ""))]).unwrap_err().contains("E002"), "{cited}");
+    }
+}

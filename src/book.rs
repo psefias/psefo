@@ -346,9 +346,12 @@ pub fn recheck_diff(
 pub fn not_checked(b: &Book) -> Option<String> {
     let entries = b.all.entries();
     let of = |yes: &dyn Fn(&Entry) -> bool| entries.values().filter(|e| e.claim.is_none() && yes(e)).count();
-    let dates = of(&|e| e.kind == Kind::Cited && e.value.is_some());
+    let is_date = |e: &Entry| {
+        e.kind == Kind::Cited && e.value.as_ref().and_then(Value::as_str).is_some_and(|d| crate::day::problem(d).is_none())
+    };
+    let dates = of(&is_date);
     let out: Vec<String> = [
-        (of(&|e| e.kind == Kind::Cited && e.value.is_none()), "cited"),
+        (of(&|e| e.kind == Kind::Cited && !is_date(e)), "cited"),
         (dates, if dates == 1 { "cited date" } else { "cited dates" }),
         (of(&|e| e.kind == Kind::Unchecked), "unchecked"),
         (of(&|e| e.query.is_some()), "with a query of their own"),
