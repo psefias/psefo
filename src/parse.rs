@@ -2029,6 +2029,11 @@ impl<'a> Parser<'a> {
             }
             None => None,
         };
+        let at = self.token().clone();
+        let lookup = if self.word("as") { Some(self.lookup(&over, scope.as_ref())?) } else { None };
+        if lookup.is_some() && top.is_some() {
+            return Self::fail_at("E002", "a lookup has every row: write \"table of all … as lookup\"", &at);
+        }
         let titles = self.in_languages("the title of the table")?;
         let (mut columns, mut says, mut note) = (vec![], IndexMap::new(), Names::new());
         while self.token().kind != T::End {
@@ -2057,7 +2062,20 @@ impl<'a> Parser<'a> {
         if columns.is_empty() {
             return self.fail("E103", "a table has no column: write \"column <measure>\" or \"words <column>\"");
         }
-        Ok(Table { titles, over, scope, except, subset, top, columns, says, note })
+        Ok(Table { titles, over, scope, except, subset, top, lookup, columns, says, note })
+    }
+    /// `as lookup first "Alfa", "Beta"`: the rows the reader is offered before asking for one.
+    fn lookup(&mut self, over: &str, scope: Option<&Filter>) -> Read<Vec<Value>> {
+        self.need_or("lookup", "E002", "A table is drawn whole, or \"as lookup\": the reader opens one row at a time")?;
+        if !self.word("first") {
+            return Ok(vec![]);
+        }
+        let at = self.token().clone();
+        let first = self.list(|p| p.entity(over, scope))?;
+        match first.iter().enumerate().find(|(i, x)| first[..*i].contains(x)) {
+            Some((_, twice)) => Self::fail_at("E204", format!("{} comes first twice", text(twice)), &at),
+            None => Ok(first),
+        }
     }
     fn psefo(&mut self) -> Read<Passage> {
         // Sub-blocks inside a psefo passage start at column 3 (2-space indent).

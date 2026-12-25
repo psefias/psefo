@@ -2890,6 +2890,14 @@
           ],
           "description": "The first (or last) rows, in order; without it, all of them in the order of the data."
         },
+        "lookup": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": true,
+          "description": "The reader opens one row at a time: the keys of the rows shown first, the one it opens with before the others."
+        },
         "columns": {
           "type": "array",
           "items": {

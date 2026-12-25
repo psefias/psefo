@@ -206,7 +206,12 @@ impl Writer<'_> {
             (format!("{} {}", if t.bottom { "bottom" } else { "top" }, t.n), format!(" by {}", scalar(&t.by)))
         });
         let quals = self.qualifiers(&t.over, t.scope.as_ref(), &t.except, &t.subset);
-        let mut lines = vec![format!("  table of {which} {}{}{quals}{by}", word(&t.over), scope(t.scope.as_ref()))];
+        let lookup = t.lookup.as_ref().map_or(String::new(), |first| {
+            let set = Set { over: t.over.clone(), scope: t.scope.clone(), except: vec![], subset: vec![] };
+            let first = if first.is_empty() { String::new() } else { format!(" first {}", self.entities(&set, first)) };
+            format!(" as lookup{first}")
+        });
+        let mut lines = vec![format!("  table of {which} {}{}{quals}{by}{lookup}", word(&t.over), scope(t.scope.as_ref()))];
         lines.extend(t.titles.iter().map(|(lang, w)| format!("    {lang} {}", quote(w))));
         lines.extend(t.columns.iter().map(|c| match &c.shows {
             Shown::Measure(s) => format!("    column {}{}{}", scalar(s), decimals(c.decimals), said(&c.titles)),

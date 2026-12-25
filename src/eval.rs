@@ -857,6 +857,11 @@ impl<'a> Evaluator<'a> {
         if let Some(top) = &t.top {
             self.keep_top(&mut x, top, &t.over)?
         }
+        for first in t.lookup.iter().flatten().map(text) {
+            if !x.list.iter().any(|m| m.key == first) && !x.lacking.iter().any(|(k, _)| *k == first) {
+                return Err(format!("\"{first}\" comes first and is not one of its {}", t.over));
+            }
+        }
         let own = self.grouped(&u.data, &u.joins, &u.key)?;
         for c in &t.columns {
             if let Shown::Words(w) = &c.shows
