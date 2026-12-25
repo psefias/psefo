@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Figures in the words of the reader**: `unit "…" pt "…" en "…"` in a `measure`, and `words`, `says` and `note` in a `figure`. `check` warns of the name of a measure or a column, a unit or a word of the data that would be shown raw.
 - **The book itself**: `title`, `author`, `series`, `edition`, `license`, `credit`, `blurb`, `cover`, `format` and the rest of what a book says before its first page, in its `book` block; `front` in the tree.
 - **Titles, references and maps**: `title` in a `psefo`, `{table NAME}` and `{figure NAME 2}` in its texts, and a `figure` drawn `as line` or `as map "NAME"`.
+- **Parts of a whole in one figure**: `figure shows a and b by year as area` draws several measures one on another. They have one unit (`E201`), and each point says which `measure` it is of.
 - **Lookups**: `table of all cities as lookup first "Alfa", "Beta"`, a table its reader opens one row at a time. The tree gives the keys of the first ones as `lookup`.
 - **Panels**: `panel` with `shows <id> pt "…" en "…"`, numbers side by side from the statements of the `psefo`.
 - **Points of the figures**: `psefo figures` (and WASM `read_figures`) returns the points of each `figure`, computed as a claim is, so that nobody computes them again to draw it. `check` warns of a figure that cannot be drawn and of a point without a value.

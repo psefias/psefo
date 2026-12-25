@@ -75,3 +75,23 @@ fn a_figure_that_cannot_be_drawn_is_refused_and_the_check_warns() {
     let w = said("figure shows loans by city over year");
     assert!(w.contains("1 point(s) without a value; the first is of Beta, 2021"), "{w}");
 }
+
+#[test]
+fn the_parts_of_a_whole_are_one_figure() {
+    let points = read("figure shows loans for city \"Alfa\" and loans for city \"Beta\" by year as area").unwrap();
+    assert_eq!(points[0], json!({"measure": "loans", "by": "2020", "value": {"number": "10"}}));
+    assert_eq!(points.as_array().unwrap().len(), 5);
+    let e = |figure: &str| read(figure).unwrap_err();
+    assert!(e("figure shows loans and share by year as area").contains("E201"), "two units");
+    assert!(e("figure shows loans and loans by year as area").contains("E204"), "one part twice");
+    assert!(e("figure shows loans and share by year as line").contains("E002"), "parts drawn as a line");
+    assert!(e("figure shows loans by year as area").contains("E002"), "one part is no whole");
+}
+
+#[test]
+fn a_figure_of_parts_is_written_as_it_was_read() {
+    let text = format!("{VOCAB}psefo a\n\n  figure shows loans for city \"Alfa\" and loans for city \"Beta\" by year as area\n");
+    let b = book(vec![("a.psefo".into(), text)], None, false).unwrap();
+    let written = psefo::format(&b.read[0].document, &b.vocabulary, None);
+    assert!(written.contains("figure shows loans for city \"Alfa\" and loans for city \"Beta\" by year as area"), "{written}");
+}

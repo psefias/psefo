@@ -304,24 +304,26 @@ fn raw(b: &Book, f: &Figure, spoken: &indexmap::IndexSet<&String>, rows: &dyn Ro
     if spoken.is_empty() {
         return out;
     }
-    let Some(m) = b.vocabulary.measures.get(&f.scalar.measure) else { return out };
     let missing = |n: &Names| spoken.iter().find(|l| !n.contains_key(**l)).map(|l| l.to_string());
-    if let Some(l) = missing(&m.name) {
-        out.push(format!("measure \"{}\" has no name in \"{l}\"", f.scalar.measure))
-    }
-    if let Some(l) = missing(&m.unit_names).filter(|_| m.unit != "%") {
-        out.push(format!("unit \"{}\" of \"{}\" has no words in \"{l}\"", m.unit, f.scalar.measure))
-    }
     let columns: Vec<&String> = std::iter::once(&f.by).chain(&f.over).collect();
-    out.extend(columns.iter().filter(|c| !f.words.contains_key(**c)).map(|c| format!("column \"{c}\" has no words")));
-    // names of places are the same in every language: only a figure that says some words of the data says them all
-    if !f.says.is_empty() && !m.data.is_empty() {
-        let mut said = indexmap::IndexSet::new();
-        for r in rows.rows(&m.data).iter().filter(|r| matches(r, m.only.as_ref()) && matches(r, f.scalar.only.as_ref())) {
-            said.extend(columns.iter().filter_map(|c| r.get(*c)?.as_str()).filter(|w| !f.says.contains_key(*w)))
+    let mut said = indexmap::IndexSet::new();
+    for s in f.scalars() {
+        let Some(m) = b.vocabulary.measures.get(&s.measure) else { continue };
+        if let Some(l) = missing(&m.name) {
+            out.push(format!("measure \"{}\" has no name in \"{l}\"", s.measure))
         }
-        out.extend(said.iter().map(|w| format!("\"{w}\" is not said in the other languages")))
+        if let Some(l) = missing(&m.unit_names).filter(|_| m.unit != "%") {
+            out.push(format!("unit \"{}\" of \"{}\" has no words in \"{l}\"", m.unit, s.measure))
+        }
+        // names of places are the same in every language: only a figure that says some words of the data says them all
+        if !f.says.is_empty() && !m.data.is_empty() {
+            for r in rows.rows(&m.data).iter().filter(|r| matches(r, m.only.as_ref()) && matches(r, s.only.as_ref())) {
+                said.extend(columns.iter().filter_map(|c| r.get(*c)?.as_str()).filter(|w| !f.says.contains_key(*w)))
+            }
+        }
     }
+    out.extend(columns.iter().filter(|c| !f.words.contains_key(**c)).map(|c| format!("column \"{c}\" has no words")));
+    out.extend(said.iter().map(|w| format!("\"{w}\" is not said in the other languages")));
     out
 }
 /// What each figure, table and panel of a psefo reads, and how it is called.

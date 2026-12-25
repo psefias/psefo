@@ -856,6 +856,7 @@ impl Writer<'_> {
                     _ => String::new(),
                 } + &match &f.drawn {
                     Some(Drawn::Line) => " as line".to_owned(),
+                    Some(Drawn::Area) => " as area".to_owned(),
                     Some(Drawn::Map(name)) => format!(" as map {}", quote(name)),
                     None => String::new(),
                 };
@@ -865,7 +866,8 @@ impl Writer<'_> {
                 if !f.note.is_empty() {
                     titles += &format!("\n    note{}", said(&f.note))
                 }
-                parts.push(format!("  figure shows {} by {}{over}{range}{titles}", scalar(&f.scalar), column(&f.by)));
+                let shown = f.scalars().map(scalar).collect::<Vec<_>>().join(" and ");
+                parts.push(format!("  figure shows {shown} by {}{over}{range}{titles}", column(&f.by)));
             }
             for t in &p.tables {
                 parts.push(self.table(t));

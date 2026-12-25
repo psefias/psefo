@@ -1921,7 +1921,12 @@ impl<'a> Parser<'a> {
     }
     fn figure(&mut self) -> Read<Figure> {
         self.need("shows")?;
+        let at_first = self.token().clone();
         let scalar = self.scalar()?;
+        let mut others = vec![];
+        while self.word("and") {
+            others.push(self.scalar()?);
+        }
         self.need("by")?;
         let by = self.name("a column")?;
         let over = if self.word("over") { Some(self.name("a column")?) } else { None };
@@ -1935,17 +1940,39 @@ impl<'a> Parser<'a> {
         };
         let at = self.token().clone();
         let drawn = if self.word("as") {
-            let how = self.name("line or map")?;
+            let how = self.name("line, area or map")?;
             Some(match how.as_str() {
                 "line" => Drawn::Line,
+                "area" => Drawn::Area,
                 "map" => Drawn::Map(self.string("the name of the map")?),
-                _ => return Self::fail_at("E002", format!("a figure is drawn as line or as map \"…\", not \"{how}\""), &at),
+                _ => {
+                    return Self::fail_at(
+                        "E002",
+                        format!("a figure is drawn as line, as area or as map \"…\", not \"{how}\""),
+                        &at,
+                    );
+                }
             })
         } else {
             None
         };
         if drawn.is_some() && over.is_some() {
             return Self::fail_at("E002", "a figure over a column is a line for each of its rows: it takes no \"as\"", &at);
+        }
+        if others.is_empty() == (drawn == Some(Drawn::Area)) {
+            let why = "the parts of a whole are drawn one on another: figure shows a and b by year as area";
+            return Self::fail_at("E002", why, &at_first);
+        }
+        for (i, other) in others.iter().enumerate() {
+            if *other == scalar || others[..i].contains(other) {
+                return Self::fail_at("E204", format!("\"{}\" is shown twice", other.measure), &at_first);
+            }
+            let unit = |s: &Scalar| self.vocabulary.measures.get(&s.measure).map(|m| (m.unit.clone(), m.base.clone()));
+            if unit(other) != unit(&scalar) {
+                let why =
+                    format!("\"{}\" and \"{}\" are not in one unit: they are no parts of a whole", scalar.measure, other.measure);
+                return Self::fail_at("E201", why, &at_first);
+            }
         }
         let titles = if self.is_language() { self.in_languages("the title of the figure")? } else { Names::new() };
         let (mut words, mut says, mut note) = (IndexMap::new(), IndexMap::new(), Names::new());
@@ -1973,7 +2000,7 @@ impl<'a> Parser<'a> {
                 return self.fail("E002", format!("inside a figure, expected words, says or note, found {}", self.seen()));
             }
         }
-        Ok(Figure { scalar, drawn, by, over, from, to, titles, words, says, note })
+        Ok(Figure { scalar, others, drawn, by, over, from, to, titles, words, says, note })
     }
     fn panel(&mut self) -> Read<Panel> {
         let titles = self.in_languages("the title of the panel")?;
