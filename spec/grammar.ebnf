@@ -36,7 +36,7 @@ psefo       = "psefo" NAME [ "title" said ] { claim | cited | unchecked | gap | 
 (* In a TEXT, "{table NAME 2}" and "{figure NAME}" send the reader to the second table and the first figure of that psefo: who
    prints the book numbers them. The word title is not reserved. *)
 gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
-figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] [ "as" ( "line" | "map" STRING ) ] { LANGUAGE STRING }
+figure      = "figure" "shows" scalar { "and" scalar } "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] [ "as" ( "line" | "area" | "map" STRING ) ] { LANGUAGE STRING }
               { "words" COLUMN said | "says" STRING said | "note" said } ;   (* its title; the name of its columns; words of the data *)
 (* Numbers side by side: statements of the psefo, each with what it is. The word panel is not reserved. *)
 panel       = "panel" said "shows" ID said { "shows" ID said } ;

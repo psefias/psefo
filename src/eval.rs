@@ -106,6 +106,9 @@ pub struct TableRow {
 /// A point of a figure: the words of its columns as the data have them, and its value.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Point {
+    /// Which measure it is of, in a figure that shows several.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measure: Option<String>,
     pub by: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub over: Option<String>,
@@ -894,11 +897,18 @@ impl<'a> Evaluator<'a> {
     }
     /// The points of a figure, in the order of the data, read from the frozen rows. A point without a value says why.
     pub fn read_figure(&self, f: &Figure) -> Result<Vec<Point>, String> {
-        let m = self.of(&f.scalar);
-        if m.derived.is_some() {
-            return Err(format!("{} is made of other measures: a figure shows a measure of one dataset", f.scalar.measure));
+        let mut out = vec![];
+        for s in f.scalars() {
+            out.extend(self.points(f, s)?)
         }
-        if let Some(why) = self.outside(&f.scalar, None) {
+        Ok(out)
+    }
+    fn points(&self, f: &Figure, shown: &Scalar) -> Result<Vec<Point>, String> {
+        let m = self.of(shown);
+        if m.derived.is_some() {
+            return Err(format!("{} is made of other measures: a figure shows a measure of one dataset", shown.measure));
+        }
+        if let Some(why) = self.outside(shown, None) {
             return Err(why);
         }
         let data = self.grouped(&m.data, &m.joins, &f.by)?;
@@ -909,7 +919,7 @@ impl<'a> Evaluator<'a> {
         }
         let mut points: IndexMap<(String, Option<String>), Vec<&Row>> = IndexMap::new();
         for r in data.table.iter().map(|r| -> &Row { r }) {
-            if !matches(r, m.only.as_ref()) || !matches(r, f.scalar.only.as_ref()) {
+            if !matches(r, m.only.as_ref()) || !matches(r, shown.only.as_ref()) {
                 continue;
             }
             let Some(by) = r.get(&f.by).filter(|v| !v.is_null()) else { continue };
@@ -935,10 +945,10 @@ impl<'a> Evaluator<'a> {
                     Found::Nothing(why) => Cell::Missing(why.clone()),
                     Found::Number(..) => match found.printed(m.rounded).filter(Interval::is_point).map(|i| i.lo) {
                         Some(Exact::Fin(x)) => Cell::Number(m.rounded.map_or_else(|| x.format_short(15), |d| x.format_fixed(d))),
-                        _ => Cell::Missing(format!("{} has no one value there", f.scalar.measure)),
+                        _ => Cell::Missing(format!("{} has no one value there", shown.measure)),
                     },
                 };
-                Point { by, over, value }
+                Point { measure: (!f.others.is_empty()).then(|| shown.measure.clone()), by, over, value }
             })
             .collect())
     }

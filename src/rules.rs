@@ -189,7 +189,7 @@ impl Use {
     /// What a figure of a book reads.
     pub fn of_figure(f: &Figure) -> Self {
         let mut u = Self::default();
-        u.scalar(&f.scalar);
+        f.scalars().for_each(|s| u.scalar(s));
         u
     }
     fn scalar(&mut self, s: &Scalar) {

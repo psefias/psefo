@@ -2759,6 +2759,13 @@
           ],
           "additionalProperties": true
         },
+        "and": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "description": "The other parts of the whole, of a figure drawn as area."
+        },
         "as": {
           "anyOf": [
             {
@@ -2768,7 +2775,7 @@
               "type": "null"
             }
           ],
-          "description": "How it is drawn, when the columns do not say it: a line along `by`, or the map of that name in the tool that prints."
+          "description": "How it is drawn, when the columns do not say it: a line along `by`, the parts of a whole one on another, or the map of that name in the tool that prints."
         },
         "by": {
           "type": "string"
@@ -2835,6 +2842,11 @@
           "enum": [
             "line"
           ]
+        },
+        {
+          "type": "string",
+          "const": "area",
+          "description": "The measures one on another, the parts of a whole."
         },
         {
           "type": "object",

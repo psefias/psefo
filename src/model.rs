@@ -998,6 +998,8 @@ impl Vocabulary {
 #[serde(rename_all = "snake_case")]
 pub enum Drawn {
     Line,
+    /// The measures one on another, the parts of a whole.
+    Area,
     Map(String),
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1005,7 +1007,10 @@ pub enum Drawn {
 pub struct Figure {
     #[serde(flatten)]
     pub scalar: Scalar,
-    /// How it is drawn, when the columns do not say it: a line along `by`, or the map of that name in the tool that prints.
+    /// The other parts of the whole, of a figure drawn as area.
+    #[serde(default, rename = "and", skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<Scalar>,
+    /// How it is drawn, when the columns do not say it: a line along `by`, the parts of a whole one on another, or the map of that name in the tool that prints.
     #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
     pub drawn: Option<Drawn>,
     pub by: String,
@@ -1026,6 +1031,12 @@ pub struct Figure {
     pub says: IndexMap<String, Names>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub note: Names,
+}
+impl Figure {
+    /// What it shows, in the order written.
+    pub fn scalars(&self) -> impl Iterator<Item = &Scalar> {
+        std::iter::once(&self.scalar).chain(&self.others)
+    }
 }
 /// What a book says of itself before its first page: who made it, how it is sold, how it looks. Nothing of it is a claim, so
 /// a number a reader is told here comes from one, as in the texts.
