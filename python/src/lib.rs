@@ -620,6 +620,12 @@ fn day_in_full(date: &str, language: &str) -> PyResult<String> {
     psefo::day::long(date, language).map_err(py_err)
 }
 
+/// What a slot of a text prints, from the entry `tree` gives under `numbers`.
+#[pyfunction]
+fn print_slot(entry_json: &str, modifiers: &str, language: &str) -> PyResult<String> {
+    psefo::slot::print_json(entry_json, modifiers, language).map_err(py_err)
+}
+
 /// Read the rows of the tables of each psefo from frozen tables.
 #[pyfunction]
 fn read_tables_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<String> {
@@ -708,6 +714,7 @@ fn _psefo(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(extract_block, m)?)?;
     m.add_function(wrap_pyfunction!(format_day, m)?)?;
     m.add_function(wrap_pyfunction!(day_in_full, m)?)?;
+    m.add_function(wrap_pyfunction!(print_slot, m)?)?;
     m.add_function(wrap_pyfunction!(codes_json, m)?)?;
     m.add_function(wrap_pyfunction!(schema_json, m)?)?;
     m.add_function(wrap_pyfunction!(check_schema_json, m)?)?;

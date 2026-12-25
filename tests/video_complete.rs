@@ -212,9 +212,9 @@ scene s_city as city
   change c_chg
   caption
     pt
-      Em Caatiba, o eleitorado passou de {c_bef} para {c_aft}, alta de {c_chg abs}.
+      Em Caatiba, o eleitorado passou de {c_bef} para {c_aft}, alta de {c_chg}.
     en
-      In Caatiba, voters went from {c_bef} to {c_aft}, up {c_chg abs}.
+      In Caatiba, voters went from {c_bef} to {c_aft}, up {c_chg}.
 
 scene s_rank as ranking
   duration 4

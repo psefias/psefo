@@ -15,7 +15,7 @@
      unchecked, gap, issue, ran_at, columns, fills, prelude, covers, data_as_of, name, from, key, label, only, size, sizes,
      key_in, lacks, because, value, ratio, sum, count_rows, leader_of, by, unit, base, during, rounded, absent, partial,
      top_by, means, wording, computed_in, source, written_by, of, in, for, have, and, or, not, is, to, all, some, no, most,
-     number, percent, points, times, more_than, share_of, higher_than, lower_than, equal_to, change, rise, fall, previous,
+     number, percent, points, times, more_than, less_than, share_of, higher_than, lower_than, equal_to, change, rise, fall, previous,
      the, lowest, highest, without_ties, tied_with, tied, among, one_of, row, meets, decimals, exact, printed, prints,
      value_of, as, true, false, link, accessed, note, database, frozen_on, table, snapshot, dataset, rows, sha256, sql,
      record, at, engine, result, print, signed, pair, unproven, queried, editorial, book, written_in, after, entity, simple,
@@ -23,7 +23,7 @@
    - Contextual identifiers: in `COLUMN` positions, any plain name (including keywords) is accepted without backquotes.
    - Digits may be grouped with underscores (`157_646_356`); canonical form groups integers with 5+ digits. *)
 file        = { block } ;
-block       = import | part | period | universe | measure | derived | term | defaults | claim | cited | unchecked | section | psefo
+block       = import | part | period | universe | measure | derived | term | defaults | named | claim | cited | unchecked | section | psefo
             | video | scene | database | dataset | record | book | queried | editorial | gap | prelude ;
 import      = "import" STRING ;
 
@@ -42,6 +42,7 @@ figure      = "figure" "shows" scalar { "and" scalar } "by" NAME [ "over" NAME ]
                      | "dot_plot" | "donut" | "pie" | "marimekko" | "sankey" | "horizon" | "calendar_heatmap"
                      | "scatter" | "difference" | "ridgeline" | "pyramid" | "pack" | "partition" | "parallel_sets"
                      | "hexbin" | ( "map" | "symbol_map" | "bubble_map" | "spike_map" | "cartogram" | "choropleth" ) STRING ) ]
+                [ "classes" NUMBER { "," NUMBER } ]
               { LANGUAGE STRING }
               { "highlight" STRING { "," STRING } | "words" COLUMN said | "says" STRING said | "note" said } ;
 (* Numbers side by side: statements of the psefo, each with what it is. The word panel is not reserved. *)
@@ -111,6 +112,9 @@ record      = "record" ID ( "true" | "false" | "unproven" ) "at" MOMENT "engine"
               { "entity" STRING "in" NAME "key" VALUE }
               { "signed" LANGUAGE "by" STRING "at" MOMENT "pair" PRINT } ;
 
+named       = "named" STRING { "," STRING } ;
+              (* names with a number in them, "BR-101": in the texts they are a name, and their number needs no claim. A name
+                 has a capital letter, or its number joined to a word by a hyphen; "12 million" is refused *)
 defaults    = "defaults" [ "source" STRING ] [ "written_by" STRING ] ;   (* for the claims below it *)
 origin      = "source" STRING [ "link" STRING [ "accessed" DAY ] ] ;
 credit      = [ origin ] [ "written_by" STRING ] { "note" STRING } ;
@@ -120,7 +124,9 @@ book        = "book" NAME "written_in" LANGUAGE [ "contains" NAME { "," NAME } ]
 (* What the book says of itself, in any order; author, credit, colophon and highlight may be said again. With any of them it has
    a title, and says each thing in every language of the title. hook, blurb, highlight and cover take their numbers from
    statements, as the texts do. None of the words is reserved. *)
-front       = ( "title" | "subtitle" | "author" | "edition" | "license" | "colophon" | "hook" | "blurb" | "highlight" | "cover" ) said
+front       = ( "title" | "subtitle" | "author" | "edition" | "license" | "colophon" | "hook" | "blurb" | "highlight" | "cover"
+              | "cover_alt" | "audience" ) said
+            | "fact" said "label" said   (* a number a shop shows, from a statement: fact en "{cities}" label en "cities" *)
             | "series" said [ "volume" NUMBER ] | "credit" said "names" STRING { "," STRING } | "published" DAY
             | "outputs" STRING { "," STRING }
             | ( "publisher" | "isbn" | "cover_art" | "kind" | "format" | "style" | "accent" ) STRING ;
@@ -151,11 +157,13 @@ only        = "only" entity { "," entity } "of" set have ;
 rank        = entity "is" ORDINAL ( "lowest" | "highest" ) "of" set "by" ( scalar | "change" "from" scalar "to" scalar )
               [ decimals ] ties ;
 ties        = "without_ties" | "tied_with" entity { "," entity } ;
-change      = "change" "in" ( "points" | "percent" | "times" ) "from" quantity "to" quantity "is" stated ;
+change      = ( "change" "in" ( "points" | "percent" | "times" ) | ( "rise" | "fall" ) "in" ( "points" | "percent" ) )
+              (* a rise or a fall proves its direction, and its number has no sign *)
+              "from" quantity "to" quantity "is" stated ;
 moved       = movement "is" ( stated [ "points" ] | ( "higher_than" | "lower_than" | "equal_to" ) movement ) ;
 movement    = ( "rise" | "fall" | "change" ) "in" scalar "from" column "to" column ;
 about       = quantity "is" ( stated
-                            | stated ( "times" | "share_of" | "more_than" ) quantity
+                            | stated ( "times" | "share_of" | "more_than" | "less_than" ) quantity
                             | ( "higher_than" | "lower_than" | "equal_to" ) quantity [ decimals ]
                             | DAY                        (* a measure whose unit is "date" *)
                             | STRING | "tied" STRING { "," STRING } ) ;
@@ -206,9 +214,15 @@ LANGUAGE    = "pt" | "en" | "es" | "fr" | "de" ;
 (* The text of a language: LANGUAGE alone on a line, indented by two spaces, then the lines indented by four. It is
    prose, not tokens: only braces have a meaning. An empty line ends a paragraph; a line break inside one is a space. *)
 TEXT        = LANGUAGE { paragraph } ;
-slot_mod    = "in_full" | "in_millions" | "in_billions" | "compact" | "signed" | "abs" ;
+slot_mod    = "in_full"                                       (* a day *)
+            | "place" | "feminine" | "in_words"               (* the place a ranking claim states *)
+            | "lower_limit" | "upper_limit"                   (* the threshold a claim states *)
+            | "in_thousands" | "in_millions" | "in_billions" | "in_trillions" | "compact" | "as_percent"
+            | "0" | "1" | "2" | "3" | "4" | "5" | "6"         (* the decimals to print *)
+            | "signed" | "abs" ;
 paragraph   = [ "# " ] { character | "{{" | "}}" | "{" ID { " " slot_mod } "}" | "{=" ID { " " ID } "}" } ;
-              (* "{{" prints a brace; in_full is for a day; numeric modifiers apply to numeric statements only *)
+              (* "{{" prints a brace; each modifier once, and one scale; feminine and in_words go with place. What the claim
+                 does not decide is refused *)
 
 (* A query: "sql" alone on a line, indented by two spaces, then its lines indented by four, kept as they are: nothing
    in them is a token or a comment of Psefo. It ends at the first line with less indentation; blank lines at its end are

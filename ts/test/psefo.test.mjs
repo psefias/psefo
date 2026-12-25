@@ -23,6 +23,7 @@ import {
   formatDay,
   codes,
   schema,
+  printSlot,
 } from '../src/index.mjs';
 
 const CITIES_VOCAB = `period y2026
@@ -406,4 +407,14 @@ test('readTables (with total & order by), readFigures (box/diverging), and readD
   const doss = await readDossiers(src, { loans: CITIES_ROWS }, { vocab: CITIES_VOCAB });
   assert.equal(doss.report[0].length, 4);
   assert.equal(doss.report[0][0].name, 'Beta');
+});
+
+test('printSlot prints a slot from an entry of the tree', async () => {
+  const src = 'claim reading\n  4 cities\n';
+  const { numbers } = await tree(src, { vocab: CITIES_VOCAB });
+  assert.equal(await printSlot(numbers.reading, '', 'pt'), '4');
+  const entry = { kind: 'number', value: 1200000000, decimals: 0 };
+  assert.equal(await printSlot(entry, 'in_billions 1', 'pt'), '1,2 bilhão');
+  assert.equal(await printSlot({ kind: 'number', value: 73.8, decimals: 2 }, '', 'pt'), '73,80');
+  await assert.rejects(() => printSlot(entry, 'abs', 'pt'), /E210/);
 });

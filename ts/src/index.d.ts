@@ -192,6 +192,8 @@ export function exportReceipt(
 
 export function formatDay(day: string, language?: string): Promise<string>;
 
+export function printSlot(entry: Record<string, unknown>, modifiers?: string, language?: string): Promise<string>;
+
 export function readTables(
   source: PsefoSource,
   tables?: TableInput,

@@ -576,6 +576,9 @@ pub enum Claim {
         to: Quantity,
         #[serde(rename = "as")]
         unit: ChangeAs,
+        /// The direction said, and proved: a fall is stated without its sign.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        direction: Option<Direction>,
         #[serde(skip_serializing_if = "Option::is_none")]
         is: Option<Bounds>,
     },
@@ -585,10 +588,14 @@ pub enum Claim {
         #[serde(skip_serializing_if = "Option::is_none")]
         is: Option<Bounds>,
     },
-    /// How much the left has more than the right, in their unit.
+    /// How much the left has more than the right (or less, as said), in their unit or in percent of the right.
     Difference {
         left: Quantity,
         right: Quantity,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        less: bool,
+        #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
+        unit: Option<CountAs>,
         #[serde(skip_serializing_if = "Option::is_none")]
         is: Option<Bounds>,
     },
@@ -983,6 +990,9 @@ pub struct Vocabulary {
     pub measures: IndexMap<String, Measure>,
     #[serde(default)]
     pub terms: IndexMap<String, Term>,
+    /// Names that carry a number of their own (`BR-101`), which the texts may say without a claim.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub named: Vec<String>,
 }
 impl Vocabulary {
     pub fn extend(&mut self, other: &Self) {
@@ -990,6 +1000,7 @@ impl Vocabulary {
         self.universes.extend(other.universes.clone());
         self.measures.extend(other.measures.clone());
         self.terms.extend(other.terms.clone());
+        self.named.extend(other.named.iter().filter(|n| !self.named.contains(n)).cloned().collect::<Vec<_>>());
     }
 }
 
@@ -1100,6 +1111,9 @@ pub struct Figure {
     pub from: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub to: Option<Value>,
+    /// Where the classes of a map turn, in increasing order: a value equal to a limit is in the class above it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub classes: Vec<Num>,
     /// What the figure says of itself, by language; its numbers come from claims, as in the texts.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub titles: Names,
@@ -1164,9 +1178,18 @@ pub struct Front {
     pub blurb: Names,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub highlights: Vec<Names>,
+    /// The numbers a shop shows beside it, each from a claim.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub facts: Vec<FrontFact>,
+    /// Who it is written for.
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub audience: Names,
     /// The words of the cover under the title.
     #[serde(skip_serializing_if = "IndexMap::is_empty")]
     pub cover: Names,
+    /// What the cover shows, for who does not see it.
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub cover_alt: Names,
     /// Path to the vector cover art file (e.g. `cover/drawing.svg`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cover_art: Option<String>,
@@ -1190,6 +1213,13 @@ pub struct Credit {
     pub role: Names,
     pub names: Vec<String>,
 }
+/// A number a shop shows beside a book: `{cities}` and what it counts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct FrontFact {
+    pub value: Names,
+    pub label: Names,
+}
 impl Front {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
@@ -1203,6 +1233,8 @@ impl Front {
         out.extend(self.credits.iter().map(|c| ("credit", &c.role)));
         out.extend(self.colophon.iter().map(|n| ("colophon", n)));
         out.extend(self.highlights.iter().map(|n| ("highlight", n)));
+        out.extend(self.facts.iter().flat_map(|f| [("fact", &f.value), ("label of a fact", &f.label)]));
+        out.extend([("audience", &self.audience), ("cover_alt", &self.cover_alt)].into_iter().filter(|(_, n)| !n.is_empty()));
         out
     }
 }
@@ -1426,8 +1458,6 @@ pub const BR_UFS: [&str; 27] = [
     "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO",
     "RR", "RS", "SC", "SE", "SP", "TO",
 ];
-/// Supported numeric slot format modifiers (`{id in_millions}`, `{id signed}`, etc.).
-pub const NUMERIC_SLOT_MODS: [&str; 5] = ["in_millions", "in_billions", "compact", "signed", "abs"];
 
 /// Video narration configuration: explicit silent pacing (`none`) or synthesized voice (`voice`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1815,6 +1845,8 @@ pub enum Body {
     Universe(Universe),
     Measure(Measure),
     Term(Term),
+    /// Names with a number in them, which is part of the name.
+    Named(Vec<String>),
     Entry(Entry),
     Database(Database),
     Dataset(Dataset),
@@ -1863,6 +1895,7 @@ impl Document {
                 Body::Term(x) => {
                     v.terms.insert(b.id.clone(), x.clone());
                 }
+                Body::Named(x) => v.named.extend(x.iter().filter(|n| !v.named.contains(n)).cloned().collect::<Vec<_>>()),
                 _ => {}
             }
         }

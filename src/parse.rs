@@ -85,14 +85,14 @@ impl std::fmt::Display for Reference {
         if self.at == 1 { Ok(()) } else { write!(f, " {}", self.at) }
     }
 }
-fn reference(inside: &str) -> Option<Reference> {
+pub(crate) fn reference(inside: &str) -> Option<Reference> {
     let mut words = inside.split_whitespace();
     let table = match words.next()? {
         "table" => true,
         "figure" => false,
         _ => return None,
     };
-    let psefo = words.next().filter(|p| *p != "in_full" && !NUMERIC_SLOT_MODS.contains(p))?.to_owned();
+    let psefo = words.next().filter(|p| matches!(*p, "place" | "feminine") || !crate::slot::MODIFIERS.contains(p))?.to_owned();
     let at = words.next().map_or(Some(1), |n| n.parse().ok())?;
     words.next().is_none().then_some(Reference { table, psefo, at })
 }
@@ -102,7 +102,48 @@ pub(crate) fn references(text: &str) -> Vec<Reference> {
 }
 /// The statements a text prints or ties itself to.
 pub(crate) fn statements(text: &str) -> Vec<String> {
-    Parser::scan_prose(text).0
+    Parser::scan_prose(text, &[]).0
+}
+/// A text without the names declared, where each stands whole: `BR-101` is not in "BR-1015" nor in "BR-101,5".
+fn without_names(text: &str, named: &[String]) -> String {
+    let mut names: Vec<&String> = named.iter().collect();
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    let joined = |c: char| c.is_alphanumeric() || matches!(c, '_' | '%');
+    let mut out = text.to_owned();
+    for n in names {
+        let mut kept = String::new();
+        let mut rest = out.as_str();
+        while let Some(i) = rest.find(n.as_str()) {
+            let (before, after) = (&rest[..i], &rest[i + n.len()..]);
+            let mut next = after.chars();
+            let whole = !before.chars().next_back().or(kept.chars().next_back()).is_some_and(|c| joined(c) || c == '-')
+                && !match (next.next(), next.next()) {
+                    (Some('.' | ',' | '-'), Some(d)) => d.is_ascii_digit(),
+                    (Some(c), _) => joined(c),
+                    _ => false,
+                };
+            kept.push_str(before);
+            kept.push_str(if whole { " " } else { n });
+            rest = after;
+        }
+        kept.push_str(rest);
+        out = kept;
+    }
+    out
+}
+/// Why words are not a name that carries a number: a number that measures something is a claim, never a name.
+fn not_a_name(n: &str) -> Option<&'static str> {
+    let c: Vec<char> = n.chars().collect();
+    let glued = c.windows(3).any(|w| w[0].is_alphabetic() && w[1] == '-' && w[2].is_ascii_digit());
+    if !c.iter().any(char::is_ascii_digit) {
+        Some("has no number: only a name with a number in it is declared")
+    } else if n.trim() != n || c.iter().any(|x| matches!(x, '{' | '}' | '%' | '$' | '€' | '£' | '\n')) {
+        Some("is not a name")
+    } else if !(glued || c.iter().any(|x| x.is_uppercase())) {
+        Some("is not the name of anything: a name has a capital letter, or its number joined by a hyphen")
+    } else {
+        None
+    }
 }
 impl<'a> Parser<'a> {
     // ---- tokens
@@ -895,7 +936,8 @@ impl<'a> Parser<'a> {
         };
         Ok(Self::entry(Claim::Movement { movement, unit, is: s.bounds }, s.printed))
     }
-    fn change(&mut self) -> Read<Entry> {
+    fn change(&mut self, direction: Option<Direction>) -> Read<Entry> {
+        let at = self.token().clone();
         let unit = if !self.word("in") {
             None
         } else if self.word("points") {
@@ -913,6 +955,13 @@ impl<'a> Parser<'a> {
                 format!("a change says its unit: \"change in points\", \"in percent\" or \"in times\"; found {}", self.seen()),
             );
         };
+        if direction.is_some() && unit == ChangeAs::Times {
+            return Self::fail_at(
+                "E104",
+                "a rise or a fall is \"in points\" or \"in percent\"; \"change in times\" is how many times",
+                &at,
+            );
+        }
         self.need("from")?;
         let from = self.quantity()?;
         self.need("to")?;
@@ -930,7 +979,7 @@ impl<'a> Parser<'a> {
             },
             "a change",
         )?;
-        Ok(Self::entry(Claim::Change { from, to, unit, is: s.bounds }, s.printed))
+        Ok(Self::entry(Claim::Change { from, to, unit, direction, is: s.bounds }, s.printed))
     }
     fn about(&mut self) -> Read<Entry> {
         let left = self.quantity()?;
@@ -961,12 +1010,14 @@ impl<'a> Parser<'a> {
             Self::unit_is(&s, "times", "a ratio")?;
             return Ok(Self::entry(Claim::Times { left, right: self.quantity()?, is: s.bounds }, s.printed));
         }
-        if self.word("more_than") {
+        let less = self.is_word(0, "less_than");
+        if less || self.is_word(0, "more_than") {
+            let what = self.next().text;
             let right = self.quantity()?;
-            if self.unit(&left.scalar.measure) == "%" || s.percent {
+            if self.unit(&left.scalar.measure) == "%" {
                 return Self::fail_at(
                     "E201",
-                    "more_than is for amounts, not for shares; between two years a share has \"change in points\"",
+                    format!("{what} is for amounts, not for shares; between two years a share has \"change in points\""),
                     &s.at,
                 );
             }
@@ -978,10 +1029,10 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E003",
                     format!(
-                        "{} more_than: {}",
+                        "{} {what}: {}",
                         Num(n),
                         if n < 0.0 {
-                            "write the larger side first, with a number above 0"
+                            "write the larger side first, or \"less_than\", with a number above 0"
                         } else {
                             "for two equal sides write \"equal_to\", and \"higher_than\" for any difference"
                         }
@@ -989,7 +1040,8 @@ impl<'a> Parser<'a> {
                     &s.at,
                 );
             }
-            return Ok(Self::entry(Claim::Difference { left, right, is: s.bounds }, s.printed));
+            let unit = s.percent.then_some(CountAs::Percent);
+            return Ok(Self::entry(Claim::Difference { left, right, less, unit, is: s.bounds }, s.printed));
         }
         if self.word("share_of") {
             return Ok(Self::entry(Claim::Share { part: left, whole: self.quantity()?, is: s.bounds }, s.printed));
@@ -1020,18 +1072,15 @@ impl<'a> Parser<'a> {
         if self.word("only") {
             return self.only();
         }
-        if self.is_word(0, "rise")
-            || self.is_word(0, "fall")
-            || (self.is_word(0, "change")
-                && self.is_word(1, "in")
-                && !self.is_word(2, "points")
-                && !self.is_word(2, "percent")
-                && !self.is_word(2, "times"))
-        {
+        // "fall in percent from …" is between two quantities, "fall in MEASURE from year 2010 …" between two rows of a series
+        let by_unit = ["points", "percent", "times"].iter().any(|w| self.is_word(2, w));
+        if self.is_word(1, "in") && !by_unit && ["rise", "fall", "change"].iter().any(|w| self.is_word(0, w)) {
             return self.moved();
         }
-        if self.word("change") {
-            return self.change();
+        for (w, direction) in [("change", None), ("rise", Some(Direction::Rise)), ("fall", Some(Direction::Fall))] {
+            if self.word(w) {
+                return self.change(direction);
+            }
         }
         if kind == T::String
             || self.is_word(0, "key")
@@ -1833,7 +1882,7 @@ impl<'a> Parser<'a> {
         let at = self.token().clone();
         let question = if self.word("question") { self.in_languages("the question of the section")? } else { Names::new() };
         for (lang, words) in &question {
-            if let (_, Some(num)) = Self::scan_prose(words) {
+            if let (_, Some(num)) = Self::scan_prose(words, &self.vocabulary.named) {
                 let why = format!("loose number \"{num}\" in the question of the section, in {lang}, has no backing statement");
                 return Self::fail_at("E305", why, &at);
             }
@@ -1866,6 +1915,17 @@ impl<'a> Parser<'a> {
                 "hook" => one(&mut f.hook, self.told("the hook")?),
                 "blurb" => one(&mut f.blurb, self.told("the blurb")?),
                 "cover" => one(&mut f.cover, self.told("the words of the cover")?),
+                "cover_alt" => one(&mut f.cover_alt, self.told("what the cover shows")?),
+                "audience" => one(&mut f.audience, self.told("the audience")?),
+                "fact" => {
+                    let value = self.told("the fact")?;
+                    if let Some(lang) = value.iter().find(|(_, w)| crate::slot::slots(w).next().is_none()).map(|(l, _)| l) {
+                        let why = format!("a fact shows a claim, and in \"{lang}\" it has none: fact en \"{{cities}}\"");
+                        return Self::fail_at("E103", why, &at);
+                    }
+                    self.need_or("label", "E103", "Say what the fact is: label en \"cities\"")?;
+                    f.facts.push(FrontFact { value, label: self.told("the label of a fact")? })
+                }
                 "cover_art" => {
                     let path = self.string("the cover art path")?;
                     if path.trim().is_empty() {
@@ -1936,7 +1996,7 @@ impl<'a> Parser<'a> {
                 "accent" => again = f.accent.replace(self.string("a colour")?).is_some(),
                 _ => {
                     let why = format!(
-                        "a book says its title, subtitle, author, publisher, series, edition, published, isbn, license, credit, colophon, hook, blurb, highlight, cover, cover_art, kind, outputs, format, style or accent, not \"{word}\""
+                        "a book says its title, subtitle, author, publisher, series, edition, published, isbn, license, credit, colophon, hook, blurb, highlight, fact, audience, cover, cover_alt, cover_art, kind, outputs, format, style or accent, not \"{word}\""
                     );
                     return Self::fail_at("E002", why, &at);
                 }
@@ -1960,7 +2020,7 @@ impl<'a> Parser<'a> {
         let at = self.token().clone();
         let words = self.in_languages(what)?;
         for (lang, text) in &words {
-            if let (_, Some(num)) = Self::scan_prose(text) {
+            if let (_, Some(num)) = Self::scan_prose(text, &self.vocabulary.named) {
                 let why = format!("loose number \"{num}\" in {what}, in {lang}, has no backing statement");
                 return Self::fail_at("E305", why, &at);
             }
@@ -2089,6 +2149,21 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let mut classes: Vec<Num> = vec![];
+        let classes_at = self.token().clone();
+        if self.word("classes") {
+            if !matches!(drawn, Some(Drawn::Map(_) | Drawn::Choropleth(_))) {
+                return Self::fail_at(
+                    "E002",
+                    "classes colour a map: write them after as choropleth \"…\" or as map \"…\"",
+                    &classes_at,
+                );
+            }
+            classes = self.list(|p| p.number("where a class ends").map(Num))?;
+            if classes.windows(2).any(|w| w[0].0 >= w[1].0) {
+                return Self::fail_at("E003", "the limits of the classes increase: classes 10, 20, 50", &classes_at);
+            }
+        }
         if drawn == Some(Drawn::Slope) {
             if over.is_none() || from.is_none() || to.is_none() {
                 return Self::fail_at(
@@ -2164,7 +2239,7 @@ impl<'a> Parser<'a> {
                     .fail("E002", format!("inside a figure, expected highlight, words, says or note, found {}", self.seen()));
             }
         }
-        Ok(Figure { scalar, others, drawn, by, over, from, to, titles, highlight, words, says, note })
+        Ok(Figure { scalar, others, drawn, by, over, from, to, classes, titles, highlight, words, says, note })
     }
     fn panel(&mut self) -> Read<Panel> {
         let titles = self.in_languages("the title of the panel")?;
@@ -2678,10 +2753,11 @@ impl<'a> Parser<'a> {
             }
         }
         // a psefo may be only its table, figure or panel: it says which languages the psefo speaks
-        Self::check_passage_texts(&passage, if text_lines.is_empty() { &table_languages } else { &text_lines })?;
+        Self::check_passage_texts(&passage, if text_lines.is_empty() { &table_languages } else { &text_lines }, self.vocabulary)?;
         Ok(passage)
     }
-    fn check_passage_texts(passage: &Passage, text_lines: &IndexMap<String, Token>) -> Read<()> {
+    fn check_passage_texts(passage: &Passage, text_lines: &IndexMap<String, Token>, vocabulary: &Vocabulary) -> Read<()> {
+        let named = &vocabulary.named;
         if text_lines.is_empty() {
             return Ok(());
         }
@@ -2691,7 +2767,7 @@ impl<'a> Parser<'a> {
         let mut para_counts: Vec<(&str, usize)> = vec![];
         for (lang, body) in &passage.texts {
             let tok = &text_lines[lang];
-            let (spans, loose) = Self::scan_prose(body);
+            let (spans, loose) = Self::scan_prose(body, named);
             for id in &spans {
                 if !passage.entries.contains_key(id) {
                     return Self::fail_at(
@@ -2702,7 +2778,7 @@ impl<'a> Parser<'a> {
                 }
                 all_used.insert(id.clone());
             }
-            Self::check_in_full(passage, body, tok)?;
+            Self::check_slots(vocabulary, &passage.entries, body, lang, tok)?;
             if let Some(num) = loose {
                 return Self::fail_at("E305", format!("loose number \"{num}\" in {lang} has no backing statement"), tok);
             }
@@ -2806,14 +2882,14 @@ impl<'a> Parser<'a> {
                 if let Some(file) = crate::rules::file_name(words) {
                     return Self::fail_at("E003", format!("{what}, in {lang}, shows the reader a file: \"{file}\""), tok);
                 }
-                let (spans, loose) = Self::scan_prose(words);
+                let (spans, loose) = Self::scan_prose(words, named);
                 for id in spans {
                     if !passage.entries.contains_key(&id) {
                         return Self::fail_at("E303", format!("unknown span \"{{{id}}}\" in {what}, in {lang}"), tok);
                     }
                     all_used.insert(id);
                 }
-                Self::check_in_full(passage, words, tok)?;
+                Self::check_slots(vocabulary, &passage.entries, words, lang, tok)?;
                 if let Some(num) = loose.filter(|_| states) {
                     return Self::fail_at(
                         "E305",
@@ -2862,65 +2938,20 @@ impl<'a> Parser<'a> {
         }
         Ok(())
     }
-    /// Validate slot modifiers (`in_full` for days; `in_millions`, `in_billions`, `compact`, `signed`, `abs` for numbers).
-    fn check_in_full(passage: &Passage, words: &str, tok: &Token) -> Read<()> {
-        Self::check_slot_mods(&passage.entries, words, tok)
-    }
-    fn check_slot_mods(entries: &IndexMap<String, Entry>, words: &str, tok: &Token) -> Read<()> {
-        for raw in words.split('{').skip(1).filter_map(|x| x.split('}').next()) {
-            let trimmed = raw.trim();
-            if trimmed.is_empty() || trimmed.starts_with('=') || reference(trimmed).is_some() {
-                continue;
-            }
-            let mut parts = trimmed.split_whitespace();
-            let Some(id) = parts.next() else { continue };
-            let mods: Vec<&str> = parts.collect();
-            if mods.is_empty() {
-                continue;
-            }
-            let is_day = |e: &Entry| {
-                e.kind == Kind::Date || e.value.as_ref().and_then(Value::as_str).is_some_and(|d| crate::day::problem(d).is_none())
-            };
-            let is_numeric = |e: &Entry| {
-                !is_day(e)
-                    && !matches!(e.kind, Kind::Label | Kind::Gap)
-                    && (e.claim.is_some() || e.value.as_ref().is_some_and(Value::is_number))
-            };
-            let has_in_full = mods.contains(&"in_full");
-            let has_num_mod = mods.iter().any(|m| NUMERIC_SLOT_MODS.contains(m));
-            for m in &mods {
-                if *m != "in_full" && !NUMERIC_SLOT_MODS.contains(m) {
-                    return Self::fail_at(
-                        "E303",
-                        format!(
-                            "unknown slot modifier \"{m}\" on {{{trimmed}}}; expected in_full, in_millions, in_billions, compact, signed, or abs"
-                        ),
-                        tok,
-                    );
-                }
-            }
-            if has_in_full && has_num_mod {
-                return Self::fail_at(
-                    "E210",
-                    format!("cannot mix date modifier in_full with numeric modifier on {{{trimmed}}}"),
-                    tok,
-                );
-            }
-            if has_in_full && entries.get(id).is_some_and(|e| !is_day(e)) {
-                return Self::fail_at("E210", format!("\"{id}\" is not a day: only a day is written in_full"), tok);
-            }
-            if has_num_mod && entries.get(id).is_some_and(|e| !is_numeric(e)) {
-                return Self::fail_at(
-                    "E210",
-                    format!("\"{id}\" is not numeric: numeric slot modifiers only apply to numeric claims"),
-                    tok,
-                );
-            }
-        }
-        Ok(())
+    /// Every slot with modifiers prints: the claim it names decides the digits.
+    fn check_slots(
+        vocabulary: &Vocabulary,
+        entries: &IndexMap<String, Entry>,
+        words: &str,
+        language: &str,
+        tok: &Token,
+    ) -> Read<()> {
+        crate::slot::problem(words, language, vocabulary, |id| entries.get(id))
+            .map_or(Ok(()), |r| Self::fail_at(r.code, r.why, tok))
     }
     /// Extract `{id}` / `{id <mod>...}` / `{=id1 id2}` spans and detect the first unbacked numeric literal outside spans.
-    fn scan_prose(text: &str) -> (Vec<String>, Option<String>) {
+    /// `named`: the names whose number is part of the name.
+    fn scan_prose(text: &str, named: &[String]) -> (Vec<String>, Option<String>) {
         let chars: Vec<char> = text.chars().collect();
         let mut spans = vec![];
         let mut plain = String::new();
@@ -2961,7 +2992,7 @@ impl<'a> Parser<'a> {
             i += 1;
         }
         // Scan plain prose for loose numbers (ignoring standalone 4-digit calendar years 1800..=2199).
-        let p: Vec<char> = plain.chars().collect();
+        let p: Vec<char> = without_names(&plain, named).chars().collect();
         let mut loose = None;
         let mut j = 0;
         while j < p.len() {
@@ -3633,8 +3664,8 @@ impl<'a> Parser<'a> {
         }
         for (what, names, tok) in &said_fields {
             for (lang, text) in names {
-                Self::check_slot_mods(&s.entries, text, tok)?;
-                let (spans, loose) = Self::scan_prose(text);
+                Self::check_slots(self.vocabulary, &s.entries, text, lang, tok)?;
+                let (spans, loose) = Self::scan_prose(text, &self.vocabulary.named);
                 if let Some(num) = loose {
                     return Self::fail_at(
                         "E305",
@@ -3650,8 +3681,8 @@ impl<'a> Parser<'a> {
         let mut by_lang: Vec<(&String, Vec<String>, usize)> = vec![];
         for (lang, body) in &s.captions {
             let tok = &text_toks[lang];
-            Self::check_slot_mods(&s.entries, body, tok)?;
-            let (spans, loose) = Self::scan_prose(body);
+            Self::check_slots(self.vocabulary, &s.entries, body, lang, tok)?;
+            let (spans, loose) = Self::scan_prose(body, &self.vocabulary.named);
             if let Some(num) = loose {
                 return Self::fail_at(
                     "E305",
@@ -3807,6 +3838,17 @@ impl<'a> Parser<'a> {
             "defaults" => {
                 let (source, by) = self.credit()?;
                 block(String::new(), Body::Defaults { source, by })
+            }
+            "named" => {
+                let at = self.token().clone();
+                let names = self.list(|p| p.string("a name with a number in it"))?;
+                if let Some((n, why)) = names.iter().find_map(|n| Some((n, not_a_name(n)?))) {
+                    return Self::fail_at("E003", format!("\"{n}\" {why}"), &at);
+                }
+                if let Some(n) = names.iter().enumerate().find(|(i, n)| names[..*i].contains(n)).map(|(_, n)| n) {
+                    return Self::fail_at("E204", format!("\"{n}\" is named twice"), &at);
+                }
+                block(String::new(), Body::Named(names))
             }
             "import" => {
                 let path = self.string("a file path")?;
@@ -4019,6 +4061,7 @@ impl<'a> Parser<'a> {
                         "unchecked",
                         "gap",
                         "defaults",
+                        "named",
                         "import",
                         "section",
                         "part",
@@ -4039,7 +4082,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, cited, unchecked, gap, defaults, import, part, section, psefo, period, universe, measure, term, prelude, database, dataset, record, queried, editorial or book, not {}{}",
+                        "a block starts with claim, cited, unchecked, gap, defaults, named, import, part, section, psefo, period, universe, measure, term, prelude, database, dataset, record, queried, editorial or book, not {}{}",
                         Self::describe(&head),
                         hint(near)
                     ),
@@ -4069,7 +4112,7 @@ impl<'a> Parser<'a> {
     }
 }
 
-const VOCABULARY: [&str; 4] = ["period", "universe", "measure", "term"];
+const VOCABULARY: [&str; 5] = ["period", "universe", "measure", "term", "named"];
 
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document
 /// holds the blocks without problems; a caller that finds problems does not use it.
@@ -4150,7 +4193,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let kind = g[0].text.as_str();
             let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
             let mine = match step {
-                0 => kind == "period" || kind == "universe",
+                0 => ["period", "universe", "named"].contains(&kind),
                 1 => kind == "measure" && !is_derived,
                 3 => kind == "term",
                 _ => !VOCABULARY.contains(&kind),
@@ -4177,7 +4220,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     for (b, g) in blocks.iter().zip(&groups) {
         let Some(b) = b else { continue };
         let kind = match b.body {
-            Body::Defaults { .. } | Body::Import { .. } => continue,
+            Body::Defaults { .. } | Body::Import { .. } | Body::Named(_) => continue,
             Body::Entry(_) => "claim",
             _ => g[0].text.as_str(),
         };

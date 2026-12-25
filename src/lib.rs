@@ -16,6 +16,7 @@ pub mod rows;
 pub mod rules;
 #[cfg(feature = "schema")]
 pub mod schema;
+pub mod slot;
 pub mod strong;
 pub mod value;
 

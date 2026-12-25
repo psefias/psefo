@@ -9,6 +9,11 @@ export function tree(texts: string, published: boolean): string;
  */
 export function day_in_full(date: string, language: string): string;
 /**
+ * What `{id modifiers}` prints in a language, from the entry `tree` gives under `numbers`: "1,2 bilhão", "2ª", "3,85".
+ * A slot the claim does not decide is refused with its code.
+ */
+export function print_slot(entry: string, modifiers: string, language: string): string;
+/**
  * The JSON Schema of what `tree` returns.
  */
 export function schema(): string;
@@ -121,6 +126,7 @@ export interface InitOutput {
   readonly diagnose: (a: number, b: number) => [number, number, number, number];
   readonly export_receipt: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
   readonly fmt: (a: number, b: number) => [number, number, number, number];
+  readonly print_slot: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
   readonly put: (a: number, b: number, c: number, d: number) => [number, number, number, number];
   readonly read_dossiers: (a: number, b: number, c: number, d: number) => [number, number, number, number];
   readonly read_figures: (a: number, b: number, c: number, d: number) => [number, number, number, number];

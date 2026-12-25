@@ -188,6 +188,12 @@ measure irr
         self.assertEqual(psefo.format_day("2026-11-18", "en"), "Nov. 18, 2026")
         self.assertEqual(psefo.day_in_full("2026-11-18", "pt"), "18 de novembro de 2026")
 
+    def test_print_slot(self) -> None:
+        entry = {"kind": "number", "value": 1_200_000_000, "decimals": 0}
+        self.assertEqual(psefo.print_slot(entry, "in_billions 1", "pt"), "1,2 bilhão")
+        with self.assertRaisesRegex(Exception, "E210"):
+            psefo.print_slot(entry, "abs", "pt")
+
     def test_invalid_receipt_raises_psefo_error(self) -> None:
         with self.assertRaises(psefo.PsefoError):
             psefo.verify_receipt(json.dumps({"bad": "receipt"}))
