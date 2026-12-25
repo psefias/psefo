@@ -24,7 +24,7 @@
    - Digits may be grouped with underscores (`157_646_356`); canonical form groups integers with 5+ digits. *)
 file        = { block } ;
 block       = import | part | period | universe | measure | derived | term | defaults | claim | cited | unchecked | section | psefo
-            | database | dataset | record | book | queried | editorial | gap | prelude ;
+            | video | scene | database | dataset | record | book | queried | editorial | gap | prelude ;
 import      = "import" STRING ;
 
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements are indented by two
@@ -38,7 +38,10 @@ psefo       = "psefo" NAME [ "title" said ] { claim | cited | unchecked | gap | 
 gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
 figure      = "figure" "shows" scalar { "and" scalar } "by" NAME [ "over" NAME ] [ "from" cell "to" cell ]
               [ "as" ( "line" | "area" | "stacked_bars" [ "normalized" ] | "diverging" | "slope" | "box"
-                     | "waffle" [ "columns" INTEGER ] | "treemap" | ( "map" | "symbol_map" ) STRING ) ]
+                     | "waffle" [ "columns" INTEGER ] | "treemap" | "race" | "beeswarm" | "histogram" [ "bins" INTEGER ]
+                     | "dot_plot" | "donut" | "pie" | "marimekko" | "sankey" | "horizon" | "calendar_heatmap"
+                     | "scatter" | "difference" | "ridgeline" | "pyramid" | "pack" | "partition" | "parallel_sets"
+                     | "hexbin" | ( "map" | "symbol_map" | "bubble_map" | "spike_map" | "cartogram" | "choropleth" ) STRING ) ]
               { LANGUAGE STRING }
               { "highlight" STRING { "," STRING } | "words" COLUMN said | "says" STRING said | "note" said } ;
 (* Numbers side by side: statements of the psefo, each with what it is. The word panel is not reserved. *)
@@ -60,6 +63,15 @@ dossier     = "dossier" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" 
                              | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
               { "first" entity { "," entity } | "field" scalar [ decimals ] said | "words" COLUMN said
               | figure | "says" STRING said | "note" said } ;
+video       = "video" NAME "written_in" LANGUAGE "format" STRING [ "fps" INTEGER ] [ "title" said ]
+              [ "style" STRING ] [ "accent" STRING ] [ "book" NAME [ "cover" STRING ] [ "ratio" NUMBER ] ]
+              "narration" ( "none" [ "wpm" INTEGER ] [ "min" NUMBER ]
+                          | "voice" "provider" STRING "model" STRING "voice" STRING "pace" NUMBER [ "style" STRING ] )
+              "contains" NAME { "," NAME } ;
+scene       = "scene" NAME "as" scene_kind [ "duration" NUMBER ] [ "kicker" said ] [ "title" said ] [ "lead" said ] [ "note" said ]
+              { claim | cited | unchecked | gap | figure | panel | scene_prop } "caption" TEXT { TEXT } ;
+scene_kind  = "hook" | "promise" | "headline" | "number" | "map" | "municipal_map" | "city" | "ranking" | "method"
+            | "verdict" | "limits" | "chart" | "trace" | "windows" | "chat" | "terminal" | "cta" | "closing" ;
 said        = LANGUAGE STRING { LANGUAGE STRING } ;
 
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
@@ -194,8 +206,9 @@ LANGUAGE    = "pt" | "en" | "es" | "fr" | "de" ;
 (* The text of a language: LANGUAGE alone on a line, indented by two spaces, then the lines indented by four. It is
    prose, not tokens: only braces have a meaning. An empty line ends a paragraph; a line break inside one is a space. *)
 TEXT        = LANGUAGE { paragraph } ;
-paragraph   = [ "# " ] { character | "{{" | "}}" | "{" ID [ " in_full" ] "}" | "{=" ID { " " ID } "}" } ;
-              (* "{{" prints a brace; in_full is for a day: 18 de novembro de 2026, November 18, 2026 *)
+slot_mod    = "in_full" | "in_millions" | "in_billions" | "compact" | "signed" | "abs" ;
+paragraph   = [ "# " ] { character | "{{" | "}}" | "{" ID { " " slot_mod } "}" | "{=" ID { " " ID } "}" } ;
+              (* "{{" prints a brace; in_full is for a day; numeric modifiers apply to numeric statements only *)
 
 (* A query: "sql" alone on a line, indented by two spaces, then its lines indented by four, kept as they are: nothing
    in them is a token or a comment of Psefo. It ends at the first line with less indentation; blank lines at its end are

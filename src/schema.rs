@@ -34,6 +34,10 @@ pub struct Tree {
     sections: Option<IndexMap<String, Section>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     psefos: Option<IndexMap<String, crate::book::Prose>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    videos: Option<IndexMap<String, Video>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scenes: Option<IndexMap<String, crate::book::SceneNode>>,
 }
 /// An entry, with what the engine recorded of it. A stale record has no check, evaluation nor signatures.
 #[derive(Serialize, JsonSchema)]

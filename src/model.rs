@@ -1022,20 +1022,62 @@ pub enum Drawn {
     Map(String),
     /// Proportional symbol map (`br-uf`, `br-municipality`).
     SymbolMap(String),
+    /// Animated ranking bar race over a period column (`over`).
+    Race,
+    Beeswarm,
+    Histogram {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bins: Option<u32>,
+    },
+    DotPlot,
+    Donut,
+    Pie,
+    Marimekko,
+    Sankey,
+    BubbleMap(String),
+    SpikeMap(String),
+    Horizon,
+    CalendarHeatmap,
+    Scatter,
+    Difference,
+    Ridgeline,
+    Pyramid,
+    Pack,
+    Partition,
+    ParallelSets,
+    Cartogram(String),
+    Hexbin,
+    Choropleth(String),
 }
 impl Drawn {
     /// Whether this form combines multiple measures (`a and b`) as parts of one whole.
     pub fn multi_measure(&self) -> bool {
-        matches!(self, Self::Area | Self::StackedBars { .. })
+        matches!(self, Self::Area | Self::StackedBars { .. } | Self::Marimekko | Self::Difference | Self::Pyramid | Self::Scatter)
     }
     /// Whether this form represents non-negative parts/counts (cannot draw values below zero).
     pub fn non_negative(&self) -> bool {
-        matches!(self, Self::Area | Self::StackedBars { .. } | Self::Waffle { .. } | Self::Treemap)
+        matches!(
+            self,
+            Self::Area
+                | Self::StackedBars { .. }
+                | Self::Waffle { .. }
+                | Self::Treemap
+                | Self::Donut
+                | Self::Pie
+                | Self::Marimekko
+                | Self::Pack
+                | Self::Partition
+        )
     }
-    /// Geographic map name, if this figure is a map or symbol map.
+    /// Geographic map name, if this figure is a map variant.
     pub fn map_name(&self) -> Option<&str> {
         match self {
-            Self::Map(name) | Self::SymbolMap(name) => Some(name.as_str()),
+            Self::Map(name)
+            | Self::SymbolMap(name)
+            | Self::BubbleMap(name)
+            | Self::SpikeMap(name)
+            | Self::Cartogram(name)
+            | Self::Choropleth(name) => Some(name.as_str()),
             _ => None,
         }
     }
@@ -1377,6 +1419,375 @@ impl Role {
         Self::ALL.iter().find(|(_, r)| *r == self).map_or("", |(w, _)| w)
     }
 }
+/// Official video aspect ratios accepted in `video ... format "..."`.
+pub const VIDEO_FORMATS: [&str; 4] = ["9:16", "4:5", "1:1", "16:9"];
+/// Official 27 Brazilian federation units (UFs) accepted in `municipal_map`.
+pub const BR_UFS: [&str; 27] = [
+    "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO",
+    "RR", "RS", "SC", "SE", "SP", "TO",
+];
+/// Supported numeric slot format modifiers (`{id in_millions}`, `{id signed}`, etc.).
+pub const NUMERIC_SLOT_MODS: [&str; 5] = ["in_millions", "in_billions", "compact", "signed", "abs"];
+
+/// Video narration configuration: explicit silent pacing (`none`) or synthesized voice (`voice`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum VideoNarration {
+    None {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wpm: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min: Option<Num>,
+    },
+    Voice {
+        provider: String,
+        model: String,
+        voice: String,
+        pace: Num,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        style: Option<String>,
+    },
+}
+
+/// Optional reference from a `video` to an associated `book` (for `cta` inheritance).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct VideoBookRef {
+    pub book: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<Num>,
+}
+
+/// Top-level `video` block mirroring `book`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Video {
+    pub written_in: String,
+    pub format: String,
+    pub fps: u32,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub title: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub book: Option<VideoBookRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narration: Option<VideoNarration>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contains: Vec<String>,
+}
+
+/// All 18 video scene kinds (1:1 parity with `SCENE_TYPES`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum SceneKind {
+    Hook,
+    Promise,
+    Headline,
+    Number,
+    Map,
+    MunicipalMap,
+    City,
+    Ranking,
+    Method,
+    Verdict,
+    Limits,
+    Chart,
+    Trace,
+    Windows,
+    Chat,
+    Terminal,
+    Cta,
+    Closing,
+}
+impl SceneKind {
+    pub const ALL: [(&str, Self); 18] = [
+        ("hook", Self::Hook),
+        ("promise", Self::Promise),
+        ("headline", Self::Headline),
+        ("number", Self::Number),
+        ("map", Self::Map),
+        ("municipal_map", Self::MunicipalMap),
+        ("city", Self::City),
+        ("ranking", Self::Ranking),
+        ("method", Self::Method),
+        ("verdict", Self::Verdict),
+        ("limits", Self::Limits),
+        ("chart", Self::Chart),
+        ("trace", Self::Trace),
+        ("windows", Self::Windows),
+        ("chat", Self::Chat),
+        ("terminal", Self::Terminal),
+        ("cta", Self::Cta),
+        ("closing", Self::Closing),
+    ];
+    pub fn word(self) -> &'static str {
+        Self::ALL.iter().find(|(_, k)| *k == self).map_or("", |(w, _)| w)
+    }
+    pub fn is_data_scene(self) -> bool {
+        matches!(self, Self::Chart | Self::Map | Self::MunicipalMap | Self::Ranking | Self::Method | Self::Headline | Self::City)
+    }
+}
+
+/// Callout synchronized to a caption cue word inside a `method` scene.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SceneCallout {
+    pub text: Names,
+    pub cue: Names,
+}
+
+/// Pin/marker on a `municipal_map` scene.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SceneMark {
+    pub code: String,
+    pub label: Names,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub emphasis: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<(Num, Num)>,
+}
+
+/// Step kind inside a `trace` scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum TraceStepKind {
+    Number,
+    Query,
+    Table,
+    Source,
+    Version,
+}
+impl TraceStepKind {
+    pub const ALL: [(&str, Self); 5] = [
+        ("number", Self::Number),
+        ("query", Self::Query),
+        ("table", Self::Table),
+        ("source", Self::Source),
+        ("version", Self::Version),
+    ];
+    pub fn word(self) -> &'static str {
+        Self::ALL.iter().find(|(_, k)| *k == self).map_or("", |(w, _)| w)
+    }
+}
+
+/// One provenance step inside a `trace` scene.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SceneTraceStep {
+    pub kind: TraceStepKind,
+    pub label: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_dataset: Option<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub text: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub note: Names,
+}
+
+/// Book call-to-action payload inside a `cta` scene.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SceneCta {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_book: bool,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub book_title: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub book_subtitle: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<Num>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub offer: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub button: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub hint: Names,
+}
+
+/// Top-level `scene` block mirroring `psefo` for video timelines.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Scene {
+    pub kind: SceneKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<Num>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub kicker: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub title: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub lead: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub note: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub entries: IndexMap<String, Entry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub figures: Vec<Figure>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub panels: Vec<Panel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub promise: Option<Promise>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<EditorialVerdict>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<Limits>,
+    // headline / number
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub highlight: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub label: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub comparison_text: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub comparison_label: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta: Option<String>,
+    // map / municipal_map
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uf: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threshold: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marks_count: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<SceneMark>,
+    // city
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entity_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entity_in: Option<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub example: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub before_label: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub after_label: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<String>,
+    // ranking / chart
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u32>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub options: IndexMap<String, String>,
+    // method
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub whole: Vec<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub part_name: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub rest_name: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub callouts: Vec<SceneCallout>,
+    // trace / windows / chat / terminal / cta / closing
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trace_steps: Vec<SceneTraceStep>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<Names>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub header: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub question: Names,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cta: Option<SceneCta>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub closing_cta: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub prompt: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub signature: Names,
+    /// Spoken/caption text by language.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub captions: IndexMap<String, String>,
+}
+impl Scene {
+    pub fn new(kind: SceneKind) -> Self {
+        Self {
+            kind,
+            duration: None,
+            kicker: Names::new(),
+            title: Names::new(),
+            lead: Names::new(),
+            note: Names::new(),
+            entries: IndexMap::new(),
+            figures: vec![],
+            panels: vec![],
+            promise: None,
+            verdict: None,
+            limits: None,
+            value: None,
+            highlight: Names::new(),
+            label: Names::new(),
+            comparison: None,
+            comparison_text: Names::new(),
+            comparison_label: Names::new(),
+            delta: None,
+            uf: None,
+            threshold: None,
+            zoom: None,
+            marks_count: None,
+            map_style: None,
+            marks: vec![],
+            entity_key: None,
+            entity_in: None,
+            example: Names::new(),
+            before: None,
+            before_label: Names::new(),
+            after: None,
+            after_label: Names::new(),
+            change: None,
+            count: None,
+            options: IndexMap::new(),
+            part: None,
+            whole: vec![],
+            part_name: Names::new(),
+            rest_name: Names::new(),
+            form: None,
+            callouts: vec![],
+            trace_steps: vec![],
+            windows: vec![],
+            header: Names::new(),
+            question: Names::new(),
+            lines: vec![],
+            cta: None,
+            closing_cta: Names::new(),
+            prompt: Names::new(),
+            signature: Names::new(),
+            captions: IndexMap::new(),
+        }
+    }
+}
+
 /// Sections under one title.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1398,6 +1809,8 @@ pub enum Body {
     Section(Section),
     Part(Part),
     Psefo(Passage),
+    Video(Video),
+    Scene(Box<Scene>),
     Period(Period),
     Universe(Universe),
     Measure(Measure),
@@ -1455,9 +1868,13 @@ impl Document {
         }
         v
     }
-    /// The language the book was written in.
+    /// The language the book or video was written in.
     pub fn original(&self) -> Option<&str> {
-        self.blocks.iter().find_map(|b| if let Body::Book { original, .. } = &b.body { Some(original.as_str()) } else { None })
+        self.blocks.iter().find_map(|b| match &b.body {
+            Body::Book { original, .. } => Some(original.as_str()),
+            Body::Video(v) => Some(v.written_in.as_str()),
+            _ => None,
+        })
     }
     pub fn preludes(&self) -> IndexMap<&str, &str> {
         self.blocks
@@ -1492,6 +1909,15 @@ impl Document {
     pub fn psefos(&self) -> IndexMap<&str, &Passage> {
         self.blocks.iter().filter_map(|b| if let Body::Psefo(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }
+    pub fn videos(&self) -> IndexMap<&str, &Video> {
+        self.blocks.iter().filter_map(|b| if let Body::Video(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn scenes(&self) -> IndexMap<&str, &Scene> {
+        self.blocks
+            .iter()
+            .filter_map(|b| if let Body::Scene(x) = &b.body { Some((b.id.as_str(), x.as_ref())) } else { None })
+            .collect()
+    }
     /// The entries, with the defaults written above them.
     pub fn entries(&self) -> IndexMap<String, Entry> {
         let mut out = IndexMap::new();
@@ -1509,6 +1935,16 @@ impl Document {
                 }
                 Body::Psefo(p) => {
                     for (id, e) in &p.entries {
+                        let mut e = e.clone();
+                        if e.claim.is_some() || e.query.is_some() {
+                            e.origin.source = e.origin.source.or_else(|| defaults.0.clone());
+                            e.by = e.by.or_else(|| defaults.1.clone())
+                        }
+                        out.insert(id.clone(), e);
+                    }
+                }
+                Body::Scene(s) => {
+                    for (id, e) in &s.entries {
                         let mut e = e.clone();
                         if e.claim.is_some() || e.query.is_some() {
                             e.origin.source = e.origin.source.or_else(|| defaults.0.clone());

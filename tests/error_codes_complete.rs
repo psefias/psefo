@@ -425,6 +425,39 @@ claim c_round
         let err = psefo::book::check(&b, &frozen_v).unwrap_err();
         assert!(err.contains("E607"), "expected E607, got {err}");
         hit("E607", "E607");
+
+        // E610: video scene missing required property (`hook` without `title`)
+        let e610 = format!(
+            "{b_vocab}\nvideo v\n  written_in en\n  format \"9:16\"\n  narration none\n  contains h\n\nscene h as hook\n  caption\n    en\n      Missing title.\n"
+        );
+        let err = psefo::book::book(vec![("v610".into(), e610)], Some(&frozen_v), false).err().unwrap();
+        assert!(err.contains("E610"), "expected E610, got {err}");
+        hit("E610", "E610");
+
+        // E611: video scene verdict contradicts evaluated claim
+        let e611 = format!(
+            "{b_vocab}\nvideo v\n  written_in en\n  format \"9:16\"\n  narration none\n  contains vd\n\nscene vd as verdict\n  claim total_pop\n    pop of all cities is 1700\n  statement en \"Population is {{total_pop}}.\"\n  of total_pop\n  state refuted\n  caption\n    en\n      Total is {{total_pop}}.\n"
+        );
+        let b = psefo::book::book(vec![("v611".into(), e611)], Some(&frozen_v), false).unwrap();
+        let err = psefo::book::check(&b, &frozen_v).unwrap_err();
+        assert!(err.contains("E611"), "expected E611, got {err}");
+        hit("E611", "E611");
+
+        // E612: limit cue not present in scene caption
+        let e612 = format!(
+            "{b_vocab}\nvideo v\n  written_in en\n  format \"9:16\"\n  narration none\n  contains lim\n\nscene lim as limits\n  item en \"No cause\" because en \"observational\" cue en \"missingword\"\n  caption\n    en\n      Observed counts only.\n"
+        );
+        let err = psefo::book::book(vec![("v612".into(), e612)], Some(&frozen_v), false).err().unwrap();
+        assert!(err.contains("E612"), "expected E612, got {err}");
+        hit("E612", "E612");
+
+        // E613: data-bearing scene without public source on dataset
+        let e613 = format!(
+            "{b_vocab}\nvideo v\n  written_in en\n  format \"9:16\"\n  narration none\n  contains sc\n\nscene sc as chart\n  label en \"Share\"\n  figure shows pop by city as donut\n    en \"Pop\"\n  caption\n    en\n      Chart caption.\n"
+        );
+        let err = psefo::book::book(vec![("v613".into(), e613)], Some(&frozen_v), false).err().unwrap();
+        assert!(err.contains("E613"), "expected E613, got {err}");
+        hit("E613", "E613");
     }
 
     let all_codes: HashSet<&'static str> = CODES.iter().map(|(c, _)| *c).collect();

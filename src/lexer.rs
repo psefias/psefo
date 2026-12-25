@@ -165,25 +165,27 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
             .ok_or_else(|| fail(format!("unexpected \"{c}\"")))?;
             (kind, n, rest[..n].iter().collect())
         };
+        let is_lang = matches!(text.as_str(), "pt" | "en" | "es" | "fr" | "de");
         let opens = kind == Kind::Name
-            && matches!(text.as_str(), "sql" | "query" | "rows" | "pt" | "en" | "es" | "fr" | "de")
-            && column == 3
+            && ((matches!(text.as_str(), "sql" | "query" | "rows") && column == 3) || (is_lang && (column == 3 || column == 5)))
             && rest[n..].iter().take_while(|c| **c != '\n').all(|c| c.is_whitespace());
         let opener: String = text.clone();
         out.push(Token { kind, text, line, column, width: n });
         at += n;
         if opens {
+            let pad = if column == 5 { "      " } else { "    " };
+            let body_col = if column == 5 { 7 } else { 5 };
             at += s[at..].iter().take_while(|c| **c != '\n').count();
             let (first, mut raw) = (line + 1, vec![]);
             while at < s.len() {
                 let next: String = s[at + 1..].iter().take_while(|c| **c != '\n').collect();
-                if !next.trim().is_empty() && !next.starts_with("    ") {
+                if !next.trim().is_empty() && !next.starts_with(pad) {
                     break;
                 }
                 at += 1 + next.chars().count();
                 line += 1;
                 start = at - next.chars().count();
-                raw.push(next.strip_prefix("    ").unwrap_or("").to_owned());
+                raw.push(next.strip_prefix(pad).unwrap_or("").to_owned());
             }
             while raw.last().is_some_and(|l| l.trim().is_empty()) {
                 raw.pop();
@@ -193,10 +195,13 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
                     code: "E001",
                     line: first - 1,
                     column,
-                    message: format!("\"{opener}\" opens a text: write it below, indented by four spaces"),
+                    message: format!(
+                        "\"{opener}\" opens a text: write it below, indented by {} spaces",
+                        if column == 5 { "six" } else { "four" }
+                    ),
                 });
             }
-            out.push(Token { kind: Kind::String, text: raw.join("\n"), line: first, column: 5, width: 0 });
+            out.push(Token { kind: Kind::String, text: raw.join("\n"), line: first, column: body_col, width: 0 });
         }
     }
     Ok((out, comments))

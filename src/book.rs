@@ -4,7 +4,7 @@ use crate::{
     eval::{Cell, DossierItem, Point, TableRow},
     model::{
         Block, Body, Claim, Condition, Control, Document, Dossier, Drawn, EditorialVerdict, Entry, Figure, Filter, Front, Kind,
-        Limits, Names, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Sign, Table, VerdictState,
+        Limits, Names, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Scene, Sign, Table, VerdictState,
     },
     parse, parse_without_rows, prints,
     rows::{exact, matches},
@@ -75,16 +75,25 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                 // a book contains parts and sections by name: one name is one of them
                 Body::Section(_) | Body::Part(_) => "section or part",
                 Body::Psefo(_) => "psefo",
+                Body::Video(_) => "video",
+                Body::Scene(_) => "scene",
                 _ => continue,
             };
             if let Some(other) = seen.insert((kind, b.id.clone()), f) {
                 return Err(format!("{f}:{}: {kind} {} is already in {other}", b.line, b.id));
             }
-            // a claim inside a psefo has the same names to choose from as one outside
+            // a claim inside a psefo or scene has the same names to choose from as one outside
             if let Body::Psefo(p) = &b.body {
                 for id in p.entries.keys() {
                     if let Some(other) = seen.insert(("claim", id.clone()), f) {
                         return Err(format!("{f}:{}: claim {id} of psefo {} is already in {other}", b.line, b.id));
+                    }
+                }
+            }
+            if let Body::Scene(s) = &b.body {
+                for id in s.entries.keys() {
+                    if let Some(other) = seen.insert(("claim", id.clone()), f) {
+                        return Err(format!("{f}:{}: claim {id} of scene {} is already in {other}", b.line, b.id));
                     }
                 }
             }
@@ -120,6 +129,26 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                 let public = datasets.get(name.as_str()).map_or(&[][..], |d| &d.public);
                 if let Some(l) = languages(p).into_iter().find(|l| public.iter().any(|s| s.said(l).is_none())) {
                     return Err(format!("E301: {what} speaks \"{l}\" and the public source of dataset \"{name}\" does not"));
+                }
+            }
+        }
+    }
+    // E613: every data-bearing video scene must have public sources on all datasets it reads, in every caption language.
+    for (sid, s) in b.all.scenes() {
+        let read = scene_use(&b, s);
+        let tables = prints::tables_of(&b.vocabulary, read);
+        if s.kind.is_data_scene() {
+            for name in &tables {
+                let public = datasets.get(name.as_str()).map_or(&[][..], |d| &d.public);
+                if public.is_empty() {
+                    return Err(format!("E613: data scene {sid} reads dataset \"{name}\" which has no `public` source"));
+                }
+                for l in s.captions.keys() {
+                    if public.iter().any(|ps| ps.said(l).is_none()) {
+                        return Err(format!(
+                            "E613: data scene {sid} speaks \"{l}\" and the public source of dataset \"{name}\" does not"
+                        ));
+                    }
                 }
             }
         }
@@ -176,6 +205,113 @@ fn whole(all: &Document) -> Result<(), String> {
         }
         if let Some(l) = psefos.values().flat_map(|p| languages(p)).find(|l| !front.title.contains_key(*l)) {
             return Err(format!("E301: the title of the book is missing in \"{l}\", which its texts speak"));
+        }
+    }
+    // Validate video and scene structure (`E610`, `E602`, `E303`, `E203`).
+    let videos = all.videos();
+    let scenes = all.scenes();
+    let datasets = all.datasets();
+    for (sid, s) in &scenes {
+        let refs = s
+            .value
+            .iter()
+            .chain(&s.comparison)
+            .chain(&s.delta)
+            .chain(&s.before)
+            .chain(&s.after)
+            .chain(&s.change)
+            .chain(&s.part)
+            .chain(&s.whole)
+            .chain(s.verdict.iter().map(|v| &v.of))
+            .chain(s.verdict.iter().flat_map(|v| &v.delta))
+            .chain(s.trace_steps.iter().flat_map(|st| &st.from));
+        for id in refs {
+            if !entries.contains_key(id) {
+                return Err(format!("E303: scene {sid} references unknown statement \"{id}\""));
+            }
+        }
+        for st in &s.trace_steps {
+            if let Some(ds) = &st.from_dataset
+                && !datasets.contains_key(ds.as_str())
+            {
+                return Err(format!("E203: scene {sid} trace step references unknown dataset \"{ds}\""));
+            }
+        }
+        for text in
+            s.captions
+                .values()
+                .chain(s.kicker.values())
+                .chain(s.title.values())
+                .chain(s.lead.values())
+                .chain(s.note.values())
+                .chain(s.highlight.values())
+                .chain(s.label.values())
+                .chain(s.comparison_text.values())
+                .chain(s.comparison_label.values())
+                .chain(s.example.values())
+                .chain(s.before_label.values())
+                .chain(s.after_label.values())
+                .chain(s.part_name.values())
+                .chain(s.rest_name.values())
+                .chain(s.header.values())
+                .chain(s.question.values())
+                .chain(s.closing_cta.values())
+                .chain(s.prompt.values())
+                .chain(s.signature.values())
+                .chain(s.windows.iter().flat_map(Names::values))
+                .chain(s.callouts.iter().flat_map(|c| c.text.values()))
+                .chain(s.marks.iter().flat_map(|m| m.label.values()))
+                .chain(s.trace_steps.iter().flat_map(|st| st.label.values().chain(st.text.values()).chain(st.note.values())))
+                .chain(s.promise.iter().flat_map(|p| p.norm.values().chain(p.text.values()).chain(p.scope.values())))
+                .chain(s.verdict.iter().flat_map(|v| v.statement.values().chain(v.detail.values()).chain(v.rule.values())))
+                .chain(s.limits.iter().flat_map(|l| {
+                    l.badge.values().chain(l.items.iter().flat_map(|it| it.claim.values().chain(it.reason.values())))
+                }))
+                .chain(s.cta.iter().flat_map(|c| {
+                    c.book_title
+                        .values()
+                        .chain(c.book_subtitle.values())
+                        .chain(c.offer.values())
+                        .chain(c.button.values())
+                        .chain(c.hint.values())
+                }))
+        {
+            if let Some(id) = parse::statements(text).into_iter().find(|id| !entries.contains_key(id)) {
+                return Err(format!("E303: scene {sid} says {{{id}}}, and there is no statement \"{id}\""));
+            }
+        }
+    }
+    if !videos.is_empty() {
+        let mut all_placed: Vec<&str> = vec![];
+        for (vid, v) in &videos {
+            for name in &v.contains {
+                if !scenes.contains_key(name.as_str()) {
+                    return Err(format!("E610: video {vid} contains \"{name}\" and there is no scene \"{name}\""));
+                }
+                if v.contains.iter().filter(|x| *x == name).count() > 1 {
+                    return Err(format!("E610: scene \"{name}\" appears twice in video {vid}"));
+                }
+                if scenes[name.as_str()].cta.as_ref().is_some_and(|c| c.from_book) && v.book.is_none() && all.front().is_none() {
+                    return Err(format!("E610: scene \"{name}\" uses `from_book`, but video {vid} declares no `book` reference"));
+                }
+                all_placed.push(name.as_str());
+            }
+        }
+        for sid in scenes.keys() {
+            if !all_placed.contains(sid) {
+                return Err(format!("E610: scene \"{sid}\" is not included in any video `contains`"));
+            }
+        }
+        for (what, ids) in
+            [("video", videos.keys().copied().collect::<Vec<_>>()), ("scene", scenes.keys().copied().collect::<Vec<_>>())]
+        {
+            let mut slugs: HashMap<String, &str> = HashMap::new();
+            for id in ids {
+                let slug = id.replace('_', "-");
+                if let Some(prev) = slugs.insert(slug.clone(), id) {
+                    return Err(format!("E602: {what} \"{id}\" collides with \"{prev}\" as compiled id \"{slug}\""));
+                }
+            }
         }
     }
     if contents.is_empty() {
@@ -282,6 +418,61 @@ fn queried(b: &Book, e: &Entry) -> String {
     prints::queried(e, e.prelude.as_ref().and_then(|p| b.all.preludes().get(p.as_str()).copied()))
 }
 
+/// A scene in the tree, with its auto-credited public source and claim/gap lists.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SceneNode {
+    #[serde(flatten)]
+    pub scene: Scene,
+    pub claims: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub gaps: Vec<String>,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub source: Names,
+}
+fn scene_use(b: &Book, s: &Scene) -> Use {
+    let mut all = Use::default();
+    for f in &s.figures {
+        let u = Use::of_figure(f);
+        all.measures.extend(u.measures);
+        all.universes.extend(u.universes);
+    }
+    let entries = b.all.entries();
+    let referenced = s
+        .entries
+        .keys()
+        .chain(&s.value)
+        .chain(&s.comparison)
+        .chain(&s.delta)
+        .chain(&s.before)
+        .chain(&s.after)
+        .chain(&s.change)
+        .chain(&s.part)
+        .chain(&s.whole)
+        .chain(s.verdict.iter().map(|v| &v.of));
+    for id in referenced {
+        if let Some(claim) = entries.get(id).and_then(|e| e.claim.as_ref()) {
+            let u = Use::of(claim, &b.vocabulary.terms);
+            all.measures.extend(u.measures);
+            all.universes.extend(u.universes);
+        }
+    }
+    if let Some(u) = &s.entity_in {
+        all.universes.insert(u.clone());
+    }
+    all
+}
+impl SceneNode {
+    fn of(b: &Book, s: &Scene) -> Self {
+        let source = credit(b, scene_use(b, s), s.captions.keys()).unwrap_or_default();
+        SceneNode {
+            scene: s.clone(),
+            claims: s.entries.keys().cloned().collect(),
+            gaps: s.entries.iter().filter(|(_, e)| e.kind == Kind::Gap).map(|(k, _)| k.clone()).collect(),
+            source,
+        }
+    }
+}
 /// A psefo in the tree: its texts as written, the figures/tables/panels/editorial blocks/dossiers it shows, and the names of its claims, which are in `numbers`.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -511,6 +702,14 @@ pub fn tree(b: &Book) -> Result<Value, String> {
         tree["psefos"] =
             psefos.iter().map(|(id, p)| (id.to_string(), json!(Prose::of(b, p)))).collect::<serde_json::Map<_, _>>().into()
     }
+    let (videos, scenes) = (b.all.videos(), b.all.scenes());
+    if !videos.is_empty() {
+        tree["videos"] = json!(videos);
+    }
+    if !scenes.is_empty() {
+        tree["scenes"] =
+            scenes.iter().map(|(id, s)| (id.to_string(), json!(SceneNode::of(b, s)))).collect::<serde_json::Map<_, _>>().into();
+    }
     Ok(tree)
 }
 
@@ -692,6 +891,15 @@ pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<P
         });
         out.insert(id.to_owned(), read.collect::<Result<_, String>>()?);
     }
+    for (id, s) in b.all.scenes().into_iter().filter(|(_, s)| !s.figures.is_empty()) {
+        let read = s.figures.iter().enumerate().map(|(i, f)| {
+            let what = format!("figure {} of scene {id}", i + 1);
+            let pts = evaluator.read_figure(f).map_err(|why| format!("E403: {what}: {why}"))?;
+            validate_figure_points(f, &pts, &what)?;
+            Ok(pts)
+        });
+        out.insert(id.to_owned(), read.collect::<Result<_, String>>()?);
+    }
     Ok(out)
 }
 
@@ -766,6 +974,24 @@ fn open_figures(b: &Book, rows: &dyn Frozen) -> Result<Vec<String>, String> {
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {
             let what = format!("figure {} of psefo {id}", i + 1);
+            let points = match evaluator.read_figure(f) {
+                Ok(points) => points,
+                Err(why) => {
+                    out.push(format!("{what} cannot be drawn: {why}"));
+                    continue;
+                }
+            };
+            validate_figure_points(f, &points, &what)?;
+            let mut open = points.iter().filter_map(|x| if let Cell::Missing(why) = &x.value { Some((x, why)) } else { None });
+            if let Some((x, why)) = open.next() {
+                let first = std::iter::once(&x.by).chain(&x.over).map(String::as_str).collect::<Vec<_>>().join(", ");
+                out.push(format!("{what}: {} point(s) without a value; the first is of {first}: {why}", open.count() + 1))
+            }
+        }
+    }
+    for (id, s) in b.all.scenes() {
+        for (i, f) in s.figures.iter().enumerate() {
+            let what = format!("figure {} of scene {id}", i + 1);
             let points = match evaluator.read_figure(f) {
                 Ok(points) => points,
                 Err(why) => {
@@ -918,6 +1144,70 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
                     v.state.word(),
                     v.of
                 ));
+            }
+        }
+    }
+    // Cross-check video scene semantic invariants (`E611`): verdict consistency, method `0 <= part <= whole`, and city entity existence.
+    for (sid, s) in b.all.scenes() {
+        if let Some(v) = &s.verdict
+            && let Some(entry) = entries.get(&v.of)
+        {
+            let is_absence = matches!(entry.claim, Some(Claim::Absence { .. }));
+            let actual = answers.get(&v.of).map(|a| a.verdict);
+            let matches_state = match (v.state, actual, is_absence) {
+                (VerdictState::Proved, Some(Verdict::True), _) => true,
+                (VerdictState::Refuted, Some(Verdict::False), _) => true,
+                (VerdictState::Pending, Some(Verdict::Unproven), _) => true,
+                (VerdictState::Pending, None, _) if matches!(entry.kind, Kind::Unchecked | Kind::Gap) => true,
+                (VerdictState::NotDisclosed, Some(Verdict::True), true) => true,
+                _ => false,
+            };
+            if !matches_state {
+                let got = actual.map_or("not evaluated".to_owned(), |x| format!("{x:?}").to_lowercase());
+                return Err(format!(
+                    "E611: verdict of scene {sid} declares state \"{}\" for \"{}\", but the engine evaluated \"{got}\"",
+                    v.state.word(),
+                    v.of
+                ));
+            }
+        }
+        if let Some(part_id) = &s.part
+            && !s.whole.is_empty()
+        {
+            let num_of = |id: &str| -> Option<Rat> {
+                if let Some(ev) = answers.get(id)
+                    && let Some(r) = Rat::parse_decimal(ev.result.trim())
+                {
+                    return Some(r);
+                }
+                entries.get(id).and_then(|e| e.value.as_ref()).and_then(exact)
+            };
+            if let Some(part_val) = num_of(part_id) {
+                let whole_vals: Option<Vec<Rat>> = s.whole.iter().map(|id| num_of(id)).collect();
+                if let Some(ws) = whole_vals {
+                    let sum = ws.into_iter().fold(Rat::zero(), |acc, x| acc.add(&x));
+                    if part_val.is_neg() || part_val > sum {
+                        return Err(format!(
+                            "E611: method scene {sid} has part \"{part_id}\" ({}) outside [0, {}]",
+                            part_val.format_short(6),
+                            sum.format_short(6)
+                        ));
+                    }
+                }
+            }
+        }
+        if let (Some(key), Some(uname)) = (&s.entity_key, &s.entity_in)
+            && let Some(u) = b.vocabulary.universes.get(uname)
+        {
+            let found = rows.rows(&u.data).iter().filter(|r| matches(r, u.only.as_ref())).any(|r| {
+                r.get(&u.key).is_some_and(|v| {
+                    v.as_str() == Some(key.as_str())
+                        || v.as_i64().is_some_and(|n| key.parse::<i64>().ok() == Some(n))
+                        || v.as_u64().is_some_and(|n| key.parse::<u64>().ok() == Some(n))
+                })
+            });
+            if !found {
+                return Err(format!("E611: city scene {sid} references key \"{key}\" which is not in universe \"{uname}\""));
             }
         }
     }
