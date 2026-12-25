@@ -43,17 +43,18 @@ A conforming evaluator:
 
 ---
 
-## 4. Type Checking and Diagnostic Codes (`E001`–`E501`)
+## 4. Type Checking and Diagnostic Codes (`E001`–`E607`)
 
 1. Static validation MUST run before any data row is read.
 2. A conforming checker MUST reject any claim that omits required context (comparison universe, ranking tie policy, change unit basis, mean weighting, or series point).
-3. The 31 diagnostic codes (`E001`–`E501`) are stable identifiers whose meanings MUST NOT change within `psefo/1`:
+3. The 37 diagnostic codes (`E001`–`E607`) are stable identifiers whose meanings MUST NOT change within `psefo/1`:
    - **Lexical & Syntax (`E001`–`E003`):** off-side indentation, malformed literals, missing/invalid imports, invalid Gregorian calendar dates (`E003`).
    - **Statement Completeness (`E101`–`E105`):** missing universe (`E101`), undeclared tie policy (`E102`), missing claim assertion (`E103`), missing change unit basis (`E104`), unweighted/ambiguous mean (`E105`).
    - **Static Type, Domain & Rounding (`E201`–`E213`):** unit/base mismatch (`E201`), period mismatch (`E202`), undefined identifier (`E203`), duplicate definition (`E204`), vacuous bound (`E205`), invalid `share_of` containment (`E206`), percent-on-percentage change (`E207`), grain mismatch (`E208`), invalid arithmetic/zero divisor/derived-measure cycle (`E209`), unsupported formula shape (`E210`), invalid scope/selector (`E211`), duplicate/self tie entity (`E212`), undeclared pre-rounded comparison (`E213`).
-   - **Multilingual Passage Integrity (`E301`–`E305`):** unknown or duplicate `{slot}` bindings, unused claims, paragraph parity mismatches, and unbacked prose numbers outside verified slots (`E305`).
-   - **Numeric Bounds & Integrity (`E401`–`E404`):** unsupported numeric range/exponent overflow (`E401`); frozen dataset or documentary SHA-256 mismatch (`E402`); a table that cannot be read from the frozen rows (`E403`); frozen rows that are not what a control of their dataset says, a total or a limit of every row (`E404`).
+   - **Multilingual Passage Integrity (`E301`–`E306`):** missing translation/span (`E301`), paragraph parity mismatch (`E302`), unknown `{slot}` or reference (`E303`), unused statement (`E304`), unbacked prose number outside verified slots (`E305`), and table/figure reference pointing outside chapters (`E306`).
+   - **Numeric Bounds & Integrity (`E401`–`E404`):** unsupported numeric range/exponent overflow (`E401`); frozen dataset or documentary SHA-256 mismatch (`E402`); a table, figure or dossier that cannot be read from the frozen rows (`E403`); frozen rows that are not what a control of their dataset says, a total or a limit of every row (`E404`).
    - **Engine Drift (`E501`):** Level-3 regression alarm when all recorded prints and engine version match yet the fresh verdict diverges.
+   - **Book Compilation Invariants (`E601`–`E607`):** invalid/incomplete book compilation metadata (`E601`), compiled slug collision after `_` to `-` normalization (`E602`), figure visual invariant violation (`E604`), invalid geographic map key for `br-uf`/`br-municipality` (`E606`), and editorial `verdict` state contradicting its backing claim (`E607`).
 
 ---
 
@@ -108,5 +109,5 @@ Around the normative `psefo/1` core, the reference Rust workspace provides four 
 
 - **Agentic & Editor Protocols (`psefo mcp`, `psefo lsp`):** built directly into the single `psefo` binary — an 11-tool / 5-resource / 3-prompt Model Context Protocol server (`psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_sql`, recursive `import`) and a multi-file UTF-16 Language Server (`codeAction`, `documentSymbol`, `semanticTokens/full`, cross-file hover/definition/completion).
 - **Cryptographic Claim Ledger (`psefo-ledger`, `psefo-receipt/1`):** append-only RFC 6962/9162 domain-separated Merkle tree with inclusion & consistency proofs and Ed25519 + NIST FIPS 204/205 hybrid PQC signed checkpoints, plus W3C PROV-DM, C2PA, and Sigstore Rekor exporters.
-- **WebAssembly Kernel (`psefo-wasm`):** 20 browser bindings compiling the identical Rust compiler, diagnostic engine, Belnap multi-source adjudication (`check_multi_source`), `recheck`, hybrid PQC signing, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.
+- **WebAssembly Kernel (`psefo-wasm`):** 24 browser bindings compiling the identical Rust compiler, diagnostic engine, book readers (`read_tables`, `read_figures`, `read_dossiers`), Belnap multi-source adjudication (`check_multi_source`), `recheck`, hybrid PQC signing, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.
 - **Neuro-Symbolic Companion (`psefo-neural`):** pure-Rust three-layer pipeline for multilingual claim-span detection (L1), microsecond in-process RLVR reward scoring (L2), and prose-to-claim alignment verification (L3).

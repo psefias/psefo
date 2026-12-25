@@ -338,6 +338,40 @@ measure dv
         self.assertFalse(ms["ok"])
         self.assertEqual(ms["verdicts"]["c1"]["verdict4"], "both")
 
+        # 8: Whole-book tables (order by + total), figures, and parametric dossiers
+        book_src = """psefo report
+
+  table of all cities order by reading desc as ranking
+    en "Cities ranked"
+    words city en "City"
+    column reading decimals 1 en "Share"
+    with total en "Total"
+
+  figure shows reading by city as diverging
+    en "City shares"
+    words city en "City"
+
+  dossier of all cities order by reading desc
+    en "City profiles"
+    first "Beta"
+    words city en "City"
+    field reading decimals 1 en "Share"
+
+  en
+    See every city.
+"""
+        tbls = psefo.read_tables(book_src, {"loans": CITIES_ROWS}, vocab=CITIES_VOCAB)
+        self.assertEqual(len(tbls["report"][0]), 5)
+        self.assertEqual(tbls["report"][0][0]["name"], "Beta")
+        self.assertTrue(tbls["report"][0][4]["total"])
+
+        figs = psefo.read_figures(book_src, {"loans": CITIES_ROWS}, vocab=CITIES_VOCAB)
+        self.assertEqual(len(figs["report"][0]), 4)
+
+        doss = psefo.read_dossiers(book_src, {"loans": CITIES_ROWS}, vocab=CITIES_VOCAB)
+        self.assertEqual(len(doss["report"][0]), 4)
+        self.assertEqual(doss["report"][0][0]["name"], "Beta")
+
 
 if __name__ == "__main__":
     unittest.main()

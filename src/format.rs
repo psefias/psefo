@@ -137,7 +137,15 @@ fn front_lines(f: &Front) -> Vec<String> {
     out.extend(f.colophon.iter().map(|n| one("colophon", n)));
     out.extend([one("hook", &f.hook), one("blurb", &f.blurb)]);
     out.extend(f.highlights.iter().map(|n| one("highlight", n)));
-    out.extend([one("cover", &f.cover), given("format", &f.format), given("style", &f.style), given("accent", &f.accent)]);
+    out.extend([
+        one("cover", &f.cover),
+        given("cover_art", &f.cover_art),
+        given("kind", &f.kind),
+        (!f.outputs.is_empty()).then(|| format!("outputs {}", quotes(&f.outputs))),
+        given("format", &f.format),
+        given("style", &f.style),
+        given("accent", &f.accent),
+    ]);
     out.into_iter().flatten().collect()
 }
 fn contains(list: &[String]) -> String {
@@ -206,20 +214,96 @@ impl Writer<'_> {
             (format!("{} {}", if t.bottom { "bottom" } else { "top" }, t.n), format!(" by {}", scalar(&t.by)))
         });
         let quals = self.qualifiers(&t.over, t.scope.as_ref(), &t.except, &t.subset);
-        let lookup = t.lookup.as_ref().map_or(String::new(), |first| {
-            let set = Set { over: t.over.clone(), scope: t.scope.clone(), except: vec![], subset: vec![] };
+        let order =
+            t.order.as_ref().map_or(String::new(), |o| format!(" order by {}{}", scalar(&o.by), if o.asc { " asc" } else { "" }));
+        let set = Set { over: t.over.clone(), scope: t.scope.clone(), except: vec![], subset: vec![] };
+        let form = if let Some(first) = &t.lookup {
             let first = if first.is_empty() { String::new() } else { format!(" first {}", self.entities(&set, first)) };
             format!(" as lookup{first}")
-        });
-        let mut lines = vec![format!("  table of {which} {}{}{quals}{by}{lookup}", word(&t.over), scope(t.scope.as_ref()))];
+        } else if t.ranking {
+            " as ranking".into()
+        } else {
+            String::new()
+        };
+        let mut lines = vec![format!("  table of {which} {}{}{quals}{by}{order}{form}", word(&t.over), scope(t.scope.as_ref()))];
         lines.extend(t.titles.iter().map(|(lang, w)| format!("    {lang} {}", quote(w))));
         lines.extend(t.columns.iter().map(|c| match &c.shows {
             Shown::Measure(s) => format!("    column {}{}{}", scalar(s), decimals(c.decimals), said(&c.titles)),
             Shown::Words(w) => format!("    words {}{}", column(w), said(&c.titles)),
         }));
+        if !t.highlight.is_empty() {
+            lines.push(format!("    highlight {}", self.entities(&set, &t.highlight)));
+        }
+        if !t.total.is_empty() {
+            lines.push(format!("    with total{}", said(&t.total)));
+        }
         lines.extend(t.says.iter().map(|(w, n)| format!("    says {}{}", quote(w), said(n))));
         if !t.note.is_empty() {
             lines.push(format!("    note{}", said(&t.note)))
+        }
+        lines.join("\n")
+    }
+    fn figure(&self, f: &Figure, indent: &str) -> String {
+        let over = f.over.as_ref().map(|o| format!(" over {}", column(o))).unwrap_or_default();
+        let range = match (&f.from, &f.to) {
+            (Some(a), Some(b)) => format!(" from {} to {}", cell(a), cell(b)),
+            _ => String::new(),
+        } + &match &f.drawn {
+            Some(Drawn::Line) => " as line".to_owned(),
+            Some(Drawn::Area) => " as area".to_owned(),
+            Some(Drawn::StackedBars { normalized }) => {
+                if *normalized {
+                    " as stacked_bars normalized".to_owned()
+                } else {
+                    " as stacked_bars".to_owned()
+                }
+            }
+            Some(Drawn::Diverging) => " as diverging".to_owned(),
+            Some(Drawn::Slope) => " as slope".to_owned(),
+            Some(Drawn::Box) => " as box".to_owned(),
+            Some(Drawn::Waffle { columns }) => match columns {
+                Some(n) => format!(" as waffle columns {n}"),
+                None => " as waffle".to_owned(),
+            },
+            Some(Drawn::Treemap) => " as treemap".to_owned(),
+            Some(Drawn::Map(name)) => format!(" as map {}", quote(name)),
+            Some(Drawn::SymbolMap(name)) => format!(" as symbol_map {}", quote(name)),
+            None => String::new(),
+        };
+        let sub = format!("{indent}  ");
+        let mut body: String = f.titles.iter().map(|(lang, t)| format!("\n{sub}{lang} {}", quote(t))).collect();
+        if !f.highlight.is_empty() {
+            body += &format!("\n{sub}highlight {}", quotes(&f.highlight));
+        }
+        body.extend(f.words.iter().map(|(c, n)| format!("\n{sub}words {}{}", column(c), said(n))));
+        body.extend(f.says.iter().map(|(w, n)| format!("\n{sub}says {}{}", quote(w), said(n))));
+        if !f.note.is_empty() {
+            body += &format!("\n{sub}note{}", said(&f.note))
+        }
+        let shown = f.scalars().map(scalar).collect::<Vec<_>>().join(" and ");
+        format!("{indent}figure shows {shown} by {}{over}{range}{body}", column(&f.by))
+    }
+    fn dossier(&self, d: &Dossier) -> String {
+        let (which, by) = d.top.as_ref().map_or(("all".into(), String::new()), |t| {
+            (format!("{} {}", if t.bottom { "bottom" } else { "top" }, t.n), format!(" by {}", scalar(&t.by)))
+        });
+        let quals = self.qualifiers(&d.over, d.scope.as_ref(), &d.except, &d.subset);
+        let order =
+            d.order.as_ref().map_or(String::new(), |o| format!(" order by {}{}", scalar(&o.by), if o.asc { " asc" } else { "" }));
+        let set = Set { over: d.over.clone(), scope: d.scope.clone(), except: vec![], subset: vec![] };
+        let mut lines = vec![format!("  dossier of {which} {}{}{quals}{by}{order}", word(&d.over), scope(d.scope.as_ref()))];
+        lines.extend(d.titles.iter().map(|(lang, w)| format!("    {lang} {}", quote(w))));
+        if !d.first.is_empty() {
+            lines.push(format!("    first {}", self.entities(&set, &d.first)));
+        }
+        lines.extend(d.fields.iter().map(|c| match &c.shows {
+            Shown::Measure(s) => format!("    field {}{}{}", scalar(s), decimals(c.decimals), said(&c.titles)),
+            Shown::Words(w) => format!("    words {}{}", column(w), said(&c.titles)),
+        }));
+        lines.extend(d.figures.iter().map(|f| self.figure(f, "    ")));
+        lines.extend(d.says.iter().map(|(w, n)| format!("    says {}{}", quote(w), said(n))));
+        if !d.note.is_empty() {
+            lines.push(format!("    note{}", said(&d.note)))
         }
         lines.join("\n")
     }
@@ -850,24 +934,7 @@ impl Writer<'_> {
                 parts.push(rendered);
             }
             for f in &p.figures {
-                let over = f.over.as_ref().map(|o| format!(" over {}", column(o))).unwrap_or_default();
-                let range = match (&f.from, &f.to) {
-                    (Some(a), Some(b)) => format!(" from {} to {}", cell(a), cell(b)),
-                    _ => String::new(),
-                } + &match &f.drawn {
-                    Some(Drawn::Line) => " as line".to_owned(),
-                    Some(Drawn::Area) => " as area".to_owned(),
-                    Some(Drawn::Map(name)) => format!(" as map {}", quote(name)),
-                    None => String::new(),
-                };
-                let mut titles: String = f.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t))).collect();
-                titles.extend(f.words.iter().map(|(c, n)| format!("\n    words {}{}", column(c), said(n))));
-                titles.extend(f.says.iter().map(|(w, n)| format!("\n    says {}{}", quote(w), said(n))));
-                if !f.note.is_empty() {
-                    titles += &format!("\n    note{}", said(&f.note))
-                }
-                let shown = f.scalars().map(scalar).collect::<Vec<_>>().join(" and ");
-                parts.push(format!("  figure shows {shown} by {}{over}{range}{titles}", column(&f.by)));
+                parts.push(self.figure(f, "  "));
             }
             for t in &p.tables {
                 parts.push(self.table(t));
@@ -876,6 +943,54 @@ impl Writer<'_> {
                 let titles = p.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t)));
                 let shows = p.shows.iter().map(|(id, n)| format!("\n    shows {}{}", word(id), said(n)));
                 parts.push(format!("  panel{}", titles.chain(shows).collect::<String>()));
+            }
+            for pr in &p.promises {
+                let mut lines = vec![
+                    "  promise".to_owned(),
+                    format!("    norm{}", said(&pr.norm)),
+                    format!("    text{}", said(&pr.text)),
+                    format!("    scope{}", said(&pr.scope)),
+                ];
+                if let Some(urn) = &pr.urn {
+                    lines.push(format!("    urn {}", quote(urn)));
+                }
+                parts.push(lines.join("\n"));
+            }
+            for v in &p.verdicts {
+                let mut lines = vec![
+                    "  verdict".to_owned(),
+                    format!("    statement{}", said(&v.statement)),
+                    format!("    of {}", word(&v.of)),
+                    format!("    state {}", v.state.word()),
+                ];
+                if !v.detail.is_empty() {
+                    lines.push(format!("    detail{}", said(&v.detail)));
+                }
+                if !v.rule.is_empty() {
+                    lines.push(format!("    rule{}", said(&v.rule)));
+                }
+                if let Some(d) = &v.delta {
+                    lines.push(format!("    delta {}", word(d)));
+                }
+                parts.push(lines.join("\n"));
+            }
+            for l in &p.limits {
+                let mut lines = vec![format!("  limits{}", if l.steps { " as steps" } else { "" })];
+                lines.extend(l.titles.iter().map(|(lang, t)| format!("    {lang} {}", quote(t))));
+                if !l.badge.is_empty() {
+                    lines.push(format!("    badge{}", said(&l.badge)));
+                }
+                for it in &l.items {
+                    let mut line = format!("    item{}\n      because{}", said(&it.claim), said(&it.reason));
+                    if !it.cue.is_empty() {
+                        line += &format!("\n      cue{}", said(&it.cue));
+                    }
+                    lines.push(line);
+                }
+                parts.push(lines.join("\n"));
+            }
+            for d in &p.dossiers {
+                parts.push(self.dossier(d));
             }
             for (lang, text) in &p.texts {
                 let body = text

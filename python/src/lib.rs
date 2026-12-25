@@ -620,7 +620,49 @@ fn day_in_full(date: &str, language: &str) -> PyResult<String> {
     psefo::day::long(date, language).map_err(py_err)
 }
 
-/// Return the JSON dictionary of all 29 stable diagnostic codes (`E001`–`E501`).
+/// Read the rows of the tables of each psefo from frozen tables.
+#[pyfunction]
+fn read_tables_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<String> {
+    let texts_owned = texts_json.to_owned();
+    let tables_owned = tables_json.to_owned();
+    py.allow_threads(move || {
+        let store = parse_store(&tables_owned, None)?;
+        let texts: Texts = read_json("texts", &texts_owned)?;
+        let b = book::book(texts.into_iter().collect(), Some(&store), false)?;
+        serde_json::to_string(&book::tables(&b, &store)?).map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Read the points of the figures of each psefo from frozen tables.
+#[pyfunction]
+fn read_figures_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<String> {
+    let texts_owned = texts_json.to_owned();
+    let tables_owned = tables_json.to_owned();
+    py.allow_threads(move || {
+        let store = parse_store(&tables_owned, None)?;
+        let texts: Texts = read_json("texts", &texts_owned)?;
+        let b = book::book(texts.into_iter().collect(), Some(&store), false)?;
+        serde_json::to_string(&book::figures(&b, &store)?).map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Read the entity profiles of the dossiers of each psefo from frozen tables.
+#[pyfunction]
+fn read_dossiers_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<String> {
+    let texts_owned = texts_json.to_owned();
+    let tables_owned = tables_json.to_owned();
+    py.allow_threads(move || {
+        let store = parse_store(&tables_owned, None)?;
+        let texts: Texts = read_json("texts", &texts_owned)?;
+        let b = book::book(texts.into_iter().collect(), Some(&store), false)?;
+        serde_json::to_string(&book::dossiers(&b, &store)?).map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
+/// Return the JSON dictionary of all stable diagnostic codes (`E001`–`E607`).
 #[pyfunction]
 fn codes_json() -> String {
     json!(psefo::codes::CODES.iter().copied().collect::<IndexMap<_, _>>()).to_string()
@@ -646,6 +688,9 @@ fn _psefo(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(diagnose_json, m)?)?;
     m.add_function(wrap_pyfunction!(format_json, m)?)?;
     m.add_function(wrap_pyfunction!(tree_json, m)?)?;
+    m.add_function(wrap_pyfunction!(read_tables_json, m)?)?;
+    m.add_function(wrap_pyfunction!(read_figures_json, m)?)?;
+    m.add_function(wrap_pyfunction!(read_dossiers_json, m)?)?;
     m.add_function(wrap_pyfunction!(recheck_json, m)?)?;
     m.add_function(wrap_pyfunction!(recheck_diff_json, m)?)?;
     m.add_function(wrap_pyfunction!(seal_json, m)?)?;

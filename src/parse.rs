@@ -1866,6 +1866,41 @@ impl<'a> Parser<'a> {
                 "hook" => one(&mut f.hook, self.told("the hook")?),
                 "blurb" => one(&mut f.blurb, self.told("the blurb")?),
                 "cover" => one(&mut f.cover, self.told("the words of the cover")?),
+                "cover_art" => {
+                    let path = self.string("the cover art path")?;
+                    if path.trim().is_empty() {
+                        return Self::fail_at("E003", "cover_art cannot be empty", &at);
+                    }
+                    again = f.cover_art.replace(path).is_some();
+                }
+                "kind" => {
+                    let kind = self.string("the book kind")?;
+                    if !BOOK_KINDS.contains(&kind.as_str()) {
+                        return Self::fail_at(
+                            "E601",
+                            format!("unknown book kind \"{kind}\" (expected {})", BOOK_KINDS.join(", ")),
+                            &at,
+                        );
+                    }
+                    again = f.kind.replace(kind).is_some();
+                }
+                "outputs" => {
+                    let items = self.list(|p| p.string("an output format"))?;
+                    for item in &items {
+                        if !BOOK_OUTPUTS.contains(&item.as_str()) {
+                            return Self::fail_at(
+                                "E601",
+                                format!("unknown book output \"{item}\" (expected {})", BOOK_OUTPUTS.join(", ")),
+                                &at,
+                            );
+                        }
+                    }
+                    if items.iter().enumerate().any(|(i, x)| items[..i].contains(x)) || !f.outputs.is_empty() {
+                        again = true;
+                    } else {
+                        f.outputs = items;
+                    }
+                }
                 "series" => {
                     one(&mut f.series, self.in_languages("the series")?);
                     if self.word("volume") {
@@ -1883,12 +1918,25 @@ impl<'a> Parser<'a> {
                 "published" => again = f.published.replace(self.day()?).is_some(),
                 "publisher" => again = f.publisher.replace(self.string("the publisher")?).is_some(),
                 "isbn" => again = f.isbn.replace(self.string("the ISBN")?).is_some(),
-                "format" => again = f.format.replace(self.string("the trim size")?).is_some(),
+                "format" => {
+                    let fmt = self.string("the trim size")?;
+                    let valid = fmt
+                        .split_once('x')
+                        .is_some_and(|(w, h)| w.parse::<u32>().is_ok_and(|n| n > 0) && h.parse::<u32>().is_ok_and(|n| n > 0));
+                    if !valid {
+                        return Self::fail_at(
+                            "E601",
+                            format!("book format \"{fmt}\" must be WIDTHxHEIGHT (e.g. \"13x21\")"),
+                            &at,
+                        );
+                    }
+                    again = f.format.replace(fmt).is_some();
+                }
                 "style" => again = f.style.replace(self.string("the style")?).is_some(),
                 "accent" => again = f.accent.replace(self.string("a colour")?).is_some(),
                 _ => {
                     let why = format!(
-                        "a book says its title, subtitle, author, publisher, series, edition, published, isbn, license, credit, colophon, hook, blurb, highlight, cover, format, style or accent, not \"{word}\""
+                        "a book says its title, subtitle, author, publisher, series, edition, published, isbn, license, credit, colophon, hook, blurb, highlight, cover, cover_art, kind, outputs, format, style or accent, not \"{word}\""
                     );
                     return Self::fail_at("E002", why, &at);
                 }
@@ -1940,15 +1988,48 @@ impl<'a> Parser<'a> {
         };
         let at = self.token().clone();
         let drawn = if self.word("as") {
-            let how = self.name("line, area or map")?;
+            let how = self.name("a figure form")?;
             Some(match how.as_str() {
                 "line" => Drawn::Line,
                 "area" => Drawn::Area,
-                "map" => Drawn::Map(self.string("the name of the map")?),
+                "stacked_bars" => Drawn::StackedBars { normalized: self.word("normalized") },
+                "diverging" => Drawn::Diverging,
+                "slope" => Drawn::Slope,
+                "box" => Drawn::Box,
+                "waffle" => {
+                    let columns = if self.word("columns") {
+                        let col_at = self.token().clone();
+                        let n = self.integer("how many columns")?;
+                        if n == 0 || n > 100 {
+                            return Self::fail_at("E401", "waffle columns must be between 1 and 100", &col_at);
+                        }
+                        Some(n as u32)
+                    } else {
+                        None
+                    };
+                    Drawn::Waffle { columns }
+                }
+                "treemap" => Drawn::Treemap,
+                "map" => {
+                    let name = self.string("the name of the map")?;
+                    if name.trim().is_empty() {
+                        return Self::fail_at("E003", "map name cannot be empty", &at);
+                    }
+                    Drawn::Map(name)
+                }
+                "symbol_map" => {
+                    let name = self.string("the name of the map")?;
+                    if name.trim().is_empty() {
+                        return Self::fail_at("E003", "symbol_map name cannot be empty", &at);
+                    }
+                    Drawn::SymbolMap(name)
+                }
                 _ => {
                     return Self::fail_at(
                         "E002",
-                        format!("a figure is drawn as line, as area or as map \"…\", not \"{how}\""),
+                        format!(
+                            "a figure is drawn as line, area, stacked_bars, diverging, slope, box, waffle, treemap, map \"…\" or symbol_map \"…\", not \"{how}\""
+                        ),
                         &at,
                     );
                 }
@@ -1956,11 +2037,24 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        if drawn.is_some() && over.is_some() {
-            return Self::fail_at("E002", "a figure over a column is a line for each of its rows: it takes no \"as\"", &at);
+        if drawn == Some(Drawn::Slope) {
+            if over.is_none() || from.is_none() || to.is_none() {
+                return Self::fail_at(
+                    "E002",
+                    "a slope figure compares two points: write \"by <col> over <period> from <a> to <b> as slope\"",
+                    &at,
+                );
+            }
+        } else if drawn.is_some() && over.is_some() {
+            return Self::fail_at(
+                "E002",
+                "a figure over a column is a line for each of its rows (or as slope): it takes no other \"as\"",
+                &at,
+            );
         }
-        if others.is_empty() == (drawn == Some(Drawn::Area)) {
-            let why = "the parts of a whole are drawn one on another: figure shows a and b by year as area";
+        let multi = drawn.as_ref().is_some_and(Drawn::multi_measure);
+        if others.is_empty() == multi {
+            let why = "the parts of a whole are drawn one on another: figure shows a and b by year as area (or as stacked_bars)";
             return Self::fail_at("E002", why, &at_first);
         }
         for (i, other) in others.iter().enumerate() {
@@ -1975,10 +2069,19 @@ impl<'a> Parser<'a> {
             }
         }
         let titles = if self.is_language() { self.in_languages("the title of the figure")? } else { Names::new() };
-        let (mut words, mut says, mut note) = (IndexMap::new(), IndexMap::new(), Names::new());
+        let (mut highlight, mut words, mut says, mut note) = (vec![], IndexMap::new(), IndexMap::new(), Names::new());
         while self.token().kind != T::End {
             let at = self.token().clone();
-            if self.word("words") {
+            if self.word("highlight") {
+                if !highlight.is_empty() {
+                    return Self::fail_at("E204", "a figure has one highlight list", &at);
+                }
+                let list = self.list(|p| p.string("an entity to highlight"))?;
+                if let Some(twice) = list.iter().enumerate().find_map(|(i, x)| list[..i].contains(x).then_some(x)) {
+                    return Self::fail_at("E204", format!("\"{twice}\" is highlighted twice"), &at);
+                }
+                highlight = list;
+            } else if self.word("words") {
                 let column = self.name("a column")?;
                 if column != by && over.as_ref() != Some(&column) {
                     return Self::fail_at("E203", format!("the figure is not by \"{column}\" nor over it"), &at);
@@ -1997,10 +2100,11 @@ impl<'a> Parser<'a> {
                 }
                 note = self.in_languages("the note of the figure")?;
             } else {
-                return self.fail("E002", format!("inside a figure, expected words, says or note, found {}", self.seen()));
+                return self
+                    .fail("E002", format!("inside a figure, expected highlight, words, says or note, found {}", self.seen()));
             }
         }
-        Ok(Figure { scalar, others, drawn, by, over, from, to, titles, words, says, note })
+        Ok(Figure { scalar, others, drawn, by, over, from, to, titles, highlight, words, says, note })
     }
     fn panel(&mut self) -> Read<Panel> {
         let titles = self.in_languages("the title of the panel")?;
@@ -2016,6 +2120,119 @@ impl<'a> Parser<'a> {
             return self.fail("E103", "a panel shows no number: write \"shows <id of a statement>\" and its words");
         }
         Ok(Panel { titles, shows })
+    }
+    fn promise(&mut self) -> Read<Promise> {
+        let mut p = Promise::default();
+        while self.token().kind != T::End {
+            let at = self.next();
+            let word = at.text.as_str();
+            let again = match word {
+                "norm" => !std::mem::replace(&mut p.norm, self.in_languages("the norm")?).is_empty(),
+                "text" => !std::mem::replace(&mut p.text, self.in_languages("the text of the promise")?).is_empty(),
+                "scope" => !std::mem::replace(&mut p.scope, self.in_languages("the scope of the promise")?).is_empty(),
+                "urn" => p.urn.replace(self.string("the URN")?).is_some(),
+                _ => {
+                    return Self::fail_at(
+                        "E002",
+                        format!("inside a promise, expected norm, text, scope or urn, found \"{word}\""),
+                        &at,
+                    );
+                }
+            };
+            if again {
+                return Self::fail_at("E204", format!("the {word} of a promise is given twice"), &at);
+            }
+        }
+        if p.norm.is_empty() || p.text.is_empty() || p.scope.is_empty() {
+            return self.fail("E103", "a promise needs norm, text and scope");
+        }
+        Ok(p)
+    }
+    fn editorial_verdict(&mut self) -> Read<EditorialVerdict> {
+        let (mut statement, mut of, mut state, mut detail, mut rule, mut delta) =
+            (Names::new(), None, None, Names::new(), Names::new(), None);
+        while self.token().kind != T::End {
+            let at = self.next();
+            let word = at.text.as_str();
+            let again = match word {
+                "statement" => !std::mem::replace(&mut statement, self.in_languages("the statement being judged")?).is_empty(),
+                "of" => of.replace(self.name("the id of a statement")?).is_some(),
+                "state" => {
+                    let st_at = self.token().clone();
+                    let raw = self.name("proved, refuted, pending or not_disclosed")?;
+                    let parsed = VerdictState::ALL.iter().find(|(w, _)| *w == raw).map(|(_, s)| *s).ok_or_else(|| Problem {
+                        code: "E002",
+                        message: format!("a verdict state is proved, refuted, pending or not_disclosed, not \"{raw}\""),
+                        line: st_at.line,
+                        column: st_at.column,
+                    })?;
+                    state.replace(parsed).is_some()
+                }
+                "detail" => !std::mem::replace(&mut detail, self.in_languages("the detail of the verdict")?).is_empty(),
+                "rule" => !std::mem::replace(&mut rule, self.in_languages("the rule of the verdict")?).is_empty(),
+                "delta" => delta.replace(self.name("the id of a delta statement")?).is_some(),
+                _ => {
+                    return Self::fail_at(
+                        "E002",
+                        format!("inside a verdict, expected statement, of, state, detail, rule or delta, found \"{word}\""),
+                        &at,
+                    );
+                }
+            };
+            if again {
+                return Self::fail_at("E204", format!("the {word} of a verdict is given twice"), &at);
+            }
+        }
+        let (Some(of), Some(state)) = (of, state) else {
+            return self
+                .fail("E103", "a verdict needs statement, of <id> and state (proved | refuted | pending | not_disclosed)");
+        };
+        if statement.is_empty() {
+            return self.fail("E103", "a verdict needs its statement");
+        }
+        Ok(EditorialVerdict { statement, of, state, detail, rule, delta })
+    }
+    fn limits(&mut self) -> Read<Limits> {
+        let steps = if self.word("as") {
+            self.need_or("steps", "E002", "limits takes \"as steps\" or no form")?;
+            true
+        } else {
+            false
+        };
+        let titles = self.in_languages("the title of the limits")?;
+        let (mut badge, mut items) = (Names::new(), vec![]);
+        while self.token().kind != T::End {
+            let at = self.token().clone();
+            if self.word("badge") {
+                if !badge.is_empty() {
+                    return Self::fail_at("E204", "limits has one badge", &at);
+                }
+                badge = self.in_languages("the badge of the limits")?;
+            } else if self.word("item") {
+                let claim = self.in_languages("what cannot be claimed")?;
+                self.need_or("because", "E103", "each limit item needs \"because\" and its reason")?;
+                let reason = self.in_languages("why it cannot be claimed")?;
+                let cue = if self.word("cue") { self.in_languages("the cue word")? } else { Names::new() };
+                items.push(LimitItem { claim, reason, cue });
+            } else {
+                return self.fail("E002", format!("inside limits, expected badge or item, found {}", self.seen()));
+            }
+        }
+        if items.is_empty() {
+            return self.fail("E103", "limits needs at least one item");
+        }
+        Ok(Limits { titles, badge, steps, items })
+    }
+    fn table_order(&mut self) -> Read<TableOrder> {
+        self.need_or("by", "E101", "Say what orders the rows: \"order by <measure> [asc | desc]\"")?;
+        let by = self.scalar()?;
+        let asc = if self.word("asc") {
+            true
+        } else {
+            let _ = self.word("desc");
+            false
+        };
+        Ok(TableOrder { by, asc })
     }
     fn is_language(&self) -> bool {
         self.token().kind == T::Name && crate::day::LANGUAGES.contains(&self.token().text.as_str())
@@ -2056,13 +2273,32 @@ impl<'a> Parser<'a> {
             }
             None => None,
         };
+        let order_at = self.token().clone();
+        let order = if self.word("order") {
+            if top.is_some() {
+                return Self::fail_at("E002", "top/bottom tables are already ordered by their measure", &order_at);
+            }
+            Some(self.table_order()?)
+        } else {
+            None
+        };
         let at = self.token().clone();
-        let lookup = if self.word("as") { Some(self.lookup(&over, scope.as_ref())?) } else { None };
-        if lookup.is_some() && top.is_some() {
-            return Self::fail_at("E002", "a lookup has every row: write \"table of all … as lookup\"", &at);
+        let (mut lookup, mut ranking) = (None, false);
+        if self.word("as") {
+            if self.word("lookup") {
+                if top.is_some() {
+                    return Self::fail_at("E002", "a lookup has every row: write \"table of all … as lookup\"", &at);
+                }
+                lookup = Some(self.lookup_first(&over, scope.as_ref())?);
+            } else if self.word("ranking") {
+                ranking = true;
+            } else {
+                return Self::fail_at("E002", "A table is drawn whole, \"as lookup\", or \"as ranking\"", &at);
+            }
         }
         let titles = self.in_languages("the title of the table")?;
-        let (mut columns, mut says, mut note) = (vec![], IndexMap::new(), Names::new());
+        let (mut columns, mut highlight, mut total, mut says, mut note) =
+            (vec![], vec![], Names::new(), IndexMap::new(), Names::new());
         while self.token().kind != T::End {
             let at = self.token().clone();
             if self.word("column") {
@@ -2072,6 +2308,21 @@ impl<'a> Parser<'a> {
             } else if self.word("words") {
                 let shows = Shown::Words(self.name("a column")?);
                 columns.push(TableColumn { shows, decimals: None, titles: self.in_languages("the title of the column")? });
+            } else if self.word("highlight") {
+                if !highlight.is_empty() {
+                    return Self::fail_at("E204", "a table has one highlight list", &at);
+                }
+                let list = self.list(|p| p.entity(&over, scope.as_ref()))?;
+                if let Some(twice) = list.iter().enumerate().find_map(|(i, x)| list[..i].contains(x).then_some(x)) {
+                    return Self::fail_at("E204", format!("{} is highlighted twice", text(twice)), &at);
+                }
+                highlight = list;
+            } else if self.word("with") {
+                self.need_or("total", "E002", "expected \"with total\" followed by its label in each language")?;
+                if !total.is_empty() {
+                    return Self::fail_at("E204", "a table has one total row", &at);
+                }
+                total = self.in_languages("the label of the total row")?;
             } else if self.word("says") {
                 let word = self.string("a word of the data")?;
                 if says.insert(word.clone(), self.in_languages("how each language says it")?).is_some() {
@@ -2083,17 +2334,19 @@ impl<'a> Parser<'a> {
                 }
                 note = self.in_languages("the note of the table")?;
             } else {
-                return self.fail("E002", format!("inside a table, expected column, words, says or note, found {}", self.seen()));
+                return self.fail(
+                    "E002",
+                    format!("inside a table, expected column, words, highlight, with, says or note, found {}", self.seen()),
+                );
             }
         }
         if columns.is_empty() {
             return self.fail("E103", "a table has no column: write \"column <measure>\" or \"words <column>\"");
         }
-        Ok(Table { titles, over, scope, except, subset, top, lookup, columns, says, note })
+        Ok(Table { titles, over, scope, except, subset, top, order, lookup, ranking, highlight, total, columns, says, note })
     }
-    /// `as lookup first "Alfa", "Beta"`: the rows the reader is offered before asking for one.
-    fn lookup(&mut self, over: &str, scope: Option<&Filter>) -> Read<Vec<Value>> {
-        self.need_or("lookup", "E002", "A table is drawn whole, or \"as lookup\": the reader opens one row at a time")?;
+    /// `first "Alfa", "Beta"`: the rows the reader is offered before asking for one.
+    fn lookup_first(&mut self, over: &str, scope: Option<&Filter>) -> Read<Vec<Value>> {
         if !self.word("first") {
             return Ok(vec![]);
         }
@@ -2103,6 +2356,107 @@ impl<'a> Parser<'a> {
             Some((_, twice)) => Self::fail_at("E204", format!("{} comes first twice", text(twice)), &at),
             None => Ok(first),
         }
+    }
+    /// `dossier of all cities [order by ...]`: parametric profile template instantiated for every entity of a universe.
+    fn dossier(&mut self) -> Read<Dossier> {
+        self.need_or("of", "E101", "Say what the profiles are of: \"dossier of all cities\"")?;
+        let mut top = None;
+        if self.is_word(0, "top") || self.is_word(0, "bottom") {
+            let bottom = self.next().text == "bottom";
+            let at = self.token().clone();
+            let n = self.integer("how many")?;
+            if n == 0 {
+                return Self::fail_at("E401", format!("the {} 0 is nobody", if bottom { "bottom" } else { "top" }), &at);
+            }
+            top = Some((n, bottom));
+        } else {
+            self.need("all")?;
+        }
+        let Set { over, scope, except, subset } = self.set()?;
+        let top = match top {
+            Some((n, bottom)) => {
+                self.need_or("by", "E101", "Say what puts them first: \"dossier of top 10 cities by loans\"")?;
+                Some(Top { n, by: self.scalar()?, bottom })
+            }
+            None => None,
+        };
+        let order_at = self.token().clone();
+        let order = if self.word("order") {
+            if top.is_some() {
+                return Self::fail_at("E002", "top/bottom dossiers are already ordered by their measure", &order_at);
+            }
+            Some(self.table_order()?)
+        } else {
+            None
+        };
+        let titles = self.in_languages("the title of the dossier")?;
+        let (mut first, mut fields, mut figures, mut says, mut note) = (vec![], vec![], vec![], IndexMap::new(), Names::new());
+        while self.token().kind != T::End {
+            let at = self.token().clone();
+            if self.word("first") {
+                if !first.is_empty() {
+                    return Self::fail_at("E204", "a dossier has one first list", &at);
+                }
+                let list = self.list(|p| p.entity(&over, scope.as_ref()))?;
+                if let Some(twice) = list.iter().enumerate().find_map(|(i, x)| list[..i].contains(x).then_some(x)) {
+                    return Self::fail_at("E204", format!("{} comes first twice", text(twice)), &at);
+                }
+                first = list;
+            } else if self.word("field") {
+                let shows = Shown::Measure(self.scalar()?);
+                let decimals = self.decimals()?;
+                fields.push(TableColumn { shows, decimals, titles: self.in_languages("the title of the field")? });
+            } else if self.word("words") {
+                let shows = Shown::Words(self.name("a column")?);
+                fields.push(TableColumn { shows, decimals: None, titles: self.in_languages("the title of the field")? });
+            } else if self.word("figure") {
+                // Collect tokens of this nested figure until the next dossier clause at column <= at.column.
+                let mut sub_tokens = vec![];
+                while self.token().kind != T::End && (sub_tokens.is_empty() || self.token().column > at.column) {
+                    sub_tokens.push(self.next());
+                }
+                let last = sub_tokens.last().unwrap_or(&at);
+                sub_tokens.push(Token {
+                    kind: T::End,
+                    text: String::new(),
+                    line: last.line,
+                    column: last.column + last.width,
+                    width: 0,
+                });
+                let mut sub = Parser {
+                    list: sub_tokens,
+                    at: 0,
+                    vocabulary: self.vocabulary,
+                    rows: self.rows,
+                    unread: self.unread,
+                    entities: IndexMap::new(),
+                };
+                let fig = sub.figure()?;
+                if sub.token().kind != T::End {
+                    return sub.fail("E002", format!("unexpected {}", sub.seen()));
+                }
+                figures.push(fig);
+            } else if self.word("says") {
+                let word = self.string("a word of the data")?;
+                if says.insert(word.clone(), self.in_languages("how each language says it")?).is_some() {
+                    return Self::fail_at("E204", format!("\"{word}\" is said twice"), &at);
+                }
+            } else if self.word("note") {
+                if !note.is_empty() {
+                    return Self::fail_at("E204", "a dossier has one note", &at);
+                }
+                note = self.in_languages("the note of the dossier")?;
+            } else {
+                return self.fail(
+                    "E002",
+                    format!("inside a dossier, expected first, field, words, figure, says or note, found {}", self.seen()),
+                );
+            }
+        }
+        if fields.is_empty() && figures.is_empty() {
+            return self.fail("E103", "a dossier needs at least one field, words column or figure");
+        }
+        Ok(Dossier { titles, over, scope, except, subset, top, order, first, fields, figures, says, note })
     }
     fn psefo(&mut self) -> Read<Passage> {
         // Sub-blocks inside a psefo passage start at column 3 (2-space indent).
@@ -2190,10 +2544,54 @@ impl<'a> Parser<'a> {
                         self.entities.entry(u).or_default().extend(es);
                     }
                     let heads = table.columns.iter().map(|c| &c.titles).chain(table.says.values());
-                    for lang in std::iter::once(&table.titles).chain(heads).chain([&table.note]).flat_map(|n| n.keys()) {
+                    for lang in
+                        std::iter::once(&table.titles).chain(heads).chain([&table.total, &table.note]).flat_map(|n| n.keys())
+                    {
                         table_languages.entry(lang.clone()).or_insert_with(|| at.clone());
                     }
                     passage.tables.push(table);
+                }
+                "promise" => {
+                    sub.next();
+                    let pr = sub.promise()?;
+                    for lang in [&pr.norm, &pr.text, &pr.scope].into_iter().flat_map(|n| n.keys()) {
+                        table_languages.entry(lang.clone()).or_insert_with(|| head.clone());
+                    }
+                    passage.promises.push(pr);
+                }
+                "verdict" => {
+                    sub.next();
+                    let v = sub.editorial_verdict()?;
+                    for lang in [&v.statement, &v.detail, &v.rule].into_iter().flat_map(|n| n.keys()) {
+                        table_languages.entry(lang.clone()).or_insert_with(|| head.clone());
+                    }
+                    passage.verdicts.push(v);
+                }
+                "limits" => {
+                    sub.next();
+                    let l = sub.limits()?;
+                    let item_langs = l.items.iter().flat_map(|i| [&i.claim, &i.reason, &i.cue]);
+                    for lang in [&l.titles, &l.badge].into_iter().chain(item_langs).flat_map(|n| n.keys()) {
+                        table_languages.entry(lang.clone()).or_insert_with(|| head.clone());
+                    }
+                    passage.limits.push(l);
+                }
+                "dossier" => {
+                    let at = sub.next();
+                    let d = sub.dossier()?;
+                    for (u, es) in sub.entities {
+                        self.entities.entry(u).or_default().extend(es);
+                    }
+                    let f_heads = d.fields.iter().map(|c| &c.titles).chain(d.says.values());
+                    let fig_langs = d
+                        .figures
+                        .iter()
+                        .flat_map(|f| std::iter::once(&f.titles).chain(f.words.values()).chain(f.says.values()).chain([&f.note]));
+                    for lang in std::iter::once(&d.titles).chain(f_heads).chain(fig_langs).chain([&d.note]).flat_map(|n| n.keys())
+                    {
+                        table_languages.entry(lang.clone()).or_insert_with(|| at.clone());
+                    }
+                    passage.dossiers.push(d);
                 }
                 "claim" | "cited" | "unchecked" | "gap" => {
                     let b = sub.block()?;
@@ -2211,7 +2609,7 @@ impl<'a> Parser<'a> {
                     return Self::fail_at(
                         "E002",
                         format!(
-                            "inside a psefo, expected title, claim, cited, unchecked, gap, figure, table, panel or a language, found {}",
+                            "inside a psefo, expected title, claim, cited, unchecked, gap, figure, table, panel, promise, verdict, limits, dossier or a language, found {}",
                             Self::describe(head)
                         ),
                         head,
@@ -2271,6 +2669,18 @@ impl<'a> Parser<'a> {
             }
             all_used.insert(id.clone());
         }
+        for v in &passage.verdicts {
+            for (role, id) in std::iter::once(("verdict", &v.of)).chain(v.delta.as_ref().map(|d| ("verdict delta", d))) {
+                if !passage.entries.contains_key(id) {
+                    let why = format!(
+                        "a {role} refers to \"{id}\", which this psefo does not state{}",
+                        hint(nearest(id, known.iter().copied()))
+                    );
+                    return Self::fail_at("E303", why, &text_lines[0]);
+                }
+                all_used.insert(id.clone());
+            }
+        }
         let panels = passage.panels.iter().flat_map(|p| {
             std::iter::once(("the title of a panel", &p.titles, true))
                 .chain(p.shows.values().map(|w| ("a number of a panel", w, false)))
@@ -2280,10 +2690,55 @@ impl<'a> Parser<'a> {
             std::iter::once(("the title of a table", &t.titles, true))
                 .chain(t.columns.iter().map(|c| ("the title of a column", &c.titles, false)))
                 .chain(t.says.values().map(|w| ("a word of a table", w, false)))
+                .chain((!t.total.is_empty()).then_some(("the total label of a table", &t.total, false)))
                 .chain((!t.note.is_empty()).then_some(("the note of a table", &t.note, true)))
         });
+        let promises = passage.promises.iter().flat_map(|p| {
+            [
+                ("the norm of a promise", &p.norm, true),
+                ("the text of a promise", &p.text, true),
+                ("the scope of a promise", &p.scope, true),
+            ]
+        });
+        let verdicts = passage.verdicts.iter().flat_map(|v| {
+            std::iter::once(("the statement of a verdict", &v.statement, true))
+                .chain((!v.detail.is_empty()).then_some(("the detail of a verdict", &v.detail, true)))
+                .chain((!v.rule.is_empty()).then_some(("the rule of a verdict", &v.rule, false)))
+        });
+        let limits = passage.limits.iter().flat_map(|l| {
+            std::iter::once(("the title of limits", &l.titles, true))
+                .chain((!l.badge.is_empty()).then_some(("the badge of limits", &l.badge, false)))
+                .chain(l.items.iter().flat_map(|i| {
+                    [("a limit claim", &i.claim, true), ("a limit reason", &i.reason, true)]
+                        .into_iter()
+                        .chain((!i.cue.is_empty()).then_some(("a limit cue", &i.cue, false)))
+                }))
+        });
+        let dossiers = passage.dossiers.iter().flat_map(|d| {
+            std::iter::once(("the title of a dossier", &d.titles, true))
+                .chain(d.fields.iter().map(|c| ("the title of a dossier field", &c.titles, false)))
+                .chain(d.says.values().map(|w| ("a word of a dossier", w, false)))
+                .chain((!d.note.is_empty()).then_some(("the note of a dossier", &d.note, true)))
+                .chain(d.figures.iter().flat_map(|f| {
+                    (!f.titles.is_empty())
+                        .then_some(("the title of a dossier figure", &f.titles, true))
+                        .into_iter()
+                        .chain(f.words.values().map(|w| ("the name of a column of a dossier figure", w, false)))
+                        .chain(f.says.values().map(|w| ("a word of a dossier figure", w, false)))
+                        .chain((!f.note.is_empty()).then_some(("the note of a dossier figure", &f.note, true)))
+                }))
+        });
         let title = (!passage.titles.is_empty()).then_some(("the title of the psefo", &passage.titles, true));
-        for (what, words, states) in title.into_iter().chain(figures).chain(tables).chain(panels) {
+        for (what, words, states) in title
+            .into_iter()
+            .chain(figures)
+            .chain(tables)
+            .chain(panels)
+            .chain(promises)
+            .chain(verdicts)
+            .chain(limits)
+            .chain(dossiers)
+        {
             for (lang, tok) in text_lines {
                 let Some(words) = words.get(lang) else {
                     return Self::fail_at("E301", format!("{what} is missing in \"{lang}\""), tok);

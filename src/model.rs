@@ -1000,17 +1000,55 @@ pub enum Drawn {
     Line,
     /// The measures one on another, the parts of a whole.
     Area,
+    /// Multiple measures stacked as bars, optionally normalized to 100%.
+    StackedBars {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        normalized: bool,
+    },
+    /// Bars that may go above and below zero (variations / rises and falls).
+    Diverging,
+    /// Slope chart comparing two points (`from A to B`) across `over`.
+    Slope,
+    /// Distribution box plot (min, Q1, median, Q3, max) of rows grouped by `by`.
+    Box,
+    /// Waffle chart (100-unit grid of parts of a whole).
+    Waffle {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        columns: Option<u32>,
+    },
+    /// Treemap of parts of a whole.
+    Treemap,
+    /// Choropleth map by state (`br-uf`) or municipality (`br-municipality`).
     Map(String),
+    /// Proportional symbol map (`br-uf`, `br-municipality`).
+    SymbolMap(String),
+}
+impl Drawn {
+    /// Whether this form combines multiple measures (`a and b`) as parts of one whole.
+    pub fn multi_measure(&self) -> bool {
+        matches!(self, Self::Area | Self::StackedBars { .. })
+    }
+    /// Whether this form represents non-negative parts/counts (cannot draw values below zero).
+    pub fn non_negative(&self) -> bool {
+        matches!(self, Self::Area | Self::StackedBars { .. } | Self::Waffle { .. } | Self::Treemap)
+    }
+    /// Geographic map name, if this figure is a map or symbol map.
+    pub fn map_name(&self) -> Option<&str> {
+        match self {
+            Self::Map(name) | Self::SymbolMap(name) => Some(name.as_str()),
+            _ => None,
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Figure {
     #[serde(flatten)]
     pub scalar: Scalar,
-    /// The other parts of the whole, of a figure drawn as area.
+    /// The other parts of the whole, of a figure drawn as area or stacked_bars.
     #[serde(default, rename = "and", skip_serializing_if = "Vec::is_empty")]
     pub others: Vec<Scalar>,
-    /// How it is drawn, when the columns do not say it: a line along `by`, the parts of a whole one on another, or the map of that name in the tool that prints.
+    /// How it is drawn, when the columns do not say it.
     #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
     pub drawn: Option<Drawn>,
     pub by: String,
@@ -1023,6 +1061,9 @@ pub struct Figure {
     /// What the figure says of itself, by language; its numbers come from claims, as in the texts.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub titles: Names,
+    /// Entities or categories emphasized visually in the figure.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub highlight: Vec<String>,
     /// What the reader is told instead of the name of a column.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub words: IndexMap<String, Names>,
@@ -1038,6 +1079,11 @@ impl Figure {
         std::iter::once(&self.scalar).chain(&self.others)
     }
 }
+/// Official Psefia book types accepted in `book ... kind "..."`.
+pub const BOOK_KINDS: [&str; 5] = ["ensaio-dados", "atlas-territorial", "guia-indicadores", "relatorio-tematico", "coletanea"];
+/// Official output artifacts accepted in `book ... outputs "..."`.
+pub const BOOK_OUTPUTS: [&str; 4] = ["cover", "html", "pdf", "epub"];
+
 /// What a book says of itself before its first page: who made it, how it is sold, how it looks. Nothing of it is a claim, so
 /// a number a reader is told here comes from one, as in the texts.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1079,6 +1125,15 @@ pub struct Front {
     /// The words of the cover under the title.
     #[serde(skip_serializing_if = "IndexMap::is_empty")]
     pub cover: Names,
+    /// Path to the vector cover art file (e.g. `cover/drawing.svg`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover_art: Option<String>,
+    /// Editorial book type (`ensaio-dados`, `atlas-territorial`, `guia-indicadores`, `relatorio-tematico`, `coletanea`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Output targets to build (`cover`, `html`, `pdf`, `epub`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub outputs: Vec<String>,
     /// Names of the tool that prints the book: its trim size, its style and the colour of its cover.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
@@ -1116,6 +1171,75 @@ pub struct Panel {
     pub titles: Names,
     pub shows: IndexMap<String, Names>,
 }
+/// A legal or institutional promise cited verbatim (`PromiseText` in books, `promise` in videos).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Promise {
+    pub norm: Names,
+    pub text: Names,
+    pub scope: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub urn: Option<String>,
+}
+/// Proof badge state of an editorial verdict, cross-checked against its backing claim.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum VerdictState {
+    Proved,
+    Refuted,
+    Pending,
+    NotDisclosed,
+}
+impl VerdictState {
+    pub const ALL: [(&str, Self); 4] =
+        [("proved", Self::Proved), ("refuted", Self::Refuted), ("pending", Self::Pending), ("not_disclosed", Self::NotDisclosed)];
+    pub fn word(self) -> &'static str {
+        Self::ALL.iter().find(|(_, s)| *s == self).map_or("", |(w, _)| w)
+    }
+}
+/// An editorial verdict box bound to a verified claim or absence statement of the passage.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct EditorialVerdict {
+    pub statement: Names,
+    pub of: String,
+    pub state: VerdictState,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub detail: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub rule: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta: Option<String>,
+}
+/// One item in a `limits` block (what the data cannot establish, or a rule step).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct LimitItem {
+    pub claim: Names,
+    pub reason: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub cue: Names,
+}
+/// What the data cannot say (`CannotClaim` in books, `limits` in videos).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Limits {
+    pub titles: Names,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub badge: Names,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub steps: bool,
+    pub items: Vec<LimitItem>,
+}
+/// Explicit sort order for `table of all` or `dossier of all`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct TableOrder {
+    pub by: Scalar,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asc: bool,
+}
 /// What a column of a table shows: a measure of each row, or a column of the data printed as it is written.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1144,14 +1268,55 @@ pub struct Table {
     pub except: Vec<Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subset: Vec<Condition>,
-    /// The first (or last) rows, in order; without it, all of them in the order of the data.
+    /// The first (or last) rows, in order; without it, all of them in the order of the data (or `order`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub top: Option<Top>,
+    /// Explicit ordering of all rows by a measure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<TableOrder>,
     /// The reader opens one row at a time: the keys of the rows shown first, the one it opens with before the others.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lookup: Option<Vec<Value>>,
+    /// Render as a visual ranking table with inline bars (`RankingTable`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ranking: bool,
+    /// Entities emphasized in the table.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub highlight: Vec<Value>,
+    /// Computed summary total row (`with total pt "Total" en "Total"`).
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub total: Names,
     pub columns: Vec<TableColumn>,
     /// Words of the data as each language says them.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub says: IndexMap<String, Names>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub note: Names,
+}
+/// A parametric profile template instantiated for every entity of a universe (e.g. municipality atlas or MP profiles).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Dossier {
+    pub titles: Names,
+    pub over: String,
+    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Filter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subset: Vec<Condition>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top: Option<Top>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<TableOrder>,
+    /// Entities offered first to the reader.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub first: Vec<Value>,
+    /// Scalar fields and word columns displayed in each entity profile.
+    pub fields: Vec<TableColumn>,
+    /// Per-entity figures filtered automatically by the entity key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub figures: Vec<Figure>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub says: IndexMap<String, Names>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
@@ -1171,6 +1336,14 @@ pub struct Passage {
     pub tables: Vec<Table>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub panels: Vec<Panel>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub promises: Vec<Promise>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verdicts: Vec<EditorialVerdict>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub limits: Vec<Limits>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dossiers: Vec<Dossier>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub texts: IndexMap<String, String>,
 }

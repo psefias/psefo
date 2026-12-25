@@ -61,6 +61,17 @@
         "$ref": "#/$defs/Statement"
       }
     },
+    "front": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Front"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the book says of itself before its first page."
+    },
     "contents": {
       "type": [
         "array",
@@ -2630,6 +2641,183 @@
         "pair"
       ]
     },
+    "Front": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "subtitle": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "publisher": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "series": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "volume": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Its place in the series."
+        },
+        "edition": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "published": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "isbn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "license": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "credits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Credit"
+          }
+        },
+        "colophon": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "hook": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What a shop says of it: one sentence, a paragraph and a list."
+        },
+        "blurb": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "highlights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "cover": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The words of the cover under the title."
+        },
+        "coverArt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Path to the vector cover art file (e.g. `cover/drawing.svg`)."
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Editorial book type (`ensaio-dados`, `atlas-territorial`, `guia-indicadores`, `relatorio-tematico`, `coletanea`)."
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Output targets to build (`cover`, `html`, `pdf`, `epub`)."
+        },
+        "format": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Names of the tool that prints the book: its trim size, its style and the colour of its cover."
+        },
+        "style": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "description": "What a book says of itself before its first page: who made it, how it is sold, how it looks. Nothing of it is a claim, so\na number a reader is told here comes from one, as in the texts."
+    },
+    "Credit": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "role",
+        "names"
+      ]
+    },
     "Part": {
       "type": "object",
       "properties": {
@@ -2711,6 +2899,12 @@
             "type": "string"
           }
         },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "figures": {
           "type": "array",
           "items": {
@@ -2729,6 +2923,30 @@
             "$ref": "#/$defs/Credited3"
           }
         },
+        "promises": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Promise"
+          }
+        },
+        "verdicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EditorialVerdict"
+          }
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Limits"
+          }
+        },
+        "dossiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Credited4"
+          }
+        },
         "texts": {
           "type": "object",
           "additionalProperties": {
@@ -2739,12 +2957,17 @@
       "required": [
         "titles",
         "claims",
+        "gaps",
         "figures",
         "tables",
         "panels",
+        "promises",
+        "verdicts",
+        "limits",
+        "dossiers",
         "texts"
       ],
-      "description": "A psefo in the tree: its texts as written, the figures it shows, and the names of its claims, which are in `numbers`."
+      "description": "A psefo in the tree: its texts as written, the figures/tables/panels/editorial blocks/dossiers it shows, and the names of its claims, which are in `numbers`."
     },
     "Credited": {
       "type": "object",
@@ -2764,7 +2987,7 @@
           "items": {
             "$ref": "#/$defs/Scalar"
           },
-          "description": "The other parts of the whole, of a figure drawn as area."
+          "description": "The other parts of the whole, of a figure drawn as area or stacked_bars."
         },
         "as": {
           "anyOf": [
@@ -2775,7 +2998,7 @@
               "type": "null"
             }
           ],
-          "description": "How it is drawn, when the columns do not say it: a line along `by`, the parts of a whole one on another, or the map of that name in the tool that prints."
+          "description": "How it is drawn, when the columns do not say it."
         },
         "by": {
           "type": "string"
@@ -2794,6 +3017,13 @@
             "type": "string"
           },
           "description": "What the figure says of itself, by language; its numbers come from claims, as in the texts."
+        },
+        "highlight": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Entities or categories emphasized visually in the figure."
         },
         "words": {
           "type": "object",
@@ -2851,6 +3081,67 @@
         {
           "type": "object",
           "properties": {
+            "stacked_bars": {
+              "type": "object",
+              "properties": {
+                "normalized": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "required": [
+            "stacked_bars"
+          ],
+          "additionalProperties": false,
+          "description": "Multiple measures stacked as bars, optionally normalized to 100%."
+        },
+        {
+          "type": "string",
+          "const": "diverging",
+          "description": "Bars that may go above and below zero (variations / rises and falls)."
+        },
+        {
+          "type": "string",
+          "const": "slope",
+          "description": "Slope chart comparing two points (`from A to B`) across `over`."
+        },
+        {
+          "type": "string",
+          "const": "box",
+          "description": "Distribution box plot (min, Q1, median, Q3, max) of rows grouped by `by`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "waffle": {
+              "type": "object",
+              "properties": {
+                "columns": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": [
+            "waffle"
+          ],
+          "additionalProperties": false,
+          "description": "Waffle chart (100-unit grid of parts of a whole)."
+        },
+        {
+          "type": "string",
+          "const": "treemap",
+          "description": "Treemap of parts of a whole."
+        },
+        {
+          "type": "object",
+          "properties": {
             "map": {
               "type": "string"
             }
@@ -2858,7 +3149,21 @@
           "required": [
             "map"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Choropleth map by state (`br-uf`) or municipality (`br-municipality`)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "symbol_map": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "symbol_map"
+          ],
+          "additionalProperties": false,
+          "description": "Proportional symbol map (`br-uf`, `br-municipality`)."
         }
       ]
     },
@@ -2900,7 +3205,18 @@
               "type": "null"
             }
           ],
-          "description": "The first (or last) rows, in order; without it, all of them in the order of the data."
+          "description": "The first (or last) rows, in order; without it, all of them in the order of the data (or `order`)."
+        },
+        "order": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableOrder"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Explicit ordering of all rows by a measure."
         },
         "lookup": {
           "type": [
@@ -2909,6 +3225,22 @@
           ],
           "items": true,
           "description": "The reader opens one row at a time: the keys of the rows shown first, the one it opens with before the others."
+        },
+        "ranking": {
+          "type": "boolean",
+          "description": "Render as a visual ranking table with inline bars (`RankingTable`)."
+        },
+        "highlight": {
+          "type": "array",
+          "items": true,
+          "description": "Entities emphasized in the table."
+        },
+        "total": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Computed summary total row (`with total pt \"Total\" en \"Total\"`)."
         },
         "columns": {
           "type": "array",
@@ -2946,6 +3278,21 @@
         "source"
       ],
       "description": "A figure or a table with its public source in each language, from the datasets it reads."
+    },
+    "TableOrder": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/Scalar"
+        },
+        "asc": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "by"
+      ],
+      "description": "Explicit sort order for `table of all` or `dossier of all`."
     },
     "TableColumn": {
       "type": "object",
@@ -3033,6 +3380,337 @@
         "source"
       ],
       "description": "A figure or a table with its public source in each language, from the datasets it reads."
+    },
+    "Promise": {
+      "type": "object",
+      "properties": {
+        "norm": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "urn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "norm",
+        "text",
+        "scope"
+      ],
+      "description": "A legal or institutional promise cited verbatim (`PromiseText` in books, `promise` in videos)."
+    },
+    "EditorialVerdict": {
+      "type": "object",
+      "properties": {
+        "statement": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "of": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/VerdictState"
+        },
+        "detail": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "rule": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "delta": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "statement",
+        "of",
+        "state"
+      ],
+      "description": "An editorial verdict box bound to a verified claim or absence statement of the passage."
+    },
+    "VerdictState": {
+      "type": "string",
+      "enum": [
+        "proved",
+        "refuted",
+        "pending",
+        "not_disclosed"
+      ],
+      "description": "Proof badge state of an editorial verdict, cross-checked against its backing claim."
+    },
+    "Limits": {
+      "type": "object",
+      "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "badge": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "steps": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LimitItem"
+          }
+        }
+      },
+      "required": [
+        "titles",
+        "items"
+      ],
+      "description": "What the data cannot say (`CannotClaim` in books, `limits` in videos)."
+    },
+    "LimitItem": {
+      "type": "object",
+      "properties": {
+        "claim": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "cue": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "claim",
+        "reason"
+      ],
+      "description": "One item in a `limits` block (what the data cannot establish, or a rule step)."
+    },
+    "Credited4": {
+      "type": "object",
+      "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "over": {
+          "type": "string"
+        },
+        "in": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "except": {
+          "type": "array",
+          "items": true
+        },
+        "subset": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        },
+        "top": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Top"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableOrder"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first": {
+          "type": "array",
+          "items": true,
+          "description": "Entities offered first to the reader."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TableColumn"
+          },
+          "description": "Scalar fields and word columns displayed in each entity profile."
+        },
+        "figures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Figure"
+          },
+          "description": "Per-entity figures filtered automatically by the entity key."
+        },
+        "says": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "note": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "titles",
+        "over",
+        "fields",
+        "source"
+      ],
+      "description": "A figure or a table with its public source in each language, from the datasets it reads."
+    },
+    "Figure": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "and": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "description": "The other parts of the whole, of a figure drawn as area or stacked_bars."
+        },
+        "as": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Drawn"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How it is drawn, when the columns do not say it."
+        },
+        "by": {
+          "type": "string"
+        },
+        "over": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": true,
+        "to": true,
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What the figure says of itself, by language; its numbers come from claims, as in the texts."
+        },
+        "highlight": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Entities or categories emphasized visually in the figure."
+        },
+        "words": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": "What the reader is told instead of the name of a column."
+        },
+        "says": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": "Words of the data as each language says them."
+        },
+        "note": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "measure",
+        "by"
+      ]
     }
   }
 }

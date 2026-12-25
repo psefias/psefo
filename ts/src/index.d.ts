@@ -192,6 +192,24 @@ export function exportReceipt(
 
 export function formatDay(day: string, language?: string): Promise<string>;
 
+export function readTables(
+  source: PsefoSource,
+  tables?: TableInput,
+  options?: { vocab?: string }
+): Promise<Record<string, unknown[][]>>;
+
+export function readFigures(
+  source: PsefoSource,
+  tables?: TableInput,
+  options?: { vocab?: string }
+): Promise<Record<string, unknown[][]>>;
+
+export function readDossiers(
+  source: PsefoSource,
+  tables?: TableInput,
+  options?: { vocab?: string }
+): Promise<Record<string, unknown[][]>>;
+
 export function codes(): Promise<Record<string, string>>;
 
 export function schema(): Promise<Record<string, unknown>>;
