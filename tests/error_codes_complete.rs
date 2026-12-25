@@ -359,6 +359,74 @@ claim c_round
         hit("E501", "E501");
     }
 
+    // Book compilation invariants (E306, E601, E602, E604, E606, E607)
+    {
+        struct Mem(MemoryRows);
+        impl psefo::Rows for Mem {
+            fn rows(&self, data: &str) -> &[psefo::Row] {
+                self.0.rows(data)
+            }
+        }
+        impl psefo::book::Frozen for Mem {
+            fn sha(&self, _: &str) -> Option<String> {
+                None
+            }
+        }
+
+        let b_vocab = "period y\n  covers 2022\n\nuniverse cities\n  from \"cities\"\n  key city\n  size 2\n\nmeasure pop\n  from \"cities\"\n  value pop\n  unit \"people\"\n  during y\n";
+
+        // E306: reference to a table/figure outside chapters (e.g. in presentation)
+        let e306 = "book b\n  written_in en\n  contains intro, p1\n\npart p1\n  en \"Part\"\n  contains ch1\n\nsection intro as presentation\n  en \"Intro\"\n  contains a\n\nsection ch1\n  en \"Chapter\"\n  contains c\n\npsefo a\n\n  figure shows pop by city\n    en \"Fig\"\n\n  en\n    Intro.\n\npsefo c\n\n  en\n    See {figure a}.\n";
+        let err = psefo::book::book(vec![("v".into(), b_vocab.into()), ("b".into(), e306.into())], None, true).err().unwrap();
+        assert!(err.contains("E306"), "expected E306, got {err}");
+        hit("E306", "E306");
+
+        // E601: invalid book compilation metadata (bad trim format)
+        let e601 = "book b\n  written_in en\n  title en \"T\"\n  format \"wide\"\n";
+        let err = psefo::book::book(vec![("b".into(), e601.into())], None, true).err().unwrap();
+        assert!(err.contains("E601"), "expected E601, got {err}");
+        hit("E601", "E601");
+
+        // E602: compiled pageId collision (`a_b` vs `a-b`)
+        let e602 = "book b\n  written_in en\n  contains p1\n\npart p1\n  en \"Part\"\n  contains ch1\n\nsection ch1\n  en \"Chapter\"\n  contains a_b, a-b\n\npsefo a_b\n\n  en\n    One.\n\npsefo a-b\n\n  en\n    Two.\n";
+        let err = psefo::book::book(vec![("b".into(), e602.into())], None, true).err().unwrap();
+        assert!(err.contains("E602"), "expected E602, got {err}");
+        hit("E602", "E602");
+
+        // E604: negative value in a non-negative chart form (treemap)
+        let neg_rows = vec![json!({"city": "A", "pop": -5}).as_object().unwrap().clone()];
+        let frozen_neg = Mem(MemoryRows(HashMap::from([("cities".to_owned(), neg_rows)])));
+        let e604 = format!("{b_vocab}\npsefo p\n\n  figure shows pop by city as treemap\n    en \"Parts\"\n\n  en\n    Shown.\n");
+        let b = psefo::book::book(vec![("f".into(), e604)], Some(&frozen_neg), false).unwrap();
+        let err = psefo::book::check(&b, &frozen_neg).unwrap_err();
+        assert!(err.contains("E604"), "expected E604, got {err}");
+        hit("E604", "E604");
+
+        // E606: invalid UF code in `as map "br-uf"`
+        let bad_uf = vec![json!({"city": "Brasil", "pop": 10}).as_object().unwrap().clone()];
+        let frozen_uf = Mem(MemoryRows(HashMap::from([("cities".to_owned(), bad_uf)])));
+        let e606 =
+            format!("{b_vocab}\npsefo p\n\n  figure shows pop by city as map \"br-uf\"\n    en \"Map\"\n\n  en\n    Shown.\n");
+        let b = psefo::book::book(vec![("m".into(), e606)], Some(&frozen_uf), false).unwrap();
+        let err = psefo::book::check(&b, &frozen_uf).unwrap_err();
+        assert!(err.contains("E606"), "expected E606, got {err}");
+        hit("E606", "E606");
+
+        // E607: editorial verdict contradicts evaluated claim verdict
+        let ok_rows = vec![
+            json!({"city": "A", "pop": 1000}).as_object().unwrap().clone(),
+            json!({"city": "B", "pop": 700}).as_object().unwrap().clone(),
+        ];
+        let frozen_v = Mem(MemoryRows(HashMap::from([("cities".to_owned(), ok_rows)])));
+        let e607 = format!(
+            "{b_vocab}\npsefo p\n\n  claim total_pop\n    pop of all cities is 1700\n\n  verdict\n    statement en \"Population is high.\"\n    of total_pop\n    state refuted\n\n  en\n    Total is {{total_pop}}.\n"
+        );
+        let b = psefo::book::book(vec![("v".into(), e607)], Some(&frozen_v), false).unwrap();
+        let err = psefo::book::check(&b, &frozen_v).unwrap_err();
+        assert!(err.contains("E607"), "expected E607, got {err}");
+        hit("E607", "E607");
+    }
+
     let all_codes: HashSet<&'static str> = CODES.iter().map(|(c, _)| *c).collect();
     assert_eq!(triggered, all_codes, "missing codes: {:?}", all_codes.difference(&triggered).collect::<Vec<_>>());
 }

@@ -38,10 +38,13 @@ claim beta.first
 
 ```bash
 cd examples/library
-psefo check   book.psefo chapter.psefo --data data
-psefo check   book.psefo chapter.psefo --source official=data --source audit=data_alt --json
-psefo record  book.psefo chapter.psefo --data data
-psefo recheck book.psefo chapter.psefo --data data
+psefo check    book.psefo chapter.psefo --data data
+psefo check    book.psefo chapter.psefo --source official=data --source audit=data_alt --json
+psefo tables   book.psefo chapter.psefo --data data
+psefo figures  book.psefo chapter.psefo --data data
+psefo dossiers book.psefo chapter.psefo --data data
+psefo record   book.psefo chapter.psefo --data data
+psefo recheck  book.psefo chapter.psefo --data data
 ```
 
 ## Documentation & Interactive Tools
@@ -54,7 +57,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | **Live Browser Compiler (WASM)** | [psefo.psefia.com](https://psefo.psefia.com/) |
 | **Normative Standard (RFC 2119)** | [psefo.psefia.com/docs.html#standard](https://psefo.psefia.com/docs.html#standard) |
 | **Language Reference &amp; Statements** | [psefo.psefia.com/docs.html#statements](https://psefo.psefia.com/docs.html#statements) |
-| **31 Diagnostic Codes (`E001`–`E501`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
+| **37 Diagnostic Codes (`E001`–`E607`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
 | **Formal Grammar (EBNF)** | [psefo.psefia.com/docs.html#grammar](https://psefo.psefia.com/docs.html#grammar) |
 | **JSON Schemas &amp; Live Validator** | [psefo.psefia.com/schema-check.html](https://psefo.psefia.com/schema-check.html) |
 | **Offline Claim Receipt Verifier (WASM)** | [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt) |

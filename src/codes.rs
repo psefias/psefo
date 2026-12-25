@@ -1,5 +1,5 @@
 //! The codes of the problems of a text. A code keeps its meaning for ever: programs may rely on it, never on the message.
-pub const CODES: [(&str, &str); 31] = [
+pub const CODES: [(&str, &str); 37] = [
     ("E001", "the text cannot be split into words: a stray character, an open string, wrong indentation"),
     ("E002", "something else was expected here"),
     ("E003", "the word is right and its value is not possible: a position 0, a sha256 of another length"),
@@ -26,9 +26,21 @@ pub const CODES: [(&str, &str); 31] = [
     ("E303", "a span in a passage names an unknown statement"),
     ("E304", "a statement in a passage is never used in its text"),
     ("E305", "a number appears in a passage without a statement backing it"),
+    ("E306", "a table or figure reference points to a passage outside chapters, which has no chapter number"),
     ("E401", "a number out of its range: percentile 101, the top 0"),
     ("E402", "dataset or document sha256 mismatch: frozen bytes do not match declared sha256"),
-    ("E403", "a table cannot be read from the frozen rows"),
+    ("E403", "a table, figure or dossier cannot be read from the frozen rows"),
     ("E404", "the frozen rows are not what a control of their dataset says: a total, or a limit of every row"),
     ("E501", "engine drift: identical inputs and prints produced a different verdict"),
+    ("E601", "book compilation metadata is invalid or incomplete (format, kind, outputs, or chapterless section)"),
+    ("E602", "two compiled identifiers collide after normalizing underscores to hyphens"),
+    (
+        "E604",
+        "a figure violates a visual invariant of its drawing form (negative value, non-numeric axis, or empty distribution)",
+    ),
+    (
+        "E606",
+        "a geographic map key does not match the declared map (br-uf requires 2-letter UF, br-municipality requires 7-digit IBGE)",
+    ),
+    ("E607", "an editorial verdict state contradicts the evaluated verdict of its backing statement"),
 ];

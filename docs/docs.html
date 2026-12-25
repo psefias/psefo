@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Psefo Documentation — Complete psefo/1 Reference</title>
-<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, language syntax, all 31 diagnostic codes (E001–E501, incl. E402 SHA-256 integrity), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo-neural, and psefo-ledger.">
+<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, whole-book grammar (figures, tables, panels, promise, verdict, limits, dossiers), all 37 diagnostic codes (E001–E607), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo-neural, and psefo-ledger.">
 <link rel="canonical" href="https://psefo.psefia.com/docs.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Psefo">
@@ -721,7 +721,7 @@ td { color: var(--ty-ink-2); }
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
       <span class="search-trigger-left">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <span data-dt="searchPlaceholder">Search pages, #anchors, E001–E501…</span>
+        <span data-dt="searchPlaceholder">Search pages, #anchors, E001–E607…</span>
       </span>
       <span class="kbd">⌘K</span>
     </button>
@@ -759,7 +759,7 @@ td { color: var(--ty-ink-2); }
 <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
 
 <div class="docs-shell">
-  <!-- Left Sidebar Navigation (15 Dedicated Pages) -->
+  <!-- Left Sidebar Navigation (16 Dedicated Pages) -->
   <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
     <div class="nav-group">
       <div class="nav-group-title" data-dt="gStart">Getting Started</div>
@@ -776,6 +776,7 @@ td { color: var(--ty-ink-2); }
         <li><a href="#syntax" data-nav-page="syntax">Layout &amp; Vocabulary</a></li>
         <li><a href="#statements" data-nav-page="statements">Claims, Summaries &amp; Filters</a></li>
         <li><a href="#series-passages" data-nav-page="series-passages">Time Series, Passages &amp; Dates</a></li>
+        <li><a href="#books" data-nav-page="books">Whole-Book Authoring</a></li>
       </ul>
     </div>
 
@@ -783,7 +784,7 @@ td { color: var(--ty-ink-2); }
       <div class="nav-group-title" data-dt="gSpec">Formal Specification</div>
       <ul class="nav-list">
         <li><a href="#standard" data-nav-page="standard">Normative Standard (RFC)</a></li>
-        <li><a href="#diagnostics" data-nav-page="diagnostics">Diagnostic Codes (E001–E501)</a></li>
+        <li><a href="#diagnostics" data-nav-page="diagnostics">Diagnostic Codes (E001–E607)</a></li>
         <li><a href="#semantics" data-nav-page="semantics">Exact Rationals &amp; Kleene K3</a></li>
         <li><a href="#recheck" data-nav-page="recheck">Prints, Recheck &amp; E501 Drift</a></li>
         <li><a href="#grammar" data-nav-page="grammar">Grammar (EBNF) &amp; Schemas</a></li>
@@ -825,9 +826,13 @@ td { color: var(--ty-ink-2); }
             <div class="doc-card-title">Quickstart Tutorial <span>→</span></div>
             <div class="doc-card-desc">Build and verify your first <code>.psefo</code> claim against frozen JSONL rows in 2 minutes.</div>
           </a>
+          <a class="doc-card" href="#books">
+            <div class="doc-card-title">Whole-Book Authoring <span>→</span></div>
+            <div class="doc-card-desc">Author complete multilingual books with <code>book</code>, <code>figure</code>, <code>table</code>, <code>promise</code>, <code>verdict</code>, <code>limits</code>, and parametric <code>dossier</code>s.</div>
+          </a>
           <a class="doc-card" href="#diagnostics">
-            <div class="doc-card-title">31 Diagnostic Codes <span>→</span></div>
-            <div class="doc-card-desc">Every code from <code>#e001</code> to <code>#e501</code> with filters, rules, and repair examples.</div>
+            <div class="doc-card-title">37 Diagnostic Codes <span>→</span></div>
+            <div class="doc-card-desc">Every code from <code>#e001</code> to <code>#e607</code> with filters, rules, and repair examples.</div>
           </a>
           <a class="doc-card" href="index.html">
             <div class="doc-card-title">Live WASM Workbench <span>→</span></div>
@@ -845,7 +850,7 @@ td { color: var(--ty-ink-2); }
             <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.5.0</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
-              <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Integrity Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>31 stable diagnostic codes (<code>E001</code>–<code>E501</code>, incl. strict <code>E402</code> SHA-256 dataset/document pinning) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, and unbacked prose literals before evaluating any claim.</td></tr>
+              <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>37 stable diagnostic codes (<code>E001</code>–<code>E607</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, and <code>E601</code>–<code>E607</code> whole-book compilation invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page.</td></tr>
               <tr id="guarantee-rational"><td><strong>3. Exact Rationals &amp; Intervals</strong><a class="row-anchor" href="#guarantee-rational">#</a></td><td>Zero IEEE-754 <code>f64</code>: arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code> in base 2³² limbs) + exact pre-rounded intervals <code>± 1/(2·10^N)</code>.</td></tr>
               <tr id="guarantee-kleene"><td><strong>4. Strong Kleene K3 Logic</strong><a class="row-anchor" href="#guarantee-kleene">#</a></td><td>Every claim evaluates to <code>true</code>, <code>false</code>, or <code>unproven</code>. Missing rows and zero denominators never coerce silently to zero.</td></tr>
               <tr id="guarantee-provenance"><td><strong>5. Level-3 Provenance &amp; Ledger</strong><a class="row-anchor" href="#guarantee-provenance">#</a></td><td>Four canonical SHA-256 prints + composite <code>proof</code> print + 10-status causal <code>recheck</code> + offline RFC 6962/Ed25519 receipts via <code>psefo-ledger</code>.</td></tr>
@@ -861,7 +866,7 @@ td { color: var(--ty-ink-2); }
               <tr><td>Static rejection of missing universe / tie policy</td><td>No</td><td>No</td><td><strong>Yes (<code>E101</code>, <code>E102</code>)</strong></td></tr>
               <tr><td>Exact arithmetic (no <code>f64</code> drift at 10¹⁵)</td><td>Manual</td><td>No</td><td><strong>Always exact (<code>BigUint</code>/<code>Rat</code>)</strong></td></tr>
               <tr><td>Pre-rounded column uncertainty propagation</td><td>No</td><td>No</td><td><strong>Exact intervals <code>± 1/(2·10^N)</code></strong></td></tr>
-              <tr><td>Multilingual prose guarded against loose numbers</td><td>No</td><td>No</td><td><strong>Yes (<code>E301</code>–<code>E305</code>)</strong></td></tr>
+              <tr><td>Multilingual prose guarded against loose numbers</td><td>No</td><td>No</td><td><strong>Yes (<code>E301</code>–<code>E306</code>)</strong></td></tr>
               <tr><td>Deterministic offline cryptographic proof</td><td>No</td><td>No</td><td><strong>4 SHA-256 prints + RFC 6962 ledger</strong></td></tr>
             </tbody>
           </table>
@@ -1127,7 +1132,7 @@ claim growth.prev
         </div>
 
         <h2 id="dates">ISO-8601 Calendar Dates &amp; Locale Printing</h2>
-        <p>Calendar dates MUST use <code>YYYY-MM-DD</code>. Non-existent dates like <code>2026-02-30</code> are refused statically (<code>E003</code>); ambiguous data cells like <code>04/10/2026</code> evaluate to <code>unproven</code>. Formatted display via <code>psefo::day::print</code> and <code>day()</code> in WASM:</p>
+        <p>Calendar dates MUST use <code>YYYY-MM-DD</code>. Non-existent dates like <code>2026-02-30</code> are refused statically (<code>E003</code>); ambiguous data cells like <code>04/10/2026</code> evaluate to <code>unproven</code>. Formatted display via <code>psefo::day::print</code> and <code>day()</code> in WASM (plus <code>{id in_full}</code> / <code>day_in_full()</code> for full localized dates):</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Locale</th><th>Formatted <code>2026-11-13</code></th></tr></thead>
@@ -1138,6 +1143,76 @@ claim growth.prev
             </tbody>
           </table>
         </div>
+      </section>
+
+      <!-- PAGE 7: WHOLE-BOOK AUTHORING -->
+      <section class="doc-page" id="books" data-group="Language Reference" data-title="Whole-Book Authoring">
+        <div class="breadcrumb">Language Reference <span>/</span> Whole-Book Authoring</div>
+        <h1 id="whole-book">Whole-Book Authoring (<code>book</code>, <code>figure</code>, <code>table</code>, <code>promise</code>, <code>verdict</code>, <code>limits</code>, <code>dossier</code>)</h1>
+        <p class="lead">Write complete multilingual books solely in <code>.psefo</code> files — without <code>book.json</code> or unverified Markdown. Every table cell, chart point, quartile, map code, editorial verdict, and parametric entity dossier is computed and verified directly from frozen rows before a single page is compiled.</p>
+
+        <h2 id="book-structure">Book Structure, Front Matter &amp; Dataset Controls</h2>
+        <p>A <code>book</code> block declares its front matter (<code>title</code>, <code>subtitle</code>, <code>author</code>, <code>publisher</code>, <code>series</code>, <code>edition</code>, <code>published</code>, <code>isbn</code>, <code>license</code>, <code>credit</code>, <code>colophon</code>, <code>hook</code>, <code>blurb</code>, <code>highlight</code>, <code>cover</code>, <code>cover_art</code>, <code>kind</code>, <code>outputs</code>, <code>format</code>, <code>style</code>, <code>accent</code>) and exact page order via <code>contains</code> over <code>part</code>s and <code>section</code>s (<code>as presentation</code>, <code>as method</code>, <code>as appendix</code>, or chapters with an opening <code>question</code>). Datasets can declare <code>control total</code> / <code>control every</code> guards (<code>E404</code>) and multilingual <code>public</code> source citations that automatically credit every figure, table, panel, and dossier.</p>
+
+        <h2 id="book-constructs">Visual, Editorial &amp; Dossier Constructs</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Construct</th><th>Syntax Highlights</th><th>Verified Guarantees</th></tr></thead>
+            <tbody>
+              <tr id="book-figure"><td><code>figure</code><a class="row-anchor" href="#book-figure">#</a></td><td><code>bars</code> (default), <code>as line</code>, <code>as area</code>, <code>as stacked_bars [normalized]</code>, <code>as diverging</code>, <code>by col over p from a to b as slope</code>, <code>as box</code>, <code>as waffle [columns N]</code>, <code>as treemap</code>, <code>as map "br-uf"|"br-municipality"</code>, <code>as symbol_map "…"</code>, <code>highlight "…"</code></td><td>Exact rational points (and 5-number <code>box</code> quartiles) via <code>psefo figures</code>; visual invariants (<code>E604</code>), UF/IBGE map keys (<code>E606</code>), and auto-credited public sources.</td></tr>
+              <tr id="book-table"><td><code>table</code><a class="row-anchor" href="#book-table">#</a></td><td><code>table of all|top N|bottom N &lt;set&gt; [order by m [asc|desc]] [as lookup [first …] | as ranking]</code>, <code>column</code>, <code>words</code>, <code>highlight</code>, <code>with total</code></td><td>Zero typed cells via <code>psefo tables</code>; aggregate summary total rows computed with exact ratio-of-sums semantics.</td></tr>
+              <tr id="book-editorial"><td><code>promise</code> / <code>verdict</code> / <code>limits</code><a class="row-anchor" href="#book-editorial">#</a></td><td><code>promise</code> (<code>norm</code>, <code>text</code>, <code>scope</code>, <code>urn</code>); <code>verdict</code> (<code>statement</code>, <code>of id</code>, <code>state proved|refuted|pending|not_disclosed</code>, <code>delta</code>); <code>limits [as steps]</code> (<code>badge</code>, <code>item … because … [cue …]</code>)</td><td>Every number bound to a verified statement (<code>E305</code>); <code>verdict</code> state cross-checked against the evaluated claim verdict (<code>E607</code>).</td></tr>
+              <tr id="book-dossier"><td><code>dossier</code><a class="row-anchor" href="#book-dossier">#</a></td><td><code>dossier of all|top N &lt;set&gt; [order by m]</code>, <code>first</code>, <code>field</code>, <code>words</code>, per-entity nested <code>figure</code>s</td><td>Parametric entity profiles (municipality atlases, legislator profiles) instantiated automatically per entity via <code>psefo dossiers</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="book-example">Complete Verified Book Example</h2>
+        <div class="code-block">
+          <div class="code-hd"><span>psefo · whole-book passage with box plot, ranked total table, verdict &amp; dossier</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">book atlas_demo
+  written_in pt
+  contains parte_um
+  title pt "Atlas de teste" en "Test Atlas"
+  kind "atlas-territorial"
+  cover_art "cover/drawing.svg"
+  format "13x21"
+  style "lakebrasil-cream"
+
+psefo p1
+  claim total_pub
+    public_schools of all places is 100
+    source "IBGE"
+
+  verdict
+    statement pt "Há cem escolas públicas." en "There are 100 public schools."
+    of total_pub
+    state proved
+
+  figure shows public_schools by porte as box
+    pt "Distribuição por porte" en "Distribution by size"
+    words porte pt "Porte" en "Size"
+
+  table of all places order by public_schools desc as ranking
+    pt "Escolas por município" en "Schools by municipality"
+    words name pt "Município" en "Municipality"
+    column public_schools pt "Públicas" en "Public"
+    with total pt "Total" en "Total"
+
+  dossier of all places order by public_schools desc
+    pt "Ficha municipal" en "Municipality dossier"
+    first "Sao Paulo", "Caatiba"
+    field public_schools pt "Escolas públicas" en "Public schools"
+
+  pt
+    São {total_pub} escolas públicas.
+
+  en
+    There are {total_pub} public schools.</code></pre>
+        </div>
+
+        <h2 id="book-guarantees">Compile-Time Guarantees (<code>E306</code>, <code>E601</code>–<code>E607</code>)</h2>
+        <p>When <code>psefo check</code> passes with zero errors, the book is structurally valid to compile to HTML, PDF, EPUB, and covers: no broken chapter cross-references (<code>E306</code>), no malformed trim sizes, unknown book kinds, or loose chapters outside parts (<code>E601</code>), no slug collisions after <code>_ → -</code> (<code>E602</code>), no negative values in non-negative chart forms or non-numeric line/area/slope axes (<code>E604</code>), no invalid UF/IBGE map keys (<code>E606</code>), and no editorial <code>verdict</code> contradicting its backing claim (<code>E607</code>).</p>
       </section>
 
       <!-- PAGE 7: NORMATIVE STANDARD (RFC) -->
@@ -1176,20 +1251,21 @@ claim growth.prev
         <p>Every serialized tree <strong>MUST</strong> declare <code>"version": "psefo/1"</code>. Breaking changes to syntax, semantics, or AST structure <strong>MUST</strong> increment the major identifier (<code>psefo/2</code>). Additive backward-compatible extensions <strong>MAY</strong> ship within <code>psefo/1</code>.</p>
       </section>
 
-      <!-- PAGE 8: DIAGNOSTIC CODES (E001-E501) -->
-      <section class="doc-page" id="diagnostics" data-group="Formal Specification" data-title="Diagnostic Codes (E001–E501)">
+      <!-- PAGE 8: DIAGNOSTIC CODES (E001-E607) -->
+      <section class="doc-page" id="diagnostics" data-group="Formal Specification" data-title="Diagnostic Codes (E001–E607)">
         <div class="breadcrumb">Formal Specification <span>/</span> Diagnostic Codes</div>
-        <h1 id="diagnostics-top">All 31 Diagnostic Codes (<code>E001</code>–<code>E501</code>)</h1>
-        <p class="lead">Static checks (<code>E001</code>–<code>E401</code>) execute <strong>before reading a single data row</strong>; <code>E402</code> verifies frozen dataset/document SHA-256 digests. Click any <code>#</code> link beside a code (e.g. <code>#e101</code>, <code>#e213</code>, <code>#e305</code>, <code>#e402</code>, <code>#e501</code>) to copy its direct permanent anchor URL.</p>
+        <h1 id="diagnostics-top">All 37 Diagnostic Codes (<code>E001</code>–<code>E607</code>)</h1>
+        <p class="lead">Static checks (<code>E001</code>–<code>E401</code>, <code>E601</code>–<code>E602</code>) execute <strong>before reading a single data row</strong>; <code>E402</code>–<code>E404</code> and <code>E604</code>–<code>E607</code> verify frozen digests, dataset controls, chart invariants, map keys, and editorial verdicts. Click any <code>#</code> link beside a code (e.g. <code>#e101</code>, <code>#e213</code>, <code>#e305</code>, <code>#e402</code>, <code>#e501</code>, <code>#e607</code>) to copy its direct permanent anchor URL.</p>
 
         <h2 id="diag-table">Complete Filterable Reference</h2>
         <div class="filter-bar" role="toolbar" aria-label="Filter diagnostics">
-          <button type="button" class="filter-pill active" data-diag-filter="all">All 29</button>
+          <button type="button" class="filter-pill active" data-diag-filter="all">All 37</button>
           <button type="button" class="filter-pill" data-diag-filter="Lexical">Lexical (3)</button>
           <button type="button" class="filter-pill" data-diag-filter="Completeness">Completeness (5)</button>
           <button type="button" class="filter-pill" data-diag-filter="Type">Type &amp; Domain (13)</button>
-          <button type="button" class="filter-pill" data-diag-filter="Passage">Passages (5)</button>
-          <button type="button" class="filter-pill" data-diag-filter="Runtime">Bounds &amp; Integrity (3)</button>
+          <button type="button" class="filter-pill" data-diag-filter="Passage">Passages (6)</button>
+          <button type="button" class="filter-pill" data-diag-filter="Runtime">Bounds &amp; Integrity (5)</button>
+          <button type="button" class="filter-pill" data-diag-filter="Book">Book (5)</button>
           <input type="search" class="filter-input" id="diagSearch" placeholder="Filter code or keyword…">
         </div>
 
@@ -1316,15 +1392,18 @@ claim growth.prev
         <h1 id="cli-top">CLI Reference (<code>psefo</code>)</h1>
         <p class="lead">One zero-dependency native Rust binary covers verification, provenance recording, incremental recheck, canonical formatting, AST export, SQL rendering, MCP, and LSP.</p>
 
-        <h2 id="cli-commands">All 9 Subcommands</h2>
+        <h2 id="cli-commands">All 12 Subcommands</h2>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Command</th><th>Purpose &amp; Flags</th></tr></thead>
             <tbody>
-              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims against <code>--data &lt;dir&gt;</code>, or adjudicate rival folders with <code>--source NAME=DIR</code> (Belnap <code>FOUR</code>: <code>true</code>, <code>false</code>, <code>unproven</code>, <code>both</code>); optional <code>--json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
+              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims, dataset controls, figures, tables, dossiers, and editorial verdicts against <code>--data &lt;dir&gt;</code>, or adjudicate rival folders with <code>--source NAME=DIR</code> (Belnap <code>FOUR</code>); optional <code>--json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
               <tr id="cli-record"><td><code>psefo record</code><a class="row-anchor" href="#cli-record">#</a></td><td>Write/update <code>record</code> blocks with verdicts, UTC timestamp, engine version, and 4 SHA-256 prints.</td></tr>
               <tr id="cli-recheck"><td><code>psefo recheck</code><a class="row-anchor" href="#cli-recheck">#</a></td><td>Compare archived records vs fresh evaluation across the 10-status lattice + multilingual revision plan (<code>--json</code>).</td></tr>
-              <tr id="cli-tree"><td><code>psefo tree</code><a class="row-anchor" href="#cli-tree">#</a></td><td>Emit canonical <code>psefo/1</code> JSON AST (works without <code>--data</code>; <code>--published</code> strips internal author/issue metadata).</td></tr>
+              <tr id="cli-tree"><td><code>psefo tree</code><a class="row-anchor" href="#cli-tree">#</a></td><td>Emit canonical <code>psefo/1</code> JSON AST (works without <code>--data</code>; <code>--published</code> strips internal author/issue metadata; <code>--batch</code> processes many books).</td></tr>
+              <tr id="cli-tables"><td><code>psefo tables</code><a class="row-anchor" href="#cli-tables">#</a></td><td>Read all rows (and computed <code>with total</code> summaries) of every <code>table</code> block from frozen JSONL data.</td></tr>
+              <tr id="cli-figures"><td><code>psefo figures</code><a class="row-anchor" href="#cli-figures">#</a></td><td>Compute all exact points (and 5-number <code>box</code> quartiles) of every <code>figure</code> block from frozen JSONL data.</td></tr>
+              <tr id="cli-dossiers"><td><code>psefo dossiers</code><a class="row-anchor" href="#cli-dossiers">#</a></td><td>Instantiate every entity profile (fields + per-entity filtered figures) of every <code>dossier</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-fmt"><td><code>psefo fmt</code><a class="row-anchor" href="#cli-fmt">#</a></td><td>Canonical 2-space formatter (<code>--write</code> in-place or <code>--check</code> for CI).</td></tr>
               <tr id="cli-sql"><td><code>psefo sql</code><a class="row-anchor" href="#cli-sql">#</a></td><td>Print frozen dataset SQL query with <code>{{PARAMETERS}}</code> substituted.</td></tr>
               <tr id="cli-schema"><td><code>psefo schema</code><a class="row-anchor" href="#cli-schema">#</a></td><td>Print Draft 2020-12 AST JSON Schema (or <code>--check</code> for evaluation output schema).</td></tr>
@@ -1338,7 +1417,7 @@ claim growth.prev
         <ul>
           <li><code>0</code> — All claims verified <code>true</code> (or check/format succeeded).</li>
           <li><code>1</code> — At least one claim evaluated <code>false</code> or <code>unproven</code> (or <code>fmt --check</code> found drift).</li>
-          <li><code>2</code> — Static error (<code>E001</code>–<code>E401</code>), missing file, or invalid CLI arguments.</li>
+          <li><code>2</code> — Static or compilation error (<code>E001</code>–<code>E607</code>), missing file, or invalid CLI arguments.</li>
         </ul>
       </section>
 
@@ -1368,14 +1447,14 @@ claim growth.prev
             <tbody>
               <tr id="mcp-psefo_check"><td><code>psefo_check</code><a class="row-anchor" href="#mcp-psefo_check">#</a></td><td>Evaluate claims against frozen JSONL rows with bounded <code>join</code>s, <code>AffineRat</code>, and recursive <code>import</code> support.</td></tr>
               <tr id="mcp-psefo_check_multi_source"><td><code>psefo_check_multi_source</code><a class="row-anchor" href="#mcp-psefo_check_multi_source">#</a></td><td>Adjudicate claims across multiple rival or corroborating data sources under Belnap <code>FOUR</code> (<code>true</code>, <code>false</code>, <code>unproven</code>, <code>both</code>).</td></tr>
-              <tr id="mcp-psefo_diagnose"><td><code>psefo_diagnose</code><a class="row-anchor" href="#mcp-psefo_diagnose">#</a></td><td>Return structured <code>E001</code>–<code>E501</code> diagnostics with mechanical <code>suggested_fix</code> repair hints.</td></tr>
+              <tr id="mcp-psefo_diagnose"><td><code>psefo_diagnose</code><a class="row-anchor" href="#mcp-psefo_diagnose">#</a></td><td>Return structured <code>E001</code>–<code>E607</code> diagnostics with mechanical <code>suggested_fix</code> repair hints.</td></tr>
               <tr id="mcp-psefo_recheck"><td><code>psefo_recheck</code><a class="row-anchor" href="#mcp-psefo_recheck">#</a></td><td>Run Level-3 10-status causal recheck and multilingual passage revision analysis.</td></tr>
               <tr id="mcp-psefo_record"><td><code>psefo_record</code><a class="row-anchor" href="#mcp-psefo_record">#</a></td><td>Generate/update canonical <code>record</code> blocks with 4 SHA-256 prints.</td></tr>
               <tr id="mcp-psefo_tree"><td><code>psefo_tree</code><a class="row-anchor" href="#mcp-psefo_tree">#</a></td><td>Parse and emit canonical <code>psefo/1</code> JSON AST.</td></tr>
               <tr id="mcp-psefo_fmt"><td><code>psefo_fmt</code><a class="row-anchor" href="#mcp-psefo_fmt">#</a></td><td>Format <code>.psefo</code> source into lossless canonical form.</td></tr>
               <tr id="mcp-psefo_sql"><td><code>psefo_sql</code><a class="row-anchor" href="#mcp-psefo_sql">#</a></td><td>Render parameterized frozen dataset SQL query.</td></tr>
               <tr id="mcp-psefo_schema"><td><code>psefo_schema</code><a class="row-anchor" href="#mcp-psefo_schema">#</a></td><td>Return Draft 2020-12 AST or check JSON Schema.</td></tr>
-              <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 31 stable diagnostic codes and descriptions.</td></tr>
+              <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 37 stable diagnostic codes and descriptions.</td></tr>
               <tr id="mcp-psefo_day"><td><code>psefo_day</code><a class="row-anchor" href="#mcp-psefo_day">#</a></td><td>Format ISO-8601 calendar dates into locale strings.</td></tr>
             </tbody>
           </table>
@@ -1388,10 +1467,10 @@ claim growth.prev
         </ul>
 
         <h2 id="lsp">Language Server Protocol (<code>psefo lsp</code>)</h2>
-        <p>Zero-dependency multi-file UTF-16 LSP server with workspace <code>import</code> indexing and a 16 MiB frame limit: live <code>E001</code>–<code>E501</code> diagnostics, quick-fix <code>textDocument/codeAction</code>, cross-file hover &amp; go-to-definition, completion, <code>documentSymbol</code>, <code>semanticTokens/full</code>, and canonical formatting.</p>
+        <p>Zero-dependency multi-file UTF-16 LSP server with workspace <code>import</code> indexing and a 16 MiB frame limit: live <code>E001</code>–<code>E607</code> diagnostics, quick-fix <code>textDocument/codeAction</code>, cross-file hover &amp; go-to-definition, completion, <code>documentSymbol</code>, <code>semanticTokens/full</code>, and canonical formatting.</p>
 
         <h2 id="wasm">WebAssembly Target (<code>psefo-wasm</code>)</h2>
-        <p id="wasm-bindings">Compiles both the symbolic kernel and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>20 browser bindings</strong>: <code>tree</code>, <code>fmt</code>, <code>diagnose</code>, <code>check</code>, <code>check_full</code>, <code>check_multi_source</code>, <code>recheck</code>, <code>recheck_diff</code>, <code>seal</code>, <code>build_receipts</code>, <code>build_receipts_hybrid</code>, <code>sign_receipt</code>, <code>sign_receipt_hybrid</code>, <code>export_receipt</code>, <code>derive_pubkey</code>, <code>verify_receipt</code>, <code>put</code>, <code>day</code>, <code>schema</code>, and <code>codes</code>.</p>
+        <p id="wasm-bindings">Compiles both the symbolic kernel and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>24 browser bindings</strong>: <code>tree</code>, <code>fmt</code>, <code>diagnose</code>, <code>check</code>, <code>read_tables</code>, <code>read_figures</code>, <code>read_dossiers</code>, <code>check_full</code>, <code>check_multi_source</code>, <code>recheck</code>, <code>recheck_diff</code>, <code>seal</code>, <code>build_receipts</code>, <code>build_receipts_hybrid</code>, <code>sign_receipt</code>, <code>sign_receipt_hybrid</code>, <code>export_receipt</code>, <code>derive_pubkey</code>, <code>verify_receipt</code>, <code>put</code>, <code>day</code>, <code>day_in_full</code>, <code>schema</code>, and <code>codes</code>.</p>
       </section>
 
       <!-- PAGE 14: PSEFO-NEURAL -->
@@ -1496,7 +1575,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
   <div class="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
     <div class="search-modal-hd">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" id="searchInput" placeholder="Search pages, #anchors, E001–E501, CLI, MCP…" autocomplete="off">
+      <input type="search" id="searchInput" placeholder="Search pages, #anchors, E001–E607, CLI, MCP…" autocomplete="off">
       <span class="kbd">ESC</span>
     </div>
     <div class="search-results" id="searchResults"></div>
@@ -1536,11 +1615,17 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     ['E303', 'Passage', 'Claim declared inside a psefo block is never referenced by a language branch.'],
     ['E304', 'Passage', 'Paragraph count mismatch across language branches of the same psefo passage.'],
     ['E305', 'Passage', 'Unbacked literal number appearing in prose outside a verified {slot} binding.'],
+    ['E306', 'Passage', 'A table or figure reference points to a passage outside chapters, which has no chapter number.'],
     ['E401', 'Runtime', 'Numeric literal or decimal exponent exceeds supported safe rational bounds.'],
     ['E402', 'Runtime', 'Dataset or documentary artifact SHA-256 mismatch: frozen bytes do not match declared sha256.'],
-    ['E403', 'Runtime', 'A table of a psefo cannot be read from the frozen rows.'],
+    ['E403', 'Runtime', 'A table, figure or dossier of a psefo cannot be read from the frozen rows.'],
     ['E404', 'Runtime', 'The frozen rows are not what a control of their dataset says: a total, or a limit of every row.'],
-    ['E501', 'Runtime', 'Level-3 engine drift: all recorded prints and engine version match yet fresh verdict diverges.']
+    ['E501', 'Runtime', 'Level-3 engine drift: all recorded prints and engine version match yet fresh verdict diverges.'],
+    ['E601', 'Book', 'Book compilation metadata is invalid or incomplete (format, kind, outputs, or chapterless section).'],
+    ['E602', 'Book', 'Two compiled identifiers collide after normalizing underscores to hyphens.'],
+    ['E604', 'Book', 'A figure violates a visual invariant of its drawing form (negative value, non-numeric axis, or empty distribution).'],
+    ['E606', 'Book', 'A geographic map key does not match the declared map (br-uf requires 2-letter UF, br-municipality requires 7-digit IBGE).'],
+    ['E607', 'Book', 'An editorial verdict state contradicts the evaluated verdict of its backing statement.']
   ];
 
   function escHtml(s) {
@@ -1567,7 +1652,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
 
   // Syntax highlighters
   function highlightPsefo(src) {
-    const kw = /\b(import|period|covers|to|data_as_of|name|universe|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|claim|psefo|section|contains|figure|shows|over|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|share_of|higher_than|lower_than|equal_to|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|record|at|engine|result|print|signed|true|false|unproven|en|pt|es|fr|de|ja|zh)\b/g;
+    const kw = /\b(import|book|written_in|part|section|question|presentation|method|appendix|kind|cover_art|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|symbol_map|table|order|asc|desc|lookup|ranking|first|with|column|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|share_of|higher_than|lower_than|equal_to|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|en|pt|es|fr|de|ja|zh)\b/g;
     return src.split('\n').map(function (line) {
       if (/^\s*#/.test(line)) return '<span class="tok-cmt">' + escHtml(line) + '</span>';
       return escHtml(line)
@@ -1585,7 +1670,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       const cmt = idx >= 0 ? '<span class="tok-cmt">' + escHtml(line.slice(idx)) + '</span>' : '';
       const styled = escHtml(code)
         .replace(/^(\s*)(cargo|psefo-neural|psefo-ledger|psefo|cd|git)\b/, '$1<span class="tok-cmd">$2</span>')
-        .replace(/\b(install|check|record|recheck|tree|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect|test|clone|train-detector|train-align)\b/g, '<span class="tok-sub">$1</span>')
+        .replace(/\b(install|check|record|recheck|tree|tables|figures|dossiers|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect|test|clone|train-detector|train-align)\b/g, '<span class="tok-sub">$1</span>')
         .replace(/(--[a-z-]+|\b-[a-z]\b)/g, '<span class="tok-key">$1</span>')
         .replace(/("[^"]*")/g, '<span class="tok-str">$1</span>');
       return styled + cmt;
@@ -1670,7 +1755,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
   diagSearch.addEventListener('input', renderDiagnostics);
   renderDiagnostics();
 
-  // Inject clickable # anchor links on EVERY h1, h2, h3 across all 15 pages
+  // Inject clickable # anchor links on EVERY h1, h2, h3 across all 16 pages
   document.querySelectorAll('.doc-page h1[id], .doc-page h2[id], .doc-page h3[id]').forEach(function (h) {
     const a = document.createElement('a');
     a.className = 'anchor-link';
@@ -1813,7 +1898,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
 
   const DOCS_I18N = {
     en: {
-      searchPlaceholder: 'Search pages, #anchors, E001–E501…',
+      searchPlaceholder: 'Search pages, #anchors, E001–E607…',
       navHome: 'Home', navDocs: 'Docs', navArch: 'Architecture', navSchema: 'Schema & Receipt', navCloud: 'Cloud', navPaper: 'Paper',
       gStart: 'Getting Started', gLang: 'Language Reference', gSpec: 'Formal Specification', gTools: 'Tools & Protocols', gCrates: 'Ecosystem Crates',
       onThisPage: 'On this page', interactiveTools: 'Interactive Tools',
@@ -1821,7 +1906,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       notice: ''
     },
     pt: {
-      searchPlaceholder: 'Buscar páginas, #âncoras, E001–E501…',
+      searchPlaceholder: 'Buscar páginas, #âncoras, E001–E607…',
       navHome: 'Início', navDocs: 'Documentação', navArch: 'Arquitetura', navSchema: 'Schema & Recibo', navCloud: 'Cloud', navPaper: 'Artigo',
       gStart: 'Primeiros Passos', gLang: 'Referência da Linguagem', gSpec: 'Especificação Formal', gTools: 'Ferramentas & Protocolos', gCrates: 'Crates do Ecossistema',
       onThisPage: 'Nesta página', interactiveTools: 'Ferramentas Interativas',
@@ -1829,7 +1914,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       notice: 'Idioma sincronizado (pt-BR). A navegação e ferramentas seguem seu idioma; o texto normativo do RFC psefo/1 é mantido em inglês técnico.'
     },
     es: {
-      searchPlaceholder: 'Buscar páginas, #anclas, E001–E501…',
+      searchPlaceholder: 'Buscar páginas, #anclas, E001–E607…',
       navHome: 'Inicio', navDocs: 'Documentación', navArch: 'Arquitectura', navSchema: 'Schema y Recibo', navCloud: 'Cloud', navPaper: 'Artículo',
       gStart: 'Primeros Pasos', gLang: 'Referencia del Lenguaje', gSpec: 'Especificación Formal', gTools: 'Herramientas y Protocolos', gCrates: 'Crates del Ecosistema',
       onThisPage: 'En esta página', interactiveTools: 'Herramientas Interactivas',
@@ -1837,7 +1922,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       notice: 'Idioma sincronizado (es). La navegación y herramientas siguen tu idioma; el texto normativo RFC psefo/1 se mantiene en inglés técnico.'
     },
     fr: {
-      searchPlaceholder: 'Rechercher pages, #ancres, E001–E501…',
+      searchPlaceholder: 'Rechercher pages, #ancres, E001–E607…',
       navHome: 'Accueil', navDocs: 'Documentation', navArch: 'Architecture', navSchema: 'Schéma & Reçu', navCloud: 'Cloud', navPaper: 'Article',
       gStart: 'Démarrage', gLang: 'Référence du Langage', gSpec: 'Spécification Formelle', gTools: 'Outils & Protocoles', gCrates: 'Crates Écosystème',
       onThisPage: 'Sur cette page', interactiveTools: 'Outils Interactifs',
@@ -1845,7 +1930,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       notice: 'Langue synchronisée (fr). La navigation suit votre langue ; le texte normatif RFC psefo/1 reste en anglais technique.'
     },
     de: {
-      searchPlaceholder: 'Seiten, #Anker, E001–E501 suchen…',
+      searchPlaceholder: 'Seiten, #Anker, E001–E607 suchen…',
       navHome: 'Start', navDocs: 'Dokumentation', navArch: 'Architektur', navSchema: 'Schema & Beleg', navCloud: 'Cloud', navPaper: 'Paper',
       gStart: 'Einstieg', gLang: 'Sprachreferenz', gSpec: 'Formale Spezifikation', gTools: 'Werkzeuge & Protokolle', gCrates: 'Ökosystem-Crates',
       onThisPage: 'Auf dieser Seite', interactiveTools: 'Interaktive Werkzeuge',
@@ -1853,7 +1938,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       notice: 'Sprache synchronisiert (de). Navigation und Werkzeuge folgen Ihrer Sprache; der normative RFC-Text psefo/1 bleibt auf Englisch.'
     },
     ja: {
-      searchPlaceholder: 'ページ・#アンカー・E001–E501 を検索…',
+      searchPlaceholder: 'ページ・#アンカー・E001–E607 を検索…',
       navHome: 'ホーム', navDocs: 'ドキュメント', navArch: 'アーキテクチャ', navSchema: 'スキーマ・レシート', navCloud: 'Cloud', navPaper: '論文',
       gStart: 'はじめに', gLang: '言語リファレンス', gSpec: '形式仕様', gTools: 'ツールとプロトコル', gCrates: 'エコシステム Crate',
       onThisPage: 'このページの内容', interactiveTools: '対話型ツール',
@@ -1861,7 +1946,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       notice: '言語同期済み (ja)。ナビゲーションとツールは日本語表示、規範仕様 RFC psefo/1 本文は技術英語で提供されます。'
     },
     zh: {
-      searchPlaceholder: '搜索页面、#锚点、E001–E501…',
+      searchPlaceholder: '搜索页面、#锚点、E001–E607…',
       navHome: '首页', navDocs: '文档', navArch: '架构图', navSchema: 'Schema 与凭证', navCloud: 'Cloud', navPaper: '论文',
       gStart: '快速开始', gLang: '语言参考', gSpec: '形式规范', gTools: '工具与协议', gCrates: '生态 Crate',
       onThisPage: '本页目录', interactiveTools: '交互工具',

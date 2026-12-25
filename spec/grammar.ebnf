@@ -32,20 +32,34 @@ import      = "import" STRING ;
 section     = "section" NAME [ "as" ( "presentation" | "method" | "appendix" ) ] { LANGUAGE STRING }
               [ "question" said ] "contains" NAME { "," NAME } ;   (* a chapter, unless it says "as"; its question opens it *)
 part        = "part" NAME said "contains" NAME { "," NAME } ;      (* sections, in order *)
-psefo       = "psefo" NAME [ "title" said ] { claim | cited | unchecked | gap | figure | table | panel } { TEXT } ;
+psefo       = "psefo" NAME [ "title" said ] { claim | cited | unchecked | gap | figure | table | panel | promise | verdict | limits | dossier } { TEXT } ;
 (* In a TEXT, "{table NAME 2}" and "{figure NAME}" send the reader to the second table and the first figure of that psefo: who
    prints the book numbers them. The word title is not reserved. *)
 gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
-figure      = "figure" "shows" scalar { "and" scalar } "by" NAME [ "over" NAME ] [ "from" cell "to" cell ] [ "as" ( "line" | "area" | "map" STRING ) ] { LANGUAGE STRING }
-              { "words" COLUMN said | "says" STRING said | "note" said } ;   (* its title; the name of its columns; words of the data *)
+figure      = "figure" "shows" scalar { "and" scalar } "by" NAME [ "over" NAME ] [ "from" cell "to" cell ]
+              [ "as" ( "line" | "area" | "stacked_bars" [ "normalized" ] | "diverging" | "slope" | "box"
+                     | "waffle" [ "columns" INTEGER ] | "treemap" | ( "map" | "symbol_map" ) STRING ) ]
+              { LANGUAGE STRING }
+              { "highlight" STRING { "," STRING } | "words" COLUMN said | "says" STRING said | "note" said } ;
 (* Numbers side by side: statements of the psefo, each with what it is. The word panel is not reserved. *)
 panel       = "panel" said "shows" ID said { "shows" ID said } ;
+promise     = "promise" { "norm" said | "text" said | "scope" said | "urn" STRING } ;
+verdict     = "verdict" { "statement" said | "of" ID | "state" ( "proved" | "refuted" | "pending" | "not_disclosed" )
+                        | "detail" said | "rule" said | "delta" ID } ;
+limits      = "limits" [ "as" "steps" ] said [ "badge" said ] { "item" said "because" said [ "cue" said ] } ;
 (* The rows are entities of a universe and the cells are read from the frozen rows: no number is typed. "column" prints a
    measure; "words" prints a column of the data as it is; "says" gives a word of the data in each language. The words
    column, words and says are not reserved. "as lookup" has every row and its reader opens one at a time: the entities after
    "first" are offered before the others and the first of them is open. It has no number, so no text sends a reader to it. *)
-table       = "table" "of" ( "all" set [ "as" "lookup" [ "first" entity { "," entity } ] ] | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
-              { "column" scalar [ decimals ] said | "words" COLUMN said | "says" STRING said | "note" said } ;   (* at least one column *)
+table       = "table" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" ] ]
+                               [ "as" ( "lookup" [ "first" entity { "," entity } ] | "ranking" ) ]
+                           | ( "top" | "bottom" ) INTEGER set "by" scalar [ "as" "ranking" ] ) said
+              { "column" scalar [ decimals ] said | "words" COLUMN said | "highlight" entity { "," entity }
+              | "with" "total" said | "says" STRING said | "note" said } ;   (* at least one column *)
+dossier     = "dossier" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" ] ]
+                             | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
+              { "first" entity { "," entity } | "field" scalar [ decimals ] said | "words" COLUMN said
+              | figure | "says" STRING said | "note" said } ;
 said        = LANGUAGE STRING { LANGUAGE STRING } ;
 
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
@@ -96,7 +110,8 @@ book        = "book" NAME "written_in" LANGUAGE [ "contains" NAME { "," NAME } ]
    statements, as the texts do. None of the words is reserved. *)
 front       = ( "title" | "subtitle" | "author" | "edition" | "license" | "colophon" | "hook" | "blurb" | "highlight" | "cover" ) said
             | "series" said [ "volume" NUMBER ] | "credit" said "names" STRING { "," STRING } | "published" DAY
-            | ( "publisher" | "isbn" | "format" | "style" | "accent" ) STRING ;
+            | "outputs" STRING { "," STRING }
+            | ( "publisher" | "isbn" | "cover_art" | "kind" | "format" | "style" | "accent" ) STRING ;
 (* STRING: the query answers a name. A queried value keeps its own query; its answer stays in its record. *)
 queried     = "queried" ID ( NUMBER | STRING ) [ "as" STRING ] [ "label" STRING ] [ "unit" STRING ] [ "base" STRING ] [ "during" STRING ] origin
               [ "written_by" STRING ] [ "ran_at" MOMENT ] { "note" STRING } [ "columns" STRING { "," STRING } ]

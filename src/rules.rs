@@ -179,10 +179,36 @@ impl Use {
         if let Some(top) = &t.top {
             u.scalar(&top.by)
         }
+        if let Some(order) = &t.order {
+            u.scalar(&order.by)
+        }
         for c in &t.columns {
             if let Shown::Measure(s) = &c.shows {
                 u.scalar(s)
             }
+        }
+        u
+    }
+    /// What a dossier of a book reads.
+    pub fn of_dossier(d: &Dossier, terms: &IndexMap<String, Term>) -> Self {
+        let mut u = Self::default();
+        u.universes.insert(d.over.clone());
+        for c in &d.subset {
+            u.condition(c, terms)
+        }
+        if let Some(top) = &d.top {
+            u.scalar(&top.by)
+        }
+        if let Some(order) = &d.order {
+            u.scalar(&order.by)
+        }
+        for c in &d.fields {
+            if let Shown::Measure(s) = &c.shows {
+                u.scalar(s)
+            }
+        }
+        for f in &d.figures {
+            f.scalars().for_each(|s| u.scalar(s));
         }
         u
     }

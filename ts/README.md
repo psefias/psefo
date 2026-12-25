@@ -13,7 +13,7 @@ npm install psefo
 ## Quickstart
 
 ```ts
-import { check, checkMultiSource, diagnose, recheck, verifyReceipt, exportReceipt } from 'psefo';
+import { check, checkMultiSource, diagnose, readTables, readFigures, readDossiers, recheck, verifyReceipt, exportReceipt } from 'psefo';
 
 const vocab = `period y2026
   covers 2026

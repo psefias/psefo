@@ -9,6 +9,9 @@ import {
   diagnose,
   format,
   tree,
+  readTables,
+  readFigures,
+  readDossiers,
   recheck,
   recheckDiff,
   seal,
@@ -368,4 +371,39 @@ measure dv
   assert.equal(out.ok, false);
   assert.equal(out.summary.both, 1);
   assert.equal(out.verdicts.c1.verdict4, 'both');
+});
+
+test('readTables (with total & order by), readFigures (box/diverging), and readDossiers in WASM', async () => {
+  const src = `psefo report
+
+  table of all cities order by reading desc as ranking
+    en "Cities ranked"
+    words city en "City"
+    column reading decimals 1 en "Share"
+    with total en "Total"
+
+  figure shows reading by city as diverging
+    en "City shares"
+    words city en "City"
+
+  dossier of all cities order by reading desc
+    en "City profiles"
+    first "Beta"
+    words city en "City"
+    field reading decimals 1 en "Share"
+
+  en
+    See every city.
+`;
+  const tbls = await readTables(src, { loans: CITIES_ROWS }, { vocab: CITIES_VOCAB });
+  assert.equal(tbls.report[0].length, 5);
+  assert.equal(tbls.report[0][0].name, 'Beta');
+  assert.equal(tbls.report[0][4].total, true);
+
+  const figs = await readFigures(src, { loans: CITIES_ROWS }, { vocab: CITIES_VOCAB });
+  assert.equal(figs.report[0].length, 4);
+
+  const doss = await readDossiers(src, { loans: CITIES_ROWS }, { vocab: CITIES_VOCAB });
+  assert.equal(doss.report[0].length, 4);
+  assert.equal(doss.report[0][0].name, 'Beta');
 });

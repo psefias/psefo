@@ -1,9 +1,9 @@
 # Psefo (`psefo/1`)
 
-> Total, deterministic declarative specification language and pure-Rust Level-3 verification compiler that proves quantitative claims in prose against frozen tabular snapshots using exact rational arithmetic (`BigUint`/`Rat`), pre-rounded intervals (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), 31 stable diagnostic codes (`E001`–`E501`, incl. strict `E402` SHA-256 pinning), built-in MCP/LSP servers, a 145.8 µs alignment-gated RLVR oracle (`psefo-neural`, F1 = 0.9500 structural / 0.9762 hybrid precision), and offline RFC 6962 + hybrid post-quantum (`Ed25519 + ML-DSA-65 / SLH-DSA`) receipts (`psefo-ledger`) with W3C PROV-DM, C2PA, and Sigstore export.
+> Total, deterministic declarative specification language and pure-Rust Level-3 verification compiler that proves quantitative claims in prose against frozen tabular snapshots — and authors complete multilingual books (`book`, `part`, `section`, `psefo`, `figure`, `table`, `panel`, `promise`, `verdict`, `limits`, `dossier`) without hand-typed numbers — using exact rational arithmetic (`BigUint`/`Rat`), pre-rounded intervals (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), 37 stable diagnostic codes (`E001`–`E607`, incl. strict `E402` SHA-256 pinning, `E404` dataset controls, and `E601`–`E607` book compilation guarantees), built-in MCP/LSP servers, a 145.8 µs alignment-gated RLVR oracle (`psefo-neural`, F1 = 0.9500 structural / 0.9762 hybrid precision), and offline RFC 6962 + hybrid post-quantum (`Ed25519 + ML-DSA-65 / SLH-DSA`) receipts (`psefo-ledger`) with W3C PROV-DM, C2PA, and Sigstore export.
 
 - Website & Live WASM Verifier: https://psefo.psefia.com/
-- Complete Documentation (15 pages, searchable `#anchors`): https://psefo.psefia.com/docs.html
+- Complete Documentation (16 pages, searchable `#anchors`): https://psefo.psefia.com/docs.html
 - Live Schema & Offline Receipt Verifier: https://psefo.psefia.com/schema-check.html
 - Source Code (Apache-2.0): https://github.com/psefias/psefo
 - Scientific Paper (PDF): https://psefo.psefia.com/paper/psefo-arxiv.pdf
@@ -30,7 +30,7 @@
 
 1. **Zero IEEE-754 floating-point drift & linear dependency cancellation:** All sums, ratios, percentages, and movements run on arbitrary-precision reduced rationals (`BigUint`/`Rat`) with live `AffineRat` noise-symbol tracking (`x - x = 0` exact across derived expressions, rolling windows, and comparisons). Example: `999_999_999_999_999.01 + 0.02 == 999_999_999_999_999.03` exact.
 2. **Pre-rounded interval soundness & bounded `N:1`/`1:1` joins:** Columns declared `rounded N` carry exact closed intervals `[v - 0.5*10^-N, v + 0.5*10^-N]`, while `universe`/`measure` blocks support bounded `join "right" on left = right [prefix "p_"]` clauses pinned inside `print data`.
-3. **Static compile-time gate (`E001`–`E501`):** Rejects missing comparison universes (`E101`), undeclared tie policies (`E102`), dimensional/unit mismatches (`E201`), undeclared pre-rounding (`E213`), unbacked literal numbers in prose (`E305`), and engine drift (`E501`) before reading a single row.
+3. **Static compile-time & book-compilation gate (`E001`–`E607`):** Rejects missing comparison universes (`E101`), undeclared tie policies (`E102`), dimensional/unit mismatches (`E201`), undeclared pre-rounding (`E213`), unbacked literal numbers in prose (`E305`), out-of-chapter references (`E306`), dataset control mismatches (`E404`), engine drift (`E501`), and book compilation/visual/map/verdict violations (`E601`–`E607`) before shipping a single page.
 4. **Built-in MCP server (`psefo mcp`) & Belnap FOUR multi-source adjudication:** 11 stdio JSON-RPC 2.0 tools (`psefo_check`, `psefo_check_multi_source`, `psefo_diagnose`, `psefo_recheck`, `psefo_record`, `psefo_sql`, `psefo_tree`, `psefo_fmt`, `psefo_day`, `psefo_codes`, `psefo_standard`) with mechanical `suggested_fix` diagnostics for single-turn agent self-repair and Belnap `true`/`false`/`unproven`/`both` conflict detection across rival sources.
 5. **Level-3 causal `recheck` & offline receipts:** Compares Q1 vs Q2 across 10 causal statuses (`same`, `moved`, `broken`, `repaired`, etc.) and generates `psefo-receipt/1` proofs verified offline in WebAssembly.
 
@@ -42,8 +42,9 @@
 - Layout & Vocabulary: https://psefo.psefia.com/docs.html#syntax
 - Claims, Summaries & Filters: https://psefo.psefia.com/docs.html#statements
 - Time Series, Passages & Dates: https://psefo.psefia.com/docs.html#series-passages
+- Whole-Book Authoring (Books, Figures, Tables, Editorial Blocks & Dossiers): https://psefo.psefia.com/docs.html#books
 - Normative Standard (RFC): https://psefo.psefia.com/docs.html#standard
-- All 31 Diagnostic Codes (`#e001`–`#e501`): https://psefo.psefia.com/docs.html#diagnostics
+- All 37 Diagnostic Codes (`#e001`–`#e607`): https://psefo.psefia.com/docs.html#diagnostics
 - Exact Rationals & Kleene K3: https://psefo.psefia.com/docs.html#semantics
 - Prints, Recheck & E501 Drift: https://psefo.psefia.com/docs.html#recheck
 - EBNF Grammar & Schemas: https://psefo.psefia.com/docs.html#grammar

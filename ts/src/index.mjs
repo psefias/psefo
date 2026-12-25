@@ -9,6 +9,9 @@ import initWasm, {
   diagnose as wasmDiagnose,
   fmt as wasmFmt,
   tree as wasmTree,
+  read_tables as wasmReadTables,
+  read_figures as wasmReadFigures,
+  read_dossiers as wasmReadDossiers,
   recheck as wasmRecheck,
   recheck_diff as wasmRecheckDiff,
   seal as wasmSeal,
@@ -183,6 +186,36 @@ export async function tree(source, options = {}) {
   await init();
   const textsJson = normalizeTexts(source, options.vocab);
   return JSON.parse(wrapWasm(() => wasmTree(textsJson, Boolean(options.published))));
+}
+
+/**
+ * Read the rows of every table in every `psefo` block from frozen tables.
+ */
+export async function readTables(source, tables = {}, options = {}) {
+  await init();
+  const textsJson = normalizeTexts(source, options.vocab);
+  const tablesJson = normalizeTables(tables);
+  return JSON.parse(wrapWasm(() => wasmReadTables(textsJson, tablesJson)));
+}
+
+/**
+ * Read the points (or box statistics) of every figure in every `psefo` block from frozen tables.
+ */
+export async function readFigures(source, tables = {}, options = {}) {
+  await init();
+  const textsJson = normalizeTexts(source, options.vocab);
+  const tablesJson = normalizeTables(tables);
+  return JSON.parse(wrapWasm(() => wasmReadFigures(textsJson, tablesJson)));
+}
+
+/**
+ * Read the instantiated entity profiles of every `dossier` block from frozen tables.
+ */
+export async function readDossiers(source, tables = {}, options = {}) {
+  await init();
+  const textsJson = normalizeTexts(source, options.vocab);
+  const tablesJson = normalizeTables(tables);
+  return JSON.parse(wrapWasm(() => wasmReadDossiers(textsJson, tablesJson)));
 }
 
 /**

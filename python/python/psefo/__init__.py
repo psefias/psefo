@@ -16,6 +16,9 @@ __all__ = [
     "diagnose",
     "format",
     "tree",
+    "read_tables",
+    "read_figures",
+    "read_dossiers",
     "recheck",
     "recheck_diff",
     "seal",
@@ -160,6 +163,42 @@ def tree(
     """Build the canonical `psefo/1` JSON AST."""
     texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
     return json.loads(_call(_psefo.tree_json, texts_json, published))
+
+
+def read_tables(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any] | None = None,
+    *,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Read the rows of every table in every `psefo` block from frozen tables."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    tables_json = _normalize_tables(tables or {})
+    return json.loads(_call(_psefo.read_tables_json, texts_json, tables_json))
+
+
+def read_figures(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any] | None = None,
+    *,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Read the points (or box statistics) of every figure in every `psefo` block from frozen tables."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    tables_json = _normalize_tables(tables or {})
+    return json.loads(_call(_psefo.read_figures_json, texts_json, tables_json))
+
+
+def read_dossiers(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any] | None = None,
+    *,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Read the instantiated entity profiles of every `dossier` block from frozen tables."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    tables_json = _normalize_tables(tables or {})
+    return json.loads(_call(_psefo.read_dossiers_json, texts_json, tables_json))
 
 
 def recheck(

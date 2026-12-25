@@ -1,10 +1,10 @@
 //! A book: many texts read together, checked, recorded and shown as one tree. No file and no network here either.
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
-    eval::{Cell, Point, TableRow},
+    eval::{Cell, DossierItem, Point, TableRow},
     model::{
-        Block, Body, Condition, Control, Document, Entry, Figure, Filter, Front, Kind, Names, Operand, Panel, Passage,
-        PublicSource, Published, Record, Sign, Table,
+        Block, Body, Claim, Condition, Control, Document, Dossier, Drawn, EditorialVerdict, Entry, Figure, Filter, Front, Kind,
+        Limits, Names, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Sign, Table, VerdictState,
     },
     parse, parse_without_rows, prints,
     rows::{exact, matches},
@@ -162,8 +162,13 @@ fn whole(all: &Document) -> Result<(), String> {
             "E303: {{{r}}} is said in the words of a section, a part or the book: only a psefo sends its reader to a table"
         ));
     }
+    let entries = all.entries();
+    for (sid, s) in &sections {
+        if let Some(id) = s.question.values().flat_map(|w| parse::statements(w)).find(|id| !entries.contains_key(id)) {
+            return Err(format!("E203: the question of section {sid} says {{{id}}}, and there is no statement \"{id}\""));
+        }
+    }
     if let Some(front) = all.front().filter(|f| !f.is_empty()) {
-        let entries = all.entries();
         for (what, words) in front.said() {
             if let Some(id) = words.values().flat_map(|w| parse::statements(w)).find(|id| !entries.contains_key(id)) {
                 return Err(format!("E203: the {what} of the book says {{{id}}}, and there is no statement \"{id}\""));
@@ -196,6 +201,50 @@ fn whole(all: &Document) -> Result<(), String> {
                 0 => return Err(format!("{what} {id} is not in the book: nothing it contains reaches it")),
                 1 => {}
                 _ => return Err(format!("{what} {id} is twice in the book")),
+            }
+        }
+    }
+    // Any section placed directly in `book contains` (outside a `part`) must declare a non-chapter role.
+    for name in contents {
+        if let Some(section) = sections.get(name.as_str())
+            && section.role.is_none()
+        {
+            return Err(format!(
+                "E601: section {name} is in book contains outside a part without a role (use `as presentation`, `as method`, `as appendix`, or place it in a part)"
+            ));
+        }
+    }
+    // Check compiled slug collisions (`_` -> `-`) across parts, sections and psefos.
+    for (what, ids) in [
+        ("part", parts.keys().copied().collect::<Vec<_>>()),
+        ("section", sections.keys().copied().collect::<Vec<_>>()),
+        ("psefo", psefos.keys().copied().collect::<Vec<_>>()),
+    ] {
+        let mut slugs: HashMap<String, &str> = HashMap::new();
+        for id in ids {
+            let slug = id.replace('_', "-");
+            if let Some(prev) = slugs.insert(slug.clone(), id) {
+                return Err(format!("E602: {what} \"{id}\" collides with \"{prev}\" as compiled id \"{slug}\""));
+            }
+        }
+    }
+    // Tables and figures only receive chapter numbers when their psefo belongs to a chapter inside a part.
+    let chapter_psefos: std::collections::HashSet<&str> = contents
+        .iter()
+        .filter_map(|name| parts.get(name.as_str()))
+        .flat_map(|part| part.contains.iter())
+        .filter_map(|sec| sections.get(sec.as_str()))
+        .flat_map(|sec| sec.contains.iter().map(String::as_str))
+        .collect();
+    for (id, p) in &psefos {
+        let titles =
+            p.figures.iter().flat_map(|f| [&f.titles, &f.note]).chain(p.tables.iter().flat_map(|t| [&t.titles, &t.note]));
+        for r in p.texts.values().chain(titles.chain([&p.titles]).flat_map(Names::values)).flat_map(|t| parse::references(t)) {
+            if !chapter_psefos.contains(r.psefo.as_str()) {
+                return Err(format!(
+                    "E306: psefo {id} sends its reader to {{{r}}}, and psefo \"{}\" is outside chapters so it has no chapter number",
+                    r.psefo
+                ));
             }
         }
     }
@@ -233,7 +282,7 @@ fn queried(b: &Book, e: &Entry) -> String {
     prints::queried(e, e.prelude.as_ref().and_then(|p| b.all.preludes().get(p.as_str()).copied()))
 }
 
-/// A psefo in the tree: its texts as written, the figures it shows, and the names of its claims, which are in `numbers`.
+/// A psefo in the tree: its texts as written, the figures/tables/panels/editorial blocks/dossiers it shows, and the names of its claims, which are in `numbers`.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Prose {
@@ -241,11 +290,21 @@ pub struct Prose {
     pub titles: Names,
     pub claims: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub gaps: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub figures: Vec<Credited<Figure>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<Credited<Table>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub panels: Vec<Credited<Panel>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub promises: Vec<Promise>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub verdicts: Vec<EditorialVerdict>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub limits: Vec<Limits>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dossiers: Vec<Credited<Dossier>>,
     pub texts: IndexMap<String, String>,
 }
 /// A figure or a table with its public source in each language, from the datasets it reads.
@@ -293,7 +352,14 @@ fn of_panel(b: &Book, p: &Passage, panel: &Panel) -> Use {
 fn languages(p: &Passage) -> indexmap::IndexSet<&String> {
     if p.texts.is_empty() {
         let titles = p.tables.iter().map(|t| &t.titles).chain(p.figures.iter().map(|f| &f.titles));
-        titles.chain(p.panels.iter().map(|x| &x.titles)).flat_map(Names::keys).collect()
+        titles
+            .chain(p.panels.iter().map(|x| &x.titles))
+            .chain(p.promises.iter().map(|x| &x.norm))
+            .chain(p.verdicts.iter().map(|x| &x.statement))
+            .chain(p.limits.iter().map(|x| &x.titles))
+            .chain(p.dossiers.iter().map(|x| &x.titles))
+            .flat_map(Names::keys)
+            .collect()
     } else {
         p.texts.keys().collect()
     }
@@ -326,14 +392,20 @@ fn raw(b: &Book, f: &Figure, spoken: &indexmap::IndexSet<&String>, rows: &dyn Ro
     out.extend(said.iter().map(|w| format!("\"{w}\" is not said in the other languages")));
     out
 }
-/// What each figure, table and panel of a psefo reads, and how it is called.
+/// What each figure, table, panel and dossier of a psefo reads, and how it is called.
 fn shown<'a>(b: &'a Book, id: &'a str, p: &'a Passage) -> impl Iterator<Item = (String, Use)> + 'a {
     let figures = p.figures.iter().enumerate().map(move |(i, f)| (format!("figure {} of psefo {id}", i + 1), Use::of_figure(f)));
     let panels = p.panels.iter().enumerate().map(move |(i, x)| (format!("panel {} of psefo {id}", i + 1), of_panel(b, p, x)));
     let tables = p.tables.iter().enumerate();
+    let dossiers = p
+        .dossiers
+        .iter()
+        .enumerate()
+        .map(move |(i, d)| (format!("dossier {} of psefo {id}", i + 1), Use::of_dossier(d, &b.vocabulary.terms)));
     figures
         .chain(tables.map(move |(i, t)| (format!("table {} of psefo {id}", i + 1), Use::of_table(t, &b.vocabulary.terms))))
         .chain(panels)
+        .chain(dossiers)
 }
 impl Prose {
     fn of(b: &Book, p: &Passage) -> Self {
@@ -341,6 +413,7 @@ impl Prose {
         Prose {
             titles: p.titles.clone(),
             claims: p.entries.keys().cloned().collect(),
+            gaps: p.entries.iter().filter(|(_, e)| e.kind == Kind::Gap).map(|(k, _)| k.clone()).collect(),
             figures: p.figures.iter().map(|f| Credited { source: source(Use::of_figure(f)), shown: f.clone() }).collect(),
             tables: p
                 .tables
@@ -348,6 +421,14 @@ impl Prose {
                 .map(|t| Credited { source: source(Use::of_table(t, &b.vocabulary.terms)), shown: t.clone() })
                 .collect(),
             panels: p.panels.iter().map(|x| Credited { source: source(of_panel(b, p, x)), shown: x.clone() }).collect(),
+            promises: p.promises.clone(),
+            verdicts: p.verdicts.clone(),
+            limits: p.limits.clone(),
+            dossiers: p
+                .dossiers
+                .iter()
+                .map(|d| Credited { source: source(Use::of_dossier(d, &b.vocabulary.terms)), shown: d.clone() })
+                .collect(),
             texts: p.texts.clone(),
         }
     }
@@ -603,16 +684,82 @@ pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<P
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
     let mut out = IndexMap::new();
     for (id, p) in b.all.psefos().into_iter().filter(|(_, p)| !p.figures.is_empty()) {
-        let read = p.figures.iter().enumerate();
-        let read =
-            read.map(|(i, f)| evaluator.read_figure(f).map_err(|why| format!("E403: figure {} of psefo {id}: {why}", i + 1)));
-        out.insert(id.to_owned(), read.collect::<Result<_, _>>()?);
+        let read = p.figures.iter().enumerate().map(|(i, f)| {
+            let what = format!("figure {} of psefo {id}", i + 1);
+            let pts = evaluator.read_figure(f).map_err(|why| format!("E403: {what}: {why}"))?;
+            validate_figure_points(f, &pts, &what)?;
+            Ok(pts)
+        });
+        out.insert(id.to_owned(), read.collect::<Result<_, String>>()?);
     }
     Ok(out)
 }
 
-/// The figures that cannot be drawn, whole or in part.
-fn open_figures(b: &Book, rows: &dyn Frozen) -> Vec<String> {
+/// The entity profiles of the dossiers of each psefo, in the order they are written, read from the frozen rows.
+pub fn dossiers(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<DossierItem>>>, String> {
+    verify_datasets(b, rows)?;
+    let entries = b.all.entries();
+    let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
+    let mut out = IndexMap::new();
+    for (id, p) in b.all.psefos().into_iter().filter(|(_, p)| !p.dossiers.is_empty()) {
+        let read = p.dossiers.iter().enumerate().map(|(i, d)| {
+            let what = format!("dossier {} of psefo {id}", i + 1);
+            let items = evaluator.read_dossier(d).map_err(|why| format!("E403: {what}: {why}"))?;
+            for item in &items {
+                for (fi, (f, pts)) in d.figures.iter().zip(&item.figures).enumerate() {
+                    validate_figure_points(f, pts, &format!("figure {} of {what} ({})", fi + 1, item.key))?;
+                }
+            }
+            Ok(items)
+        });
+        out.insert(id.to_owned(), read.collect::<Result<_, String>>()?);
+    }
+    Ok(out)
+}
+
+/// Verify visual and geographic invariants of a figure's evaluated points (`E604`, `E606`).
+fn validate_figure_points(f: &Figure, points: &[Point], what: &str) -> Result<(), String> {
+    if f.drawn.as_ref().is_some_and(Drawn::non_negative) {
+        for p in points {
+            if let Cell::Number(s) = &p.value
+                && s.parse::<f64>().is_ok_and(|x| x < 0.0)
+            {
+                return Err(format!("E604: {what}: negative value {s} at \"{}\" is invalid for a non-negative chart form", p.by));
+            }
+        }
+    }
+    if matches!(f.drawn, Some(Drawn::Line | Drawn::Area | Drawn::Slope)) {
+        let axis = if f.drawn == Some(Drawn::Slope) { f.over.as_deref().unwrap_or(&f.by) } else { &f.by };
+        for p in points {
+            let coord = if f.drawn == Some(Drawn::Slope) { p.over.as_deref().unwrap_or(&p.by) } else { p.by.as_str() };
+            if !coord.parse::<f64>().is_ok_and(f64::is_finite) {
+                return Err(format!("E604: {what}: axis \"{axis}\" has non-numeric value \"{coord}\""));
+            }
+        }
+    }
+    if f.drawn == Some(Drawn::Box) && !points.iter().any(|p| matches!(p.value, Cell::Box(_))) {
+        return Err(format!("E604: {what}: box plot has no group with numeric rows"));
+    }
+    if let Some(map_name) = f.drawn.as_ref().and_then(Drawn::map_name) {
+        match map_name {
+            "br-uf" => {
+                if let Some(bad) = points.iter().find(|p| p.by.len() != 2 || !p.by.bytes().all(|b| b.is_ascii_uppercase())) {
+                    return Err(format!("E606: {what}: map \"br-uf\" expects 2-letter UF codes, got \"{}\"", bad.by));
+                }
+            }
+            "br-municipality" => {
+                if let Some(bad) = points.iter().find(|p| p.by.len() != 7 || !p.by.bytes().all(|b| b.is_ascii_digit())) {
+                    return Err(format!("E606: {what}: map \"br-municipality\" expects 7-digit IBGE codes, got \"{}\"", bad.by));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// The figures that cannot be drawn, whole or in part; visual/map invariant errors (`E604`/`E606`) fail the check.
+fn open_figures(b: &Book, rows: &dyn Frozen) -> Result<Vec<String>, String> {
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
     let mut out = vec![];
@@ -626,6 +773,7 @@ fn open_figures(b: &Book, rows: &dyn Frozen) -> Vec<String> {
                     continue;
                 }
             };
+            validate_figure_points(f, &points, &what)?;
             let mut open = points.iter().filter_map(|x| if let Cell::Missing(why) = &x.value { Some((x, why)) } else { None });
             if let Some((x, why)) = open.next() {
                 let first = std::iter::once(&x.by).chain(&x.over).map(String::as_str).collect::<Vec<_>>().join(", ");
@@ -633,7 +781,7 @@ fn open_figures(b: &Book, rows: &dyn Frozen) -> Vec<String> {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 /// The strong words of the texts and the titles that no statement of their sentence is behind.
@@ -669,8 +817,13 @@ fn strong_words(b: &Book) -> Vec<String> {
     for (id, p) in b.all.psefos() {
         p.titles.iter().for_each(|(l, w)| read(format!("the title of psefo {id}"), l, w, &p.entries));
         let titles = p.figures.iter().flat_map(|f| [("a figure", &f.titles), ("a figure", &f.note)]);
-        let titles = titles.chain(p.tables.iter().flat_map(|t| [("a table", &t.titles), ("a table", &t.note)]));
-        for (what, words) in titles.chain(p.panels.iter().map(|x| ("a panel", &x.titles))) {
+        let titles = titles
+            .chain(p.tables.iter().flat_map(|t| [("a table", &t.titles), ("a table", &t.note)]))
+            .chain(p.panels.iter().map(|x| ("a panel", &x.titles)))
+            .chain(p.verdicts.iter().flat_map(|v| [("a verdict", &v.statement), ("a verdict", &v.detail)]))
+            .chain(p.limits.iter().map(|l| ("limits", &l.titles)))
+            .chain(p.dossiers.iter().flat_map(|d| [("a dossier", &d.titles), ("a dossier", &d.note)]));
+        for (what, words) in titles {
             words.iter().for_each(|(l, w)| read(format!("{what} of psefo {id}"), l, w, &p.entries))
         }
         p.texts.iter().for_each(|(l, w)| read(format!("psefo {id}"), l, w, &p.entries))
@@ -708,7 +861,7 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
             }
         }
     }
-    warnings.extend(open_figures(b, rows));
+    warnings.extend(open_figures(b, rows)?);
     for (id, list) in tables(b, rows)? {
         for (i, t) in list.iter().enumerate() {
             let open: Vec<_> = t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).collect();
@@ -724,9 +877,51 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
             }
         }
     }
+    for (id, list) in dossiers(b, rows)? {
+        for (i, d) in list.iter().enumerate() {
+            let open: Vec<_> = d.iter().flat_map(|r| r.fields.iter().map(move |c| (r, c))).collect();
+            let mut open = open.into_iter().filter_map(|(r, c)| if let Cell::Missing(why) = c { Some((r, why)) } else { None });
+            if let Some((r, why)) = open.next() {
+                let more = open.count();
+                warnings.push(format!(
+                    "dossier {} of psefo {id}: {} field(s) without a value; the first is of {}: {why}",
+                    i + 1,
+                    more + 1,
+                    r.name
+                ))
+            }
+        }
+    }
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
-    Ok((entries.iter().filter(|(_, e)| e.claim.is_some()).map(|(id, e)| (id.clone(), evaluator.evaluate(e))).collect(), warnings))
+    let answers: IndexMap<String, Evaluation> =
+        entries.iter().filter(|(_, e)| e.claim.is_some()).map(|(id, e)| (id.clone(), evaluator.evaluate(e))).collect();
+    // Cross-check every editorial `verdict` block against the evaluated verdict of its backing statement (`E607`).
+    for (pid, p) in b.all.psefos() {
+        for (i, v) in p.verdicts.iter().enumerate() {
+            let Some(entry) = entries.get(&v.of) else { continue };
+            let is_absence = matches!(entry.claim, Some(Claim::Absence { .. }));
+            let actual = answers.get(&v.of).map(|a| a.verdict);
+            let matches_state = match (v.state, actual, is_absence) {
+                (VerdictState::Proved, Some(Verdict::True), _) => true,
+                (VerdictState::Refuted, Some(Verdict::False), _) => true,
+                (VerdictState::Pending, Some(Verdict::Unproven), _) => true,
+                (VerdictState::Pending, None, _) if matches!(entry.kind, Kind::Unchecked | Kind::Gap) => true,
+                (VerdictState::NotDisclosed, Some(Verdict::True), true) => true,
+                _ => false,
+            };
+            if !matches_state {
+                let got = actual.map_or("not evaluated".to_owned(), |x| format!("{x:?}").to_lowercase());
+                return Err(format!(
+                    "E607: verdict {} of psefo {pid} declares state \"{}\" for \"{}\", but the engine evaluated \"{got}\"",
+                    i + 1,
+                    v.state.word(),
+                    v.of
+                ));
+            }
+        }
+    }
+    Ok((answers, warnings))
 }
 
 /// Evaluate every claim in a book into `Snapshot`s with canonical prints (`claim`, `measures`, `data`).

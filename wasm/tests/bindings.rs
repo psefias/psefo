@@ -162,7 +162,7 @@ fn wasm_all_thirteen_bindings_work() {
 
     // 10. schema & 11. codes
     assert!(serde_json::from_str::<Value>(&psefo_wasm::schema()).unwrap().get("$schema").is_some());
-    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 31);
+    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 37);
 
     // 13. day_in_full
     assert_eq!(psefo_wasm::day_in_full("2026-11-18", "pt").unwrap(), "18 de novembro de 2026");
@@ -178,6 +178,14 @@ fn wasm_all_thirteen_bindings_work() {
     let with_figure = json!({ "book.psefo": BOOK, "figure.psefo": figure }).to_string();
     let read: Value = serde_json::from_str(&psefo_wasm::read_figures(&with_figure, &tables).unwrap()).unwrap();
     assert_eq!(read["loans"][0][1], json!({ "by": "Beta", "value": { "number": "62" } }));
+
+    // 15. read_dossiers
+    let dossier = "psefo profiles\n\n  dossier of all cities order by reading desc\n    en \"City profiles\"\n    words city en \"City\"\n    field reading decimals 1 en \"Share\"\n";
+    let with_dossier = json!({ "book.psefo": BOOK, "dossier.psefo": dossier }).to_string();
+    let read: Value = serde_json::from_str(&psefo_wasm::read_dossiers(&with_dossier, &tables).unwrap()).unwrap();
+    assert_eq!(read["profiles"][0][0]["key"], "2");
+    assert_eq!(read["profiles"][0][0]["name"], "Beta");
+    assert_eq!(read["profiles"][0][0]["fields"], json!([{ "words": "Beta" }, { "number": "62.0" }]));
 
     // Error paths
     assert!(psefo_wasm::tree("not-json", false).is_err());

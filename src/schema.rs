@@ -21,6 +21,9 @@ pub struct Tree {
     measures: IndexMap<String, Measure>,
     terms: IndexMap<String, Term>,
     numbers: IndexMap<String, Statement>,
+    /// What the book says of itself before its first page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    front: Option<Front>,
     /// The parts of the book and the sections outside them, in order.
     #[serde(skip_serializing_if = "Option::is_none")]
     contents: Option<Vec<String>>,
