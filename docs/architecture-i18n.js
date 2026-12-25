@@ -239,7 +239,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'extern', process: 'Prozess', datastore: 'Datenspeicher', dataflow: 'Datenfluss' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Deklaratives Front-end', tip: 'Einrückungs-Parser, verlustfreier Formatierer und psefo/1-JSON-AST-Schema.' },
-      { id: 'static',   step: 3, label: 'Statisches Gate',        tip: '37 stabile Codes E001–E613 blockieren mehrdeutige Rangfolgen, Einheiten und Gleichstände.' },
+      { id: 'static',   step: 3, label: 'Statisches Gate',        tip: '41 stabile Codes E001–E613 blockieren mehrdeutige Rangfolgen, Einheiten und Gleichstände.' },
       { id: 'kernel',   step: 4, label: 'Exakter Kern',           tip: 'BigUint/Rat-Arithmetik, exakte Intervalle, Kleene-Logik und 4 SHA-256-Prints.' },
       { id: 'rlvr',     step: 7, label: 'Pure-Rust RLVR',         tip: 'psefo-neural erkennt Aussagen, bewertet Kandidaten in Mikrosekunden und prüft Abgleich.' }
     ],
@@ -273,7 +273,7 @@ window.PSEFO_ARCH_I18N = {
       s0: ['Überblick: Symbolische Verifikation + RLVR', 'Level-3-Compiler & Pure-Rust Neuro-Symbolische Pipeline', 'Psefo kompiliert deklarative Aussagen (`.psefo`) gegen **eingefrorene JSONL-Snapshots** in einem **exakten rationalen Kern** (`BigUint`/`Rat`) ohne `f64`-Drift, mit **41 Diagnosecodes (`E001`–`E613`)**, **4 SHA-256-Prints** und der reinen Rust-RLVR-Schleife (`psefo-neural`).'],
       s1: ['1. Deklarative Aussagen & Eingefrorene Daten', '.psefo-Quelltext → Parser + Eingefrorenes JSONL', 'Trennt **was ein Satz aussagt** (`.psefo`) von **eingefrorenen Tabellen** (`*.jsonl` per SHA-256 fixiert). Keine Datenbank, kein SQL, keine Systemuhr.'],
       s2: ['2. Einrückungs-Parser & Kanonischer AST', '.psefo-Quelltext → Parser & AST → Prüfer', 'Parst abgeleitete Kennzahlen (`share_of`, `/`, `+`, `-`, `over N`), beschränkte `join`s, Veränderungen (`rise`/`fall`/`change`), Kleene-`or`, `except`/`where` und mehrsprachige Passagen (`E301`–`E305`) mit **verlustfreiem Round-Trip**.'],
-      s3: ['3. Statischer Typprüfer (E001–E613)', 'Parser & AST → Prüfer → [gültiger] AST', 'Bevor eine Zeile gelesen wird, weisen **37 stabile Codes** fehlende Grundgesamtheiten (`E101`), fehlende Gleichstandsregeln (`E102`), Einheiten-/Zeitraumfehler (`E201`–`E202`), nicht deklarierte Vorrundung (`E213`) und ungedeckte Zahlen (`E305`) zurück.'],
+      s3: ['3. Statischer Typprüfer (E001–E613)', 'Parser & AST → Prüfer → [gültiger] AST', 'Bevor eine Zeile gelesen wird, weisen **41 stabile Codes** fehlende Grundgesamtheiten (`E101`), fehlende Gleichstandsregeln (`E102`), Einheiten-/Zeitraumfehler (`E201`–`E202`), nicht deklarierte Vorrundung (`E213`) und ungedeckte Zahlen (`E305`) zurück.'],
       s4: ['4. Exakte Rational- & Kleene-Engine', 'JSONL → SHA-256 & Intervalle → Exakte Engine', 'Kein IEEE-754-`f64`-Drift. Jede Berechnung nutzt **exakte Brüche (`BigUint`/`Rat`)**, exakte Intervalle `± 1/(2·10^N)` mit `AffineRat`-Korrelationskürzung und **Kleene-K3- / Belnap-FOUR-Logik** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 SHA-256-Prints & Level-3-Recheck', 'Exakte Engine → 4 Prints · Recheck · Urteil', 'Vier SHA-256-Prints (`claim`, `measures`, `data`, `written`) steuern das **inkrementelle Level-3-`recheck`** (42/42), klassifizieren `same`, `moved`, `broken`, `unsettled` und erkennen Engine-Drift (`E501`).'],
       s6: ['6. Ein natives Binary: CLI, MCP & LSP', '4 Prints · Urteil → CLI · MCP · LSP', 'Ein einziges Rust-Binary ohne Abhängigkeiten betreibt CI (`psefo check`, `recheck`, `fmt`, `tree`, `schema`), Agenten via **MCP** (`psefo mcp`) und Editoren via **LSP** (`psefo lsp`).'],
@@ -351,7 +351,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: '外部', process: '处理', datastore: '数据存储', dataflow: '数据流' },
     pillars: [
       { id: 'frontend', step: 2, label: '声明式前端',   tip: '缩进解析器、无损规范格式化器与 psefo/1 JSON AST Schema。' },
-      { id: 'static',   step: 3, label: '静态闸门',     tip: '37 个稳定诊断码 E001–E613 在读取数据前拦截歧义排名、单位与并列规则。' },
+      { id: 'static',   step: 3, label: '静态闸门',     tip: '41 个稳定诊断码 E001–E613 在读取数据前拦截歧义排名、单位与并列规则。' },
       { id: 'kernel',   step: 4, label: '精确符号内核', tip: 'BigUint/Rat 精确有理数、精确区间、Kleene 三值逻辑与 4 项 SHA-256 印记。' },
       { id: 'rlvr',     step: 7, label: '纯 Rust RLVR', tip: 'psefo-neural 检测断言、微秒级评分候选并校验语义对齐。' }
     ],
@@ -385,7 +385,7 @@ window.PSEFO_ARCH_I18N = {
       s0: ['总览：符号验证 + RLVR', '三级编译器与纯 Rust 神经符号流水线', 'Psefo 将声明式断言（`.psefo`）对照**冻结的 JSONL 快照**在**精确有理数内核**（`BigUint`/`Rat`）中求值，彻底消除 `f64` 浮点漂移，提供 **41 个静态诊断码（`E001`–`E613`）**、**4 项 SHA-256 印记**及纯 Rust 的 `psefo-neural` RLVR 闭环。'],
       s1: ['1. 声明式断言与冻结数据', '.psefo 源码 → 解析器 + 冻结 JSONL', '将**句子陈述的内容**（`.psefo`）与**冻结表格快照**（SHA-256 锁定的 `*.jsonl`）完全解耦。引擎不连接数据库、不执行 SQL，也不读取系统时钟。'],
       s2: ['2. 缩进解析器与规范 AST', '.psefo 源码 → 解析器与 AST → 静态检查器', '解析派生指标（`share_of`, `/`, `+`, `-`, `over N`）、有界 `join` 关联、时序变动（`rise`/`fall`/`change`）、Kleene `or`、`except`/`where` 与多语言段落（`E301`–`E305`），保证**无损往返**：`parse(format(parse(D))) == parse(D)`。'],
-      s3: ['3. 静态类型检查器（E001–E613）', '解析器与 AST → 静态检查器 → [有效] AST', '在读取任何一行数据之前，**37 个稳定诊断码**会拦截缺失总体（`E101`）、未声明并列规则（`E102`）、单位/周期冲突（`E201`–`E202`）、未声明预舍入（`E213`）及无依据数字（`E305`）。'],
+      s3: ['3. 静态类型检查器（E001–E613）', '解析器与 AST → 静态检查器 → [有效] AST', '在读取任何一行数据之前，**41 个稳定诊断码**会拦截缺失总体（`E101`）、未声明并列规则（`E102`）、单位/周期冲突（`E201`–`E202`）、未声明预舍入（`E213`）及无依据数字（`E305`）。'],
       s4: ['4. 精确有理数与 Kleene 三值引擎', '冻结 JSONL → 区间 → 精确引擎', '零 IEEE-754 `f64` 漂移。所有汇总、比率与变动均使用**任意精度约简有理数（`BigUint`/`Rat`）**、精确区间 `± 1/(2·10^N)` 与 `AffineRat` 相关相消，以及 **Kleene K3 / Belnap FOUR 逻辑**（`true`, `false`, `unproven`, `both`）。'],
       s5: ['5. 4 项 SHA-256 印记与三级 Recheck', '精确引擎 → 4 项印记 · Recheck · 结论', '四项规范 SHA-256 印记（`claim`, `measures`, `data`, `written`）驱动**三级增量 `recheck`**（42/42），精确区分 `same`、`moved`、`broken`、`unsettled` 与引擎漂移（`E501`）。'],
       s6: ['6. 单一原生二进制：CLI、MCP 与 LSP', '4 项印记 · 结论 → CLI · MCP · LSP', '零依赖的单一 Rust 可执行文件同时提供 CI（`psefo check`, `recheck`, `fmt`, `tree`, `schema`）、智能体 **MCP**（`psefo mcp`）与编辑器 **LSP**（`psefo lsp`）。'],
