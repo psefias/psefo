@@ -76,6 +76,11 @@ impl Found {
     fn range(&self) -> Option<Interval> {
         if let Self::Number(i, _, _) = self { Some(i.clone()) } else { None }
     }
+    /// This less another, tight when both share what they were read from.
+    fn minus(&self, other: &Self) -> Option<Interval> {
+        let (x, y) = (self.range()?, other.range()?);
+        Some(self.affine().zip(other.affine()).map_or_else(|| x.minus(&y), |(a, b)| a.sub(b).to_interval()))
+    }
     fn affine(&self) -> Option<&AffineRat> {
         if let Self::Number(_, a, _) = self { a.as_deref() } else { None }
     }
@@ -221,6 +226,34 @@ fn hundred(unit: &str) -> Rat {
 
 /// One value of some rows: how the measure turns them into a number or a name.
 /// Whether a cell is between two others, both included: as numbers when they are, else as words (a day is one).
+/// How far apart two amounts are, in percent of the second. Tight: the first over the second, less one.
+fn apart(delta: &Interval, first: &Interval, second: &Interval, less: bool) -> Result<Interval, &'static str> {
+    if second.lo <= Exact::Fin(Rat::zero()) {
+        return Err("a percent above or below is of a value above zero");
+    }
+    let h100 = Rat::from_u64(100);
+    if second.is_point() {
+        return delta.over(second).map(|r| r.scale(&h100)).ok_or("the denominator may be zero");
+    }
+    let r = first.over(second).ok_or("the denominator may be zero")?;
+    let one = Interval::point(Rat::one());
+    Ok((if less { one.minus(&r) } else { r.minus(&one) }).scale(&h100))
+}
+/// A verdict that also needs the direction said: the number may be right and the word wrong.
+fn directed(mut e: Evaluation, proved: Tri) -> Evaluation {
+    match proved {
+        Some(false) => {
+            e.verdict = Verdict::False;
+            e.reasons.clear()
+        }
+        None if e.verdict == Verdict::True => {
+            e.verdict = Verdict::Unproven;
+            e.reasons.push("the data give a range that does not decide it".into())
+        }
+        _ => {}
+    }
+    e
+}
 fn from_to(v: &Json, from: Option<&Json>, to: Option<&Json>) -> bool {
     let side = |limit: &Json| match (exact(v), exact(limit)) {
         (Some(a), Some(b)) => a.cmp(&b),
@@ -384,6 +417,14 @@ impl<'a> Evaluator<'a> {
         let one = Interval::point(Rat::one());
         let exact_str = match &entry.claim {
             Some(Claim::Value { of, .. }) => self.quantity(of).range().map(|i| exact_interval_key(&i)),
+            Some(Claim::Difference { left, right, less, unit: Some(CountAs::Percent), .. }) => {
+                let (a, b) = (self.quantity(left), self.quantity(right));
+                let (high, low) = if *less { (&b, &a) } else { (&a, &b) };
+                match (high.minus(low), a.range(), b.range()) {
+                    (Some(d), Some(x), Some(y)) => apart(&d, &x, &y, *less).ok().map(|r| exact_interval_key(&r)),
+                    _ => None,
+                }
+            }
             Some(Claim::Difference { left, right, .. }) => {
                 let (a, b) = (self.quantity(left), self.quantity(right));
                 match (a.affine(), b.affine(), a.range(), b.range()) {
@@ -1062,9 +1103,16 @@ impl<'a> Evaluator<'a> {
         Ok(out)
     }
     fn points_filtered(&self, f: &Figure, shown: &Scalar, entity: Option<(&str, &str)>) -> Result<Vec<Point>, String> {
-        let m = self.of(shown);
-        if m.derived.is_some() {
-            return Err(format!("{} is made of other measures: a figure shows a measure of one dataset", shown.measure));
+        let own = self.of(shown);
+        // a measure made of others has a point wherever the first measure of its definition has rows
+        let mut m = own;
+        let mut parts = vec![shown.only.as_ref()];
+        while let Some(d) = &m.derived {
+            parts.push(d.left.scalar.only.as_ref());
+            m = self.of(&d.left.scalar);
+        }
+        if own.derived.is_some() && f.drawn == Some(Drawn::Box) {
+            return Err(format!("{} is made of other measures: a box is drawn from the rows of one", shown.measure));
         }
         if let Some(why) = self.outside(shown, None) {
             return Err(why);
@@ -1084,10 +1132,14 @@ impl<'a> Evaluator<'a> {
             {
                 continue;
             }
-            if !matches(r, m.only.as_ref()) || !matches(r, shown.only.as_ref()) {
+            if !matches(r, m.only.as_ref()) || !parts.iter().all(|p| matches(r, *p)) {
                 continue;
             }
             let Some(by) = r.get(&f.by).filter(|v| !v.is_null()) else { continue };
+            // the points asked for are of the axis of time when there is one, else of what the figure is by
+            if f.over.is_none() && !from_to(by, f.from.as_ref(), f.to.as_ref()) {
+                continue;
+            }
             let over = match &f.over {
                 None => None,
                 Some(c) => match r.get(c).filter(|v| !v.is_null()) {
@@ -1108,7 +1160,7 @@ impl<'a> Evaluator<'a> {
         if points.is_empty() {
             return Err(format!("no row of {} is in the figure", m.data));
         }
-        let fmt_rat = |x: &Rat| m.rounded.map_or_else(|| x.format_short(15), |d| x.format_fixed(d));
+        let fmt_rat = |x: &Rat| own.rounded.map_or_else(|| x.format_short(15), |d| x.format_fixed(d));
         Ok(points
             .into_iter()
             .map(|((by, over), rows)| {
@@ -1138,12 +1190,27 @@ impl<'a> Evaluator<'a> {
                         })
                     }
                 } else {
-                    let found = self.value_of(m, &rows);
+                    let found = if own.derived.is_some() {
+                        let columns = std::iter::once(&f.by).chain(&f.over).map(String::as_str).chain(entity.map(|(c, _)| c));
+                        let at: Filter = columns.filter_map(|c| rows[0].get(c).map(|v| (c.to_owned(), v.clone()))).collect();
+                        self.quantity(&Quantity {
+                            summary: None,
+                            scalar: shown.clone(),
+                            at: Some(at),
+                            over: None,
+                            scope: None,
+                            except: vec![],
+                            subset: vec![],
+                            top: None,
+                        })
+                    } else {
+                        self.value_of(m, &rows)
+                    };
                     match &found {
                         Found::Names(names) => Cell::Words(names.join(", ")),
                         Found::Day(d) => Cell::Words(d.clone()),
                         Found::Nothing(why) => Cell::Missing(why.clone()),
-                        Found::Number(..) => match found.printed(m.rounded).filter(Interval::is_point).map(|i| i.lo) {
+                        Found::Number(..) => match found.printed(own.rounded).filter(Interval::is_point).map(|i| i.lo) {
                             Some(Exact::Fin(x)) => Cell::Number(fmt_rat(&x)),
                             _ => Cell::Missing(format!("{} has no one value there", shown.measure)),
                         },
@@ -1574,34 +1641,37 @@ impl<'a> Evaluator<'a> {
                     if t.is_none() { vec!["the two ranges overlap".into()] } else { vec![] },
                 )
             }
-            Claim::Difference { left, right, is } => {
+            Claim::Difference { left, right, less, unit, is } => {
                 let (a, b) = (self.quantity(left), self.quantity(right));
                 let Some(x) = a.range() else { return need(left, &a) };
                 let Some(y) = b.range() else { return need(right, &b) };
-                let delta = a.affine().zip(b.affine()).map_or_else(|| x.minus(&y), |(ax, by)| ax.sub(by).to_interval());
+                let (high, low) = if *less { (&b, &a) } else { (&a, &b) };
+                let Some(delta) = high.minus(low) else { return need(left, &a) };
                 let zero_pt = Interval::point(Rat::zero());
                 let mut evidence = vec![format!("{} against {}", span(&x, None), span(&y, None))];
                 let larger = delta.greater(&zero_pt);
                 if larger == Some(false) {
                     evidence.push(
-                        if delta.equal(&zero_pt) == Some(true) { "the two are equal" } else { "the second side is the larger" }
-                            .into(),
+                        if delta.equal(&zero_pt) == Some(true) {
+                            "the two are equal"
+                        } else if *less {
+                            "the first side is the larger"
+                        } else {
+                            "the second side is the larger"
+                        }
+                        .into(),
                     )
                 }
-                let mut e = self.answer(entry, delta, &self.of(&left.scalar).unit, is.as_ref(), None, evidence);
+                let (value, unit) = if *unit == Some(CountAs::Percent) {
+                    match apart(&delta, &x, &y, *less) {
+                        Ok(r) => (r, "%"),
+                        Err(why) => return Evaluation::blocked(why),
+                    }
+                } else {
+                    (delta, self.of(&left.scalar).unit.as_str())
+                };
                 // "fewer than 1 000 more" still says that there is more
-                match larger {
-                    Some(false) => {
-                        e.verdict = Verdict::False;
-                        e.reasons.clear()
-                    }
-                    None if e.verdict == Verdict::True => {
-                        e.verdict = Verdict::Unproven;
-                        e.reasons.push("the data give a range that does not decide it".into())
-                    }
-                    _ => {}
-                }
-                e
+                directed(self.answer(entry, value, unit, is.as_ref(), None, evidence), larger)
             }
             Claim::Change { from: p, to: q, is, .. }
             | Claim::Times { right: p, left: q, is }
@@ -1615,10 +1685,22 @@ impl<'a> Evaluator<'a> {
                     if matches!(claim, Claim::Change { .. }) { "after" } else { "against" },
                     span(&x, None)
                 )];
-                let answer = |x, unit: &str, evidence| self.answer(entry, x, unit, is.as_ref(), None, evidence);
+                // a fall is said without its sign: the value is turned, and the direction is proved apart
+                let turned = matches!(claim, Claim::Change { direction: Some(Direction::Fall), .. });
+                let directional = matches!(claim, Claim::Change { direction: Some(_), .. });
+                let answer = |x: Interval, unit: &str, evidence| {
+                    let x = if turned { Interval::point(Rat::zero()).minus(&x) } else { x };
+                    self.answer(entry, x, unit, is.as_ref(), None, evidence)
+                };
+                let moved = if directional {
+                    let (after, before) = if turned { (&a, &b) } else { (&b, &a) };
+                    after.minus(before).and_then(|d| d.greater(&Interval::point(Rat::zero())))
+                } else {
+                    Some(true)
+                };
                 if let Claim::Change { unit: ChangeAs::Points, .. } = claim {
                     let delta = b.affine().zip(a.affine()).map_or_else(|| y.minus(&x), |(ay, ax)| ay.sub(ax).to_interval());
-                    return answer(delta, &self.of(&p.scalar).unit, evidence);
+                    return directed(answer(delta, &self.of(&p.scalar).unit, evidence), moved);
                 }
                 let zero = Exact::Fin(Rat::zero());
                 if matches!(claim, Claim::Share { .. }) && (y.lo < zero || x.lo <= zero) {
@@ -1633,7 +1715,10 @@ impl<'a> Evaluator<'a> {
                     }
                     Claim::Share { .. } => answer(r.scale(&h100), "%", evidence),
                     Claim::Change { unit: ChangeAs::Percent, .. } => {
-                        answer(r.minus(&Interval::point(Rat::one())).scale(&h100), "%", evidence)
+                        if directional && x.lo <= zero {
+                            return Evaluation::blocked("a rise or a fall in percent starts from a value above zero");
+                        }
+                        directed(answer(r.minus(&Interval::point(Rat::one())).scale(&h100), "%", evidence), moved)
                     }
                     _ => answer(r, "x", evidence),
                 }

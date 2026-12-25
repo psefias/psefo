@@ -79,6 +79,12 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                 Body::Scene(_) => "scene",
                 _ => continue,
             };
+            // the same version, told again by a file that is imported, says nothing new; told differently, one is wrong
+            if let Body::Database(own) = &b.body
+                && all.blocks.iter().all(|x| x.id != b.id || !matches!(&x.body, Body::Database(d) if d != own))
+            {
+                continue;
+            }
             if let Some(other) = seen.insert((kind, b.id.clone()), f) {
                 return Err(format!("{f}:{}: {kind} {} is already in {other}", b.line, b.id));
             }
@@ -205,6 +211,16 @@ fn whole(all: &Document) -> Result<(), String> {
         }
         if let Some(l) = psefos.values().flat_map(|p| languages(p)).find(|l| !front.title.contains_key(*l)) {
             return Err(format!("E301: the title of the book is missing in \"{l}\", which its texts speak"));
+        }
+    }
+    let shop =
+        all.front().map(Front::said).unwrap_or_default().into_iter().map(|(what, n)| (format!("the {what} of the book"), n));
+    let questions = sections.iter().map(|(id, s)| (format!("the question of section {id}"), &s.question));
+    for (what, words) in shop.chain(questions) {
+        for (language, text) in words {
+            if let Some(r) = crate::slot::problem(text, language, |id| entries.get(id)) {
+                return Err(format!("{}: {what}, in {language}: {}", r.code, r.why));
+            }
         }
     }
     // Validate video and scene structure (`E610`, `E602`, `E303`, `E203`).
@@ -688,6 +704,9 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     let (sections, psefos) = (b.all.sections(), b.all.psefos());
     if let Some(front) = b.all.front().filter(|f| !f.is_empty()) {
         tree["front"] = json!(front)
+    }
+    if !v.named.is_empty() {
+        tree["named"] = json!(v.named)
     }
     if !b.all.contents().is_empty() {
         tree["contents"] = json!(b.all.contents())

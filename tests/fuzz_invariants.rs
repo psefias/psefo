@@ -375,7 +375,7 @@ fn fuzz_evaluator_random_tables_never_panics_and_is_deterministic() {
         Entry {
             kind: Kind::Number,
             value: Some(json!(2.0)),
-            claim: Some(Claim::Difference { left: q_at(1), right: q_at(2), is: None }),
+            claim: Some(Claim::Difference { less: false, unit: None, left: q_at(1), right: q_at(2), is: None }),
             ..Default::default()
         },
         Entry {

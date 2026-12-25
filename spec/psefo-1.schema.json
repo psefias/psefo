@@ -61,6 +61,16 @@
         "$ref": "#/$defs/Statement"
       }
     },
+    "named": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "Names with a number in them, which the texts say without a claim."
+    },
     "front": {
       "anyOf": [
         {
@@ -2076,6 +2086,17 @@
             "as": {
               "$ref": "#/$defs/ChangeAs"
             },
+            "direction": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Direction"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The direction said, and proved: a fall is stated without its sign."
+            },
             "is": {
               "anyOf": [
                 {
@@ -2137,6 +2158,19 @@
             "right": {
               "$ref": "#/$defs/Quantity"
             },
+            "less": {
+              "type": "boolean"
+            },
+            "as": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CountAs"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "is": {
               "anyOf": [
                 {
@@ -2153,7 +2187,7 @@
             "left",
             "right"
           ],
-          "description": "How much the left has more than the right, in their unit."
+          "description": "How much the left has more than the right (or less, as said), in their unit or in percent of the right."
         },
         {
           "type": "object",
@@ -2765,12 +2799,33 @@
             }
           }
         },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FrontFact"
+          },
+          "description": "The numbers a shop shows beside it, each from a claim."
+        },
+        "audience": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Who it is written for."
+        },
         "cover": {
           "type": "object",
           "additionalProperties": {
             "type": "string"
           },
           "description": "The words of the cover under the title."
+        },
+        "coverAlt": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What the cover shows, for who does not see it."
         },
         "coverArt": {
           "type": [
@@ -2835,6 +2890,28 @@
         "role",
         "names"
       ]
+    },
+    "FrontFact": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "description": "A number a shop shows beside a book: `{cities}` and what it counts."
     },
     "Part": {
       "type": "object",
@@ -3029,6 +3106,13 @@
         },
         "from": true,
         "to": true,
+        "classes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Num"
+          },
+          "description": "Where the classes of a map turn, in increasing order: a value equal to a limit is in the class above it."
+        },
         "titles": {
           "type": "object",
           "additionalProperties": {
@@ -3775,6 +3859,13 @@
         },
         "from": true,
         "to": true,
+        "classes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Num"
+          },
+          "description": "Where the classes of a map turn, in increasing order: a value equal to a limit is in the class above it."
+        },
         "titles": {
           "type": "object",
           "additionalProperties": {

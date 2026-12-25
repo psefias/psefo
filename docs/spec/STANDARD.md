@@ -20,7 +20,7 @@ A `psefo/1` specification release consists of five normative artifacts plus opti
 | Formal Grammar | `spec/grammar.ebnf` | ISO/IEC 14977 concrete syntax of `.psefo` source files |
 | Tree Schema | `spec/psefo-1.schema.json` | JSON Schema (Draft 2020-12) for the canonical `psefo/1` AST and record tree |
 | Check Schema | `spec/psefo-check-1.schema.json` | JSON Schema (Draft 2020-12) for evaluation output (`psefo check --json`) |
-| Conformance Suite | `conformance/cases.json`, `conformance/recheck.json` | Machine-verifiable test vectors (`156 + 42` cases) for any conforming engine |
+| Conformance Suite | `conformance/cases.json`, `conformance/recheck.json` | Machine-verifiable test vectors (`160 + 42` cases) for any conforming engine |
 
 ---
 
@@ -98,7 +98,7 @@ Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 An implementation may claim conformance at one of three levels:
 
 - **Level 1 — Syntax & Tree:** passes all `format` and parser `refused` cases in `conformance/cases.json` and emits trees valid under `spec/psefo-1.schema.json`.
-- **Level 2 — Verifier:** satisfies Level 1 and passes all `156/156` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
+- **Level 2 — Verifier:** satisfies Level 1 and passes all `160/160` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
 - **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 pinning, `record` generation, staleness detection, and all `42/42` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust compiler (`psefo 0.5.0`) conforms at **Level 3**.
 
 ---
@@ -109,5 +109,5 @@ Around the normative `psefo/1` core, the reference Rust workspace provides four 
 
 - **Agentic & Editor Protocols (`psefo mcp`, `psefo lsp`):** built directly into the single `psefo` binary — an 11-tool / 5-resource / 3-prompt Model Context Protocol server (`psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_sql`, recursive `import`) and a multi-file UTF-16 Language Server (`codeAction`, `documentSymbol`, `semanticTokens/full`, cross-file hover/definition/completion).
 - **Cryptographic Claim Ledger (`psefo-ledger`, `psefo-receipt/1`):** append-only RFC 6962/9162 domain-separated Merkle tree with inclusion & consistency proofs and Ed25519 + NIST FIPS 204/205 hybrid PQC signed checkpoints, plus W3C PROV-DM, C2PA, and Sigstore Rekor exporters.
-- **WebAssembly Kernel (`psefo-wasm`):** 24 browser bindings compiling the identical Rust compiler, diagnostic engine, book readers (`read_tables`, `read_figures`, `read_dossiers`), Belnap multi-source adjudication (`check_multi_source`), `recheck`, hybrid PQC signing, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.
+- **WebAssembly Kernel (`psefo-wasm`):** 25 browser bindings compiling the identical Rust compiler, diagnostic engine, book readers (`read_tables`, `read_figures`, `read_dossiers`), Belnap multi-source adjudication (`check_multi_source`), `recheck`, hybrid PQC signing, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.
 - **Neuro-Symbolic Companion (`psefo-neural`):** pure-Rust three-layer pipeline for multilingual claim-span detection (L1), microsecond in-process RLVR reward scoring (L2), and prose-to-claim alignment verification (L3).

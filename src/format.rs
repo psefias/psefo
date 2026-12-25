@@ -6,7 +6,7 @@ use crate::rows::{Rows, keys_of, name_of};
 use indexmap::IndexMap;
 use serde_json::Value;
 
-const KEYWORDS: &str = " defaults import section contains psefo figure shows over period universe measure each term claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and or not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change rise fall previous the lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top bottom except where ";
+const KEYWORDS: &str = " defaults import section contains psefo figure shows over period universe measure each term less_than claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and or not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change rise fall previous the lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top bottom except where ";
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
@@ -74,7 +74,7 @@ fn direction(d: Direction) -> &'static str {
 fn scope(f: Option<&Filter>) -> String {
     f.map(|f| format!(" in {}", filter(f))).unwrap_or_default()
 }
-fn ordinal(n: u64) -> String {
+pub(crate) fn ordinal(n: u64) -> String {
     format!(
         "{n}{}",
         match (n % 100, n % 10) {
@@ -137,8 +137,11 @@ fn front_lines(f: &Front) -> Vec<String> {
     out.extend(f.colophon.iter().map(|n| one("colophon", n)));
     out.extend([one("hook", &f.hook), one("blurb", &f.blurb)]);
     out.extend(f.highlights.iter().map(|n| one("highlight", n)));
+    out.extend(f.facts.iter().map(|x| Some(format!("fact{} label{}", said(&x.value), said(&x.label)))));
     out.extend([
+        one("audience", &f.audience),
         one("cover", &f.cover),
+        one("cover_alt", &f.cover_alt),
         given("cover_art", &f.cover_art),
         given("kind", &f.kind),
         (!f.outputs.is_empty()).then(|| format!("outputs {}", quotes(&f.outputs))),
@@ -294,6 +297,10 @@ impl Writer<'_> {
             Some(Drawn::Hexbin) => " as hexbin".to_owned(),
             Some(Drawn::Choropleth(name)) => format!(" as choropleth {}", quote(name)),
             None => String::new(),
+        } + &if f.classes.is_empty() {
+            String::new()
+        } else {
+            format!(" classes {}", f.classes.iter().map(|n| digits(&n.to_string())).collect::<Vec<_>>().join(", "))
         };
         let sub = format!("{indent}  ");
         let mut body: String = f.titles.iter().map(|(lang, t)| format!("\n{sub}{lang} {}", quote(t))).collect();
@@ -562,7 +569,7 @@ impl Writer<'_> {
                     false,
                 )
             }
-            Claim::Change { from, to, unit, is } => {
+            Claim::Change { from, to, unit, direction: d, is } => {
                 let (name, sign) = match unit {
                     ChangeAs::Points => ("points", ""),
                     ChangeAs::Percent => ("percent", "%"),
@@ -570,7 +577,7 @@ impl Writer<'_> {
                 };
                 (
                     vec![
-                        format!("change in {name}"),
+                        format!("{} in {name}", direction(d.unwrap_or(Direction::Change))),
                         format!("from {}", self.quantity(from)),
                         format!("to {}", self.quantity(to)),
                         format!("is {}", self.stated(e, is.as_ref(), sign)),
@@ -581,8 +588,16 @@ impl Writer<'_> {
             Claim::Times { left, right, is } => {
                 (vec![self.quantity(left), format!("is {} times", self.stated(e, is.as_ref(), "")), self.quantity(right)], true)
             }
-            Claim::Difference { left, right, is } => (
-                vec![self.quantity(left), format!("is {} more_than", self.stated(e, is.as_ref(), "")), self.quantity(right)],
+            Claim::Difference { left, right, less, unit, is } => (
+                vec![
+                    self.quantity(left),
+                    format!(
+                        "is {} {}",
+                        self.stated(e, is.as_ref(), if *unit == Some(CountAs::Percent) { "%" } else { "" }),
+                        if *less { "less_than" } else { "more_than" }
+                    ),
+                    self.quantity(right),
+                ],
                 true,
             ),
             Claim::Share { part, whole, is } => (
@@ -708,6 +723,7 @@ impl Writer<'_> {
         };
         match body {
             Body::Defaults { source, by } => given("source", source).into_iter().chain(given("written_by", by)).collect(),
+            Body::Named(n) => vec![quotes(n)],
             Body::Import { .. } => vec![],
             Body::Video(v) => {
                 let mut out = vec![format!("written_in {}", word(&v.written_in)), format!("format {}", quote(&v.format))];
@@ -1336,6 +1352,7 @@ impl Writer<'_> {
         }
         let kind = match &b.body {
             Body::Defaults { .. } => "defaults",
+            Body::Named(_) => "named",
             Body::Import { .. } => "import",
             Body::Section(_) => "section",
             Body::Part(_) => "part",

@@ -1418,6 +1418,42 @@
       "why": "\"fewer than 2,000 more\" still says that the first has more"
     },
     {
+      "id": "change.fall",
+      "kind": "verdict",
+      "claim": "claim t\n  fall in percent\n  from enrolled for year 2019 of state \"X\"\n  to enrolled for year 2021 of state \"X\"\n  is 10%",
+      "verdict": "true",
+      "oracle": "select 100.0*(1-sum(enrolled) filter (where year=2021)/sum(enrolled) filter (where year=2019)) from yearly where state='X'",
+      "result": 10,
+      "why": "a fall is said without its sign"
+    },
+    {
+      "id": "change.rise_that_fell",
+      "kind": "verdict",
+      "claim": "claim t\n  rise in percent\n  from enrolled for year 2019 of state \"X\"\n  to enrolled for year 2021 of state \"X\"\n  is 10%",
+      "verdict": "false",
+      "oracle": "select 100.0*(1-sum(enrolled) filter (where year=2021)/sum(enrolled) filter (where year=2019)) from yearly where state='X'",
+      "result": 10,
+      "why": "the number is right and the direction is not"
+    },
+    {
+      "id": "difference.percent_above",
+      "kind": "verdict",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 0.28% more_than\n  points_for of \"Dune\" in teams",
+      "verdict": "true",
+      "oracle": "select round(100.0*((select points from standings where name='Cobalt')-(select points from standings where name='Dune'))/(select points from standings where name='Dune'),2)",
+      "result": 0.28,
+      "why": "in percent of the second side"
+    },
+    {
+      "id": "difference.less_than_the_smaller",
+      "kind": "verdict",
+      "claim": "claim t\n  points_for of \"Cobalt\" in teams\n  is 1_041 less_than\n  points_for of \"Dune\" in teams",
+      "verdict": "false",
+      "oracle": "select (select points from standings where name='Cobalt')-(select points from standings where name='Dune')",
+      "result": 1041,
+      "why": "the first side is the larger"
+    },
+    {
       "id": "format.difference",
       "kind": "format",
       "claim": "claim t\n  points_for of \"Cobalt\" in teams is 1041 more_than\n  points_for of \"Dune\" in teams",

@@ -922,7 +922,7 @@ fn kill_rules_boundary_use_vacuous_and_semantic_mutants() {
         codes(&Entry {
             kind: Kind::Number,
             value: Some(json!(1)),
-            claim: Some(Claim::Change { from: q("m25"), to: q("m24"), unit: ChangeAs::Points, is: None }),
+            claim: Some(Claim::Change { from: q("m25"), to: q("m24"), unit: ChangeAs::Points, direction: None, is: None }),
             ..Default::default()
         })
         .contains(&"E202")
@@ -1285,7 +1285,7 @@ fn kill_eval_core_semantic_mutants() {
     let e_diff = Entry {
         kind: Kind::Number,
         value: Some(json!(10)),
-        claim: Some(Claim::Difference { left: q_at("score", 3), right: q_at("score", 1), is: None }),
+        claim: Some(Claim::Difference { left: q_at("score", 3), right: q_at("score", 1), less: false, unit: None, is: None }),
         ..Default::default()
     };
     assert!(ev.exact_signature(&e_diff, &ev.evaluate(&e_diff)).contains("10/1..10/1"));
@@ -1308,7 +1308,13 @@ fn kill_eval_core_semantic_mutants() {
         kind: Kind::Number,
         value: Some(json!(233.33)),
         decimals: Some(2),
-        claim: Some(Claim::Change { from: q_at("score24", 3), to: q_at("score", 3), unit: ChangeAs::Percent, is: None }),
+        claim: Some(Claim::Change {
+            from: q_at("score24", 3),
+            to: q_at("score", 3),
+            unit: ChangeAs::Percent,
+            direction: None,
+            is: None,
+        }),
         ..Default::default()
     };
     assert!(ev.exact_signature(&e_chg_pct, &ev.evaluate(&e_chg_pct)).contains("700/3..700/3"));
@@ -1506,14 +1512,14 @@ fn kill_eval_core_semantic_mutants() {
     let r_eq_diff = ev.evaluate(&Entry {
         kind: Kind::Number,
         value: Some(json!(5)),
-        claim: Some(Claim::Difference { left: q_at("score", 3), right: q_at("score", 3), is: None }),
+        claim: Some(Claim::Difference { left: q_at("score", 3), right: q_at("score", 3), less: false, unit: None, is: None }),
         ..Default::default()
     });
     assert!(r_eq_diff.evidence.iter().any(|s| s == "the two are equal"));
     let r_less_diff = ev.evaluate(&Entry {
         kind: Kind::Number,
         value: Some(json!(5)),
-        claim: Some(Claim::Difference { left: q_at("score", 1), right: q_at("score", 3), is: None }),
+        claim: Some(Claim::Difference { left: q_at("score", 1), right: q_at("score", 3), less: false, unit: None, is: None }),
         ..Default::default()
     });
     assert!(r_less_diff.evidence.iter().any(|s| s == "the second side is the larger"));
@@ -1524,6 +1530,8 @@ fn kill_eval_core_semantic_mutants() {
             claim: Some(Claim::Difference {
                 left: q_at("rnd1", 2),
                 right: q_at("rnd1", 1),
+                less: false,
+                unit: None,
                 is: Some(Bounds { gte: Some(Operand::Number(Num(50.0))), ..Default::default() })
             }),
             ..Default::default()

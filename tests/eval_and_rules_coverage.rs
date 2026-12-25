@@ -385,9 +385,9 @@ fn rows_and_prints_and_model_helpers() {
             },
         ),
         ("compare", Claim::Compare { left: q.clone(), right: q.clone(), is: Relation::Equal, decimals: None }),
-        ("change", Claim::Change { from: q.clone(), to: q.clone(), unit: ChangeAs::Points, is: None }),
+        ("change", Claim::Change { direction: None, from: q.clone(), to: q.clone(), unit: ChangeAs::Points, is: None }),
         ("times", Claim::Times { left: q.clone(), right: q.clone(), is: None }),
-        ("difference", Claim::Difference { left: q.clone(), right: q.clone(), is: None }),
+        ("difference", Claim::Difference { less: false, unit: None, left: q.clone(), right: q.clone(), is: None }),
         ("share", Claim::Share { part: q.clone(), whole: q.clone(), is: None }),
         ("movement", Claim::Movement { movement: mv.clone(), unit: MoveUnit::Units, is: None }),
         (
@@ -1000,26 +1000,31 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
     let q2 = qty_at("score", filter(&[("id", json!(1))])); // 10
     let q24 = qty_at("score_24", filter(&[("id", json!(3))])); // 10
     for e in [
-        make_entry(Kind::Number, Some(json!(10)), None, Claim::Difference { left: q1.clone(), right: q2.clone(), is: None }),
+        make_entry(
+            Kind::Number,
+            Some(json!(10)),
+            None,
+            Claim::Difference { less: false, unit: None, left: q1.clone(), right: q2.clone(), is: None },
+        ),
         make_entry(Kind::Number, Some(json!(2)), None, Claim::Times { left: q1.clone(), right: q2.clone(), is: None }),
         make_entry(Kind::Number, Some(json!(50)), None, Claim::Share { part: q2.clone(), whole: q1.clone(), is: None }),
         make_entry(
             Kind::Number,
             Some(json!(10)),
             None,
-            Claim::Change { from: q24.clone(), to: q1.clone(), unit: ChangeAs::Points, is: None },
+            Claim::Change { direction: None, from: q24.clone(), to: q1.clone(), unit: ChangeAs::Points, is: None },
         ),
         make_entry(
             Kind::Number,
             Some(json!(100)),
             None,
-            Claim::Change { from: q24.clone(), to: q1.clone(), unit: ChangeAs::Percent, is: None },
+            Claim::Change { direction: None, from: q24.clone(), to: q1.clone(), unit: ChangeAs::Percent, is: None },
         ),
         make_entry(
             Kind::Number,
             Some(json!(2)),
             None,
-            Claim::Change { from: q24.clone(), to: q1.clone(), unit: ChangeAs::Times, is: None },
+            Claim::Change { direction: None, from: q24.clone(), to: q1.clone(), unit: ChangeAs::Times, is: None },
         ),
     ] {
         let res = ev.evaluate(&e);
@@ -1438,7 +1443,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
             Kind::Number,
             Some(json!(5)),
             None,
-            Claim::Difference { left: q_b.clone(), right: q_c.clone(), is: None }
+            Claim::Difference { less: false, unit: None, left: q_b.clone(), right: q_c.clone(), is: None }
         ))
         .verdict,
         Verdict::False
@@ -1448,7 +1453,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
             Kind::Number,
             Some(json!(5)),
             None,
-            Claim::Difference { left: q_a.clone(), right: q_b.clone(), is: None }
+            Claim::Difference { less: false, unit: None, left: q_a.clone(), right: q_b.clone(), is: None }
         ))
         .verdict,
         Verdict::False
@@ -2358,6 +2363,8 @@ fn rules_invalid_and_diagnose_comprehensive() {
             Some(json!(5)),
             None,
             Claim::Difference {
+                less: false,
+                unit: None,
                 left: qty_at("rate", filter(&[("id", json!(1))])),
                 right: qty_at("rate", filter(&[("id", json!(2))])),
                 is: None
@@ -3110,6 +3117,8 @@ fn eval_remaining_semantic_branches_and_intervals() {
         None,
         None,
         Claim::Difference {
+            less: false,
+            unit: None,
             left: q_r3.clone(),
             right: q_r1.clone(),
             is: Some(Bounds { lte: Some(Operand::Number(Num(1.0))), ..Default::default() }),
@@ -3273,10 +3282,10 @@ fn eval_remaining_semantic_branches_and_intervals() {
     let q_miss = qty_at("score", filter(&[("id", json!(999))]));
     let q_miss24 = qty_at("score_24", filter(&[("id", json!(999))]));
     for c in [
-        Claim::Difference { left: q_miss.clone(), right: q_s1.clone(), is: None },
+        Claim::Difference { less: false, unit: None, left: q_miss.clone(), right: q_s1.clone(), is: None },
         Claim::Times { left: q_miss.clone(), right: q_s1.clone(), is: None },
         Claim::Share { part: q_miss.clone(), whole: q_s1.clone(), is: None },
-        Claim::Change { from: q_miss24, to: q_s1, unit: ChangeAs::Points, is: None },
+        Claim::Change { direction: None, from: q_miss24, to: q_s1, unit: ChangeAs::Points, is: None },
     ] {
         let e = make_entry(Kind::Number, Some(json!(1)), None, c);
         let res = ev.evaluate(&e);
@@ -3624,6 +3633,8 @@ fn rules_remaining_semantic_diagnostics() {
             Some(json!(0)),
             None,
             Claim::Difference {
+                less: false,
+                unit: None,
                 left: qty_at("score", filter(&[("id", json!(1))])),
                 right: qty_at("score", filter(&[("id", json!(2))])),
                 is: None
@@ -3637,6 +3648,7 @@ fn rules_remaining_semantic_diagnostics() {
             None,
             None,
             Claim::Change {
+                direction: None,
                 from: qty_at("score_24", filter(&[("id", json!(1))])),
                 to: qty_at("score", filter(&[("id", json!(1))])),
                 unit: ChangeAs::Points,

@@ -571,6 +571,12 @@ fn vacuous(b: &Bounds, top: Option<f64>) -> bool {
     })
 }
 
+/// Whether the printed number and every upper limit stay at or under a top.
+fn below(e: &Entry, is: Option<&Bounds>, top: f64) -> bool {
+    e.number().is_none_or(|n| n <= top)
+        && !is.into_iter().flat_map(Bounds::given).any(|(_, o)| matches!(o, Operand::Number(n) if n.0 > top))
+}
+
 /// Why a claim is refused as structured diagnostics (`code` + `message`); empty when it may be evaluated.
 pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry) -> Vec<Diagnostic> {
     let Some(claim) = &entry.claim else { return vec![Diagnostic { code: "E210", message: "no claim".into() }] };
@@ -776,23 +782,39 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
                 k.bounds(b, None, "times")
             }
         }
-        Claim::Difference { left, right, is } => {
-            k.quantity(left, "more_than");
-            k.quantity(right, "more_than");
-            k.pair(Site::of(left), Site::of(right), "more_than", true);
+        Claim::Difference { left, right, less, unit, is } => {
+            let what = if *less { "less_than" } else { "more_than" };
+            k.quantity(left, what);
+            k.quantity(right, what);
+            k.pair(Site::of(left), Site::of(right), what, true);
             if k.measure(&left.scalar).unit == "%" {
-                k.bad("E201", "more_than: it is for amounts, not for shares".into())
+                k.bad("E201", format!("{what}: it is for amounts, not for shares"))
+            }
+            if *less && *unit == Some(CountAs::Percent) && !below(entry, is.as_ref(), 100.0) {
+                k.bad("E205", "less_than: nothing is more than 100% below another".into())
             }
             // the tree may come from a program, not from a text
             let low = |o: &Operand| matches!(o, Operand::Number(n) if n.0 <= 0.0);
             if entry.number().is_some_and(|n| n <= 0.0) || is.iter().flat_map(Bounds::given).any(|(_, o)| low(o)) {
-                k.bad("E205", "more_than: the larger side comes first, with a number above 0".into())
+                k.bad("E205", format!("{what}: the word says which side is the larger, with a number above 0"))
             }
             if let Some(b) = is {
-                k.bounds(b, None, "more_than")
+                k.bounds(b, None, what)
             }
         }
-        Claim::Change { from, to, is, .. } => {
+        Claim::Change { from, to, direction, unit, is } => {
+            let low = |o: &Operand| matches!(o, Operand::Number(n) if n.0 <= 0.0);
+            match direction {
+                None => {}
+                Some(Direction::Change) => k.bad("E210", "change: a direction is a rise or a fall; without one, say none".into()),
+                Some(_) if *unit == ChangeAs::Times => {
+                    k.bad("E104", "change: a rise or a fall is in points or in percent".into())
+                }
+                Some(_) if entry.number().is_some_and(|n| n <= 0.0) || is.iter().flat_map(Bounds::given).any(|(_, o)| low(o)) => {
+                    k.bad("E205", "change: \"rise\" and \"fall\" say the direction, with a number above 0".into())
+                }
+                Some(_) => {}
+            }
             k.quantity(from, "change");
             k.quantity(to, "change");
             k.forward(Site::of(from), Site::of(to), "change");

@@ -30,8 +30,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Parametric entity dossiers**: `dossier of (all | top/bottom N) <set> [order by ...]` with `first`, `field`, `words`, and per-entity filtered `figure` blocks; exposed via `psefo dossiers`, `book::dossiers`, WASM `read_dossiers`, Python `read_dossiers`, and TypeScript `readDossiers` (alongside `read_tables`/`read_figures` in Python & TypeScript).
 - **Book compilation metadata & guarantees**: `book` front matter accepts `kind`, `cover_art`, and `outputs`; `tree` exposes `gaps` per psefo and validates `{id}` in chapter `question`; `psefo check` enforces compilation invariants (`E306` out-of-chapter references, `E601` book compilation metadata, `E602` compiled slug collisions, `E604` figure visual invariants, `E606` geographic map keys for `br-uf`/`br-municipality`, `E607` verdict consistency).
 - **Complete video grammar (`video` + 18 `scene` kinds + numeric slot modifiers + 28 chart presets)**: Added top-level `video` and `scene` blocks (all 18 `SceneKind` variants, multilingual `caption` raw text blocks, full round-trip formatting, `videos`/`scenes` in `psefo tree` and JSON Schema, scene figure evaluation in `psefo figures`, LSP symbols & completions), typed numeric slot modifiers (`in_millions`, `in_billions`, `compact`, `signed`, `abs`), remaining 22 video chart presets in `Drawn` (`race`, `beeswarm`, `histogram`, `dot_plot`, `donut`, `pie`, `marimekko`, `sankey`, `bubble_map`, `spike_map`, `horizon`, `calendar_heatmap`, `scatter`, `difference`, `ridgeline`, `pyramid`, `pack`, `partition`, `parallel_sets`, `cartogram`, `hexbin`, `choropleth`), and 4 video compilation diagnostics (`E610`–`E613`, bringing total stable codes to 41).
+- **Slots that print**: `slot::print` (WASM and Python `print_slot`, TypeScript `printSlot`) prints `{id modifiers}` in each language, exactly and rounded once. New modifiers: `in_thousands`, `in_trillions`, `as_percent`, the decimals (`{revenue in_billions 2}`), `place` [`feminine`] [`in_words`] for the place of a ranking claim, and `lower_limit` / `upper_limit` for the threshold of a claim with a limit.
+- **A rise or a fall between two quantities**: `fall in percent from q1 to q2 is 3.85%`, also between two columns. The number has no sign, and the direction is proved.
+- **Percent above or below**: `q is 67% more_than q2`, `q is 12% less_than q2`, and `less_than` for amounts.
+- **Names with a number**: `named "BR-101", "covid-19"`, which the texts say without a claim; `named` in the tree.
+- **Front of a book**: `fact … label …`, `audience` and `cover_alt`.
+- **Classes of a map**: `as choropleth "NAME" classes 10, 20, 50`.
+- A `figure` shows a derived measure.
+
+### Changed
+- A slot whose digits the claim does not decide is refused by `check` (`E210`): a scale that prints 0, digits after the ones proved, a rounded value rounded again where the digit is in doubt, two scales, and `abs` over a number without a minus. The slots of the front of a book and of the question of a section are held to the same rule.
 
 ### Fixed
+- `from a to b` in a `figure` without `over` was read and ignored; it keeps those points of the `by` column.
+- One `database` block read from two files is accepted when both are equal.
 - A claim named in two `psefo` blocks, or in a `psefo` and outside it, is refused with both files; the last one silently replaced the others.
 - A `section` that contains a `psefo` nobody wrote is refused.
 
