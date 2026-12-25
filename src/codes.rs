@@ -1,5 +1,5 @@
 //! The codes of the problems of a text. A code keeps its meaning for ever: programs may rely on it, never on the message.
-pub const CODES: [(&str, &str); 37] = [
+pub const CODES: [(&str, &str); 41] = [
     ("E001", "the text cannot be split into words: a stray character, an open string, wrong indentation"),
     ("E002", "something else was expected here"),
     ("E003", "the word is right and its value is not possible: a position 0, a sha256 of another length"),
@@ -43,4 +43,8 @@ pub const CODES: [(&str, &str); 37] = [
         "a geographic map key does not match the declared map (br-uf requires 2-letter UF, br-municipality requires 7-digit IBGE)",
     ),
     ("E607", "an editorial verdict state contradicts the evaluated verdict of its backing statement"),
+    ("E610", "video or scene block is missing a required property for its format, narration, or scene kind"),
+    ("E611", "video scene semantic invariant failed (verdict state mismatch, method part > whole, or unknown city entity)"),
+    ("E612", "a callout or limit cue phrase does not appear in the scene caption for that language"),
+    ("E613", "a data-bearing video scene lacks a public dataset source or declares an invalid Brazilian UF"),
 ];

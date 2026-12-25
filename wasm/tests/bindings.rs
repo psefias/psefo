@@ -162,7 +162,7 @@ fn wasm_all_thirteen_bindings_work() {
 
     // 10. schema & 11. codes
     assert!(serde_json::from_str::<Value>(&psefo_wasm::schema()).unwrap().get("$schema").is_some());
-    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 37);
+    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 41);
 
     // 13. day_in_full
     assert_eq!(psefo_wasm::day_in_full("2026-11-18", "pt").unwrap(), "18 de novembro de 2026");

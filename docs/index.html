@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Psefo">
 <meta property="og:title" content="Psefo — Verifiable Claims Against Frozen Data">
-<meta property="og:description" content="A total, deterministic declarative claims &amp; whole-book language and pure-Rust Level-3 compiler with exact rational arithmetic, 37 stable diagnostic codes (E001–E607), SHA-256 provenance, and a 145.8 µs RLVR oracle.">
+<meta property="og:description" content="A total, deterministic declarative claims &amp; whole-book language and pure-Rust Level-3 compiler with exact rational arithmetic, 41 stable diagnostic codes (E001–E613), SHA-256 provenance, and a 145.8 µs RLVR oracle.">
 <meta property="og:url" content="https://psefo.psefia.com/">
 <meta property="og:image" content="https://psefo.psefia.com/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -33,7 +33,7 @@
   "url": "https://psefo.psefia.com/",
   "downloadUrl": "https://crates.io/crates/psefo",
   "codeRepository": "https://github.com/psefias/psefo",
-  "description": "A total, deterministic declarative specification language for verifiable claims and whole books, backed by a pure-Rust Level-3 compiler using exact rational arithmetic (BigUint/Rat), pre-rounded intervals, Strong Kleene K3 logic, 37 stable diagnostic codes (E001-E607), built-in MCP/LSP servers, and RFC 6962 + Ed25519 receipts.",
+  "description": "A total, deterministic declarative specification language for verifiable claims and whole books, backed by a pure-Rust Level-3 compiler using exact rational arithmetic (BigUint/Rat), pre-rounded intervals, Strong Kleene K3 logic, 41 stable diagnostic codes (E001-E613), built-in MCP/LSP servers, and RFC 6962 + Ed25519 receipts.",
   "author": {
     "@type": "Person",
     "name": "Natalia Mesquita",
@@ -2119,7 +2119,7 @@ h2:hover .sec-anchor,
 
           <article class="paper-card">
             <div>
-              <h3 data-i18n="b2.title">37 diagnostic codes (E001–E607)</h3>
+              <h3 data-i18n="b2.title">41 diagnostic codes (E001–E613)</h3>
               <p data-i18n="b2.desc">Ambiguous prose is rejected at compile time with actionable fixes before a single row is read.</p>
             </div>
             <div class="diag-list">
@@ -2173,7 +2173,7 @@ h2:hover .sec-anchor,
               </div>
               <div class="layer-chip">
                 <strong>LSP</strong>
-                <span data-i18n="b4.c3">Live E001-E607 diagnostics, hover docs, go-to-definition, and formatting.</span>
+                <span data-i18n="b4.c3">Live E001-E613 diagnostics, hover docs, go-to-definition, and formatting.</span>
               </div>
             </div>
             <pre class="neural-cmd" id="bentoNeural">psefo check book.psefo --data data/ && psefo mcp # or psefo lsp</pre>
@@ -2225,7 +2225,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
             <h3 data-i18n="neural.l2t">Layer 2: Microsecond RLVR oracle &amp; autoformalizer</h3>
             <span class="layer-mod" data-i18n="neural.l2m">psefo_neural::reward · formalizer</span>
           </div>
-          <p data-i18n="neural.l2d">Compiles candidate .psefo outputs in process and returns a dense graded reward plus exact E001-E607 compiler feedback to any pluggable GenerationBackend.</p>
+          <p data-i18n="neural.l2d">Compiles candidate .psefo outputs in process and returns a dense graded reward plus exact E001-E613 compiler feedback to any pluggable GenerationBackend.</p>
         </article>
 
         <article class="layer-card">
@@ -2271,7 +2271,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
       <div class="section-hd">
         <span class="eyebrow" data-i18n="std.eyebrow">Documentation &amp; specification</span>
         <h2 data-i18n="std.title">Full reference site for language, RFC standard, diagnostics, and crates.</h2>
-        <p data-i18n="std.sub">Explore the dedicated searchable documentation portal covering psefo/1 whole-book syntax, all 37 diagnostic codes, exact-rational Kleene K3 semantics, EBNF grammar, CLI/MCP/LSP protocols, and ecosystem crates.</p>
+        <p data-i18n="std.sub">Explore the dedicated searchable documentation portal covering psefo/1 whole-book syntax, all 41 diagnostic codes, exact-rational Kleene K3 semantics, EBNF grammar, CLI/MCP/LSP protocols, and ecosystem crates.</p>
       </div>
 
       <div class="docs-hub-grid">
@@ -2287,7 +2287,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
         </a>
         <a class="docs-hub-card" href="docs.html#diagnostics">
           <span class="docs-hub-tag" data-i18n="hub.c3Tag">Static Gate</span>
-          <h3 data-i18n="hub.c3Title">37 Diagnostic Codes (E001–E607) <span>→</span></h3>
+          <h3 data-i18n="hub.c3Title">41 Diagnostic Codes (E001–E613) <span>→</span></h3>
           <p data-i18n="hub.c3Desc">Filterable reference for every lexical, completeness, type, rounding, passage, and drift error code.</p>
         </a>
         <a class="docs-hub-card" href="docs.html#grammar">
@@ -2405,7 +2405,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
         <article class="cloud-uc">
           <span class="cloud-uc-tag" data-i18n="cloud.u3Tag">AI Labs &amp; Post-Training</span>
           <h3 data-i18n="cloud.u3Title">158 µs deterministic RLVR oracle</h3>
-          <p data-i18n="cloud.u3Desc">Score quantitative reasoning trajectories directly in process with <code>psefo-neural</code>—exact rational verdicts and E001–E607 diagnostics with zero LLM-as-a-judge noise.</p>
+          <p data-i18n="cloud.u3Desc">Score quantitative reasoning trajectories directly in process with <code>psefo-neural</code>—exact rational verdicts and E001–E613 diagnostics with zero LLM-as-a-judge noise.</p>
         </article>
       </div>
 
@@ -2488,7 +2488,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
   const CLI_SNIPPETS = {
     cli: 'cargo install psefo\n\npsefo check   book.psefo chapter.psefo --data data/\npsefo check   book.psefo chapter.psefo --source a=dir_a --source b=dir_b --json\npsefo record  book.psefo chapter.psefo --data data/\npsefo recheck book.psefo chapter.psefo --data data/\npsefo fmt     chapter.psefo --write',
     mcp: '# Start the built-in zero-dependency stdio MCP server\npsefo mcp\n\n# 11 tools exposed to AI agents:\n# psefo_check, psefo_check_multi_source, psefo_diagnose, psefo_recheck,\n# psefo_record, psefo_sql, psefo_tree, psefo_fmt, psefo_day, psefo_codes, psefo_standard\n# 5 spec resources + 3 repair/formalization prompts',
-    lsp: '# Start the built-in multi-file UTF-16 LSP server for IDEs\npsefo lsp\n\n# Workspace import resolution, live E001-E607 diagnostics, quick-fix codeAction,\n# hover, cross-file go-to-definition, documentSymbol, semanticTokens & formatting',
+    lsp: '# Start the built-in multi-file UTF-16 LSP server for IDEs\npsefo lsp\n\n# Workspace import resolution, live E001-E613 diagnostics, quick-fix codeAction,\n# hover, cross-file go-to-definition, documentSymbol, semanticTokens & formatting',
     neural: 'cargo install --path neural\n\npsefo-neural detect prose.txt\npsefo-neural reward candidate.psefo --vocab book.psefo --data data/\npsefo-neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first',
     ledger: 'cargo install --path ledger\n\npsefo-ledger keygen  --out publisher.key.json\npsefo-ledger init    --dir ledger/ --origin "psefo.psefia.com/log"\npsefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json\npsefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json\npsefo-ledger verify  receipt.json',
     python: 'pip install psefo  # native Rust (PyO3) wheel, zero Python deps\n\npython3 - <<\'PY\'\nimport psefo\nres = psefo.check(claim, {"loans": rows}, vocab=vocab)\nfour = psefo.check_multi_source(claim, {"a": {"loans": rows}, "b": {"loans": rows}}, vocab=vocab)\nprint(res["ok"], four["summary"], res["prints"])\nscores = psefo.score_rlvr_batch(candidates, vocab, {"loans": rows})\nPY',
@@ -2811,7 +2811,7 @@ psefo-neural align  --claim c.psefo --id beta.first</pre>
         '2. Every valid document MUST terminate (no loops, recursion, or user functions).',
         '3. Identical .psefo source + frozen JSONL rows MUST yield bit-identical verdicts across platforms.',
         '',
-        '## Static & Book Compilation Gate — 37 Codes (E001-E607)',
+        '## Static & Book Compilation Gate — 37 Codes (E001-E613)',
         '1. Static validation MUST run before reading a single data row.',
         '2. Missing universes (E101), undeclared ties (E102), unit/period clashes (E201-E202),',
         '   undeclared pre-rounding (E213), unbacked prose numbers (E305), and engine drift (E501)',

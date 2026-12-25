@@ -268,6 +268,31 @@ impl Writer<'_> {
             Some(Drawn::Treemap) => " as treemap".to_owned(),
             Some(Drawn::Map(name)) => format!(" as map {}", quote(name)),
             Some(Drawn::SymbolMap(name)) => format!(" as symbol_map {}", quote(name)),
+            Some(Drawn::Race) => " as race".to_owned(),
+            Some(Drawn::Beeswarm) => " as beeswarm".to_owned(),
+            Some(Drawn::Histogram { bins }) => match bins {
+                Some(n) => format!(" as histogram bins {n}"),
+                None => " as histogram".to_owned(),
+            },
+            Some(Drawn::DotPlot) => " as dot_plot".to_owned(),
+            Some(Drawn::Donut) => " as donut".to_owned(),
+            Some(Drawn::Pie) => " as pie".to_owned(),
+            Some(Drawn::Marimekko) => " as marimekko".to_owned(),
+            Some(Drawn::Sankey) => " as sankey".to_owned(),
+            Some(Drawn::BubbleMap(name)) => format!(" as bubble_map {}", quote(name)),
+            Some(Drawn::SpikeMap(name)) => format!(" as spike_map {}", quote(name)),
+            Some(Drawn::Horizon) => " as horizon".to_owned(),
+            Some(Drawn::CalendarHeatmap) => " as calendar_heatmap".to_owned(),
+            Some(Drawn::Scatter) => " as scatter".to_owned(),
+            Some(Drawn::Difference) => " as difference".to_owned(),
+            Some(Drawn::Ridgeline) => " as ridgeline".to_owned(),
+            Some(Drawn::Pyramid) => " as pyramid".to_owned(),
+            Some(Drawn::Pack) => " as pack".to_owned(),
+            Some(Drawn::Partition) => " as partition".to_owned(),
+            Some(Drawn::ParallelSets) => " as parallel_sets".to_owned(),
+            Some(Drawn::Cartogram(name)) => format!(" as cartogram {}", quote(name)),
+            Some(Drawn::Hexbin) => " as hexbin".to_owned(),
+            Some(Drawn::Choropleth(name)) => format!(" as choropleth {}", quote(name)),
             None => String::new(),
         };
         let sub = format!("{indent}  ");
@@ -684,6 +709,63 @@ impl Writer<'_> {
         match body {
             Body::Defaults { source, by } => given("source", source).into_iter().chain(given("written_by", by)).collect(),
             Body::Import { .. } => vec![],
+            Body::Video(v) => {
+                let mut out = vec![format!("written_in {}", word(&v.written_in)), format!("format {}", quote(&v.format))];
+                if v.fps != 30 {
+                    out.push(format!("fps {}", v.fps));
+                }
+                if !v.title.is_empty() {
+                    out.push(format!("title{}", said(&v.title)));
+                }
+                if let Some(st) = &v.style {
+                    out.push(format!("style {}", quote(st)));
+                }
+                if let Some(ac) = &v.accent {
+                    out.push(format!("accent {}", quote(ac)));
+                }
+                if let Some(bk) = &v.book {
+                    let mut line = format!("book {}", word(&bk.book));
+                    if let Some(c) = &bk.cover {
+                        line += &format!(" cover {}", quote(c));
+                    }
+                    if let Some(r) = &bk.ratio {
+                        line += &format!(" ratio {r}");
+                    }
+                    out.push(line);
+                }
+                if let Some(nar) = &v.narration {
+                    let line = match nar {
+                        VideoNarration::None { wpm, min } => {
+                            let mut s = "narration none".to_owned();
+                            if let Some(w) = wpm {
+                                s += &format!(" wpm {w}");
+                            }
+                            if let Some(m) = min {
+                                s += &format!(" min {m}");
+                            }
+                            s
+                        }
+                        VideoNarration::Voice { provider, model, voice, pace, style } => {
+                            let mut s = format!(
+                                "narration voice provider {} model {} voice {} pace {pace}",
+                                quote(provider),
+                                quote(model),
+                                quote(voice)
+                            );
+                            if let Some(st) = style {
+                                s += &format!(" style {}", quote(st));
+                            }
+                            s
+                        }
+                    };
+                    out.push(line);
+                }
+                if !v.contains.is_empty() {
+                    out.push(format!("contains {}", v.contains.iter().map(|s| word(s)).collect::<Vec<_>>().join(", ")));
+                }
+                out
+            }
+            Body::Scene(_) => vec![],
             Body::Section(s) => {
                 let mut out: Vec<_> = s.titles.iter().map(|(l, t)| format!("{l} {}", quote(t))).collect();
                 if !s.question.is_empty() {
@@ -1002,12 +1084,264 @@ impl Writer<'_> {
             }
             return comments(&b.comments).chain(std::iter::once(parts.join("\n\n"))).collect::<Vec<_>>().join("\n");
         }
+        if let Body::Scene(s) = &b.body {
+            let mut lines = vec![format!("scene {} as {}", word(&b.id), s.kind.word())];
+            if let Some(d) = &s.duration {
+                lines.push(format!("  duration {d}"));
+            }
+            if !s.kicker.is_empty() {
+                lines.push(format!("  kicker{}", said(&s.kicker)));
+            }
+            if !s.title.is_empty() {
+                lines.push(format!("  title{}", said(&s.title)));
+            }
+            if !s.lead.is_empty() {
+                lines.push(format!("  lead{}", said(&s.lead)));
+            }
+            if !s.note.is_empty() {
+                lines.push(format!("  note{}", said(&s.note)));
+            }
+            for (id, e) in &s.entries {
+                let sub = Block {
+                    id: id.clone(),
+                    body: Body::Entry(e.clone()),
+                    comments: vec![],
+                    line: 0,
+                    written: None,
+                    entities: IndexMap::new(),
+                };
+                let rendered = self
+                    .block(&sub)
+                    .lines()
+                    .map(|l| if l.is_empty() { String::new() } else { format!("  {l}") })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                lines.push(rendered);
+            }
+            for f in &s.figures {
+                lines.push(self.figure(f, "  "));
+            }
+            for p in &s.panels {
+                let titles = p.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t)));
+                let shows = p.shows.iter().map(|(id, n)| format!("\n    shows {}{}", word(id), said(n)));
+                lines.push(format!("  panel{}", titles.chain(shows).collect::<String>()));
+            }
+            if let Some(pr) = &s.promise {
+                if !pr.norm.is_empty() {
+                    lines.push(format!("  norm{}", said(&pr.norm)));
+                }
+                if !pr.text.is_empty() {
+                    lines.push(format!("  promise{}", said(&pr.text)));
+                }
+                if !pr.scope.is_empty() {
+                    lines.push(format!("  scope{}", said(&pr.scope)));
+                }
+                if let Some(u) = &pr.urn {
+                    lines.push(format!("  urn {}", quote(u)));
+                }
+            }
+            if let Some(v) = &s.verdict {
+                lines.push(format!("  statement{}", said(&v.statement)));
+                lines.push(format!("  of {}", word(&v.of)));
+                lines.push(format!("  state {}", v.state.word()));
+                if !v.detail.is_empty() {
+                    lines.push(format!("  detail{}", said(&v.detail)));
+                }
+                if !v.rule.is_empty() {
+                    lines.push(format!("  rule{}", said(&v.rule)));
+                }
+                if let Some(d) = &v.delta {
+                    lines.push(format!("  delta {}", word(d)));
+                }
+            }
+            if let Some(lim) = &s.limits {
+                if !lim.badge.is_empty() {
+                    lines.push(format!("  badge{}", said(&lim.badge)));
+                }
+                if let Some(fm) = &s.form {
+                    lines.push(format!("  form {}", quote(fm)));
+                }
+                for it in &lim.items {
+                    let mut line = format!("  item{} because{}", said(&it.claim), said(&it.reason));
+                    if !it.cue.is_empty() {
+                        line += &format!(" cue{}", said(&it.cue));
+                    }
+                    lines.push(line);
+                }
+            }
+            if let Some(v) = &s.value {
+                lines.push(format!("  value {}", word(v)));
+            }
+            if !s.highlight.is_empty() {
+                lines.push(format!("  highlight{}", said(&s.highlight)));
+            }
+            if !s.label.is_empty() {
+                lines.push(format!("  label{}", said(&s.label)));
+            }
+            if let Some(c) = &s.comparison {
+                lines.push(format!("  comparison {}", word(c)));
+            }
+            if !s.comparison_text.is_empty() {
+                lines.push(format!("  comparison{}", said(&s.comparison_text)));
+            }
+            if !s.comparison_label.is_empty() {
+                lines.push(format!("  comparison_label{}", said(&s.comparison_label)));
+            }
+            if let Some(d) = &s.delta {
+                lines.push(format!("  delta {}", word(d)));
+            }
+            if let Some(u) = &s.uf {
+                lines.push(format!("  uf {}", quote(u)));
+            }
+            if let Some(t) = &s.threshold {
+                lines.push(format!("  threshold {t}"));
+            }
+            if let Some(z) = &s.zoom {
+                lines.push(format!("  zoom {z}"));
+            }
+            if let Some(m) = s.marks_count {
+                lines.push(format!("  marks {m}"));
+            }
+            if let Some(ms) = &s.map_style {
+                lines.push(format!("  map_style {}", quote(ms)));
+            }
+            for mk in &s.marks {
+                let mut line = format!("  mark {}{}", quote(&mk.code), said(&mk.label));
+                if mk.emphasis {
+                    line += " emphasis";
+                }
+                if let Some((x, y)) = &mk.offset {
+                    line += &format!(" offset {x} {y}");
+                }
+                lines.push(line);
+            }
+            if let (Some(k), Some(u)) = (&s.entity_key, &s.entity_in) {
+                lines.push(format!("  entity key {} in {}", quote(k), word(u)));
+            }
+            if !s.example.is_empty() {
+                lines.push(format!("  example{}", said(&s.example)));
+            }
+            if let Some(b_id) = &s.before {
+                lines.push(format!("  before {}", word(b_id)));
+            }
+            if !s.before_label.is_empty() {
+                lines.push(format!("  before_label{}", said(&s.before_label)));
+            }
+            if let Some(a_id) = &s.after {
+                lines.push(format!("  after {}", word(a_id)));
+            }
+            if !s.after_label.is_empty() {
+                lines.push(format!("  after_label{}", said(&s.after_label)));
+            }
+            if let Some(c_id) = &s.change {
+                lines.push(format!("  change {}", word(c_id)));
+            }
+            if let Some(cnt) = s.count {
+                lines.push(format!("  count {cnt}"));
+            }
+            for (k, v) in &s.options {
+                lines.push(format!("  option {} {}", word(k), quote(v)));
+            }
+            if let Some(p_id) = &s.part {
+                lines.push(format!("  part {}", word(p_id)));
+            }
+            if !s.whole.is_empty() {
+                lines.push(format!("  whole {}", s.whole.iter().map(|w| word(w)).collect::<Vec<_>>().join(", ")));
+            }
+            if !s.part_name.is_empty() && !s.rest_name.is_empty() {
+                lines.push(format!("  names part{} rest{}", said(&s.part_name), said(&s.rest_name)));
+            }
+            if s.limits.is_none()
+                && let Some(fm) = &s.form
+            {
+                lines.push(format!("  form {}", quote(fm)));
+            }
+            for co in &s.callouts {
+                lines.push(format!("  callout{} cue{}", said(&co.text), said(&co.cue)));
+            }
+            for st in &s.trace_steps {
+                let mut line = format!("  step {}{}", quote(st.kind.word()), said(&st.label));
+                if let Some(id) = &st.from {
+                    line += &format!(" from {}", word(id));
+                } else if let Some(ds) = &st.from_dataset {
+                    line += &format!(" from_dataset {}", quote(ds));
+                } else if !st.text.is_empty() {
+                    line += &format!(" text{}", said(&st.text));
+                }
+                if !st.note.is_empty() {
+                    line += &format!(" note{}", said(&st.note));
+                }
+                lines.push(line);
+            }
+            for w in &s.windows {
+                lines.push(format!("  window{}", said(w)));
+            }
+            if !s.header.is_empty() {
+                lines.push(format!("  header{}", said(&s.header)));
+            }
+            if !s.question.is_empty() {
+                lines.push(format!("  question{}", said(&s.question)));
+            }
+            for l in &s.lines {
+                lines.push(format!("  line {}", quote(l)));
+            }
+            if let Some(cta) = &s.cta {
+                if cta.from_book {
+                    lines.push("  from_book".to_owned());
+                }
+                if !cta.book_title.is_empty() {
+                    lines.push(format!("  book_title{}", said(&cta.book_title)));
+                }
+                if !cta.book_subtitle.is_empty() {
+                    lines.push(format!("  book_subtitle{}", said(&cta.book_subtitle)));
+                }
+                if let Some(c) = &cta.cover {
+                    lines.push(format!("  cover {}", quote(c)));
+                }
+                if let Some(r) = &cta.ratio {
+                    lines.push(format!("  ratio {r}"));
+                }
+                if !cta.offer.is_empty() {
+                    lines.push(format!("  offer{}", said(&cta.offer)));
+                }
+                if !cta.button.is_empty() {
+                    lines.push(format!("  button{}", said(&cta.button)));
+                }
+                if !cta.hint.is_empty() {
+                    lines.push(format!("  hint{}", said(&cta.hint)));
+                }
+            }
+            if !s.closing_cta.is_empty() {
+                lines.push(format!("  cta{}", said(&s.closing_cta)));
+            }
+            if !s.prompt.is_empty() {
+                lines.push(format!("  prompt{}", said(&s.prompt)));
+            }
+            if !s.signature.is_empty() {
+                lines.push(format!("  signature{}", said(&s.signature)));
+            }
+            if !s.captions.is_empty() {
+                let mut cap = vec!["  caption".to_owned()];
+                for (lang, text) in &s.captions {
+                    let body = text
+                        .lines()
+                        .map(|l| if l.is_empty() { String::new() } else { format!("      {l}") })
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    cap.push(format!("    {lang}\n{body}"));
+                }
+                lines.push(cap.join("\n"));
+            }
+            return comments(&b.comments).chain(std::iter::once(lines.join("\n"))).collect::<Vec<_>>().join("\n");
+        }
         let kind = match &b.body {
             Body::Defaults { .. } => "defaults",
             Body::Import { .. } => "import",
             Body::Section(_) => "section",
             Body::Part(_) => "part",
             Body::Psefo(_) => "psefo",
+            Body::Video(_) => "video",
+            Body::Scene(_) => "scene",
             Body::Period(_) => "period",
             Body::Universe(_) => "universe",
             Body::Measure(_) => "measure",

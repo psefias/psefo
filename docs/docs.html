@@ -776,7 +776,7 @@ td { color: var(--ty-ink-2); }
         <li><a href="#syntax" data-nav-page="syntax">Layout &amp; Vocabulary</a></li>
         <li><a href="#statements" data-nav-page="statements">Claims, Summaries &amp; Filters</a></li>
         <li><a href="#series-passages" data-nav-page="series-passages">Time Series, Passages &amp; Dates</a></li>
-        <li><a href="#books" data-nav-page="books">Whole-Book Authoring</a></li>
+        <li><a href="#books" data-nav-page="books">Books &amp; Videos Authoring</a></li>
       </ul>
     </div>
 
@@ -827,12 +827,12 @@ td { color: var(--ty-ink-2); }
             <div class="doc-card-desc">Build and verify your first <code>.psefo</code> claim against frozen JSONL rows in 2 minutes.</div>
           </a>
           <a class="doc-card" href="#books">
-            <div class="doc-card-title">Whole-Book Authoring <span>→</span></div>
-            <div class="doc-card-desc">Author complete multilingual books with <code>book</code>, <code>figure</code>, <code>table</code>, <code>promise</code>, <code>verdict</code>, <code>limits</code>, and parametric <code>dossier</code>s.</div>
+            <div class="doc-card-title">Books &amp; Videos Authoring <span>→</span></div>
+            <div class="doc-card-desc">Author complete multilingual books and data videos with <code>book</code>, <code>video</code>, 18 <code>scene</code> kinds, <code>figure</code>, <code>table</code>, <code>verdict</code>, and <code>dossier</code>s.</div>
           </a>
           <a class="doc-card" href="#diagnostics">
-            <div class="doc-card-title">37 Diagnostic Codes <span>→</span></div>
-            <div class="doc-card-desc">Every code from <code>#e001</code> to <code>#e607</code> with filters, rules, and repair examples.</div>
+            <div class="doc-card-title">41 Diagnostic Codes <span>→</span></div>
+            <div class="doc-card-desc">Every code from <code>#e001</code> to <code>#e613</code> with filters, rules, and repair examples.</div>
           </a>
           <a class="doc-card" href="index.html">
             <div class="doc-card-title">Live WASM Workbench <span>→</span></div>
@@ -1145,10 +1145,10 @@ claim growth.prev
         </div>
       </section>
 
-      <!-- PAGE 7: WHOLE-BOOK AUTHORING -->
-      <section class="doc-page" id="books" data-group="Language Reference" data-title="Whole-Book Authoring">
-        <div class="breadcrumb">Language Reference <span>/</span> Whole-Book Authoring</div>
-        <h1 id="whole-book">Whole-Book Authoring (<code>book</code>, <code>figure</code>, <code>table</code>, <code>promise</code>, <code>verdict</code>, <code>limits</code>, <code>dossier</code>)</h1>
+      <!-- PAGE 7: BOOKS & VIDEOS AUTHORING -->
+      <section class="doc-page" id="books" data-group="Language Reference" data-title="Books &amp; Videos Authoring">
+        <div class="breadcrumb">Language Reference <span>/</span> Books &amp; Videos Authoring</div>
+        <h1 id="whole-book">Books &amp; Videos Authoring (<code>book</code>, <code>video</code>, <code>scene</code>, <code>figure</code>, <code>table</code>, <code>dossier</code>)</h1>
         <p class="lead">Write complete multilingual books solely in <code>.psefo</code> files — without <code>book.json</code> or unverified Markdown. Every table cell, chart point, quartile, map code, editorial verdict, and parametric entity dossier is computed and verified directly from frozen rows before a single page is compiled.</p>
 
         <h2 id="book-structure">Book Structure, Front Matter &amp; Dataset Controls</h2>
@@ -1211,8 +1211,11 @@ psefo p1
     There are {total_pub} public schools.</code></pre>
         </div>
 
-        <h2 id="book-guarantees">Compile-Time Guarantees (<code>E306</code>, <code>E601</code>–<code>E607</code>)</h2>
-        <p>When <code>psefo check</code> passes with zero errors, the book is structurally valid to compile to HTML, PDF, EPUB, and covers: no broken chapter cross-references (<code>E306</code>), no malformed trim sizes, unknown book kinds, or loose chapters outside parts (<code>E601</code>), no slug collisions after <code>_ → -</code> (<code>E602</code>), no negative values in non-negative chart forms or non-numeric line/area/slope axes (<code>E604</code>), no invalid UF/IBGE map keys (<code>E606</code>), and no editorial <code>verdict</code> contradicting its backing claim (<code>E607</code>).</p>
+        <h2 id="book-guarantees">Compile-Time Guarantees (<code>E306</code>, <code>E601</code>–<code>E613</code>)</h2>
+        <p>When <code>psefo check</code> passes with zero errors, both books and videos are structurally valid to compile: no broken chapter cross-references (<code>E306</code>), no malformed trim sizes, unknown book kinds, or loose chapters outside parts (<code>E601</code>), no slug collisions after <code>_ → -</code> (<code>E602</code>), no negative values in non-negative chart forms or non-numeric line/area/slope axes (<code>E604</code>), no invalid UF/IBGE map keys (<code>E606</code>), no editorial <code>verdict</code> contradicting its backing claim (<code>E607</code>), and for videos no missing scene properties (<code>E610</code>), contradicting verdicts or <code>part &gt; whole</code> (<code>E611</code>), missing caption cues (<code>E612</code>), or uncredited data scenes / invalid UFs (<code>E613</code>).</p>
+
+        <h2 id="video-authoring">Video Authoring (<code>video</code>, 18 <code>scene</code> Kinds &amp; Slot Modifiers)</h2>
+        <p>Author complete data videos solely in <code>.psefo</code> without <code>video.json</code>, <code>dados.json</code>, or <code>roteiro.json</code>. A top-level <code>video</code> block declares <code>written_in</code>, <code>format</code> (<code>"9:16"</code>, <code>"4:5"</code>, <code>"1:1"</code>, <code>"16:9"</code>), optional <code>fps</code>, <code>narration none|voice</code>, optional <code>book</code> reference, and <code>contains</code> over ordered <code>scene</code> blocks. Each <code>scene &lt;id&gt; as &lt;kind&gt;</code> covers one of the 18 scene roles (<code>hook</code>, <code>promise</code>, <code>headline</code>, <code>number</code>, <code>map</code>, <code>municipal_map</code>, <code>city</code>, <code>ranking</code>, <code>method</code>, <code>verdict</code>, <code>limits</code>, <code>chart</code>, <code>trace</code>, <code>windows</code>, <code>chat</code>, <code>terminal</code>, <code>cta</code>, <code>closing</code>) with multilingual <code>caption</code> blocks, 28 chart presets (including <code>race</code>, <code>donut</code>, <code>histogram</code>, <code>beeswarm</code>, <code>bubble_map</code>, <code>spike_map</code>, <code>sankey</code>), and typed numeric slot modifiers (<code>in_millions</code>, <code>in_billions</code>, <code>compact</code>, <code>signed</code>, <code>abs</code>).</p>
       </section>
 
       <!-- PAGE 7: NORMATIVE STANDARD (RFC) -->
@@ -1251,21 +1254,22 @@ psefo p1
         <p>Every serialized tree <strong>MUST</strong> declare <code>"version": "psefo/1"</code>. Breaking changes to syntax, semantics, or AST structure <strong>MUST</strong> increment the major identifier (<code>psefo/2</code>). Additive backward-compatible extensions <strong>MAY</strong> ship within <code>psefo/1</code>.</p>
       </section>
 
-      <!-- PAGE 8: DIAGNOSTIC CODES (E001-E607) -->
-      <section class="doc-page" id="diagnostics" data-group="Formal Specification" data-title="Diagnostic Codes (E001–E607)">
+      <!-- PAGE 8: DIAGNOSTIC CODES (E001-E613) -->
+      <section class="doc-page" id="diagnostics" data-group="Formal Specification" data-title="Diagnostic Codes (E001–E613)">
         <div class="breadcrumb">Formal Specification <span>/</span> Diagnostic Codes</div>
-        <h1 id="diagnostics-top">All 37 Diagnostic Codes (<code>E001</code>–<code>E607</code>)</h1>
-        <p class="lead">Static checks (<code>E001</code>–<code>E401</code>, <code>E601</code>–<code>E602</code>) execute <strong>before reading a single data row</strong>; <code>E402</code>–<code>E404</code> and <code>E604</code>–<code>E607</code> verify frozen digests, dataset controls, chart invariants, map keys, and editorial verdicts. Click any <code>#</code> link beside a code (e.g. <code>#e101</code>, <code>#e213</code>, <code>#e305</code>, <code>#e402</code>, <code>#e501</code>, <code>#e607</code>) to copy its direct permanent anchor URL.</p>
+        <h1 id="diagnostics-top">All 41 Diagnostic Codes (<code>E001</code>–<code>E613</code>)</h1>
+        <p class="lead">Static checks (<code>E001</code>–<code>E401</code>, <code>E601</code>–<code>E602</code>, <code>E610</code>, <code>E612</code>–<code>E613</code>) execute <strong>before reading a single data row</strong>; <code>E402</code>–<code>E404</code>, <code>E604</code>–<code>E607</code>, and <code>E611</code> verify frozen digests, dataset controls, chart invariants, map keys, editorial verdicts, and video scene semantics. Click any <code>#</code> link beside a code (e.g. <code>#e101</code>, <code>#e213</code>, <code>#e305</code>, <code>#e402</code>, <code>#e501</code>, <code>#e607</code>, <code>#e612</code>) to copy its direct permanent anchor URL.</p>
 
         <h2 id="diag-table">Complete Filterable Reference</h2>
         <div class="filter-bar" role="toolbar" aria-label="Filter diagnostics">
-          <button type="button" class="filter-pill active" data-diag-filter="all">All 37</button>
+          <button type="button" class="filter-pill active" data-diag-filter="all">All 41</button>
           <button type="button" class="filter-pill" data-diag-filter="Lexical">Lexical (3)</button>
           <button type="button" class="filter-pill" data-diag-filter="Completeness">Completeness (5)</button>
           <button type="button" class="filter-pill" data-diag-filter="Type">Type &amp; Domain (13)</button>
           <button type="button" class="filter-pill" data-diag-filter="Passage">Passages (6)</button>
           <button type="button" class="filter-pill" data-diag-filter="Runtime">Bounds &amp; Integrity (5)</button>
           <button type="button" class="filter-pill" data-diag-filter="Book">Book (5)</button>
+          <button type="button" class="filter-pill" data-diag-filter="Video">Video (4)</button>
           <input type="search" class="filter-input" id="diagSearch" placeholder="Filter code or keyword…">
         </div>
 
@@ -1575,7 +1579,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
   <div class="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
     <div class="search-modal-hd">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" id="searchInput" placeholder="Search pages, #anchors, E001–E607, CLI, MCP…" autocomplete="off">
+      <input type="search" id="searchInput" placeholder="Search pages, #anchors, E001–E613, CLI, MCP…" autocomplete="off">
       <span class="kbd">ESC</span>
     </div>
     <div class="search-results" id="searchResults"></div>
@@ -1625,7 +1629,11 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     ['E602', 'Book', 'Two compiled identifiers collide after normalizing underscores to hyphens.'],
     ['E604', 'Book', 'A figure violates a visual invariant of its drawing form (negative value, non-numeric axis, or empty distribution).'],
     ['E606', 'Book', 'A geographic map key does not match the declared map (br-uf requires 2-letter UF, br-municipality requires 7-digit IBGE).'],
-    ['E607', 'Book', 'An editorial verdict state contradicts the evaluated verdict of its backing statement.']
+    ['E607', 'Book', 'An editorial verdict state contradicts the evaluated verdict of its backing statement.'],
+    ['E610', 'Video', 'Video or scene block is missing a required property for its format, narration, or scene kind.'],
+    ['E611', 'Video', 'Video scene semantic invariant failed (verdict state mismatch, method part > whole, or unknown city entity).'],
+    ['E612', 'Video', 'A callout or limit cue phrase does not appear in the scene caption for that language.'],
+    ['E613', 'Video', 'A data-bearing video scene lacks a public dataset source or declares an invalid Brazilian UF.']
   ];
 
   function escHtml(s) {

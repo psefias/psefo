@@ -109,6 +109,24 @@
       "additionalProperties": {
         "$ref": "#/$defs/Prose"
       }
+    },
+    "videos": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Video"
+      }
+    },
+    "scenes": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/SceneNode"
+      }
     }
   },
   "required": [
@@ -3070,7 +3088,23 @@
         {
           "type": "string",
           "enum": [
-            "line"
+            "line",
+            "beeswarm",
+            "dot_plot",
+            "donut",
+            "pie",
+            "marimekko",
+            "sankey",
+            "horizon",
+            "calendar_heatmap",
+            "scatter",
+            "difference",
+            "ridgeline",
+            "pyramid",
+            "pack",
+            "partition",
+            "parallel_sets",
+            "hexbin"
           ]
         },
         {
@@ -3164,6 +3198,81 @@
           ],
           "additionalProperties": false,
           "description": "Proportional symbol map (`br-uf`, `br-municipality`)."
+        },
+        {
+          "type": "string",
+          "const": "race",
+          "description": "Animated ranking bar race over a period column (`over`)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "histogram": {
+              "type": "object",
+              "properties": {
+                "bins": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": [
+            "histogram"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "bubble_map": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "bubble_map"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "spike_map": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "spike_map"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "cartogram": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cartogram"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "choropleth": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "choropleth"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -3711,6 +3820,916 @@
         "measure",
         "by"
       ]
+    },
+    "Video": {
+      "type": "object",
+      "properties": {
+        "written_in": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "fps": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "title": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "style": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "book": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VideoBookRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "narration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VideoNarration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "written_in",
+        "format",
+        "fps"
+      ],
+      "description": "Top-level `video` block mirroring `book`."
+    },
+    "VideoBookRef": {
+      "type": "object",
+      "properties": {
+        "book": {
+          "type": "string"
+        },
+        "cover": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Num"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "book"
+      ],
+      "description": "Optional reference from a `video` to an associated `book` (for `cta` inheritance)."
+    },
+    "VideoNarration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "none"
+            },
+            "wpm": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "min": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Num"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "mode"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "voice"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "voice": {
+              "type": "string"
+            },
+            "pace": {
+              "$ref": "#/$defs/Num"
+            },
+            "style": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "mode",
+            "provider",
+            "model",
+            "voice",
+            "pace"
+          ]
+        }
+      ],
+      "description": "Video narration configuration: explicit silent pacing (`none`) or synthesized voice (`voice`)."
+    },
+    "SceneNode": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/SceneKind"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Num"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kicker": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "lead": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "entries": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Entry"
+          }
+        },
+        "figures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Figure"
+          }
+        },
+        "panels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Panel"
+          }
+        },
+        "promise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Promise"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EditorialVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Limits"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "highlight": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "comparison": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "comparison_text": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "comparison_label": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "delta": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uf": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Num"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "zoom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Num"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "marks_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "map_style": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SceneMark"
+          }
+        },
+        "entity_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entity_in": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "example": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "before": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "before_label": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "after": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "after_label": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "change": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "part": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "whole": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "part_name": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "rest_name": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "form": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "callouts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SceneCallout"
+          }
+        },
+        "trace_steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SceneTraceStep"
+          }
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "header": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "question": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SceneCta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closing_cta": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "prompt": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "signature": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "captions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Spoken/caption text by language."
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "claims",
+        "gaps",
+        "source"
+      ],
+      "description": "A scene in the tree, with its auto-credited public source and claim/gap lists."
+    },
+    "SceneKind": {
+      "type": "string",
+      "enum": [
+        "hook",
+        "promise",
+        "headline",
+        "number",
+        "map",
+        "municipal_map",
+        "city",
+        "ranking",
+        "method",
+        "verdict",
+        "limits",
+        "chart",
+        "trace",
+        "windows",
+        "chat",
+        "terminal",
+        "cta",
+        "closing"
+      ],
+      "description": "All 18 video scene kinds (1:1 parity with `SCENE_TYPES`)."
+    },
+    "Entry": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "value": true,
+        "exact": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Exact decimal string when a numeric literal exceeds IEEE-754 f64 exactness (e.g. 20-digit accounting amounts)."
+        },
+        "decimals": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "claim": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accessed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "printed": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the text shows when it is not the value: a name in the place of its code, a year without grouping."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the number is, in a few words: \"% das cadeiras\". A limit of its reading is a note."
+        },
+        "query": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A number that still has a query of its own instead of a claim."
+        },
+        "ranAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When who wrote the entry ran its query. The checker's moment is in the record."
+        },
+        "rows": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": true
+          },
+          "description": "The table the query answers, when the book prints it whole; the value is then how many rows it has."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tables of the book these rows go to."
+        },
+        "prelude": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What a share or a rate is counted in: \"valid votes\". A claim has it in its measure."
+        },
+        "period": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "editorial": {
+          "type": "boolean",
+          "description": "A number of the text that no data gives: the year of the election before."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why a sentence is unchecked, or what is missing in a gap."
+        },
+        "issue": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where a gap is being solved, for the people who make the book."
+        }
+      },
+      "description": "A source outside the data: who says it, where and when it was read."
+    },
+    "Panel": {
+      "type": "object",
+      "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "shows": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "titles",
+        "shows"
+      ],
+      "description": "Numbers side by side, each a statement of the psefo with its words."
+    },
+    "SceneMark": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "label": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "emphasis": {
+          "type": "boolean"
+        },
+        "offset": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Num"
+            },
+            {
+              "$ref": "#/$defs/Num"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "code",
+        "label"
+      ],
+      "description": "Pin/marker on a `municipal_map` scene."
+    },
+    "SceneCallout": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "cue": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "text",
+        "cue"
+      ],
+      "description": "Callout synchronized to a caption cue word inside a `method` scene."
+    },
+    "SceneTraceStep": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/TraceStepKind"
+        },
+        "label": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from_dataset": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "label"
+      ],
+      "description": "One provenance step inside a `trace` scene."
+    },
+    "TraceStepKind": {
+      "type": "string",
+      "enum": [
+        "number",
+        "query",
+        "table",
+        "source",
+        "version"
+      ],
+      "description": "Step kind inside a `trace` scene."
+    },
+    "SceneCta": {
+      "type": "object",
+      "properties": {
+        "from_book": {
+          "type": "boolean"
+        },
+        "book_title": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "book_subtitle": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "cover": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Num"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "offer": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "button": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "hint": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Book call-to-action payload inside a `cta` scene."
     }
   }
 }
