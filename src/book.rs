@@ -213,12 +213,13 @@ fn whole(all: &Document) -> Result<(), String> {
             return Err(format!("E301: the title of the book is missing in \"{l}\", which its texts speak"));
         }
     }
+    let vocabulary = all.vocabulary();
     let shop =
         all.front().map(Front::said).unwrap_or_default().into_iter().map(|(what, n)| (format!("the {what} of the book"), n));
     let questions = sections.iter().map(|(id, s)| (format!("the question of section {id}"), &s.question));
     for (what, words) in shop.chain(questions) {
         for (language, text) in words {
-            if let Some(r) = crate::slot::problem(text, language, |id| entries.get(id)) {
+            if let Some(r) = crate::slot::problem(text, language, &vocabulary, |id| entries.get(id)) {
                 return Err(format!("{}: {what}, in {language}: {}", r.code, r.why));
             }
         }

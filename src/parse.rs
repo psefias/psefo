@@ -2753,14 +2753,11 @@ impl<'a> Parser<'a> {
             }
         }
         // a psefo may be only its table, figure or panel: it says which languages the psefo speaks
-        Self::check_passage_texts(
-            &passage,
-            if text_lines.is_empty() { &table_languages } else { &text_lines },
-            &self.vocabulary.named,
-        )?;
+        Self::check_passage_texts(&passage, if text_lines.is_empty() { &table_languages } else { &text_lines }, self.vocabulary)?;
         Ok(passage)
     }
-    fn check_passage_texts(passage: &Passage, text_lines: &IndexMap<String, Token>, named: &[String]) -> Read<()> {
+    fn check_passage_texts(passage: &Passage, text_lines: &IndexMap<String, Token>, vocabulary: &Vocabulary) -> Read<()> {
+        let named = &vocabulary.named;
         if text_lines.is_empty() {
             return Ok(());
         }
@@ -2781,7 +2778,7 @@ impl<'a> Parser<'a> {
                 }
                 all_used.insert(id.clone());
             }
-            Self::check_slots(&passage.entries, body, lang, tok)?;
+            Self::check_slots(vocabulary, &passage.entries, body, lang, tok)?;
             if let Some(num) = loose {
                 return Self::fail_at("E305", format!("loose number \"{num}\" in {lang} has no backing statement"), tok);
             }
@@ -2892,7 +2889,7 @@ impl<'a> Parser<'a> {
                     }
                     all_used.insert(id);
                 }
-                Self::check_slots(&passage.entries, words, lang, tok)?;
+                Self::check_slots(vocabulary, &passage.entries, words, lang, tok)?;
                 if let Some(num) = loose.filter(|_| states) {
                     return Self::fail_at(
                         "E305",
@@ -2942,8 +2939,15 @@ impl<'a> Parser<'a> {
         Ok(())
     }
     /// Every slot with modifiers prints: the claim it names decides the digits.
-    fn check_slots(entries: &IndexMap<String, Entry>, words: &str, language: &str, tok: &Token) -> Read<()> {
-        crate::slot::problem(words, language, |id| entries.get(id)).map_or(Ok(()), |r| Self::fail_at(r.code, r.why, tok))
+    fn check_slots(
+        vocabulary: &Vocabulary,
+        entries: &IndexMap<String, Entry>,
+        words: &str,
+        language: &str,
+        tok: &Token,
+    ) -> Read<()> {
+        crate::slot::problem(words, language, vocabulary, |id| entries.get(id))
+            .map_or(Ok(()), |r| Self::fail_at(r.code, r.why, tok))
     }
     /// Extract `{id}` / `{id <mod>...}` / `{=id1 id2}` spans and detect the first unbacked numeric literal outside spans.
     /// `named`: the names whose number is part of the name.
@@ -3660,7 +3664,7 @@ impl<'a> Parser<'a> {
         }
         for (what, names, tok) in &said_fields {
             for (lang, text) in names {
-                Self::check_slots(&s.entries, text, lang, tok)?;
+                Self::check_slots(self.vocabulary, &s.entries, text, lang, tok)?;
                 let (spans, loose) = Self::scan_prose(text, &self.vocabulary.named);
                 if let Some(num) = loose {
                     return Self::fail_at(
@@ -3677,7 +3681,7 @@ impl<'a> Parser<'a> {
         let mut by_lang: Vec<(&String, Vec<String>, usize)> = vec![];
         for (lang, body) in &s.captions {
             let tok = &text_toks[lang];
-            Self::check_slots(&s.entries, body, lang, tok)?;
+            Self::check_slots(self.vocabulary, &s.entries, body, lang, tok)?;
             let (spans, loose) = Self::scan_prose(body, &self.vocabulary.named);
             if let Some(num) = loose {
                 return Self::fail_at(

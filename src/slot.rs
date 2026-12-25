@@ -1,7 +1,7 @@
 //! What a slot of the text prints: `{revenue in_billions 1}` in each language, from the claim it names. Exact arithmetic, and
 //! a refusal where the claim does not decide the digits.
 use crate::day;
-use crate::model::{Bounds, Claim, Entry, Kind, Operand, Sign};
+use crate::model::{Bounds, Claim, Entry, Kind, Operand, Sign, Vocabulary};
 use crate::value::Rat;
 use serde_json::Value;
 
@@ -391,12 +391,23 @@ pub fn print_json(entry: &str, modifiers: &str, language: &str) -> Result<String
     print(&e, modifiers, language).map_err(|r| format!("{}: {}", r.code, r.why))
 }
 /// Why the first slot of a text that cannot be printed is refused. A slot with no modifier may only tie the text to a fact.
-pub(crate) fn problem<'e>(text: &str, language: &str, entry: impl Fn(&str) -> Option<&'e Entry>) -> Option<Refusal> {
+pub(crate) fn problem<'e>(
+    text: &str,
+    language: &str,
+    vocabulary: &Vocabulary,
+    entry: impl Fn(&str) -> Option<&'e Entry>,
+) -> Option<Refusal> {
     slots(text).filter(|(_, m)| !m.is_empty()).find_map(|(id, m)| {
         let named = |r: Refusal| Refusal { why: format!("{{{id} {m}}}: {}", r.why), ..r };
         match entry(id) {
             // an unknown id is told by who reads the ids
             None => asked(m).err().map(named),
+            Some(Entry { claim: Some(Claim::Value { of, .. }), .. })
+                if m.split_whitespace().any(|x| x == "as_percent")
+                    && vocabulary.measures.get(&of.scalar.measure).is_some_and(|x| x.unit == "%") =>
+            {
+                Some(Refusal { code: "E210", why: format!("{{{id} {m}}}: {} is already in \"%\"", of.scalar.measure) })
+            }
             // a language the engine has no words for: the modifiers are still read against the claim
             Some(e) => {
                 let known = day::LANGUAGES.iter().any(|l| Some(*l) == language.split('-').next());

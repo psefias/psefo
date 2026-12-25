@@ -404,6 +404,15 @@ fn a_place_prints_its_ordinal_in_each_language() {
 }
 
 #[test]
+fn a_percentage_is_not_made_a_percentage_again() {
+    let text = |m: &str, n: &str| {
+        format!("psefo p\n  claim x\n    {m} of city \"Beta\", year 2021 is {n}\n  en\n    It is {{x as_percent}}%.\n")
+    };
+    assert!(refused(&text("part", "75%"), "E210").contains("already in"));
+    read(&text("per_visit", "3.00")).unwrap();
+}
+
+#[test]
 fn a_limit_prints_its_threshold() {
     let e = entry("part of city \"Beta\", year 2021 is < 80%");
     assert_eq!(all(&e, "upper_limit")[0], "80");
