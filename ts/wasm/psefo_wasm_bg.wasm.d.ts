@@ -13,6 +13,7 @@ export const derive_pubkey: (a: number, b: number) => [number, number, number, n
 export const diagnose: (a: number, b: number) => [number, number, number, number];
 export const export_receipt: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const fmt: (a: number, b: number) => [number, number, number, number];
+export const print_slot: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const put: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const read_dossiers: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const read_figures: (a: number, b: number, c: number, d: number) => [number, number, number, number];

@@ -439,6 +439,13 @@ pub fn day_in_full(date: &str, language: &str) -> Result<String, String> {
     psefo::day::long(date, language)
 }
 
+/// What `{id modifiers}` prints in a language, from the entry `tree` gives under `numbers`: "1,2 bilhão", "2ª", "3,85".
+/// A slot the claim does not decide is refused with its code.
+#[wasm_bindgen]
+pub fn print_slot(entry: &str, modifiers: &str, language: &str) -> Result<String, String> {
+    psefo::slot::print_json(entry, modifiers, language)
+}
+
 /// The JSON Schema of what `tree` returns.
 #[wasm_bindgen]
 pub fn schema() -> String {

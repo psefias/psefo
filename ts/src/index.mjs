@@ -23,6 +23,7 @@ import initWasm, {
   verify_receipt as wasmVerifyReceipt,
   export_receipt as wasmExportReceipt,
   day as wasmDay,
+  print_slot as wasmPrintSlot,
   schema as wasmSchema,
   codes as wasmCodes,
 } from '../wasm/psefo_wasm.js';
@@ -327,6 +328,15 @@ export async function exportReceipt(receipt, format = 'prov-dm', assetSha256) {
 export async function formatDay(day, language = 'en') {
   await init();
   return wrapWasm(() => wasmDay(day, language));
+}
+
+/**
+ * Print a slot of a text, `{id modifiers}`, from the entry `tree` gives under `numbers`:
+ * `printSlot(entry, 'in_billions 1', 'pt')` is `1,2 bilhão`. A slot the claim does not decide is refused.
+ */
+export async function printSlot(entry, modifiers = '', language = 'en') {
+  await init();
+  return wrapWasm(() => wasmPrintSlot(JSON.stringify(entry), modifiers, language));
 }
 
 /**

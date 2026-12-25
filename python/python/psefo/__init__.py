@@ -34,6 +34,7 @@ __all__ = [
     "extract_block",
     "day_in_full",
     "format_day",
+    "print_slot",
     "codes",
     "schema",
     "check_schema",
@@ -395,6 +396,11 @@ def format_day(day: str, language: str = "en") -> str:
 def day_in_full(date: str, language: str = "en") -> str:
     """Write a day, a month or a year in full: `day_in_full("2026-11-18", "pt")` is `18 de novembro de 2026`."""
     return str(_call(_psefo.day_in_full, date, language))
+
+
+def print_slot(entry: Mapping[str, Any], modifiers: str = "", language: str = "en") -> str:
+    """Print a slot of a text from an entry of `tree(...)["numbers"]`: `print_slot(entry, "in_billions 1", "pt")` is `1,2 bilhão`."""
+    return str(_call(_psefo.print_slot, json.dumps(entry), modifiers, language))
 
 
 def codes() -> dict[str, str]:

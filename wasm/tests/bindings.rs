@@ -1,5 +1,6 @@
 //! Unit & integration tests for all 13 `psefo-wasm` bindings (`tree`, `fmt`, `diagnose`, `check`,
-//! `check_full`, `recheck`, `verify_receipt`, `put`, `day`, `schema`, `codes`, `read_tables`, `read_figures`, `day_in_full`).
+//! `check_full`, `recheck`, `verify_receipt`, `put`, `day`, `schema`, `codes`, `read_tables`, `read_figures`, `day_in_full`,
+//! `print_slot`).
 use psefo::Verdict;
 use psefo_ledger::{
     encoding::encode_hex,
@@ -163,6 +164,11 @@ fn wasm_all_thirteen_bindings_work() {
     // 10. schema & 11. codes
     assert!(serde_json::from_str::<Value>(&psefo_wasm::schema()).unwrap().get("$schema").is_some());
     assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 41);
+
+    // print_slot
+    let entry = r#"{"kind":"number","value":1200000000,"decimals":0}"#;
+    assert_eq!(psefo_wasm::print_slot(entry, "in_billions", "es").unwrap(), "1.2 mil millones");
+    assert!(psefo_wasm::print_slot(entry, "abs", "es").unwrap_err().starts_with("E210"));
 
     // 13. day_in_full
     assert_eq!(psefo_wasm::day_in_full("2026-11-18", "pt").unwrap(), "18 de novembro de 2026");
