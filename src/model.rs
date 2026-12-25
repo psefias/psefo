@@ -1136,6 +1136,9 @@ pub struct Table {
     /// The first (or last) rows, in order; without it, all of them in the order of the data.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub top: Option<Top>,
+    /// The reader opens one row at a time: the keys of the rows shown first, the one it opens with before the others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookup: Option<Vec<Value>>,
     pub columns: Vec<TableColumn>,
     /// Words of the data as each language says them.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]

@@ -42,8 +42,9 @@ figure      = "figure" "shows" scalar "by" NAME [ "over" NAME ] [ "from" cell "t
 panel       = "panel" said "shows" ID said { "shows" ID said } ;
 (* The rows are entities of a universe and the cells are read from the frozen rows: no number is typed. "column" prints a
    measure; "words" prints a column of the data as it is; "says" gives a word of the data in each language. The words
-   column, words and says are not reserved. *)
-table       = "table" "of" ( "all" set | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
+   column, words and says are not reserved. "as lookup" has every row and its reader opens one at a time: the entities after
+   "first" are offered before the others and the first of them is open. It has no number, so no text sends a reader to it. *)
+table       = "table" "of" ( "all" set [ "as" "lookup" [ "first" entity { "," entity } ] ] | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
               { "column" scalar [ decimals ] said | "words" COLUMN said | "says" STRING said | "note" said } ;   (* at least one column *)
 said        = LANGUAGE STRING { LANGUAGE STRING } ;
 

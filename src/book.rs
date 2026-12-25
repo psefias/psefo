@@ -148,6 +148,9 @@ fn whole(all: &Document) -> Result<(), String> {
                     r.psefo
                 ));
             }
+            if r.table && psefos.get(r.psefo.as_str()).is_some_and(|x| x.tables[r.at - 1].lookup.is_some()) {
+                return Err(format!("E303: psefo {id} sends its reader to {{{r}}}, and a lookup has no number in a book"));
+            }
         }
     }
     let of_sections = sections.values().flat_map(|s| s.titles.values().chain(s.question.values()));

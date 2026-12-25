@@ -57,6 +57,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "psefo",
     "figure",
     "table",
+    "lookup",
     "column",
     "words",
     "says",
