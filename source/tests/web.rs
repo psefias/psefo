@@ -2,6 +2,7 @@ use psefo_source::web::{Get, Page, Web, rows};
 use psefo_source::{Reader, Readers, check, mcp::Server};
 use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::io::Write;
 
 struct Fake(Page);
 impl Get for Fake {
@@ -113,7 +114,6 @@ fn only_a_named_host_is_opened() {
         let e = web(Never).read(address, None).unwrap_err();
         assert!(e.contains(why), "{address}: {e}");
     }
-    assert!(web(Never).read(AT, Some("select 1")).unwrap_err().contains("has no query"));
 }
 
 #[test]
@@ -125,13 +125,66 @@ fn an_answer_that_is_not_the_file_is_refused() {
         (Page { status: 404, ..page("{}") }, "answered 404"),
         (page(&"a".repeat(201)), "more than 200 bytes"),
         (page("a\n1\n2\n3\n4\n"), "has 4 rows"),
-        (latin.clone(), "not UTF-8"),
+        (Page { charset: Some("utf-8".into()), ..latin.clone() }, "neither UTF-8"),
+        (Page { body: b"name\n\x93S\xe3o\x94\n".into(), ..page("") }, "neither UTF-8"),
     ] {
         let e = web(Fake(answer)).read(AT, None).unwrap_err();
         assert!(e.contains(why), "{e}");
     }
-    let said = Page { charset: Some("iso-8859-1".into()), ..latin };
-    assert_eq!(web(Fake(said)).read(AT, None).unwrap().rows[0]["name"], "São");
+    for charset in [Some("iso-8859-1".into()), None] {
+        let said = Page { charset, ..latin.clone() };
+        assert_eq!(web(Fake(said)).read(AT, None).unwrap().rows[0]["name"], "São");
+    }
+}
+
+fn zipped(files: &[(&str, &[u8])]) -> Page {
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    for (name, body) in files {
+        z.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+        z.write_all(body).unwrap()
+    }
+    Page { body: z.finish().unwrap().into_inner(), ..page("") }
+}
+#[test]
+fn one_file_of_a_zip_is_read_by_its_name() {
+    let all = zipped(&[("AC.csv", b"uf;name\nAC;Jo\xe3o\n"), ("read me.pdf", b"%PDF"), ("big.csv", &[b'a'; 5000])]);
+    let web = Web { max_bytes: 1000, ..web(Fake(all)) };
+    let read = |at: &str| web.read(&format!("https://api.example.org/all.zip{at}"), None);
+    assert_eq!(json!(read("#AC.csv").unwrap().rows), json!([{ "uf": "AC", "name": "João" }]));
+    assert!(read("").unwrap_err().contains("#AC.csv, #big.csv"));
+    assert!(read("#SP.csv").unwrap_err().contains("no \"SP.csv\""));
+    assert!(read("#big.csv").unwrap_err().contains("more than 1000 bytes"), "it is small only while it is closed");
+}
+
+#[test]
+fn a_query_over_a_file_chooses_columns_and_rows() {
+    let file = r#"[{"made":"today","uf":"AC","seats":8,"a b":"x"},{"made":"today","uf":"SP","seats":70,"a b":null}]"#;
+    let web = web(Fake(page(file)));
+    let read = |sql: &str| web.read(AT, Some(&sql.replace("{{s}}", AT))).map(|a| json!(a.rows));
+    assert_eq!(
+        read("-- a.psefo:9\nSELECT uf, seats AS n FROM {{s}}").unwrap(),
+        json!([{ "uf": "AC", "n": 8 }, { "uf": "SP", "n": 70 }])
+    );
+    assert_eq!(read("select `a b` as x from `{{s}}`\nwhere uf = 'AC' and seats = 8;").unwrap(), json!([{ "x": "x" }]));
+    assert_eq!(read("select * from {{s}} where uf = 'it''s'").unwrap(), json!([]));
+    for (sql, why) in [
+        ("select sum(seats) from {{s}}", "only this is known"),
+        ("select uf from {{s}} where uf = 'AC' or uf = 'SP'", "only this is known"),
+        ("select uf from {{s}} where seats > 8", "only this is known"),
+        ("select uf from {{s}} order by uf", "only this is known"),
+        ("select uf from {{s}} where uf = SP", "only this is known"),
+        ("select uf from {{s}} where uf = 'AC", "not closed"),
+        ("select uf seats from {{s}}", "only this is known"),
+        ("select uf, from {{s}}", "a column is expected"),
+        ("delete from {{s}}", "only this is known"),
+        ("select uf from other", "not over its source"),
+        ("select city from {{s}}", "no column \"city\": it has made, uf"),
+        ("select uf from {{s}} where city = 'x'", "no column \"city\""),
+        ("select uf, seats as uf from {{s}}", "two columns are named"),
+    ] {
+        let e = read(sql).unwrap_err();
+        assert!(e.contains(why), "{sql}: {e}");
+    }
 }
 
 fn text(print: &str) -> String {

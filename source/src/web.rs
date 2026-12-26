@@ -1,5 +1,6 @@
 //! Rows of a CSV or JSON file at an https address, as an office of statistics publishes it. Only the hosts that whoever runs
 //! the program names are read, so that a text written by somebody else opens no other address.
+use crate::select::Select;
 use crate::{Answer, Reader};
 use psefo::{Row, prints};
 use serde_json::Value;
@@ -60,14 +61,34 @@ fn host(address: &str) -> Result<String, String> {
     Ok(host.to_ascii_lowercase())
 }
 
-fn text(page: Page) -> Result<String, String> {
-    let latin = matches!(page.charset.as_deref(), Some("iso-8859-1" | "latin1"));
-    let text = if latin {
-        page.body.iter().map(|b| *b as char).collect()
-    } else {
-        String::from_utf8(page.body).map_err(|_| "the file is not UTF-8, and its server does not say iso-8859-1")?
+/// The text of a file. One that is not UTF-8 is read as ISO-8859-1, which old files of the government are, when nobody says
+/// otherwise and it has none of the bytes that only a neighbour of that alphabet has.
+fn text(body: Vec<u8>, charset: Option<&str>) -> Result<String, String> {
+    let latin = |b: &[u8]| b.iter().map(|b| *b as char).collect::<String>();
+    let text = match charset {
+        Some("iso-8859-1" | "latin1") => latin(&body),
+        _ => match String::from_utf8(body) {
+            Ok(t) => t,
+            Err(e) if charset.is_none() && !e.as_bytes().iter().any(|b| (0x80..0xa0).contains(b)) => latin(e.as_bytes()),
+            Err(_) => return Err("the file is neither UTF-8 nor ISO-8859-1".into()),
+        },
     };
     Ok(text.strip_prefix('\u{feff}').map(str::to_owned).unwrap_or(text))
+}
+
+/// One file of a zip, by its name, which the end of the address says. It is opened up to `most` bytes.
+fn unzip(body: Vec<u8>, name: Option<&str>, most: u64) -> Result<Vec<u8>, String> {
+    let bad = |e: zip::result::ZipError| format!("the zip cannot be read: {e}");
+    let mut all = zip::ZipArchive::new(std::io::Cursor::new(body)).map_err(bad)?;
+    let Some(i) = name.and_then(|n| all.index_for_name(n)) else {
+        let mut names: Vec<_> = all.file_names().flatten().filter(|n| !n.ends_with('/')).collect();
+        names.sort_unstable();
+        let what = name.map_or("which file of the zip is read".into(), |n| format!("the zip has no \"{n}\""));
+        return Err(format!("{what}: say it at the end of the address, as #{}", names.join(", #")));
+    };
+    let mut out = vec![];
+    all.by_index(i).map_err(bad)?.take(most + 1).read_to_end(&mut out).map_err(|e| format!("the zip cannot be read: {e}"))?;
+    Ok(out)
 }
 
 /// Puts the values of an object in a row. A structure gives a column to each of its parts, as in `region.name`.
@@ -161,11 +182,9 @@ pub fn rows(text: &str, at: Option<&str>) -> Result<Vec<Row>, String> {
 
 impl<G: Get> Reader for Web<G> {
     fn read(&self, address: &str, sql: Option<&str>) -> Result<Answer, String> {
-        if sql.is_some() {
-            return Err("a source of kind web has no query: its dataset has no sql".into());
-        }
+        let select = sql.map(|q| Select::read(q, address)).transpose()?;
         let host = host(address)?;
-        let (address, at) = address.split_once('#').map_or((address, None), |(a, at)| (a, Some(at)));
+        let (address, mut at) = address.split_once('#').map_or((address, None), |(a, at)| (a, Some(at)));
         if !self.hosts.contains(&host) {
             return Err(format!("the host {host} is not allowed: --host {host}"));
         }
@@ -177,10 +196,20 @@ impl<G: Get> Reader for Web<G> {
             (s, _) => return Err(format!("the address answered {s}")),
         }
         let bytes = page.body.len() as u64;
-        if bytes > most {
-            return Err(format!("the file has more than {most} bytes, which is the limit"));
+        let fits = |b: &[u8]| {
+            if b.len() as u64 > most { Err(format!("the file has more than {most} bytes, which is the limit")) } else { Ok(()) }
+        };
+        fits(&page.body)?;
+        let (mut body, mut charset) = (page.body, page.charset);
+        if body.starts_with(b"PK\x03\x04") {
+            body = unzip(body, at.take(), most)?;
+            charset = None;
+            fits(&body)?
         }
-        let rows = rows(&text(page)?, at)?;
+        let mut rows = rows(&text(body, charset.as_deref())?, at)?;
+        if let Some(s) = select {
+            rows = s.of(rows)?
+        }
         if rows.len() > self.max_rows {
             return Err(format!("the file has {} rows, and the limit is {}", rows.len(), self.max_rows));
         }

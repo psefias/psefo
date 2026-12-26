@@ -50,7 +50,7 @@ dataset "prices"
 psefo-source compare book.psefo --host api.bcb.gov.br   # gives the rows_sha256 to write, and says when it changed
 ```
 
-- The dataset has no `sql`: all the rows of the file are its rows.
+- Without `sql`, all the rows of the file are the rows of the dataset. With it, some: see below.
 - When the list of rows is inside the file, the end of the address says where: `…/deputados?siglaUf=AC&itens=100#/dados`. It is a
   JSON Pointer, and the server does not receive it.
 - A column with parts gives a column to each, named between backquotes in a measure: `` value `regiao.nome` ``. A list inside a
@@ -60,10 +60,35 @@ psefo-source compare book.psefo --host api.bcb.gov.br   # gives the rows_sha256 
 - A file is a list of JSON, JSON one object a line, or CSV with `,`, `;` or a tab. A cell of CSV stays the text it is, and an
   empty one has no value. **A decimal comma is not turned into a point**: ask the server for JSON when it has both.
 - Only the hosts of `--host` are opened, over https and on its own port. A redirect is refused, with the address it gives.
-- A file that is not UTF-8 is read only when its server says iso-8859-1.
+- A file that is not UTF-8 is read as ISO-8859-1, unless its server says another alphabet or it has a byte that one does not use.
+
+### A file inside a zip, and the columns that are asked
+
+```psefo
+source seats_2022
+  kind web
+  address "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_vagas/consulta_vagas_2022.zip#consulta_vagas_2022_BRASIL.csv"
+
+dataset "seats"
+  source "TSE, seats of 2022"
+  from seats_2022
+  rows 27
+  rows_sha256 "…"
+  sql
+    select SG_UF as uf, NM_UE as state, QT_VAGA as seats
+    from {{seats_2022}}
+    where DS_CARGO = 'Deputado Federal'
+```
+
+- The end of the address is the name of the file in the zip. Without it, the refusal lists the names. `--max-bytes` holds for the
+  open file too.
+- Over a file, `sql` knows only this: columns, `as`, and `where` with `=` and `and`. There is no sum and no order: what is
+  counted or compared is said by a claim.
+- **Ask only the columns you need.** Many files carry the hour they were made, and with it `rows_sha256` changes every day while
+  no fact does. Others carry data of people, such as the CPF of a candidate, that no book needs to keep.
 
 Read in December 2026, each with its address: Banco Central (SGS and PTAX), IBGE (SIDRA and localities), Câmara dos Deputados,
-Tesouro Nacional (Siconfi), Ipeadata, INPE, BrasilAPI, World Bank and Our World in Data. Not read: the list of the Senado,
+Tesouro Nacional (Siconfi), TSE, Ipeadata, INPE, BrasilAPI, World Bank and Our World in Data. Not read: the list of the Senado,
 which has lists inside its rows.
 
 ## PostgreSQL
@@ -95,7 +120,7 @@ psefo-source check book.psefo --host db.example.org
 
 ## For an agent
 
-1. `query` runs a `SELECT` (`sql`) reads a file of the web (`address`) or queries PostgreSQL (both) and returns the rows and their `rows_sha256`.
+1. `query` runs a `SELECT` (`sql`) reads a file of the web (`address`, with `sql` over `{{source}}` to choose) or queries PostgreSQL (both) and returns the rows and their `rows_sha256`.
 2. The agent writes what it wants to state as `.psefo`, in a dataset with that `rows_sha256`.
 3. `check` verifies it over the rows the server kept. They do not pass through the agent again, so it cannot change them.
 
