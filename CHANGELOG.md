@@ -6,8 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+- **The npm and Python packages**: Psefo is the grammar and the compiler, in Rust. `ts/`, `python/` and their releases are gone; the versions already published stay where they are. The WebAssembly build (`wasm/`) stays.
+
 ### Added
-- **Objects of a catalogue**: `object "house"` in a `psefo`, with `option kind "plain"`, `alt pt "…" en "…"` and `caption pt "…" en "…"`, for who prints the book to draw, such as a 3D model. The catalogue is the universe named `objects`, a row for each object and a column for each option. An object that is not in it (`E211`), an option that is not of the object (`E203`) or is of another type (`E209`), a missing language (`E301`) and a number without a statement (`E305`) are refused. The tree gives `objects` in each psefo.
 - **Two texts compared**: `made_with of "Lamp" in items is equal_to current of "Lamp" in items`, and of each entity, `all 87 items have made_with is equal_to current`. `is different_from` says the contrary. Both measures have `unit "text"`; texts have no order, and an empty cell leaves its entity undecided. In the tree, the condition gives `against`, and a relation may be `different`.
 - **What a measure lacks**: `E209` says `its unit is not "text"` when a name is said of a measure that is not one.
 - **Prose in the tree**: `psefo tree` (and WASM `tree`) returns `sections` (titles, and the psefos of each in order) and `psefos` (texts by language, figures, and the names of the claims, which stay in `numbers`). A set of claims without prose keeps the tree it had.

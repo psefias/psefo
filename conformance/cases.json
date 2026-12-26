@@ -1,6 +1,6 @@
 {
   "comment": "Conformance cases of Psefo, for any conforming engine. kind: verdict (text to answer; `oracle` is SQL over `data`, independent of any engine, and its answer must be `result`), format (text to `canonical`, to the same tree and back), refused (the first problem has this `error` code, at `at` line:column when specified, and its message holds every piece of `says`). `vocabulary` is Psefo text, read before every case; names of entities come from the rows.",
-  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n\nuniverse teams\n  from \"standings\"\n  key id\n  label name\n  size 6\n  name en \"teams\"\n\nmeasure points_for\n  from \"standings\"\n  value points\n  unit \"points\"\n  during p\n  name en \"points\"\n\nmeasure points_before\n  from \"standings\"\n  value points\n  unit \"points\"\n  during before\n  name en \"points\"\n\nmeasure report_day\n  from \"reports\"\n  value day\n  unit \"date\"\n  during p\n  name en \"day of the report\"\n\nuniverse items\n  from \"items\"\n  key id\n  label name\n  size 5\n  sizes box \"A\" 2, \"B\" 3\n  name en \"items\"\n\nmeasure made_with\n  from \"items\"\n  value made_with\n  unit \"text\"\n  during p\n  name en \"version it was made with\"\n\nmeasure current\n  from \"items\"\n  value current\n  unit \"text\"\n  during p\n  name en \"version of today\"\n\nmeasure first_version\n  from \"items\"\n  value made_with\n  unit \"text\"\n  during before\n  name en \"first version\"\n\nuniverse objects\n  from \"catalogue\"\n  key id\n  size 2\n",
+  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n\nuniverse teams\n  from \"standings\"\n  key id\n  label name\n  size 6\n  name en \"teams\"\n\nmeasure points_for\n  from \"standings\"\n  value points\n  unit \"points\"\n  during p\n  name en \"points\"\n\nmeasure points_before\n  from \"standings\"\n  value points\n  unit \"points\"\n  during before\n  name en \"points\"\n\nmeasure report_day\n  from \"reports\"\n  value day\n  unit \"date\"\n  during p\n  name en \"day of the report\"\n\nuniverse items\n  from \"items\"\n  key id\n  label name\n  size 5\n  sizes box \"A\" 2, \"B\" 3\n  name en \"items\"\n\nmeasure made_with\n  from \"items\"\n  value made_with\n  unit \"text\"\n  during p\n  name en \"version it was made with\"\n\nmeasure current\n  from \"items\"\n  value current\n  unit \"text\"\n  during p\n  name en \"version of today\"\n\nmeasure first_version\n  from \"items\"\n  value made_with\n  unit \"text\"\n  during before\n  name en \"first version\"\n",
   "data": {
     "city": [
       {
@@ -187,18 +187,6 @@
         "box": "B",
         "made_with": "o1",
         "current": "o1"
-      }
-    ],
-    "catalogue": [
-      {
-        "id": "house",
-        "kind": "urban",
-        "rooms": 2,
-        "lit": false
-      },
-      {
-        "id": "bus",
-        "kind": "city"
       }
     ]
   },
@@ -1905,83 +1893,6 @@
       "error": "E002",
       "at": "3:30",
       "why": "a text between quotes goes after is"
-    },
-    {
-      "id": "object.psefo",
-      "kind": "format",
-      "claim": "psefo home\n\n  object \"house\"\n    option kind \"plain\"\n    option rooms 3.0\n    option lit true\n    alt pt \"Uma casa\" en \"A house\"\n    caption pt \"A casa\" en \"The house\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "canonical": "psefo home\n\n  object \"house\"\n    option kind \"plain\"\n    option rooms 3\n    option lit true\n    alt pt \"Uma casa\" en \"A house\"\n    caption pt \"A casa\" en \"The house\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "why": "an object of a catalogue, with its options, its alternative text and its caption"
-    },
-    {
-      "id": "object.unknown",
-      "kind": "refused",
-      "claim": "psefo home\n\n  object \"huose\"\n    option kind \"plain\"\n    option rooms 3\n    option lit true\n    alt pt \"Uma casa\" en \"A house\"\n    caption pt \"A casa\" en \"The house\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "error": "E211",
-      "says": [
-        "did you mean \"house\"?"
-      ],
-      "why": "the catalogue has no such object"
-    },
-    {
-      "id": "object.option_unknown",
-      "kind": "refused",
-      "claim": "psefo home\n\n  object \"house\"\n    option knid \"plain\"\n    option rooms 3\n    option lit true\n    alt pt \"Uma casa\" en \"A house\"\n    caption pt \"A casa\" en \"The house\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "error": "E203",
-      "says": [
-        "did you mean \"kind\"?"
-      ],
-      "why": "the object takes no such option"
-    },
-    {
-      "id": "object.option_of_another",
-      "kind": "refused",
-      "claim": "psefo home\n\n  object \"bus\"\n    option kind \"plain\"\n    option rooms 3\n    option lit true\n    alt pt \"Uma casa\" en \"A house\"\n    caption pt \"A casa\" en \"The house\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "error": "E203",
-      "says": [
-        "rooms"
-      ],
-      "why": "an option of another object"
-    },
-    {
-      "id": "object.option_type",
-      "kind": "refused",
-      "claim": "psefo home\n\n  object \"house\"\n    option kind \"plain\"\n    option rooms \"three\"\n    option lit true\n    alt pt \"Uma casa\" en \"A house\"\n    caption pt \"A casa\" en \"The house\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "error": "E209",
-      "says": [
-        "takes a number"
-      ],
-      "why": "the usual value of the option is a number"
-    },
-    {
-      "id": "object.alt_missing",
-      "kind": "refused",
-      "claim": "psefo home\n\n  object \"house\"\n    option kind \"plain\"\n    option rooms 3\n    option lit true\n    caption pt \"A casa\" en \"The house\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "error": "E103",
-      "says": [
-        "alternative text"
-      ],
-      "why": "who does not see it is told what it shows"
-    },
-    {
-      "id": "object.caption_language",
-      "kind": "refused",
-      "claim": "psefo home\n\n  object \"house\"\n    option kind \"plain\"\n    option rooms 3\n    option lit true\n    alt pt \"Uma casa\" en \"A house\"\n    caption pt \"A casa\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "error": "E301",
-      "says": [
-        "caption"
-      ],
-      "why": "the caption speaks every language of the texts"
-    },
-    {
-      "id": "object.caption_number",
-      "kind": "refused",
-      "claim": "psefo home\n\n  object \"house\"\n    option kind \"plain\"\n    option rooms 3\n    option lit true\n    alt pt \"Uma casa\" en \"A house\"\n    caption pt \"A casa\" en \"The 3 houses\"\n\n  pt\n    Uma casa.\n\n  en\n    A house.\n",
-      "error": "E305",
-      "says": [
-        "caption"
-      ],
-      "why": "a number of the caption comes from a statement"
     }
   ]
 }

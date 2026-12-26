@@ -4,8 +4,7 @@ use crate::{
     eval::{Cell, DossierItem, Point, TableRow},
     model::{
         Block, Body, Claim, Condition, Control, Document, Dossier, Drawn, EditorialVerdict, Entry, Figure, Filter, Front, Kind,
-        Limits, Names, Object, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Scene, Sign, Table,
-        VerdictState,
+        Limits, Names, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Scene, Sign, Table, VerdictState,
     },
     parse, parse_without_rows, prints,
     rows::{exact, matches},
@@ -189,14 +188,6 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
     Ok(b)
 }
 
-/// The tables and figures the words of a psefo send its reader to.
-fn sent(p: &Passage) -> impl Iterator<Item = parse::Reference> + '_ {
-    let figures = p.figures.iter().flat_map(|f| [&f.titles, &f.note]);
-    let tables = p.tables.iter().flat_map(|t| [&t.titles, &t.note]);
-    let objects = p.objects.iter().flat_map(|o| [&o.alt, &o.caption]);
-    let titles = figures.chain(tables).chain(objects).chain([&p.titles]).flat_map(Names::values);
-    p.texts.values().chain(titles).flat_map(|t| parse::references(t))
-}
 /// A book that says what it contains contains all that is written, once, and speaks every language from the title of a part
 /// down to its texts.
 fn whole(all: &Document) -> Result<(), String> {
@@ -207,7 +198,9 @@ fn whole(all: &Document) -> Result<(), String> {
         }
     }
     for (id, p) in &psefos {
-        for r in sent(p) {
+        let titles =
+            p.figures.iter().flat_map(|f| [&f.titles, &f.note]).chain(p.tables.iter().flat_map(|t| [&t.titles, &t.note]));
+        for r in p.texts.values().chain(titles.chain([&p.titles]).flat_map(Names::values)).flat_map(|t| parse::references(t)) {
             let there = psefos.get(r.psefo.as_str()).map_or(0, |x| if r.table { x.tables.len() } else { x.figures.len() });
             if r.at == 0 || r.at > there {
                 return Err(format!(
@@ -422,7 +415,9 @@ fn whole(all: &Document) -> Result<(), String> {
         .flat_map(|sec| sec.contains.iter().map(String::as_str))
         .collect();
     for (id, p) in &psefos {
-        for r in sent(p) {
+        let titles =
+            p.figures.iter().flat_map(|f| [&f.titles, &f.note]).chain(p.tables.iter().flat_map(|t| [&t.titles, &t.note]));
+        for r in p.texts.values().chain(titles.chain([&p.titles]).flat_map(Names::values)).flat_map(|t| parse::references(t)) {
             if !chapter_psefos.contains(r.psefo.as_str()) {
                 return Err(format!(
                     "E306: psefo {id} sends its reader to {{{r}}}, and psefo \"{}\" is outside chapters so it has no chapter number",
@@ -536,8 +531,6 @@ pub struct Prose {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub panels: Vec<Credited<Panel>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub objects: Vec<Object>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub promises: Vec<Promise>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub verdicts: Vec<EditorialVerdict>,
@@ -594,7 +587,6 @@ fn languages(p: &Passage) -> indexmap::IndexSet<&String> {
         let titles = p.tables.iter().map(|t| &t.titles).chain(p.figures.iter().map(|f| &f.titles));
         titles
             .chain(p.panels.iter().map(|x| &x.titles))
-            .chain(p.objects.iter().map(|x| &x.alt))
             .chain(p.promises.iter().map(|x| &x.norm))
             .chain(p.verdicts.iter().map(|x| &x.statement))
             .chain(p.limits.iter().map(|x| &x.titles))
@@ -662,7 +654,6 @@ impl Prose {
                 .map(|t| Credited { source: source(Use::of_table(t, &b.vocabulary.terms)), shown: t.clone() })
                 .collect(),
             panels: p.panels.iter().map(|x| Credited { source: source(of_panel(b, p, x)), shown: x.clone() }).collect(),
-            objects: p.objects.clone(),
             promises: p.promises.clone(),
             verdicts: p.verdicts.clone(),
             limits: p.limits.clone(),
@@ -1128,7 +1119,6 @@ fn strong_words(b: &Book) -> Vec<String> {
         let titles = titles
             .chain(p.tables.iter().flat_map(|t| [("a table", &t.titles), ("a table", &t.note)]))
             .chain(p.panels.iter().map(|x| ("a panel", &x.titles)))
-            .chain(p.objects.iter().flat_map(|x| [("an object", &x.alt), ("an object", &x.caption)]))
             .chain(p.verdicts.iter().flat_map(|v| [("a verdict", &v.statement), ("a verdict", &v.detail)]))
             .chain(p.limits.iter().map(|l| ("limits", &l.titles)))
             .chain(p.dossiers.iter().flat_map(|d| [("a dossier", &d.titles), ("a dossier", &d.note)]));
@@ -1160,12 +1150,6 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
     warnings.extend(controls(b, rows).filter_map(Result::ok).flatten());
     warnings.extend(strong_words(b));
     for (id, p) in b.all.psefos() {
-        for (i, o) in p.objects.iter().enumerate() {
-            let catalogue = b.vocabulary.universes.get(Object::CATALOGUE);
-            if let Some(x) = catalogue.and_then(|u| parse::object_problem(rows, u, o)) {
-                return Err(format!("{}: object {} of psefo {id}: {}", x.code, i + 1, x.why));
-            }
-        }
         for (i, f) in p.figures.iter().enumerate() {
             let why = raw(b, f, &languages(p), rows);
             warnings.extend(why.into_iter().map(|w| format!("figure {} of psefo {id} shows its reader a raw word: {w}", i + 1)))
