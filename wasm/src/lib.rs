@@ -180,7 +180,7 @@ pub fn check_full(texts: &str, tables: &str, documents: Option<String>) -> Resul
         if let Some(claim) = &entry.claim {
             let cp = prints::claim(entry);
             let mp = prints::measures(&b.vocabulary, claim);
-            let dp = prints::claim_data(&b.vocabulary, claim, |t| store.sha(t), |d| store.doc_sha(d))
+            let dp = prints::claim_data(&b.vocabulary, claim, |t| book::table_sha(&b, &store, t), |d| store.doc_sha(d))
                 .unwrap_or_else(|| prints::sha256(b"{}"));
             let pp = prints::proof(&cp, &mp, &dp, &engine);
             print_map.insert(cid.clone(), json!({ "claim": cp, "measures": mp, "data": dp, "proof": pp }));
@@ -336,7 +336,7 @@ pub fn build_receipts_hybrid(
         let Some(claim) = &entry.claim else { continue };
         let cp = prints::claim(entry);
         let mp = prints::measures(&b.vocabulary, claim);
-        let dp = prints::claim_data(&b.vocabulary, claim, |t| store.sha(t), |d| store.doc_sha(d))
+        let dp = prints::claim_data(&b.vocabulary, claim, |t| book::table_sha(&b, &store, t), |d| store.doc_sha(d))
             .unwrap_or_else(|| prints::sha256(b"{}"));
         let written = written_map.get(cid.as_str()).map(|s| (*s).clone());
         ledger_entries.push(LedgerEntry::build(

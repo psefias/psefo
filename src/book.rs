@@ -53,6 +53,19 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
             })
             .collect();
     }
+    // a name of the data cannot be read before its rows come: say what is missing, not every name
+    if let Some(rows) = rows {
+        for ((f, _), p) in files.iter().zip(&read) {
+            for b in &p.document.blocks {
+                if let Body::Dataset(d) = &b.body
+                    && let Some(s) = &d.from
+                    && rows.rows(&b.id).is_empty()
+                {
+                    return Err(format!("{f}:{} E402: no rows came for \"{}\", which is kept in the source {s}", b.line, b.id));
+                }
+            }
+        }
+    }
     let problems: Vec<(&String, &Problem)> =
         files.iter().zip(&read).flat_map(|((f, _), p)| p.problems.iter().map(move |x| (f, x))).collect();
     if !problems.is_empty() {

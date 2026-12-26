@@ -38,7 +38,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Classes of a map**: `as choropleth "NAME" classes 10, 20, 50`.
 - A `figure` shows a derived measure.
 
+- **Rows kept outside the files**: `source lake kind bigquery address "…"`, `from lake` in a `dataset`, and `rows_sha256`, the print of the rows themselves, the same in any order and format. `psefo sources` says what to bring, and `psefo check FILE... --rows -` checks rows that were brought. The engine still opens no connection.
+- **`psefo-bigquery`**: brings the rows of BigQuery, with read-only queries under a cost limit, as a CLI and as an MCP server with the tools `query` and `check`.
+
 ### Changed
+- In Rust, `Dataset::sha256` is an `Option`: a dataset has the print of its file, the print of its rows, or both.
 - A slot whose digits the claim does not decide is refused by `check` (`E210`): a scale that prints 0, digits after the ones proved, a rounded value rounded again where the digit is in doubt, two scales, and `abs` over a number without a minus. The slots of the front of a book and of the question of a section are held to the same rule.
 
 ### Fixed

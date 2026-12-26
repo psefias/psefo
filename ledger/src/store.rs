@@ -198,7 +198,7 @@ impl LedgerStore {
             let claim_p = prints::claim(e);
             let measures_p = prints::measures(v, claim);
             let tables = prints::tables(v, claim);
-            let data_p = prints::data(&tables, |t| data.sha(t)).unwrap_or_else(|| prints::sha256(b"{}"));
+            let data_p = prints::data(&tables, |t| book::table_sha(&b, data, t)).unwrap_or_else(|| prints::sha256(b"{}"));
             let written_p = b
                 .all
                 .blocks

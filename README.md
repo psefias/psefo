@@ -22,6 +22,7 @@
 cargo install psefo          # core compiler, CLI, MCP server & LSP server
 cargo install psefo-neural   # optional: pure-Rust 3-layer RLVR & alignment crate
 cargo install psefo-ledger   # optional: RFC 6962 Merkle + Ed25519 claim ledger
+cargo install psefo-bigquery # optional: rows of BigQuery, and an MCP server for agents
 ```
 
 Precompiled Linux, macOS, and Windows binaries with `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/psefias/psefo/releases).
@@ -74,6 +75,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | `psefo` | [crates.io/crates/psefo](https://crates.io/crates/psefo) | Level-3 compiler, exact-rational + `AffineRat` kernel, `join` projection, Belnap $\mathcal{FOUR}$ `--source`, CLI, 11-tool MCP & multi-file UTF-16 LSP |
 | `psefo-neural` | [crates.io/crates/psefo-neural](https://crates.io/crates/psefo-neural) | Pure-Rust claim detector (L1), alignment-gated 145.8 µs RLVR oracle (L2), polarity/F1 eval (L3) |
 | `psefo-ledger` | [crates.io/crates/psefo-ledger](https://crates.io/crates/psefo-ledger) | RFC 6962 Merkle + Ed25519 + hybrid PQC (ML-DSA-65 / SLH-DSA) ledger + PROV-DM/C2PA/Sigstore export |
+| `psefo-bigquery` | `bigquery/` | Brings the rows of a `source` in BigQuery: read-only queries under a cost limit, CLI and MCP server (`query`, `check`) |
 | `wasm/` | `psefo-wasm` | WebAssembly target powering the browser workbench & offline receipt verifier |
 
 ## Development

@@ -117,3 +117,10 @@ fn a_source_that_is_not_there_and_rows_without_a_print_are_refused() {
     let old = text().replace("rows_sha256", "sha256");
     assert!(refused(old).contains("E103"));
 }
+
+#[test]
+fn a_source_that_brought_nothing_is_said_before_any_name() {
+    let out = check("nothing", &text(), "");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("E402: no rows came for \"loans\", which is kept in the source lake"), "{err}");
+}
