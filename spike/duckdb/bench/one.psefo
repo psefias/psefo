@@ -1,0 +1,25 @@
+period y2024
+  covers 2024
+  name en "2024"
+
+universe years
+  from "sales"
+  only store "Store 007"
+  key year
+  label year
+  size 25
+  name en "years"
+
+measure units
+  from "sales"
+  only store "Store 007"
+  sum units
+  unit "units"
+  during y2024
+  name en "units sold"
+
+claim most
+  "2024" is 1st highest
+  of 25 years
+  by units
+  without_ties

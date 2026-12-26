@@ -1,0 +1,15 @@
+[package]
+name = "psefo-duckdb-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+psefo = { path = "../..", default-features = false }
+serde_json = { version = "1", features = ["preserve_order"] }
+duckdb = { version = "=1.20001.0", features = ["bundled"] }
+
+[profile.release]
+strip = true
