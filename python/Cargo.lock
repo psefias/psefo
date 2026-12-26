@@ -255,37 +255,16 @@ dependencies = [
 name = "psefo"
 version = "0.6.0"
 dependencies = [
- "indexmap",
- "serde",
- "serde_json",
- "sha2",
- "unicode-normalization",
-]
-
-[[package]]
-name = "psefo-ledger"
-version = "0.6.0"
-dependencies = [
  "ed25519-dalek",
  "fips204",
  "fips205",
  "getrandom",
  "indexmap",
- "psefo",
  "rand_core",
  "serde",
  "serde_json",
  "sha2",
-]
-
-[[package]]
-name = "psefo-neural"
-version = "0.6.0"
-dependencies = [
- "indexmap",
- "psefo",
- "serde",
- "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -294,8 +273,6 @@ version = "0.6.0"
 dependencies = [
  "indexmap",
  "psefo",
- "psefo-ledger",
- "psefo-neural",
  "pyo3",
  "serde",
  "serde_json",

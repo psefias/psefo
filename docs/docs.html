@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Psefo Documentation — Complete psefo/1 Reference</title>
-<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, whole-book and video grammar (figures, tables, panels, promise, verdict, limits, dossiers, scenes, print_slot), all 41 diagnostic codes (E001–E613), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo-neural, and psefo-ledger.">
+<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, whole-book and video grammar (figures, tables, panels, promise, verdict, limits, dossiers, scenes, print_slot), all 41 diagnostic codes (E001–E613), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo neural, and psefo ledger.">
 <link rel="canonical" href="https://psefo.psefia.com/docs.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Psefo">
@@ -800,10 +800,11 @@ td { color: var(--ty-ink-2); }
     </div>
 
     <div class="nav-group">
-      <div class="nav-group-title" data-dt="gCrates">Ecosystem Crates</div>
+      <div class="nav-group-title" data-dt="gCrates">Around the Verifier</div>
       <ul class="nav-list">
-        <li><a href="#neural" data-nav-page="neural">Neuro-Symbolic RLVR (psefo-neural)</a></li>
-        <li><a href="#ledger" data-nav-page="ledger">Claim Ledger (psefo-ledger)</a></li>
+        <li><a href="#source" data-nav-page="source">Sources &amp; Drafts</a></li>
+        <li><a href="#neural" data-nav-page="neural">Neuro-Symbolic RLVR (psefo neural)</a></li>
+        <li><a href="#ledger" data-nav-page="ledger">Claim Ledger (psefo ledger)</a></li>
       </ul>
     </div>
   </aside>
@@ -853,7 +854,7 @@ td { color: var(--ty-ink-2); }
               <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>41 stable diagnostic codes (<code>E001</code>–<code>E613</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
               <tr id="guarantee-rational"><td><strong>3. Exact Rationals &amp; Intervals</strong><a class="row-anchor" href="#guarantee-rational">#</a></td><td>Zero IEEE-754 <code>f64</code>: arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code> in base 2³² limbs) + exact pre-rounded intervals <code>± 1/(2·10^N)</code>.</td></tr>
               <tr id="guarantee-kleene"><td><strong>4. Strong Kleene K3 Logic</strong><a class="row-anchor" href="#guarantee-kleene">#</a></td><td>Every claim evaluates to <code>true</code>, <code>false</code>, or <code>unproven</code>. Missing rows and zero denominators never coerce silently to zero.</td></tr>
-              <tr id="guarantee-provenance"><td><strong>5. Level-3 Provenance &amp; Ledger</strong><a class="row-anchor" href="#guarantee-provenance">#</a></td><td>Four canonical SHA-256 prints + composite <code>proof</code> print + 10-status causal <code>recheck</code> + offline RFC 6962/Ed25519 receipts via <code>psefo-ledger</code>.</td></tr>
+              <tr id="guarantee-provenance"><td><strong>5. Level-3 Provenance &amp; Ledger</strong><a class="row-anchor" href="#guarantee-provenance">#</a></td><td>Four canonical SHA-256 prints + composite <code>proof</code> print + 10-status causal <code>recheck</code> + offline RFC 6962/Ed25519 receipts via <code>psefo ledger</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -883,13 +884,13 @@ td { color: var(--ty-ink-2); }
         <p>Requires Rust 1.88 or newer (MSRV verified in CI on every commit).</p>
         <div class="code-block">
           <div class="code-hd"><span>shell · cargo install</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="cli">cargo install psefo          # core compiler, CLI, MCP server &amp; LSP server
-cargo install psefo-neural   # pure-Rust 3-layer RLVR &amp; alignment CLI
-cargo install psefo-ledger   # RFC 6962 Merkle + Ed25519 claim ledger CLI</code></pre>
+          <pre><code data-lang="cli">cargo install psefo</code></pre>
         </div>
 
+        <p>That is the whole of Psefo: one program with the compiler, the readers of outside sources, the signed ledger, the neural layers, and the MCP and LSP servers. Until 0.6 these were four programs; <code>psefo-ledger</code> and <code>psefo-neural</code> are still published and do the same as <code>psefo ledger</code> and <code>psefo neural</code>.</p>
+
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
-        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.6.0" target="_blank" rel="noopener">GitHub Releases</a> ships single-file native binaries (<code>psefo</code>, <code>psefo-neural</code>, <code>psefo-ledger</code>) plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.6.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
@@ -903,13 +904,22 @@ cargo install psefo-ledger   # RFC 6962 Merkle + Ed25519 claim ledger CLI</code>
           </table>
         </div>
 
-        <h2 id="install-cargo">Embed as Rust Crates</h2>
+        <h2 id="install-cargo">Embed in a Rust Program</h2>
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
-psefo = "0.6.0"
-psefo-neural = "0.6.0"   # optional
-psefo-ledger = "0.6.0"   # optional</code></pre>
+psefo = { version = "0.6.0", default-features = false }   # the language and the verifier alone</code></pre>
+        </div>
+        <p>Three parts are optional, and on by default:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Feature</th><th>What it adds</th><th>Module</th></tr></thead>
+            <tbody>
+              <tr><td><code>source</code></td><td>Rows from BigQuery, PostgreSQL and files of the web. The only part that opens a connection.</td><td><code>psefo::source</code></td></tr>
+              <tr><td><code>ledger</code></td><td>The signed record of what was checked, and its receipts.</td><td><code>psefo::ledger</code></td></tr>
+              <tr><td><code>neural</code></td><td>What finds claims in prose and scores what a model writes. It never gives a verdict.</td><td><code>psefo::neural</code></td></tr>
+            </tbody>
+          </table>
         </div>
 
         <h2 id="install-source">Build from Source</h2>
@@ -1395,25 +1405,30 @@ psefo p1
       <section class="doc-page" id="cli" data-group="Tools &amp; Protocols" data-title="CLI Reference">
         <div class="breadcrumb">Tools &amp; Protocols <span>/</span> CLI Reference</div>
         <h1 id="cli-top">CLI Reference (<code>psefo</code>)</h1>
-        <p class="lead">One zero-dependency native Rust binary covers verification, provenance recording, incremental recheck, canonical formatting, AST export, SQL rendering, MCP, and LSP.</p>
+        <p class="lead">One native Rust program covers verification, recording, recheck, drafting from outside sources, formatting, AST export, the signed ledger, the neural layers, MCP, and LSP.</p>
 
-        <h2 id="cli-commands">All 12 Subcommands</h2>
+        <h2 id="cli-commands">All Commands</h2>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Command</th><th>Purpose &amp; Flags</th></tr></thead>
             <tbody>
-              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims, dataset controls, figures, tables, dossiers, and editorial verdicts against <code>--data &lt;dir&gt;</code>, or adjudicate rival folders with <code>--source NAME=DIR</code> (Belnap <code>FOUR</code>); optional <code>--json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
+              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims, dataset controls, figures, tables, dossiers, and editorial verdicts against <code>--data &lt;dir&gt;</code> or, with <code>--host</code> or <code>--allow</code>, over rows read now from their <a href="#source">source</a>, or adjudicate rival folders with <code>--source NAME=DIR</code> (Belnap <code>FOUR</code>); optional <code>--json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
               <tr id="cli-record"><td><code>psefo record</code><a class="row-anchor" href="#cli-record">#</a></td><td>Write/update <code>record</code> blocks with verdicts, UTC timestamp, engine version, and 4 SHA-256 prints.</td></tr>
               <tr id="cli-recheck"><td><code>psefo recheck</code><a class="row-anchor" href="#cli-recheck">#</a></td><td>Compare archived records vs fresh evaluation across the 10-status lattice + multilingual revision plan (<code>--json</code>).</td></tr>
               <tr id="cli-tree"><td><code>psefo tree</code><a class="row-anchor" href="#cli-tree">#</a></td><td>Emit canonical <code>psefo/1</code> JSON AST (works without <code>--data</code>; <code>--published</code> strips internal author/issue metadata; <code>--batch</code> processes many books).</td></tr>
               <tr id="cli-tables"><td><code>psefo tables</code><a class="row-anchor" href="#cli-tables">#</a></td><td>Read all rows (and computed <code>with total</code> summaries) of every <code>table</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-figures"><td><code>psefo figures</code><a class="row-anchor" href="#cli-figures">#</a></td><td>Compute all exact points (and 5-number <code>box</code> quartiles) of every <code>figure</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-dossiers"><td><code>psefo dossiers</code><a class="row-anchor" href="#cli-dossiers">#</a></td><td>Instantiate every entity profile (fields + per-entity filtered figures) of every <code>dossier</code> block from frozen JSONL data.</td></tr>
-              <tr id="cli-fmt"><td><code>psefo fmt</code><a class="row-anchor" href="#cli-fmt">#</a></td><td>Canonical 2-space formatter (<code>--write</code> in-place or <code>--check</code> for CI).</td></tr>
+              <tr id="cli-fmt"><td><code>psefo fmt</code><a class="row-anchor" href="#cli-fmt">#</a></td><td>Canonical 2-space formatter (<code>--write</code> changes the files).</td></tr>
               <tr id="cli-sql"><td><code>psefo sql</code><a class="row-anchor" href="#cli-sql">#</a></td><td>Print frozen dataset SQL query with <code>{{PARAMETERS}}</code> substituted.</td></tr>
-              <tr id="cli-sources"><td><code>psefo sources</code><a class="row-anchor" href="#cli-sources">#</a></td><td>List the datasets kept outside the files (<code>source</code> blocks) with their address and query, as JSON. Another program brings the rows, such as <code>psefo-source</code> (BigQuery, PostgreSQL, or a CSV or JSON file of the web), and <code>psefo check FILE... --rows -</code> checks them against <code>rows_sha256</code>.</td></tr>
+              <tr id="cli-sources"><td><code>psefo sources</code><a class="row-anchor" href="#cli-sources">#</a></td><td>List the datasets kept outside the files (<code>source</code> blocks) with their address and query, as JSON. Reads nothing outside.</td></tr>
+              <tr id="cli-compare"><td><code>psefo compare</code><a class="row-anchor" href="#cli-compare">#</a></td><td>The declared <code>rows_sha256</code> of each dataset beside the one its source gives now. Needs <a href="#source-access"><code>--host</code> or <code>--allow</code></a>.</td></tr>
+              <tr id="cli-fetch"><td><code>psefo fetch</code><a class="row-anchor" href="#cli-fetch">#</a></td><td>The rows of each source, one JSON object a line, for <code>psefo check --rows -</code>.</td></tr>
+              <tr id="cli-draft"><td><code>psefo draft</code><a class="row-anchor" href="#cli-draft">#</a></td><td>A <code>.psefo</code> drafted from a CSV or JSON address, with a <code>?</code> where a person writes. See <a href="#source-draft">Sources</a>.</td></tr>
+              <tr id="cli-ledger"><td><code>psefo ledger</code><a class="row-anchor" href="#cli-ledger">#</a></td><td>The signed record of what was checked: <code>keygen</code>, <code>init</code>, <code>commit</code>, <code>prove</code>, <code>verify</code>, <code>inspect</code>, <code>export</code>. See <a href="#ledger">Claim Ledger</a>.</td></tr>
+              <tr id="cli-neural"><td><code>psefo neural</code><a class="row-anchor" href="#cli-neural">#</a></td><td><code>detect</code>, <code>reward</code>, <code>align</code>, <code>train-detector</code>, <code>train-align</code>, <code>export</code>, <code>eval</code>. See <a href="#neural">Neuro-Symbolic RLVR</a>.</td></tr>
               <tr id="cli-schema"><td><code>psefo schema</code><a class="row-anchor" href="#cli-schema">#</a></td><td>Print Draft 2020-12 AST JSON Schema (or <code>--check</code> for evaluation output schema).</td></tr>
-              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (11 tools, 5 resources, 3 prompts).</td></tr>
+              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (11 tools, 5 resources, 3 prompts; with <code>--host</code> or <code>--allow</code>, also <code>psefo_query</code>).</td></tr>
               <tr id="cli-lsp"><td><code>psefo lsp</code><a class="row-anchor" href="#cli-lsp">#</a></td><td>Start stdio multi-file UTF-16 Language Server Protocol server.</td></tr>
             </tbody>
           </table>
@@ -1422,7 +1437,7 @@ psefo p1
         <h2 id="cli-exits">Deterministic Exit Codes</h2>
         <ul>
           <li><code>0</code> — All claims verified <code>true</code> (or check/format succeeded).</li>
-          <li><code>1</code> — At least one claim evaluated <code>false</code> or <code>unproven</code> (or <code>fmt --check</code> found drift).</li>
+          <li><code>1</code> — At least one claim evaluated <code>false</code> or <code>unproven</code>.</li>
           <li><code>2</code> — Static or compilation error (<code>E001</code>–<code>E613</code>), missing file, or invalid CLI arguments.</li>
         </ul>
       </section>
@@ -1446,7 +1461,7 @@ psefo p1
 }</code></pre>
         </div>
 
-        <h3 id="mcp-tools">All 11 MCP Tools</h3>
+        <h3 id="mcp-tools">The MCP Tools</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Tool Name</th><th>Role</th></tr></thead>
@@ -1459,9 +1474,10 @@ psefo p1
               <tr id="mcp-psefo_tree"><td><code>psefo_tree</code><a class="row-anchor" href="#mcp-psefo_tree">#</a></td><td>Parse and emit canonical <code>psefo/1</code> JSON AST.</td></tr>
               <tr id="mcp-psefo_fmt"><td><code>psefo_fmt</code><a class="row-anchor" href="#mcp-psefo_fmt">#</a></td><td>Format <code>.psefo</code> source into lossless canonical form.</td></tr>
               <tr id="mcp-psefo_sql"><td><code>psefo_sql</code><a class="row-anchor" href="#mcp-psefo_sql">#</a></td><td>Render parameterized frozen dataset SQL query.</td></tr>
-              <tr id="mcp-psefo_schema"><td><code>psefo_schema</code><a class="row-anchor" href="#mcp-psefo_schema">#</a></td><td>Return Draft 2020-12 AST or check JSON Schema.</td></tr>
+              <tr id="mcp-psefo_standard"><td><code>psefo_standard</code><a class="row-anchor" href="#mcp-psefo_standard">#</a></td><td>Return the standard, the language reference, the grammar or a JSON Schema.</td></tr>
               <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 41 stable diagnostic codes and descriptions.</td></tr>
               <tr id="mcp-psefo_day"><td><code>psefo_day</code><a class="row-anchor" href="#mcp-psefo_day">#</a></td><td>Format ISO-8601 calendar dates into locale strings.</td></tr>
+              <tr id="mcp-psefo_query"><td><code>psefo_query</code><a class="row-anchor" href="#mcp-psefo_query">#</a></td><td>Only when <code>psefo mcp</code> starts with <code>--host</code> or <code>--allow</code>: read rows from an allowed source. They are kept by their <code>rows_sha256</code>, and <code>psefo_check</code> verifies claims over them without the rows passing through the agent again.</td></tr>
             </tbody>
           </table>
         </div>
@@ -1479,11 +1495,67 @@ psefo p1
         <p id="wasm-bindings">Compiles both the symbolic kernel and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>25 browser bindings</strong>: <code>tree</code>, <code>fmt</code>, <code>diagnose</code>, <code>check</code>, <code>read_tables</code>, <code>read_figures</code>, <code>read_dossiers</code>, <code>check_full</code>, <code>check_multi_source</code>, <code>recheck</code>, <code>recheck_diff</code>, <code>seal</code>, <code>build_receipts</code>, <code>build_receipts_hybrid</code>, <code>sign_receipt</code>, <code>sign_receipt_hybrid</code>, <code>export_receipt</code>, <code>derive_pubkey</code>, <code>verify_receipt</code>, <code>put</code>, <code>day</code>, <code>day_in_full</code>, <code>print_slot</code>, <code>schema</code>, and <code>codes</code>.</p>
       </section>
 
+      <!-- PAGE: SOURCES -->
+      <section class="doc-page" id="source" data-group="Around the Verifier" data-title="Sources &amp; Drafts">
+        <div class="breadcrumb">Around the Verifier <span>/</span> Sources &amp; Drafts</div>
+        <h1 id="source-top">Sources &amp; Drafts</h1>
+        <p class="lead">The verifier opens no connection. When the rows of a dataset are kept outside, in BigQuery, in PostgreSQL or in a file of the web, <code>psefo</code> reads them only from the hosts you name, and checks that they are the rows the text was written over.</p>
+
+        <h2 id="source-block">A Dataset Kept Outside</h2>
+        <div class="code-block">
+          <div class="code-hd"><span>prices.psefo</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">source bank
+  kind web
+  address "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados?formato=json&amp;dataInicial=01/01/2025&amp;dataFinal=31/03/2025"
+
+dataset "prices"
+  source "Banco Central do Brasil, series 433, IPCA"
+  from bank
+  rows 3
+  rows_sha256 "2d4d46c400684c5ec768fca0c2a84a9db32e4f3faa5dc2a5af5dba1ca6f9ceb1"</code></pre>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th><code>kind</code></th><th>Reads</th><th>Who allows it</th></tr></thead>
+            <tbody>
+              <tr id="source-web"><td><code>web</code><a class="row-anchor" href="#source-web">#</a></td><td>A CSV or JSON file at an https address, or one inside a zip</td><td><code>--host</code></td></tr>
+              <tr id="source-bigquery"><td><code>bigquery</code><a class="row-anchor" href="#source-bigquery">#</a></td><td>A <code>SELECT</code>, or a whole table, after a dry run that says what it costs</td><td><code>--project</code>, <code>--allow</code></td></tr>
+              <tr id="source-postgres"><td><code>postgres</code><a class="row-anchor" href="#source-postgres">#</a></td><td>A <code>SELECT</code>, in a read-only transaction</td><td><code>--host</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="source-access">Read, Compare, Check</h2>
+        <div class="code-block">
+          <div class="code-hd"><span>shell · sources</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="cli">psefo compare prices.psefo --host api.bcb.gov.br   # did the source change since the text was written?
+psefo check   prices.psefo --host api.bcb.gov.br   # the verdict of every claim, over the rows read now
+psefo fetch   prices.psefo --host api.bcb.gov.br   # the rows, to keep them
+psefo mcp     --host api.bcb.gov.br                # for an agent: also the tool psefo_query</code></pre>
+        </div>
+        <ul>
+          <li><strong>Without <code>--host</code> or <code>--allow</code> nothing outside is read,</strong> whatever the text says.</li>
+          <li><strong>Rows that changed are refused</strong> (<code>E402</code>): the text was written over others.</li>
+          <li><strong>Limits:</strong> <code>--max-bytes</code> (1 GB; 100 MB for the web), <code>--max-rows</code> (100 000), <code>--max-pages</code> (100).</li>
+        </ul>
+
+        <h2 id="source-pages">Lists in Pages</h2>
+        <p>An API often gives a list in pages. <code>psefo</code> reads them all, and keeps the rows only if they close: a total that is not reached, a row that comes in two pages, an empty page, or a list that changes meanwhile is refused. Ask for large pages in the address, as <code>itens=100</code>.</p>
+
+        <h2 id="source-draft">A Draft From Any Address</h2>
+        <div class="code-block">
+          <div class="code-hd"><span>shell · psefo draft</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="cli">psefo draft "https://dadosabertos.camara.leg.br/api/v2/deputados?itens=100" --host dadosabertos.camara.leg.br &gt; deputies.psefo</code></pre>
+        </div>
+        <p>The draft finds the list of rows and writes the <code>source</code>, the <code>dataset</code> with its print, who the rows are about, what is measured, and claims that were checked before it is given. It says in comments what it left out and why. <strong>A person writes each <code>?</code></strong>, a unit or a period, and the text is refused until then.</p>
+        <p>Everything about sources, with the rules of each kind: <a href="source.md">source.md</a>.</p>
+      </section>
+
       <!-- PAGE 14: PSEFO-NEURAL -->
-      <section class="doc-page" id="neural" data-group="Ecosystem Crates" data-title="Neuro-Symbolic RLVR (psefo-neural)">
-        <div class="breadcrumb">Ecosystem Crates <span>/</span> psefo-neural</div>
-        <h1 id="neural-top">Neuro-Symbolic RLVR (<code>psefo-neural</code>)</h1>
-        <p class="lead">The verification kernel stays <strong>100% symbolic</strong>. Around it, <a href="https://crates.io/crates/psefo-neural" target="_blank" rel="noopener"><code>psefo-neural</code></a> ships three pure-Rust interface layers linking to <code>psefo</code> in-process at <strong>144.2 µs median</strong> per candidate.</p>
+      <section class="doc-page" id="neural" data-group="Around the Verifier" data-title="Neuro-Symbolic RLVR (psefo neural)">
+        <div class="breadcrumb">Around the Verifier <span>/</span> psefo neural</div>
+        <h1 id="neural-top">Neuro-Symbolic RLVR (<code>psefo neural</code>)</h1>
+        <p class="lead">The verification kernel stays <strong>100% symbolic</strong>. Around it, <a href="https://crates.io/crates/psefo" target="_blank" rel="noopener"><code>psefo neural</code></a> ships three pure-Rust interface layers linking to <code>psefo</code> in-process at <strong>144.2 µs median</strong> per candidate.</p>
 
         <h2 id="neural-layers">Three Pure-Rust Layers</h2>
         <div class="table-wrap">
@@ -1507,23 +1579,21 @@ psefo p1
 
         <h2 id="neural-cli">CLI Commands</h2>
         <div class="code-block">
-          <div class="code-hd"><span>shell · psefo-neural</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="cli">cargo install psefo-neural
-
-psefo-neural detect prose.txt --lang pt
-psefo-neural train-detector detection.jsonl --out detector.json --epochs 25
-psefo-neural reward candidate.psefo --vocab vocab.psefo --data data/ --expected true
-psefo-neural align  --sentence "..." --vocab vocab.psefo --claim claim.psefo --id id
-psefo-neural train-align alignment.jsonl --out align.json --epochs 30
-psefo-neural export book1/ book2/ --out dataset/</code></pre>
+          <div class="code-hd"><span>shell · psefo neural</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="cli">psefo neural detect prose.txt
+psefo neural train-detector detection.jsonl --out detector.json --epochs 25
+psefo neural reward candidate.psefo --vocab vocab.psefo --data data/ --expected true
+psefo neural align  --sentence "..." --vocab vocab.psefo --claim claim.psefo --id id
+psefo neural train-align alignment.jsonl --out align.json --epochs 30
+psefo neural export book1/ book2/ --out dataset/</code></pre>
         </div>
       </section>
 
       <!-- PAGE 15: PSEFO-LEDGER -->
-      <section class="doc-page" id="ledger" data-group="Ecosystem Crates" data-title="Claim Ledger (psefo-ledger)">
-        <div class="breadcrumb">Ecosystem Crates <span>/</span> psefo-ledger</div>
-        <h1 id="ledger-top">Cryptographic Claim Ledger (<code>psefo-ledger</code>)</h1>
-        <p class="lead"><a href="https://crates.io/crates/psefo-ledger" target="_blank" rel="noopener"><code>psefo-ledger</code></a> anchors Psefo's canonical SHA-256 prints into an append-only <strong>RFC 6962 / RFC 9162 domain-separated Merkle tree</strong> with <strong>Ed25519 signed checkpoints</strong> and self-contained offline receipts verifiable in native Rust or WebAssembly.</p>
+      <section class="doc-page" id="ledger" data-group="Around the Verifier" data-title="Claim Ledger (psefo ledger)">
+        <div class="breadcrumb">Around the Verifier <span>/</span> psefo ledger</div>
+        <h1 id="ledger-top">Cryptographic Claim Ledger (<code>psefo ledger</code>)</h1>
+        <p class="lead"><a href="https://crates.io/crates/psefo" target="_blank" rel="noopener"><code>psefo ledger</code></a> anchors Psefo's canonical SHA-256 prints into an append-only <strong>RFC 6962 / RFC 9162 domain-separated Merkle tree</strong> with <strong>Ed25519 signed checkpoints</strong> and self-contained offline receipts verifiable in native Rust or WebAssembly.</p>
 
         <h2 id="ledger-formats">Three Open JSON Formats</h2>
         <div class="table-wrap">
@@ -1545,17 +1615,16 @@ psefo-neural export book1/ book2/ --out dataset/</code></pre>
           <li><strong>The origin of the data is not proved:</strong> the ledger says that a claim was checked over those rows, not that the rows are right.</li>
         </ul>
 
-        <h2 id="ledger-cli">All 6 CLI Commands</h2>
+        <h2 id="ledger-cli">All Commands of <code>psefo ledger</code></h2>
         <div class="code-block">
-          <div class="code-hd"><span>shell · psefo-ledger</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="cli">cargo install psefo-ledger
-
-psefo-ledger keygen  --out publisher.key.json
-psefo-ledger init    --dir ledger/ --origin "example.org/psefo-log"
-psefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json
-psefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json
-psefo-ledger verify  receipt.json --pubkey &lt;HEX&gt; [--pq-pubkey &lt;HEX&gt;]
-psefo-ledger inspect --ledger ledger/</code></pre>
+          <div class="code-hd"><span>shell · psefo ledger</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="cli">psefo ledger keygen  --out publisher.key.json
+psefo ledger init    --dir ledger/ --origin "example.org/psefo-log"
+psefo ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json
+psefo ledger prove   --ledger ledger/ --claim beta.first --out receipt.json
+psefo ledger verify  receipt.json --pubkey &lt;HEX&gt; [--pq-pubkey &lt;HEX&gt;]
+psefo ledger inspect --ledger ledger/
+psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</code></pre>
         </div>
 
         <div class="callout ok">
@@ -1687,7 +1756,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
       const code = idx >= 0 ? line.slice(0, idx) : line;
       const cmt = idx >= 0 ? '<span class="tok-cmt">' + escHtml(line.slice(idx)) + '</span>' : '';
       const styled = escHtml(code)
-        .replace(/^(\s*)(cargo|psefo-neural|psefo-ledger|psefo|cd|git)\b/, '$1<span class="tok-cmd">$2</span>')
+        .replace(/^(\s*)(cargo|psefo neural|psefo ledger|psefo|cd|git)\b/, '$1<span class="tok-cmd">$2</span>')
         .replace(/\b(install|check|record|recheck|tree|tables|figures|dossiers|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect|test|clone|train-detector|train-align)\b/g, '<span class="tok-sub">$1</span>')
         .replace(/(--[a-z-]+|\b-[a-z]\b)/g, '<span class="tok-key">$1</span>')
         .replace(/("[^"]*")/g, '<span class="tok-str">$1</span>');
@@ -1773,7 +1842,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
   diagSearch.addEventListener('input', renderDiagnostics);
   renderDiagnostics();
 
-  // Inject clickable # anchor links on EVERY h1, h2, h3 across all 16 pages
+  // Inject clickable # anchor links on EVERY h1, h2, h3 across all pages
   document.querySelectorAll('.doc-page h1[id], .doc-page h2[id], .doc-page h3[id]').forEach(function (h) {
     const a = document.createElement('a');
     a.className = 'anchor-link';
@@ -1918,7 +1987,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     en: {
       searchPlaceholder: 'Search pages, #anchors, E001–E613…',
       navHome: 'Home', navDocs: 'Docs', navArch: 'Architecture', navSchema: 'Schema & Receipt', navCloud: 'Cloud', navPaper: 'Paper',
-      gStart: 'Getting Started', gLang: 'Language Reference', gSpec: 'Formal Specification', gTools: 'Tools & Protocols', gCrates: 'Ecosystem Crates',
+      gStart: 'Getting Started', gLang: 'Language Reference', gSpec: 'Formal Specification', gTools: 'Tools & Protocols', gCrates: 'Around the Verifier',
       onThisPage: 'On this page', interactiveTools: 'Interactive Tools',
       tWorkbench: 'Live WASM Workbench →', tArch: 'Architecture Walkthrough →', tValidator: 'AST & Check Validator →', tReceipt: 'Receipt Verifier (WASM) →', tPaper: 'arXiv Paper (21 pp. PDF) →',
       notice: ''
@@ -1926,7 +1995,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     pt: {
       searchPlaceholder: 'Buscar páginas, #âncoras, E001–E613…',
       navHome: 'Início', navDocs: 'Documentação', navArch: 'Arquitetura', navSchema: 'Schema & Recibo', navCloud: 'Cloud', navPaper: 'Artigo',
-      gStart: 'Primeiros Passos', gLang: 'Referência da Linguagem', gSpec: 'Especificação Formal', gTools: 'Ferramentas & Protocolos', gCrates: 'Crates do Ecossistema',
+      gStart: 'Primeiros Passos', gLang: 'Referência da Linguagem', gSpec: 'Especificação Formal', gTools: 'Ferramentas & Protocolos', gCrates: 'Ao Redor do Verificador',
       onThisPage: 'Nesta página', interactiveTools: 'Ferramentas Interativas',
       tWorkbench: 'Workbench WASM ao vivo →', tArch: 'Diagrama de Arquitetura →', tValidator: 'Validador AST & Check →', tReceipt: 'Verificador de Recibos (WASM) →', tPaper: 'Artigo arXiv (PDF 21 págs.) →',
       notice: 'Idioma sincronizado (pt-BR). A navegação e ferramentas seguem seu idioma; o texto normativo do RFC psefo/1 é mantido em inglês técnico.'
@@ -1934,7 +2003,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     es: {
       searchPlaceholder: 'Buscar páginas, #anclas, E001–E613…',
       navHome: 'Inicio', navDocs: 'Documentación', navArch: 'Arquitectura', navSchema: 'Schema y Recibo', navCloud: 'Cloud', navPaper: 'Artículo',
-      gStart: 'Primeros Pasos', gLang: 'Referencia del Lenguaje', gSpec: 'Especificación Formal', gTools: 'Herramientas y Protocolos', gCrates: 'Crates del Ecosistema',
+      gStart: 'Primeros Pasos', gLang: 'Referencia del Lenguaje', gSpec: 'Especificación Formal', gTools: 'Herramientas y Protocolos', gCrates: 'Alrededor del Verificador',
       onThisPage: 'En esta página', interactiveTools: 'Herramientas Interactivas',
       tWorkbench: 'Workbench WASM en vivo →', tArch: 'Diagrama de Arquitectura →', tValidator: 'Validador AST y Check →', tReceipt: 'Verificador de Recibos (WASM) →', tPaper: 'Artículo arXiv (PDF 21 págs.) →',
       notice: 'Idioma sincronizado (es). La navegación y herramientas siguen tu idioma; el texto normativo RFC psefo/1 se mantiene en inglés técnico.'
@@ -1942,7 +2011,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     fr: {
       searchPlaceholder: 'Rechercher pages, #ancres, E001–E613…',
       navHome: 'Accueil', navDocs: 'Documentation', navArch: 'Architecture', navSchema: 'Schéma & Reçu', navCloud: 'Cloud', navPaper: 'Article',
-      gStart: 'Démarrage', gLang: 'Référence du Langage', gSpec: 'Spécification Formelle', gTools: 'Outils & Protocoles', gCrates: 'Crates Écosystème',
+      gStart: 'Démarrage', gLang: 'Référence du Langage', gSpec: 'Spécification Formelle', gTools: 'Outils & Protocoles', gCrates: 'Autour du Vérificateur',
       onThisPage: 'Sur cette page', interactiveTools: 'Outils Interactifs',
       tWorkbench: 'Workbench WASM en direct →', tArch: 'Diagramme d’Architecture →', tValidator: 'Validateur AST & Check →', tReceipt: 'Vérificateur de Reçus (WASM) →', tPaper: 'Article arXiv (PDF 21 p.) →',
       notice: 'Langue synchronisée (fr). La navigation suit votre langue ; le texte normatif RFC psefo/1 reste en anglais technique.'
@@ -1950,7 +2019,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     de: {
       searchPlaceholder: 'Seiten, #Anker, E001–E613 suchen…',
       navHome: 'Start', navDocs: 'Dokumentation', navArch: 'Architektur', navSchema: 'Schema & Beleg', navCloud: 'Cloud', navPaper: 'Paper',
-      gStart: 'Einstieg', gLang: 'Sprachreferenz', gSpec: 'Formale Spezifikation', gTools: 'Werkzeuge & Protokolle', gCrates: 'Ökosystem-Crates',
+      gStart: 'Einstieg', gLang: 'Sprachreferenz', gSpec: 'Formale Spezifikation', gTools: 'Werkzeuge & Protokolle', gCrates: 'Rund um den Prüfer',
       onThisPage: 'Auf dieser Seite', interactiveTools: 'Interaktive Werkzeuge',
       tWorkbench: 'Live WASM Workbench →', tArch: 'Architektur-Rundgang →', tValidator: 'AST- & Check-Validator →', tReceipt: 'Beleg-Prüfer (WASM) →', tPaper: 'arXiv Paper (21 S. PDF) →',
       notice: 'Sprache synchronisiert (de). Navigation und Werkzeuge folgen Ihrer Sprache; der normative RFC-Text psefo/1 bleibt auf Englisch.'
@@ -1958,7 +2027,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     ja: {
       searchPlaceholder: 'ページ・#アンカー・E001–E613 を検索…',
       navHome: 'ホーム', navDocs: 'ドキュメント', navArch: 'アーキテクチャ', navSchema: 'スキーマ・レシート', navCloud: 'Cloud', navPaper: '論文',
-      gStart: 'はじめに', gLang: '言語リファレンス', gSpec: '形式仕様', gTools: 'ツールとプロトコル', gCrates: 'エコシステム Crate',
+      gStart: 'はじめに', gLang: '言語リファレンス', gSpec: '形式仕様', gTools: 'ツールとプロトコル', gCrates: '検証器のまわり',
       onThisPage: 'このページの内容', interactiveTools: '対話型ツール',
       tWorkbench: 'ライブ WASM ワークベンチ →', tArch: 'アーキテクチャ図 →', tValidator: 'AST & Check 検証 →', tReceipt: 'レシート検証 (WASM) →', tPaper: 'arXiv 論文 (21頁 PDF) →',
       notice: '言語同期済み (ja)。ナビゲーションとツールは日本語表示、規範仕様 RFC psefo/1 本文は技術英語で提供されます。'
@@ -1966,7 +2035,7 @@ psefo-ledger inspect --ledger ledger/</code></pre>
     zh: {
       searchPlaceholder: '搜索页面、#锚点、E001–E613…',
       navHome: '首页', navDocs: '文档', navArch: '架构图', navSchema: 'Schema 与凭证', navCloud: 'Cloud', navPaper: '论文',
-      gStart: '快速开始', gLang: '语言参考', gSpec: '形式规范', gTools: '工具与协议', gCrates: '生态 Crate',
+      gStart: '快速开始', gLang: '语言参考', gSpec: '形式规范', gTools: '工具与协议', gCrates: '验证器周边',
       onThisPage: '本页目录', interactiveTools: '交互工具',
       tWorkbench: '在线 WASM 验证台 →', tArch: '交互式架构演练 →', tValidator: 'AST 与校验结果验证器 →', tReceipt: '离线凭证验证 (WASM) →', tPaper: 'arXiv 论文 (21页 PDF) →',
       notice: '已同步语言 (zh-CN)。导航与工具界面已切换为中文；psefo/1 规范 RFC 正文保持英文原文。'

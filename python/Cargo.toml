@@ -15,9 +15,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 indexmap = { version = "2", features = ["serde"] }
-psefo = { path = ".." }
-psefo-ledger = { path = "../ledger" }
-psefo-neural = { path = "../neural" }
+psefo = { path = "..", default-features = false, features = ["ledger", "neural"] }
 pyo3 = { version = "0.24", features = ["extension-module", "abi3-py39"] }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order"] }

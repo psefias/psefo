@@ -4,17 +4,17 @@
 //! auto-sealing (`seal`), canonical formatter, structured diagnostics, and offline RFC 6962 + Ed25519
 //! receipt creation, signing, and verification.
 use indexmap::IndexMap;
+use psefo::ledger::{
+    export::{ExportFormat, export_receipt as ledger_export_receipt},
+    schema::{ClaimReceipt, LedgerEntry},
+    signing,
+};
 use psefo::{
     Row, Rows, Vocabulary,
     book::{self, Frozen},
     parse_without_rows, prints,
     recheck::RecheckStatus,
     rules,
-};
-use psefo_ledger::{
-    export::{ExportFormat, export_receipt as ledger_export_receipt},
-    schema::{ClaimReceipt, LedgerEntry},
-    signing,
 };
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;

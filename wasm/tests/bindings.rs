@@ -2,7 +2,7 @@
 //! `check_full`, `recheck`, `verify_receipt`, `put`, `day`, `schema`, `codes`, `read_tables`, `read_figures`, `day_in_full`,
 //! `print_slot`).
 use psefo::Verdict;
-use psefo_ledger::{
+use psefo::ledger::{
     encoding::encode_hex,
     merkle::{inclusion_proof, merkle_root},
     schema::{ClaimReceipt, LedgerEntry, RECEIPT_SCHEMA},

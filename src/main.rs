@@ -1,7 +1,9 @@
-//! psefo: the language from the command line, over MCP, and over LSP (stdio JSON-RPC 2.0).
+//! psefo: the one program of the language: the command line, MCP and LSP (stdio JSON-RPC 2.0), the ledger and the neural part.
 mod lsp;
 mod mcp;
 
+#[cfg(feature = "source")]
+use psefo::source::{self, cli::Access};
 use psefo::{
     CHECK_SCHEMA, Row, Rows, SCHEMA, Verdict,
     book::{self, Frozen},
@@ -22,26 +24,63 @@ use std::{
 
 const HELP: &str = "psefo: claims checked against frozen data
 
+Check
   psefo check FILE... --data DIR [--json]           the verdict of every claim; DIR holds one <name>.jsonl a dataset
-  psefo check FILE... --source NAME=DIR... [--json] Belnap FOUR multi-source adjudication across rival folders
+  psefo check FILE... --host NAME [--json]          the same, over rows read now from the `source` each dataset declares
+  psefo check FILE... --source NAME=DIR... [--json] each claim over rival folders: true, false, unproven, or both
   psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
-  psefo recheck FILE... --data DIR [--json]  compare recorded answers against fresh evaluation and attribute causes
-  psefo tree FILE... [--data DIR]            the tree, as JSON; without --data, values and verdicts come from the records
-  psefo tree FILE... --published             the same without who wrote and who checked: what a reader of the package gets
-  psefo tables FILE... --data DIR            the rows of the tables of each psefo, read from the data, as JSON
-  psefo figures FILE... --data DIR           the points of the figures of each psefo, read from the data, as JSON
-  psefo dossiers FILE... --data DIR          the entity profiles of the dossiers of each psefo, read from the data, as JSON
-  psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
-  psefo sql NAME FILE... [--set REGION=NORTH]... the query of a dataset, ready to run; --setup: what the database runs before it
-  psefo sources FILE...                      the datasets kept outside the files: source and query, as JSON
-  psefo check FILE... --rows FILE|- [--data DIR]  checks rows brought from a source, one JSON object a line
+  psefo recheck FILE... --data DIR [--json]         compares the recorded answers with the ones of now, and says what changed
+
+Write
+  psefo draft ADDRESS --host NAME            a .psefo drafted from a CSV or JSON file of the web, with a ? where a person writes
   psefo fmt FILE... [--data DIR] [--write]   the canonical text
-  psefo schema [--check]                     print the psefo/1 tree JSON Schema (or --check for evaluation output)
-  psefo mcp                                  start the Model Context Protocol (MCP) validation server over stdio
-  psefo lsp                                  start the Language Server Protocol (LSP) server over stdio
-  psefo --version                            print the version
+  psefo lsp                                  the language in an editor (LSP, over the standard input and output)
+
+Read, as JSON
+  psefo tree FILE... [--data DIR]            the tree; without --data, values and verdicts come from the records
+  psefo tree FILE... --published             the same without who wrote and who checked: what a reader of the package gets
+  psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
+  psefo tables | figures | dossiers FILE... --data DIR   what each psefo shows, read from the data
+  psefo schema [--check]                     the JSON Schema of the tree, or of the answer of check --json
+
+Where the rows are kept
+  psefo sources FILE...                      the datasets kept outside the files: source and query
+  psefo sql NAME FILE... [--set REGION=NORTH]...  the query of a dataset, ready to run; --setup: what the database runs before it
+  psefo compare FILE... --host NAME          the declared print of each dataset beside the one its source gives now
+  psefo fetch FILE... --host NAME            the rows, one JSON object a line, for `psefo check FILE... --rows -`
+
+  Any command with --data also takes --rows FILE|-, or these, which read each source now:
+  --host NAME         a host of the web, or a PostgreSQL server, that may be read; may be repeated. Without it, none is
+  --allow DATASET     a BigQuery dataset that may be read, as data or project.data; may be repeated
+  --project NAME      the BigQuery project that pays; or GOOGLE_CLOUD_PROJECT
+  --max-bytes N (1000000000), --max-rows N (100000), --max-pages N (100)     refuse a source that gives more
+  Who reads is GOOGLE_ACCESS_TOKEN or the service account of the machine; PGUSER, PGPASSWORD and PGSSLROOTCERT.
+
+Around it
+  psefo mcp [--host NAME] [--allow DATASET]  the tools for an agent (MCP); with a source, also psefo_query
+  psefo ledger ...                           a signed record of what was checked, and its receipts: psefo ledger --help
+  psefo neural ...                           finds claims in prose and scores what a model writes: psefo neural --help
+  psefo --version
 
 The definitions of all the files are read together. Exit code: 0 all true, 1 something is not, 2 the text or the data cannot be read.";
+/// A part of the program that was left out when it was built.
+#[allow(dead_code)]
+fn left_out(part: &str) -> String {
+    format!("this psefo was built without `{part}`: cargo install psefo --features {part}")
+}
+#[cfg(not(feature = "source"))]
+#[derive(Default)]
+struct Access {}
+#[cfg(not(feature = "source"))]
+impl Access {
+    fn option<'a>(&mut self, name: &str, _: &mut impl Iterator<Item = &'a String>) -> Result<bool, String> {
+        let of_source = ["--host", "--allow", "--project", "--max-bytes", "--max-rows", "--max-pages"].contains(&name);
+        if of_source { Err(left_out("source")) } else { Ok(false) }
+    }
+    fn any(&self) -> bool {
+        false
+    }
+}
 /// The frozen extracts of a folder, each read once and only when a claim needs it.
 pub(crate) struct Folder {
     dir: PathBuf,
@@ -181,6 +220,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
         (vec![], None, None, vec![], None, vec![], vec![]);
     let command = args.first().map(String::as_str).unwrap_or_default();
+    let mut access = Access::default();
     let mut rest = args.iter().skip(1);
     while let Some(a) = rest.next() {
         match a.as_str() {
@@ -196,6 +236,7 @@ fn run(args: &[String]) -> Result<bool, String> {
                 set.push((k.to_owned(), v.to_owned()))
             }
             "--published" | "--json" | "--write" | "--batch" | "--setup" | "--check" => flags.push(a.as_str()),
+            f if access.option(f, &mut rest)? => {}
             f if f.starts_with("--") => return Err(format!("unknown option {f}")),
             f => files.push(f.to_owned()),
         }
@@ -206,7 +247,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         std::io::stdin().read_to_string(&mut s).map(|_| s).map_err(|e| e.to_string())
     };
     if command == "mcp" {
-        mcp::serve()?;
+        mcp::serve(access)?;
         return Ok(true);
     }
     if command == "lsp" {
@@ -236,14 +277,27 @@ fn run(args: &[String]) -> Result<bool, String> {
         println!("{}", Value::Object(out));
         return Ok(true);
     }
+    #[cfg(feature = "source")]
+    if command == "draft" && !files.is_empty() {
+        let readers = access.readers();
+        for address in files {
+            print!("{}", readers["web"].draft(&address)?.text)
+        }
+        return Ok(true);
+    }
     let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
-    if !["check", "recheck", "fmt", "tree", "tables", "figures", "dossiers", "record", "sql", "sources"].contains(&command)
+    if !["check", "recheck", "fmt", "tree", "tables", "figures", "dossiers", "record", "sql", "sources", "compare", "fetch"]
+        .contains(&command)
         || files.is_empty()
     {
         return Err(HELP.into());
     }
-    if !sources.is_empty() && (command != "check" || data.is_some() || brought.is_some()) {
-        return Err("--source is only for `psefo check` and cannot be combined with --data or --rows".into());
+    let outside = ["compare", "fetch"].contains(&command);
+    if outside && !access.any() {
+        return Err(format!("{command} reads the sources: say which with --host or --allow"));
+    }
+    if !sources.is_empty() && (command != "check" || data.is_some() || brought.is_some() || access.any()) {
+        return Err("--source is only for `psefo check` and cannot be combined with --data, --rows or --host".into());
     }
     let source_folders: Vec<(String, Folder)> = sources
         .iter()
@@ -254,7 +308,6 @@ fn run(args: &[String]) -> Result<bool, String> {
         let text = if f == "-" { stdin()? } else { fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))? };
         folder.get_or_insert_with(|| Folder::empty("the rows that were brought")).bring(&text)?
     }
-    let rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
     let mut texts = vec![];
     let mut visited = std::collections::HashSet::new();
     let mut queue: std::collections::VecDeque<String> = files.into_iter().collect();
@@ -280,6 +333,25 @@ fn run(args: &[String]) -> Result<bool, String> {
         }
         texts.push((f, t));
     }
+    #[cfg(feature = "source")]
+    if access.any() && !["sql", "sources"].contains(&command) {
+        let read = book::book(texts.clone(), None, true)?;
+        let readers = access.readers();
+        if command == "compare" {
+            let out = source::compare(&readers, &read)?;
+            println!("{out:#}");
+            return Ok(out.as_object().is_some_and(|o| o.values().all(|d| d["same"] == true)));
+        }
+        let rows = source::fetch(&readers, &read, &HashMap::new())?.0;
+        if command == "fetch" {
+            for (dataset, row) in rows.iter().flat_map(|(d, rows)| rows.iter().map(move |r| (d, r))) {
+                println!("{}", json!({ "dataset": dataset, "row": row }))
+            }
+            return Ok(true);
+        }
+        folder.get_or_insert_with(|| Folder::empty("the rows that were read")).brought.extend(rows)
+    }
+    let rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
     let b = book::book(texts, rows, rows.is_none() && ["tree", "sql", "sources"].contains(&command))?;
     if let Some(f) = &folder {
         let datasets = b.all.datasets();
@@ -410,6 +482,9 @@ fn run(args: &[String]) -> Result<bool, String> {
 }
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some((part @ ("ledger" | "neural"), rest)) = args.split_first().map(|(p, rest)| (p.as_str(), rest)) {
+        return within(part, rest);
+    }
     if args.iter().any(|a| a == "--version" || a == "-V" || a == "version") {
         println!("psefo {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
@@ -418,7 +493,27 @@ fn main() -> ExitCode {
         println!("{HELP}");
         return ExitCode::SUCCESS;
     }
-    match run(&args) {
+    exit(run(&args))
+}
+/// A command of a part that has its own.
+fn within(part: &str, args: &[String]) -> ExitCode {
+    type Run = fn(&[String]) -> Result<bool, String>;
+    let found: Option<(&str, Run)> = match part {
+        #[cfg(feature = "ledger")]
+        "ledger" => Some((psefo::ledger::cli::HELP, psefo::ledger::cli::run)),
+        #[cfg(feature = "neural")]
+        "neural" => Some((psefo::neural::cli::HELP, psefo::neural::cli::run)),
+        _ => None,
+    };
+    let Some((help, run)) = found else { return exit(Err(left_out(part))) };
+    if args.is_empty() || args.iter().any(|a| ["--help", "-h", "help"].contains(&a.as_str())) {
+        println!("{help}");
+        return ExitCode::SUCCESS;
+    }
+    exit(run(args))
+}
+fn exit(done: Result<bool, String>) -> ExitCode {
+    match done {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(why) => {
