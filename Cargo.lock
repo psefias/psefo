@@ -1197,7 +1197,7 @@ dependencies = [
 
 [[package]]
 name = "psefo"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "indexmap",
  "jsonschema",
@@ -1210,7 +1210,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-ledger"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "ed25519-dalek",
  "fips204",
@@ -1226,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-neural"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "indexmap",
  "psefo",
@@ -1236,7 +1236,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-source"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "csv",
  "postgres",
@@ -1251,7 +1251,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-wasm"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "indexmap",
  "psefo",

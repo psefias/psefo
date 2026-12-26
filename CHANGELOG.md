@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-26
+
 ### Added
 - **Lists in pages**: `psefo-source` reads every page of a list of the web, by the links or the totals its server gives, and refuses one that does not close: a total not reached, a row in two pages, an empty page, a list that changed meanwhile. `--max-pages` (100) limits them. A server that is busy (429, 502 to 504) is asked once more.
 - **Two texts compared**: `made_with of "Lamp" in items is equal_to current of "Lamp" in items`, and of each entity, `all 87 items have made_with is equal_to current`. `is different_from` says the contrary. Both measures have `unit "text"`; texts have no order, and an empty cell leaves its entity undecided. In the tree, the condition gives `against`, and a relation may be `different`.
