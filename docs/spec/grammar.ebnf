@@ -32,7 +32,7 @@ import      = "import" STRING ;
 section     = "section" NAME [ "as" ( "presentation" | "method" | "appendix" ) ] { LANGUAGE STRING }
               [ "question" said ] "contains" NAME { "," NAME } ;   (* a chapter, unless it says "as"; its question opens it *)
 part        = "part" NAME said "contains" NAME { "," NAME } ;      (* sections, in order *)
-psefo       = "psefo" NAME [ "title" said ] { claim | cited | unchecked | gap | figure | table | panel | object | promise | verdict | limits | dossier } { TEXT } ;
+psefo       = "psefo" NAME [ "title" said ] { claim | cited | unchecked | gap | figure | table | panel | promise | verdict | limits | dossier } { TEXT } ;
 (* In a TEXT, "{table NAME 2}" and "{figure NAME}" send the reader to the second table and the first figure of that psefo: who
    prints the book numbers them. The word title is not reserved. *)
 gap         = "gap" ID STRING [ "issue" STRING ] [ "written_by" STRING ] { "note" STRING } ;  (* what is missing, printed between square brackets *)
@@ -47,11 +47,6 @@ figure      = "figure" "shows" scalar { "and" scalar } "by" NAME [ "over" NAME ]
               { "highlight" STRING { "," STRING } | "words" COLUMN said | "says" STRING said | "note" said } ;
 (* Numbers side by side: statements of the psefo, each with what it is. The word panel is not reserved. *)
 panel       = "panel" said "shows" ID said { "shows" ID said } ;
-(* An object of a catalogue, such as a 3D model: who prints the book draws it. The catalogue is the universe named objects, with
-   a row for each object and, for each option it takes, a column with the usual value; its key is the name of the object. An
-   option that is not of the object, or is of another type, is refused. "alt" is what it shows, for who does not see it; the
-   numbers of "alt" and "caption" come from statements. The words object, option, alt and caption are not reserved. *)
-object      = "object" STRING { "option" NAME cell | "alt" said | "caption" said } ;   (* one alt; at most one caption *)
 promise     = "promise" { "norm" said | "text" said | "scope" said | "urn" STRING } ;
 verdict     = "verdict" { "statement" said | "of" ID | "state" ( "proved" | "refuted" | "pending" | "not_disclosed" )
                         | "detail" said | "rule" said | "delta" ID } ;

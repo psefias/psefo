@@ -1290,22 +1290,6 @@ pub struct Panel {
     pub titles: Names,
     pub shows: IndexMap<String, Names>,
 }
-/// An object of the catalogue (the universe `objects`) drawn in a book: which one, with which options, and its words.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct Object {
-    pub object: String,
-    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
-    pub options: IndexMap<String, Value>,
-    /// What it shows, for who does not see it.
-    pub alt: Names,
-    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
-    pub caption: Names,
-}
-impl Object {
-    /// The universe that lists the objects: a row for each, with a column for each of its options.
-    pub const CATALOGUE: &str = "objects";
-}
 /// A legal or institutional promise cited verbatim (`PromiseText` in books, `promise` in videos).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1471,8 +1455,6 @@ pub struct Passage {
     pub tables: Vec<Table>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub panels: Vec<Panel>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub objects: Vec<Object>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub promises: Vec<Promise>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

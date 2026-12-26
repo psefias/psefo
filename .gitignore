@@ -1,10 +1,6 @@
 target/
 wasm/pkg/
 Makefile.local
-python/target/
-python/.venv/
-python/dist/
-python/wheels/
 **/__pycache__/
 *.egg-info/
 *.pyc

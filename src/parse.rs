@@ -2,7 +2,7 @@
 //! read, so a text shows all its problems at once. The vocabulary is read before the claims, wherever it is in the text.
 use crate::lexer::{Kind as T, Problem, Token, tokens};
 use crate::model::*;
-use crate::rows::{Row, Rows, apply_joins, keys_of, matches, text};
+use crate::rows::{Rows, keys_of, text};
 use crate::value::Rat;
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -60,47 +60,6 @@ fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&
 }
 fn hint(near: Option<&str>) -> String {
     near.map(|n| format!(": did you mean \"{n}\"?")).unwrap_or_default()
-}
-
-/// Why an object is not one of the catalogue, and the option that is wrong when it is one.
-pub(crate) struct ObjectProblem {
-    pub code: &'static str,
-    pub why: String,
-    option: Option<String>,
-}
-/// The value in the row is the one the option has when nobody gives it: its type is the type of the option.
-pub(crate) fn object_problem(rows: &dyn Rows, catalogue: &Universe, o: &Object) -> Option<ObjectProblem> {
-    let problem = |code, why, option: Option<&String>| Some(ObjectProblem { code, why, option: option.cloned() });
-    let all = match apply_joins(rows, &catalogue.data, &catalogue.joins) {
-        Ok(all) => all,
-        Err(why) => return problem("E403", why, None),
-    };
-    let listed: Vec<(String, &Row)> = all
-        .iter()
-        .filter(|r| matches(r, catalogue.only.as_ref()))
-        .filter_map(|r| Some((text(r.get(&catalogue.key)?), r)))
-        .collect();
-    let name = &o.object;
-    let Some((_, row)) = listed.iter().find(|(id, _)| id == name) else {
-        let near = hint(nearest(name, listed.iter().map(|(id, _)| id.as_str())));
-        return problem("E211", format!("\"{name}\" is not one of the objects{near}"), None);
-    };
-    let options = || row.keys().filter(|c| **c != catalogue.key);
-    for (option, given) in &o.options {
-        let Some(usual) = options().find(|c| *c == option).map(|c| &row[c]) else {
-            let near = hint(nearest(option, options().map(String::as_str)));
-            return problem("E203", format!("\"{option}\" is not an option of \"{name}\"{near}"), Some(option));
-        };
-        let takes = match usual {
-            Value::String(_) if !given.is_string() => "a text",
-            Value::Number(_) if !given.is_number() => "a number",
-            Value::Bool(_) if !given.is_boolean() => "true or false",
-            Value::Array(_) | Value::Object(_) => "a list, which is not written here",
-            _ => continue,
-        };
-        return problem("E209", format!("the option \"{option}\" of \"{name}\" takes {takes}"), Some(option));
-    }
-    None
 }
 
 struct Parser<'a> {
@@ -2336,47 +2295,6 @@ impl<'a> Parser<'a> {
         }
         Ok(Panel { titles, shows })
     }
-    fn object(&mut self) -> Read<Object> {
-        let named = self.token().clone();
-        let mut o = Object { object: self.string("the name of an object")?, ..Default::default() };
-        let Some(catalogue) = self.vocabulary.universes.get(Object::CATALOGUE) else {
-            let why = "an object is one of a catalogue: write universe objects, with a row for each and a column for each option";
-            return Self::fail_at("E203", why, &named);
-        };
-        let mut given: IndexMap<String, Token> = IndexMap::new();
-        while self.token().kind != T::End {
-            let at = self.token().clone();
-            if self.word("option") {
-                let name_at = self.token().clone();
-                let name = self.name("the name of an option")?;
-                if o.options.insert(name.clone(), self.cell()?).is_some() {
-                    return Self::fail_at("E204", format!("the option {name} is given twice"), &name_at);
-                }
-                given.insert(name, name_at);
-            } else if self.word("alt") {
-                if !o.alt.is_empty() {
-                    return Self::fail_at("E204", "an object has one alt", &at);
-                }
-                o.alt = self.in_languages("the alternative text of the object")?;
-            } else if self.word("caption") {
-                if !o.caption.is_empty() {
-                    return Self::fail_at("E204", "an object has one caption", &at);
-                }
-                o.caption = self.in_languages("the caption of the object")?;
-            } else {
-                return self.fail("E002", format!("inside an object, expected option, alt or caption, found {}", self.seen()));
-            }
-        }
-        if o.alt.is_empty() {
-            return Self::fail_at("E103", "an object needs its alternative text: alt pt \"…\" en \"…\"", &named);
-        }
-        if let Some(rows) = self.rows
-            && let Some(p) = object_problem(rows, catalogue, &o)
-        {
-            return Self::fail_at(p.code, p.why, p.option.and_then(|n| given.get(&n)).unwrap_or(&named));
-        }
-        Ok(o)
-    }
     fn promise(&mut self) -> Read<Promise> {
         let mut p = Promise::default();
         while self.token().kind != T::End {
@@ -2793,14 +2711,6 @@ impl<'a> Parser<'a> {
                     }
                     passage.panels.push(panel);
                 }
-                "object" => {
-                    sub.next();
-                    let object = sub.object()?;
-                    for lang in object.alt.keys().chain(object.caption.keys()) {
-                        table_languages.entry(lang.clone()).or_insert_with(|| head.clone());
-                    }
-                    passage.objects.push(object);
-                }
                 "table" => {
                     let at = sub.next();
                     let table = sub.table()?;
@@ -2873,7 +2783,7 @@ impl<'a> Parser<'a> {
                     return Self::fail_at(
                         "E002",
                         format!(
-                            "inside a psefo, expected title, claim, cited, unchecked, gap, figure, table, panel, object, promise, verdict, limits, dossier or a language, found {}",
+                            "inside a psefo, expected title, claim, cited, unchecked, gap, figure, table, panel, promise, verdict, limits, dossier or a language, found {}",
                             Self::describe(head)
                         ),
                         head,
@@ -2881,7 +2791,7 @@ impl<'a> Parser<'a> {
                 }
             }
         }
-        // a psefo may be only its table, figure, panel or object: it says which languages the psefo speaks
+        // a psefo may be only its table, figure or panel: it says which languages the psefo speaks
         Self::check_passage_texts(&passage, if text_lines.is_empty() { &table_languages } else { &text_lines }, self.vocabulary)?;
         Ok(passage)
     }
@@ -2950,13 +2860,6 @@ impl<'a> Parser<'a> {
             std::iter::once(("the title of a panel", &p.titles, true))
                 .chain(p.shows.values().map(|w| ("a number of a panel", w, false)))
         });
-        let objects = passage.objects.iter().flat_map(|o| {
-            std::iter::once(("the alternative text of an object", &o.alt, true)).chain((!o.caption.is_empty()).then_some((
-                "the caption of an object",
-                &o.caption,
-                true,
-            )))
-        });
         // the head of a column and a word of the data say what a thing is ("per 100 000 people"): they state no number
         let tables = passage.tables.iter().flat_map(|t| {
             std::iter::once(("the title of a table", &t.titles, true))
@@ -3006,7 +2909,6 @@ impl<'a> Parser<'a> {
             .chain(figures)
             .chain(tables)
             .chain(panels)
-            .chain(objects)
             .chain(promises)
             .chain(verdicts)
             .chain(limits)
