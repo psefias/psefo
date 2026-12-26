@@ -33,6 +33,8 @@ const HELP: &str = "psefo: claims checked against frozen data
   psefo dossiers FILE... --data DIR          the entity profiles of the dossiers of each psefo, read from the data, as JSON
   psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
   psefo sql NAME FILE... [--set REGION=NORTH]... the query of a dataset, ready to run; --setup: what the database runs before it
+  psefo sources FILE...                      the datasets kept outside the files: source and query, as JSON
+  psefo check FILE... --rows FILE|- [--data DIR]  checks rows brought from a source, one JSON object a line
   psefo fmt FILE... [--data DIR] [--write]   the canonical text
   psefo schema [--check]                     print the psefo/1 tree JSON Schema (or --check for evaluation output)
   psefo mcp                                  start the Model Context Protocol (MCP) validation server over stdio
@@ -46,8 +48,26 @@ pub(crate) struct Folder {
     files: HashMap<String, (OnceCell<Vec<Row>>, OnceCell<String>)>,
     docs: HashMap<String, (PathBuf, OnceCell<String>)>,
     broken: Mutex<Vec<String>>,
+    /// Rows brought from a source, not from a file of the folder.
+    brought: HashMap<String, Vec<Row>>,
 }
 impl Folder {
+    /// Rows brought by whoever read the source, one JSON object a line: {"dataset": "name", "row": {…}}.
+    fn bring(&mut self, text: &str) -> Result<(), String> {
+        for (i, l) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+            let bad = |why: &str| format!("--rows, line {}: {why}", i + 1);
+            let mut v: Value = serde_json::from_str(l).map_err(|e| bad(&e.to_string()))?;
+            let row = v.get_mut("row").map(Value::take);
+            match (v.get("dataset").and_then(Value::as_str), row) {
+                (Some(d), Some(Value::Object(r))) => self.brought.entry(d.to_owned()).or_default().push(r),
+                _ => return Err(bad("a line is {\"dataset\": \"name\", \"row\": {…}}")),
+            }
+        }
+        Ok(())
+    }
+    fn empty(name: &str) -> Self {
+        Self { dir: name.into(), files: HashMap::new(), docs: HashMap::new(), broken: Mutex::default(), brought: HashMap::new() }
+    }
     pub(crate) fn open(dir: &Path) -> std::io::Result<Self> {
         let mut files = HashMap::new();
         let mut docs = HashMap::new();
@@ -68,7 +88,7 @@ impl Folder {
                 }
             }
         }
-        Ok(Self { dir: dir.into(), files, docs, broken: Mutex::default() })
+        Ok(Self { dir: dir.into(), files, docs, broken: Mutex::default(), brought: HashMap::new() })
     }
     fn path(&self, data: &str) -> PathBuf {
         self.dir.join(format!("{data}.jsonl"))
@@ -98,6 +118,9 @@ impl Folder {
 }
 impl Frozen for Folder {
     fn sha(&self, data: &str) -> Option<String> {
+        if self.brought.contains_key(data) {
+            return None;
+        }
         self.files.get(data).and_then(|(_, sha)| {
             let s = sha.get_or_init(|| match fs::read(self.path(data)) {
                 Ok(b) => prints::sha256(&b),
@@ -112,6 +135,9 @@ impl Frozen for Folder {
 }
 impl Rows for Folder {
     fn rows(&self, data: &str) -> &[Row] {
+        if let Some(rows) = self.brought.get(data) {
+            return rows;
+        }
         match self.files.get(data) {
             Some((rows, _)) => rows.get_or_init(|| {
                 Self::read(&self.path(data)).unwrap_or_else(|why| {
@@ -152,12 +178,14 @@ fn now() -> String {
 }
 
 fn run(args: &[String]) -> Result<bool, String> {
-    let (mut files, mut data, mut sources, mut at, mut set, mut flags) = (vec![], None, vec![], None, vec![], vec![]);
+    let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
+        (vec![], None, None, vec![], None, vec![], vec![]);
     let command = args.first().map(String::as_str).unwrap_or_default();
     let mut rest = args.iter().skip(1);
     while let Some(a) = rest.next() {
         match a.as_str() {
             "--data" => data = Some(rest.next().ok_or("--data needs a folder")?),
+            "--rows" => brought = Some(rest.next().ok_or("--rows needs a file, or - for the standard input")?),
             "--source" => {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--source needs NAME=DIR")?;
                 sources.push((k.to_owned(), v.to_owned()));
@@ -209,19 +237,23 @@ fn run(args: &[String]) -> Result<bool, String> {
         return Ok(true);
     }
     let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
-    if !["check", "recheck", "fmt", "tree", "tables", "figures", "dossiers", "record", "sql"].contains(&command)
+    if !["check", "recheck", "fmt", "tree", "tables", "figures", "dossiers", "record", "sql", "sources"].contains(&command)
         || files.is_empty()
     {
         return Err(HELP.into());
     }
-    if !sources.is_empty() && (command != "check" || data.is_some()) {
-        return Err("--source is only for `psefo check` and cannot be combined with --data".into());
+    if !sources.is_empty() && (command != "check" || data.is_some() || brought.is_some()) {
+        return Err("--source is only for `psefo check` and cannot be combined with --data or --rows".into());
     }
     let source_folders: Vec<(String, Folder)> = sources
         .iter()
         .map(|(name, dir)| Ok((name.clone(), Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?)))
         .collect::<Result<Vec<_>, String>>()?;
-    let folder = data.map(|d| Folder::open(Path::new(d)).map_err(|e| format!("{d}: {e}"))).transpose()?;
+    let mut folder = data.map(|d| Folder::open(Path::new(d)).map_err(|e| format!("{d}: {e}"))).transpose()?;
+    if let Some(f) = brought {
+        let text = if f == "-" { stdin()? } else { fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))? };
+        folder.get_or_insert_with(|| Folder::empty("the rows that were brought")).bring(&text)?
+    }
     let rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
     let mut texts = vec![];
     let mut visited = std::collections::HashSet::new();
@@ -248,9 +280,16 @@ fn run(args: &[String]) -> Result<bool, String> {
         }
         texts.push((f, t));
     }
-    let b = book::book(texts, rows, rows.is_none() && ["tree", "sql"].contains(&command))?;
+    let b = book::book(texts, rows, rows.is_none() && ["tree", "sql", "sources"].contains(&command))?;
+    if let Some(f) = &folder {
+        let datasets = b.all.datasets();
+        if let Some(d) = f.brought.keys().find(|d| datasets.get(d.as_str()).is_none_or(|x| x.rows_sha256.is_none())) {
+            return Err(format!("E402: rows were brought for \"{d}\", and no dataset of that name gives their rows_sha256"));
+        }
+    }
     match command {
         "sql" => println!("{}", book::sql(&b, &name, flag("--setup"), &set)?),
+        "sources" => println!("{:#}", book::sources(&b)?),
         "tree" => println!("{:#}", if flag("--published") { book::published(book::tree(&b)?) } else { book::tree(&b)? }),
         "tables" => {
             let read = book::tables(&b, folder.as_ref().ok_or("tables needs --data")?)?;

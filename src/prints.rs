@@ -132,6 +132,24 @@ pub fn tables_of_query<'a>(query: &str, datasets: impl Iterator<Item = &'a str>)
     datasets.filter(|d| query.contains(&format!("\"{d}\""))).map(str::to_owned).collect()
 }
 
+/// One cell as it is printed: 5, 5.0 and 5.00 are one number; a text is not the number it looks like.
+fn cell(v: &Value) -> Value {
+    match v {
+        Value::Number(_) => crate::rows::exact(v).map_or_else(|| v.clone(), |x| json!({ "n": x.to_exact_string() })),
+        other => other.clone(),
+    }
+}
+/// The rows themselves, wherever they were kept: neither their order, nor that of their columns, nor how a number is written
+/// changes the print. A cell without a value is a cell that is not there. A row given twice counts twice.
+pub fn rows(rows: &[crate::rows::Row]) -> String {
+    let mut each: Vec<String> = rows
+        .iter()
+        .map(|r| print(&Value::Object(r.iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k.clone(), cell(v))).collect())))
+        .collect();
+    each.sort_unstable();
+    sha256(each.join("\n").as_bytes())
+}
+
 /// The rows that were read: every table with its sha256. None when the sha256 of one is not known, or there is none.
 pub fn data(tables: &[String], sha: impl Fn(&str) -> Option<String>) -> Option<String> {
     let all = tables.iter().map(|t| Some((t.clone(), Value::from(sha(t)?)))).collect::<Option<serde_json::Map<_, _>>>()?;

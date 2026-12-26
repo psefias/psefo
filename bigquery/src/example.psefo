@@ -1,0 +1,32 @@
+dataset "votes"
+  source "Electoral court, open data"
+  rows 3
+  rows_sha256 "ROWS_SHA256"
+
+period y2024
+  covers 2024
+  name en "2024"
+
+universe states
+  from "votes"
+  key uf
+  label name
+  size 3
+  name en "states"
+
+measure total
+  from "votes"
+  value total
+  unit "votes"
+  during y2024
+  name en "votes"
+
+claim first
+  "Alfa" is 1st highest
+  of 3 states
+  by total
+  without_ties
+
+claim how_many
+  total of "Alfa" in states
+  is 30

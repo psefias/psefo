@@ -13,6 +13,9 @@ pub struct Tree {
     /// The language the book was written in.
     original: Option<String>,
     databases: IndexMap<String, Database>,
+    /// Where frozen rows are kept outside the files.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sources: Option<IndexMap<String, Source>>,
     datasets: IndexMap<String, Dataset>,
     /// What runs before the queries that name it.
     preludes: IndexMap<String, String>,

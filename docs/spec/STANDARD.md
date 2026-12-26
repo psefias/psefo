@@ -39,7 +39,10 @@ A conforming evaluator:
 
 1. MUST NOT open network connections, execute SQL, read the system clock during evaluation, or use randomness.
 2. MUST terminate on every finite input (the language has no loops, recursion, or user-defined functions; cyclic derived measures are rejected statically with `E209`).
-3. MUST produce the exact same verdict and result string given the same `.psefo` source and frozen JSONL rows across platforms and runs.
+3. MUST produce the exact same verdict and result string given the same `.psefo` source and the same frozen rows, wherever they were kept, across platforms and runs.
+
+4. MAY receive rows from a program outside it that reads a declared `source`. The evaluator MUST NOT interpret the `kind` or the `address`, and MUST refuse (`E402`) rows whose `rows_sha256` is not the declared one, rows brought for a dataset that declares none, and a dataset of a `source` for which no rows came.
+5. `rows_sha256` is the SHA-256 of the lines, sorted and joined by a line feed, of the digest of each row. The digest of a row is the SHA-256 of its canonical JSON (§6), without the cells that are `null`, and with each JSON number written as `{"n":"p/q"}`, its exact reduced fraction. A repeated row counts each time.
 
 ---
 
@@ -78,7 +81,7 @@ Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 2. Four independent provenance prints track exactly what changed:
    - `claim`: canonical AST of the statement (excluding identifier and source layout).
    - `measures`: transitive closure of referenced definitions (excluding display labels).
-   - `data`: SHA-256 digests of frozen JSONL tables read by the claim.
+   - `data`: SHA-256 digests of the frozen tables read by the claim: `rows_sha256` of a dataset that declares it, else the digest of its JSONL file.
    - `written` (paired `text` print): language-specific prose sentence paired with its canonical reading.
 3. The composite **`proof` print** (`SHA-256` of `claim`, `measures`, `data`, and `engine`) uniquely identifies a reproducible evaluation.
 4. When any recorded print diverges from the current source or frozen table digest, the record MUST be classified as `stale` and its archived verdict MUST NOT be surfaced as current.

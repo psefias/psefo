@@ -754,16 +754,37 @@ pub struct Database {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sql: Option<String>,
 }
+/// A place outside the files that keeps the rows. The engine never opens it: it says where they are, and `rows_sha256` of
+/// the dataset says which they are, so rows that changed there are refused. `kind` is a label the engine does not interpret.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Source {
+    pub kind: String,
+    pub address: String,
+}
 /// A frozen table: where it comes from, the query/collection/rule that made it, and the sha256 of its rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+// one print at least: without it nothing says which rows they are
+#[cfg_attr(feature = "schema", schemars(extend("anyOf" = [
+    { "required": ["sha256"], "properties": { "sha256": { "type": "string" } } },
+    { "required": ["rowsSha256"], "properties": { "rowsSha256": { "type": "string" } } }
+])))]
 pub struct Dataset {
     #[serde(flatten)]
     pub origin: Origin,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub database: Option<String>,
+    /// The `source` block that keeps the rows, when they are not only in a file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
     pub rows: u64,
-    pub sha256: String,
+    /// The print of the file of the rows, byte by byte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    /// The print of the rows themselves, the same in any order and in any format.
+    #[serde(default, rename = "rowsSha256", skip_serializing_if = "Option::is_none")]
+    pub rows_sha256: Option<String>,
     /// The totals somebody else published: rows that do not add up to them are refused.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub controls: Vec<Control>,
@@ -780,6 +801,12 @@ pub struct Dataset {
     pub rule: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
+}
+impl Dataset {
+    /// The declared print of the rows, or that of their file.
+    pub fn print(&self) -> Option<String> {
+        self.rows_sha256.clone().or_else(|| self.sha256.clone())
+    }
 }
 /// Who published the data, in the words of each language: institution, survey, what it covers and its table.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1849,6 +1876,7 @@ pub enum Body {
     Named(Vec<String>),
     Entry(Entry),
     Database(Database),
+    Source(Source),
     Dataset(Dataset),
     Record(Record),
     Book {
@@ -1917,6 +1945,9 @@ impl Document {
     }
     pub fn databases(&self) -> IndexMap<&str, &Database> {
         self.blocks.iter().filter_map(|b| if let Body::Database(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn sources(&self) -> IndexMap<&str, &Source> {
+        self.blocks.iter().filter_map(|b| if let Body::Source(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }
     pub fn datasets(&self) -> IndexMap<&str, &Dataset> {
         self.blocks.iter().filter_map(|b| if let Body::Dataset(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
