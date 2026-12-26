@@ -3,17 +3,18 @@ name = "psefo-source"
 version = "0.5.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Brings frozen rows from BigQuery to Psefo: read-only queries with a cost limit, a CLI and an MCP server for agents"
+description = "Brings rows to Psefo from where they are kept, BigQuery or a CSV or JSON file of the web: read-only, under limits, a CLI and an MCP server for agents"
 license = "Apache-2.0"
 readme = "README.md"
 homepage = "https://psefo.psefia.com"
 repository = "https://github.com/psefias/psefo"
 documentation = "https://docs.rs/psefo-source"
-keywords = ["psefo", "bigquery", "fact-checking", "mcp", "verification"]
+keywords = ["psefo", "source", "fact-checking", "mcp", "verification"]
 categories = ["command-line-utilities", "database"]
 include = ["src", "tests", "README.md"]
 
 [dependencies]
+csv = "1"
 psefo = { version = "0.5.0", path = ".." }
 serde_json = { version = "1", features = ["preserve_order"] }
 ureq = { version = "3", features = ["json"] }
