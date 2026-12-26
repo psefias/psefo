@@ -1531,11 +1531,19 @@ psefo-neural export book1/ book2/ --out dataset/</code></pre>
             <thead><tr><th>Format</th><th>Structure &amp; Cryptographic Binding</th></tr></thead>
             <tbody>
               <tr id="ledger-entry"><td><code>psefo-ledger/1</code><a class="row-anchor" href="#ledger-entry">#</a></td><td>Append-only JSONL entry binding claim ID, verdict, exact result, UTC timestamp, engine, prints, and RFC 6962 leaf hash <code>SHA-256(0x00 || canonical_json(core))</code>.</td></tr>
-              <tr id="ledger-checkpoint"><td><code>psefo-checkpoint/1</code><a class="row-anchor" href="#ledger-checkpoint">#</a></td><td>Ed25519-signed tree head: <code>origin</code>, <code>tree_size</code>, <code>root_hash</code>, <code>timestamp</code>, <code>public_key</code>, <code>signature</code>.</td></tr>
+              <tr id="ledger-checkpoint"><td><code>psefo-checkpoint/1</code><a class="row-anchor" href="#ledger-checkpoint">#</a></td><td>Ed25519-signed tree head: <code>origin</code>, <code>tree_size</code>, <code>root_hash</code>, <code>timestamp</code>, <code>public_key</code>, <code>signature</code>. With a post-quantum signature it is <code>psefo-checkpoint/2</code>: both signatures cover the algorithm and the key of the second one, so it cannot be taken out.</td></tr>
               <tr id="ledger-receipt"><td><code>psefo-receipt/1</code><a class="row-anchor" href="#ledger-receipt">#</a></td><td>Self-contained offline proof (<code>entry</code>, <code>checkpoint</code>, O(log N) <code>inclusion_proof</code>) verifiable with zero network calls and only the publisher's public key.</td></tr>
             </tbody>
           </table>
         </div>
+
+        <h2 id="ledger-limits">What It Proves, and What It Does Not</h2>
+        <ul>
+          <li><strong>The past is checked before it is signed again.</strong> <code>commit</code> and <code>prove</code> stop when an entry was altered, taken out or added by hand, or when another key signed the ledger.</li>
+          <li><strong>A receipt needs the key of its publisher.</strong> Anyone can sign a receipt with a key of their own: take the key from the publisher, never from the receipt.</li>
+          <li><strong>The holder of the key can write another history,</strong> and an older copy of the whole folder is still a signed ledger. Only a checkpoint kept by someone else shows it: publish each <code>checkpoint.json</code> where you cannot change it.</li>
+          <li><strong>The origin of the data is not proved:</strong> the ledger says that a claim was checked over those rows, not that the rows are right.</li>
+        </ul>
 
         <h2 id="ledger-cli">All 6 CLI Commands</h2>
         <div class="code-block">
@@ -1546,7 +1554,7 @@ psefo-ledger keygen  --out publisher.key.json
 psefo-ledger init    --dir ledger/ --origin "example.org/psefo-log"
 psefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json
 psefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json
-psefo-ledger verify  receipt.json [--pubkey &lt;HEX&gt;]
+psefo-ledger verify  receipt.json --pubkey &lt;HEX&gt; [--pq-pubkey &lt;HEX&gt;]
 psefo-ledger inspect --ledger ledger/</code></pre>
         </div>
 

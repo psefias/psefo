@@ -1,15 +1,18 @@
 //! Normative JSON data structures for the Psefo Claim Transparency Ledger:
 //! - `psefo-ledger/1` (`LedgerEntry`)
-//! - `psefo-checkpoint/1` (`SignedCheckpoint`)
+//! - `psefo-checkpoint/1` and, with a post-quantum signature, `psefo-checkpoint/2` (`SignedCheckpoint`)
 //! - `psefo-receipt/1` (`ClaimReceipt`)
 use crate::{encoding::encode_hex, merkle::hash_leaf};
 use indexmap::IndexMap;
 use psefo::{Verdict, prints};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::fmt::Write;
 
 pub const LEDGER_SCHEMA: &str = "psefo-ledger/1";
 pub const CHECKPOINT_SCHEMA: &str = "psefo-checkpoint/1";
+/// A checkpoint of two signatures: each covers the algorithm and the key of the second, so taking it out breaks the first.
+pub const HYBRID_CHECKPOINT_SCHEMA: &str = "psefo-checkpoint/2";
 pub const RECEIPT_SCHEMA: &str = "psefo-receipt/1";
 
 /// Canonical cryptographic prints bound into every ledger leaf.
@@ -132,7 +135,12 @@ pub struct SignedCheckpoint {
 impl SignedCheckpoint {
     /// Deterministic C2SP-style note payload signed by the publisher's Ed25519 key.
     pub fn signing_payload(&self) -> String {
-        format!("{}\n{}\n{}\n{}\n{}\n", self.schema, self.origin, self.tree_size, self.root_hash, self.timestamp)
+        let mut out = format!("{}\n{}\n{}\n{}\n{}\n", self.schema, self.origin, self.tree_size, self.root_hash, self.timestamp);
+        if self.schema == HYBRID_CHECKPOINT_SCHEMA {
+            let said = |x: &Option<String>| x.clone().unwrap_or_default();
+            let _ = write!(out, "{}\n{}\n", said(&self.pq_algorithm), said(&self.pq_public_key));
+        }
+        out
     }
 }
 
@@ -166,4 +174,9 @@ pub struct VerifyReport {
     pub pq_algorithm: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pq_signature_valid: Option<bool>,
+    #[serde(default)]
+    pub pq_pubkey_pinned: bool,
+    /// What a valid receipt still does not prove.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }

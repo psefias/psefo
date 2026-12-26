@@ -92,6 +92,13 @@ impl Frozen for DirData {
     }
 }
 
+/// Whether an entry has the prints that its own content gives.
+fn whole(e: &LedgerEntry) -> bool {
+    e.schema == LEDGER_SCHEMA
+        && e.prints.proof == prints::proof(&e.prints.claim, &e.prints.measures, &e.prints.data, &e.engine)
+        && decode_hex_32(&e.leaf_hash).ok() == Some(e.compute_leaf_hash())
+}
+
 /// Append-only ledger directory controller.
 pub struct LedgerStore {
     dir: PathBuf,
@@ -165,6 +172,33 @@ impl LedgerStore {
         Ok(Some(cp))
     }
 
+    /// That these entries are the ones that were signed, every one and no more: nothing is signed or proved over others.
+    fn signed(&self, origin: &str, entries: &[LedgerEntry]) -> Result<Option<SignedCheckpoint>, String> {
+        let Some(cp) = self.load_checkpoint()? else {
+            return if entries.is_empty() {
+                Ok(None)
+            } else {
+                Err(format!("the ledger has {} entries and no signature: checkpoint.json is missing", entries.len()))
+            };
+        };
+        if cp.tree_size != entries.len() as u64 {
+            return Err(format!(
+                "the ledger has {} entries, and {} were signed: put back what was taken out, or take out what an interrupted commit left",
+                entries.len(),
+                cp.tree_size
+            ));
+        }
+        let leaves: Vec<Hash32> = entries.iter().map(LedgerEntry::compute_leaf_hash).collect();
+        if cp.root_hash != encode_hex(&merkle_root(&leaves)) || !entries.iter().all(whole) {
+            return Err("the past of the ledger is not the one that was signed: an entry was altered".into());
+        }
+        if cp.origin != origin {
+            return Err(format!("the ledger says it is {origin:?}, and {:?} was signed", cp.origin));
+        }
+        verify_checkpoint(&cp, None)?;
+        Ok(Some(cp))
+    }
+
     /// Evaluate a `.psefo` book against frozen data and append all verified claims to the ledger.
     pub fn commit_book(
         &self,
@@ -181,6 +215,14 @@ impl LedgerStore {
             return Err("ledger origin must be non-empty single-line text".into());
         }
         let mut entries = self.load_entries()?;
+        if let Some(cp) = self.signed(&meta.origin, &entries)? {
+            if cp.public_key != key.public_hex() {
+                return Err(format!("the ledger was signed by another key, {}: a new key starts a new ledger", cp.public_key));
+            }
+            if cp.pq_public_key.is_some() && cp.pq_public_key != key.pq_public_hex() {
+                return Err("the ledger was signed with another post-quantum key too, and this commit does not have it".into());
+            }
+        }
         let old_size = entries.len();
         let old_leaves: Vec<Hash32> = entries.iter().map(LedgerEntry::compute_leaf_hash).collect();
         let old_root = merkle_root(&old_leaves);
@@ -188,7 +230,7 @@ impl LedgerStore {
         let b = book::book(texts, Some(data), false)?;
         let (answers, _) = book::check(&b, data)?;
         let v = &b.vocabulary;
-        let all_entries = b.all.entries();
+        let (all_entries, written) = (b.all.entries(), b.all.written());
         let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
 
         let mut new_entries = Vec::new();
@@ -199,12 +241,7 @@ impl LedgerStore {
             let measures_p = prints::measures(v, claim);
             let tables = prints::tables(v, claim);
             let data_p = prints::data(&tables, |t| book::table_sha(&b, data, t)).unwrap_or_else(|| prints::sha256(b"{}"));
-            let written_p = b
-                .all
-                .blocks
-                .iter()
-                .find(|blk| blk.id == *cid && matches!(blk.body, psefo::model::Body::Entry(_)))
-                .and_then(|blk| blk.written.clone());
+            let written_p = written.get(cid.as_str()).map(|w| w.to_string());
             let idx = (entries.len() + new_entries.len()) as u64;
             new_entries.push(LedgerEntry::build(
                 idx,
@@ -269,12 +306,8 @@ impl LedgerStore {
     /// Generate a self-contained offline `ClaimReceipt` for the latest entry matching `claim_id` (or exact numeric index).
     pub fn prove(&self, claim_id_or_index: &str) -> Result<ClaimReceipt, String> {
         let entries = self.load_entries()?;
-        let checkpoint = self.load_checkpoint()?.ok_or("ledger has no signed checkpoint yet")?;
+        let checkpoint = self.signed(&self.load_meta()?.origin, &entries)?.ok_or("ledger has no signed checkpoint yet")?;
         let leaves: Vec<Hash32> = entries.iter().map(LedgerEntry::compute_leaf_hash).collect();
-        let root_hex = encode_hex(&merkle_root(&leaves));
-        if checkpoint.tree_size != entries.len() as u64 || checkpoint.root_hash != root_hex {
-            return Err("checkpoint does not match current ledger state".into());
-        }
 
         let idx = if let Ok(i) = claim_id_or_index.parse::<usize>()
             && i < entries.len()
@@ -300,27 +333,11 @@ impl LedgerStore {
     pub fn inspect(&self) -> Result<InspectSummary, String> {
         let meta = self.load_meta()?;
         let entries = self.load_entries()?;
-        let mut entries_valid = true;
-        let mut leaves = Vec::with_capacity(entries.len());
-        for e in &entries {
-            let leaf = e.compute_leaf_hash();
-            let expected_proof = prints::proof(&e.prints.claim, &e.prints.measures, &e.prints.data, &e.engine);
-            if e.schema != LEDGER_SCHEMA || e.prints.proof != expected_proof || decode_hex_32(&e.leaf_hash).ok() != Some(leaf) {
-                entries_valid = false;
-            }
-            leaves.push(leaf);
-        }
+        let entries_valid = entries.iter().all(whole);
+        let leaves: Vec<Hash32> = entries.iter().map(LedgerEntry::compute_leaf_hash).collect();
         let root = merkle_root(&leaves);
         let root_hex = encode_hex(&root);
-        let checkpoint_valid = match self.load_checkpoint()? {
-            Some(cp) => {
-                cp.tree_size == entries.len() as u64
-                    && cp.root_hash == root_hex
-                    && cp.origin == meta.origin
-                    && verify_checkpoint(&cp, None).is_ok()
-            }
-            None => entries.is_empty(),
-        };
+        let checkpoint_valid = self.signed(&meta.origin, &entries).is_ok();
         let latest_claims =
             entries.iter().rev().take(10).map(|e| format!("#{} {} ({:?})", e.index, e.claim_id, e.verdict)).collect();
         Ok(InspectSummary {
