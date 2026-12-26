@@ -1918,6 +1918,8 @@ pub struct Block {
     pub written: Option<String>,
     /// The entities it names, by universe, with their keys.
     pub entities: IndexMap<String, Filter>,
+    /// The same two of every claim written inside it, in a psefo or in a scene.
+    pub inside: IndexMap<String, (String, IndexMap<String, Filter>)>,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Document {

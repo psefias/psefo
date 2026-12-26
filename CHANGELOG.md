@@ -53,6 +53,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A slot whose digits the claim does not decide is refused by `check` (`E210`): a scale that prints 0, digits after the ones proved, a rounded value rounded again where the digit is in doubt, two scales, and `abs` over a number without a minus. The slots of the front of a book and of the question of a section are held to the same rule.
 
 ### Fixed
+- **`psefo record` keeps the claims written inside a `psefo` or a `scene`**: they were left without a record, so a book written whole in passages had none. A reader without the data now sees their verdict in the tree.
 - `from a to b` in a `figure` without `over` was read and ignored; it keeps those points of the `by` column.
 - One `database` block read from two files is accepted when both are equal.
 - A claim named in two `psefo` blocks, or in a `psefo` and outside it, is refused with both files; the last one silently replaced the others.

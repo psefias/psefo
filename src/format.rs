@@ -1014,6 +1014,7 @@ impl Writer<'_> {
                     line: 0,
                     written: None,
                     entities: IndexMap::new(),
+                    inside: IndexMap::new(),
                 };
                 // Keep concise movement claims inside passages on one clean indented line.
                 let rendered = if let Some(Claim::Movement { .. }) = &e.claim
@@ -1127,6 +1128,7 @@ impl Writer<'_> {
                     line: 0,
                     written: None,
                     entities: IndexMap::new(),
+                    inside: IndexMap::new(),
                 };
                 let rendered = self
                     .block(&sub)
