@@ -48,7 +48,6 @@ fn a_file_that_is_not_a_table_is_refused() {
         ("", "empty"),
         ("<html>", "gives a page"),
         ("[1]", "is an object"),
-        (r#"[{"a":[1]}]"#, "one value a column"),
         (r#"[{"a":1}"#, "cannot be read"),
         ("a,a\n1,2\n", "each once"),
         ("a,b\n1\n", "CSV"),
@@ -73,6 +72,9 @@ fn the_address_says_where_the_rows_are_inside_the_file() {
         assert!(e.contains(why), "{e}");
     }
     let whole = Web { max_bytes: 500, ..web(Fake(page(file))) };
+    let lists = web(Fake(page(r#"[{"a":[1],"b":2}]"#)));
+    assert!(lists.read(AT, None).unwrap_err().contains("one value a column"));
+    assert_eq!(json!(lists.read(AT, Some(&format!("select b from {AT}"))).unwrap().rows), json!([{ "b": 2 }]));
     assert_eq!(whole.read("https://api.example.org/a?b=1#/dados", None).unwrap().rows.len(), 2);
 }
 
@@ -83,11 +85,18 @@ fn one_page_of_many_is_not_taken_for_the_whole() {
         (r#"{"value":[{"a":1}],"@odata.nextLink":"https://x"}"#, "/value"),
         (r#"{"dados":[{"a":1}],"links":[{"rel":"self"},{"rel":"next","href":"https://x"}]}"#, "/dados"),
         (r#"[{"page":1,"pages":14},[{"a":1}]]"#, "/1"),
+        (r#"{"data":[{"a":1}],"totalPaginas":3}"#, "/data"),
+        (r#"{"result":{"records":[{"a":1}],"total":20}}"#, "/result/records"),
+        (r#"{"features":[{"a":1}],"numberMatched":9}"#, "/features"),
     ] {
         let e = rows(text, Some(at)).unwrap_err();
         assert!(e.contains("only a part of the rows"), "{text}: {e}");
     }
-    for (text, at) in [(r#"{"items":[{"a":1}],"hasMore":false}"#, "/items"), (r#"[{"page":1,"pages":1},[{"a":1}]]"#, "/1")] {
+    for (text, at) in [
+        (r#"{"data":[{"a":1}],"total":1,"totalPaginas":1}"#, "/data"),
+        (r#"{"items":[{"a":1}],"hasMore":false}"#, "/items"),
+        (r#"[{"page":1,"pages":1},[{"a":1}]]"#, "/1"),
+    ] {
         assert_eq!(rows(text, Some(at)).unwrap().len(), 1);
     }
 }

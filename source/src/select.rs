@@ -126,8 +126,10 @@ impl Select {
 
     /// The rows that are asked, with the columns that are asked. A column that a row does not have is refused.
     pub fn of(&self, rows: Vec<Row>) -> Result<Vec<Row>, String> {
+        // a server may leave out a column of a row that has no value there
+        let known: HashSet<String> = rows.iter().flat_map(Row::keys).cloned().collect();
         let has = |r: &Row, c: &str| {
-            r.get(c).cloned().ok_or_else(|| {
+            r.get(c).cloned().or_else(|| known.contains(c).then_some(Value::Null)).ok_or_else(|| {
                 let names: Vec<&str> = r.keys().map(String::as_str).collect();
                 format!("the file has no column \"{c}\": it has {}", names.join(", "))
             })

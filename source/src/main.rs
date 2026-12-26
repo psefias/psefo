@@ -12,6 +12,7 @@ const HELP: &str = "psefo-source: rows for Psefo claims, from where they are kep
   psefo-source check FILE...      the verdict of every claim, over the rows read now
   psefo-source compare FILE...    the declared print of each dataset beside the one its source gives now
   psefo-source fetch FILE...      the rows, one JSON object a line, for `psefo check FILE... --rows -`
+  psefo-source draft ADDRESS      a .psefo drafted from a CSV or JSON file of the web, with a ? where a person writes
   psefo-source mcp                an MCP server with the tools query and check
 
   --max-bytes N       refuse a source that reads more (1000000000; a file of the web, 100000000 at most)
@@ -45,10 +46,11 @@ fn run(args: &[String]) -> Result<bool, String> {
             "--max-bytes" => max_bytes = value()?.parse().map_err(|_| "--max-bytes is a whole number")?,
             "--max-rows" => max_rows = value()?.parse().map_err(|_| "--max-rows is a whole number")?,
             f if f.starts_with("--") => return Err(format!("unknown option {f}")),
+            address if command == "draft" => files.push((address.to_owned(), String::new())),
             f => files.push((f.to_owned(), std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?)),
         }
     }
-    if !["check", "compare", "fetch", "mcp"].contains(&command) || (command != "mcp" && files.is_empty()) {
+    if !["check", "compare", "fetch", "draft", "mcp"].contains(&command) || (command != "mcp" && files.is_empty()) {
         return Err(HELP.into());
     }
     let limits = Limits { project: project.unwrap_or_default(), allowed, max_bytes, max_rows };
@@ -70,6 +72,12 @@ fn run(args: &[String]) -> Result<bool, String> {
             let out = check(&readers, files, &HashMap::new())?;
             println!("{out:#}");
             Ok(out["ok"] == true)
+        }
+        "draft" => {
+            for (address, _) in files {
+                print!("{}", readers["web"].draft(&address)?.text)
+            }
+            Ok(true)
         }
         "compare" => {
             let out = compare(&readers, &book::book(files, None, true)?)?;

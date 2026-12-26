@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap};
 
 pub mod bigquery;
+pub mod draft;
 pub mod mcp;
 pub mod pg;
 pub mod select;
@@ -22,6 +23,10 @@ pub struct Answer {
 /// What brings the rows of one kind of source: all of an address, or a query of it.
 pub trait Reader {
     fn read(&self, address: &str, sql: Option<&str>) -> Result<Answer, String>;
+    /// A `.psefo` drafted from what is at an address.
+    fn draft(&self, _address: &str) -> Result<draft::Draft, String> {
+        Err("only a source of kind web is drafted".into())
+    }
 }
 /// The readers, by the `kind` they answer for.
 pub type Readers = BTreeMap<&'static str, Box<dyn Reader>>;
