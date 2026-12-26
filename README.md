@@ -19,11 +19,10 @@
 ## Install
 
 ```bash
-cargo install psefo          # core compiler, CLI, MCP server & LSP server
-cargo install psefo-neural   # optional: pure-Rust 3-layer RLVR & alignment crate
-cargo install psefo-ledger   # optional: RFC 6962 Merkle + Ed25519 claim ledger
-cargo install psefo-source   # optional: rows of BigQuery, PostgreSQL or the web, and an MCP server for agents
+cargo install psefo
 ```
+
+One program: the compiler, the readers of outside sources, the signed ledger, the neural layers, and the MCP and LSP servers.
 
 Precompiled Linux, macOS, and Windows binaries with `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/psefias/psefo/releases).
 
@@ -58,25 +57,29 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | **Live Browser Compiler (WASM)** | [psefo.psefia.com](https://psefo.psefia.com/) |
 | **Normative Standard (RFC 2119)** | [psefo.psefia.com/docs.html#standard](https://psefo.psefia.com/docs.html#standard) |
 | **Language Reference &amp; Statements** | [psefo.psefia.com/docs.html#statements](https://psefo.psefia.com/docs.html#statements) |
-| **37 Diagnostic Codes (`E001`–`E607`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
+| **41 Diagnostic Codes (`E001`–`E613`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
 | **Formal Grammar (EBNF)** | [psefo.psefia.com/docs.html#grammar](https://psefo.psefia.com/docs.html#grammar) |
 | **JSON Schemas &amp; Live Validator** | [psefo.psefia.com/schema-check.html](https://psefo.psefia.com/schema-check.html) |
 | **Offline Claim Receipt Verifier (WASM)** | [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt) |
 | **Interactive Architecture Walkthrough** | [psefo.psefia.com/architecture.html](https://psefo.psefia.com/architecture.html) |
 | **CLI, MCP (11 Tools) &amp; LSP Reference** | [psefo.psefia.com/docs.html#cli](https://psefo.psefia.com/docs.html#cli) |
-| **Neuro-Symbolic RLVR (`psefo-neural`)** | [psefo.psefia.com/docs.html#neural](https://psefo.psefia.com/docs.html#neural) |
-| **Claim Transparency Ledger (`psefo-ledger`)** | [psefo.psefia.com/docs.html#ledger](https://psefo.psefia.com/docs.html#ledger) |
+| **Sources &amp; Drafts** | [psefo.psefia.com/docs.html#source](https://psefo.psefia.com/docs.html#source) |
+| **Neuro-Symbolic RLVR (`psefo neural`)** | [psefo.psefia.com/docs.html#neural](https://psefo.psefia.com/docs.html#neural) |
+| **Claim Transparency Ledger (`psefo ledger`)** | [psefo.psefia.com/docs.html#ledger](https://psefo.psefia.com/docs.html#ledger) |
 | **Research Paper (PDF)** | [psefo.psefia.com/paper/psefo-arxiv.pdf](https://psefo.psefia.com/paper/psefo-arxiv.pdf) |
 
-## Workspace Crates
+## What Is in It
 
-| Crate | Package | Role |
+| Command | In Rust | Role |
 |---|---|---|
-| `psefo` | [crates.io/crates/psefo](https://crates.io/crates/psefo) | Level-3 compiler, exact-rational + `AffineRat` kernel, `join` projection, Belnap $\mathcal{FOUR}$ `--source`, CLI, 11-tool MCP & multi-file UTF-16 LSP |
-| `psefo-neural` | [crates.io/crates/psefo-neural](https://crates.io/crates/psefo-neural) | Pure-Rust claim detector (L1), alignment-gated 145.8 µs RLVR oracle (L2), polarity/F1 eval (L3) |
-| `psefo-ledger` | [crates.io/crates/psefo-ledger](https://crates.io/crates/psefo-ledger) | RFC 6962 Merkle + Ed25519 + hybrid PQC (ML-DSA-65 / SLH-DSA) ledger + PROV-DM/C2PA/Sigstore export |
-| `psefo-source` | `source/` | Brings the rows of a `source`, in BigQuery (read-only queries under a cost limit), in PostgreSQL or in a CSV or JSON file of the web, CLI and MCP server (`query`, `check`) |
-| `wasm/` | `psefo-wasm` | WebAssembly target powering the browser workbench & offline receipt verifier |
+| `psefo check`, `record`, `recheck`, `tree`, `fmt`, … | `psefo` | Level-3 compiler, exact-rational + `AffineRat` kernel, `join` projection, Belnap $\mathcal{FOUR}$ `--source` |
+| `psefo draft`, `compare`, `fetch`, `check --host` | `psefo::source` | Rows from BigQuery, PostgreSQL and CSV or JSON files of the web, only from the hosts you name ([docs/source.md](docs/source.md)) |
+| `psefo ledger` | `psefo::ledger` | RFC 6962 Merkle + Ed25519 + hybrid PQC ledger, offline receipts, PROV-DM/C2PA/Sigstore export ([docs/ledger.md](docs/ledger.md)) |
+| `psefo neural` | `psefo::neural` | Claim detector (L1), RLVR reward (L2), alignment (L3) ([docs/neural.md](docs/neural.md)) |
+| `psefo mcp`, `psefo lsp` | | For agents and for editors |
+
+`source`, `ledger` and `neural` are features, on by default: `default-features = false` leaves the language and the verifier.
+`wasm/` is the same compiler for the browser. The crates `psefo-ledger` and `psefo-neural` moved into this one, and still work.
 
 ## Development
 

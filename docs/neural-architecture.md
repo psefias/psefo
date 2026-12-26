@@ -1,4 +1,4 @@
-# Neuro-Symbolic Architecture (`psefo-neural`)
+# Neuro-Symbolic Architecture (`psefo neural`)
 
 ## Short Answer
 
@@ -45,13 +45,13 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
   [Layer 3] Prose ↔ Claim Semantic Alignment Checker
          │  verified pair or drift flag
          ▼
-  Human Editorial Sign-Off (signed record) + Optional psefo-ledger Receipt
+  Human Editorial Sign-Off (signed record) + Optional psefo ledger Receipt
 ```
 
 ### Layer 1: Multilingual Claim-Span Detector (Prose → Spans)
 
 - **Task:** Scan raw prose across English, Portuguese, Spanish, French, and German to flag every quantitative figure, ranking, superlative, comparison, share, trend, or date that requires a `.psefo` claim.
-- **Implementation:** `psefo_neural::detector` provides rule-assisted span detection, prose coverage auditing against `{slot}` bindings, and a trainable pure-Rust `nn::BinaryMlp` classifier (`psefo-neural train-detector` / `psefo-neural detect`) with sparse hashed n-gram embeddings, analytic backpropagation, and Adam.
+- **Implementation:** `psefo::neural::detector` provides rule-assisted span detection, prose coverage auditing against `{slot}` bindings, and a trainable pure-Rust `nn::BinaryMlp` classifier (`psefo neural train-detector` / `psefo neural detect`) with sparse hashed n-gram embeddings, analytic backpropagation, and Adam.
 
 ### Layer 2: Autoformalizer & Microsecond RLVR Reward Oracle
 
@@ -67,7 +67,7 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
 ### Layer 3: Prose ↔ Claim Semantic Alignment Checker
 
 - **Task:** Catch claims that are *data-true* (`true` against frozen rows) yet **semantically misaligned** with the prose sentence (e.g., prose says "rose by `{drop}`" while the claim evaluates a fall, or swapped comparison sides).
-- **Implementation:** `psefo_neural::alignment` and `psefo_neural::dataset` provide canonical reading synthesis directly from `psefo/1` ASTs, a 5-way semantic-drift hard-negative generator, structural + trainable pure-Rust neural pair scoring (`psefo-neural train-align` / `psefo-neural align`), and JSONL corpus export (`psefo-neural export`).
+- **Implementation:** `psefo::neural::alignment` and `psefo::neural::dataset` provide canonical reading synthesis directly from `psefo/1` ASTs, a 5-way semantic-drift hard-negative generator, structural + trainable pure-Rust neural pair scoring (`psefo neural train-align` / `psefo neural align`), and JSONL corpus export (`psefo neural export`).
 
 ---
 
@@ -80,16 +80,16 @@ Every repository using Psefo automatically generates verified, high-signal train
 
 ---
 
-## 4. Pure-Rust Workspace Crate (`psefo-neural`)
+## 4. One Part of `psefo` (`psefo neural`)
 
-All three layers ship in the workspace crate `neural/` (`psefo-neural` v0.6.0 on crates.io), linking directly to `psefo` in-process:
+All three layers are the part `neural` of the crate `psefo` (`psefo::neural`, a feature on by default) and the command `psefo neural`:
 
 ```sh
-cargo install psefo-neural
-psefo-neural detect  manuscript.txt --lang pt
-psefo-neural reward  candidate.psefo --data data/
-psefo-neural align   --claim claim.psefo --sentence "Between 2024 and 2025, population fell by 5,045."
-psefo-neural export  book.psefo --out dataset/
+cargo install psefo
+psefo neural detect  manuscript.txt
+psefo neural reward  candidate.psefo --vocab vocab.psefo --data data/
+psefo neural align   --vocab vocab.psefo --claim claim.psefo --id drop --sentence "Between 2024 and 2025, population fell by 5,045."
+psefo neural export  book/ --out dataset/
 ```
 
-To connect 3B–8B open-weight autoformalizers directly in Rust, implement `psefo_neural::formalizer::GenerationBackend` with [Candle](https://github.com/huggingface/candle) (Metal/CUDA/CPU) or [Burn](https://burn.dev), or point it at any OpenAI-compatible inference endpoint while calling `PsefoOracle::score_batch` inside GRPO/RLVR rollouts.
+To connect 3B–8B open-weight autoformalizers directly in Rust, implement `psefo::neural::formalizer::GenerationBackend` with [Candle](https://github.com/huggingface/candle) (Metal/CUDA/CPU) or [Burn](https://burn.dev), or point it at any OpenAI-compatible inference endpoint while calling `PsefoOracle::score_batch` inside GRPO/RLVR rollouts.

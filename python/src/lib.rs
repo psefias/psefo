@@ -5,22 +5,22 @@
 //! with the Python GIL released (`py.allow_threads`), returning canonical JSON strings decoded by
 //! the ergonomic `psefo` Python wrapper.
 use indexmap::IndexMap;
+use psefo::ledger::{
+    export::{ExportFormat, export_receipt as ledger_export_receipt},
+    schema::{ClaimReceipt, LedgerEntry},
+    signing,
+};
+use psefo::neural::{
+    alignment::AlignmentChecker,
+    detector::ClaimDetector,
+    reward::{FrozenData, PsefoOracle, extract_psefo_block},
+};
 use psefo::{
     Row, Rows, Verdict, Vocabulary,
     book::{self, Frozen},
     parse_without_rows, prints,
     recheck::RecheckStatus,
     rules,
-};
-use psefo_ledger::{
-    export::{ExportFormat, export_receipt as ledger_export_receipt},
-    schema::{ClaimReceipt, LedgerEntry},
-    signing,
-};
-use psefo_neural::{
-    alignment::AlignmentChecker,
-    detector::ClaimDetector,
-    reward::{FrozenData, PsefoOracle, extract_psefo_block},
 };
 use pyo3::{exceptions::PyValueError, prelude::*};
 use serde_json::{Map, Value, json};
@@ -477,7 +477,7 @@ fn verify_receipt_json(py: Python<'_>, receipt_json: &str, pinned_pubkey: Option
     .map_err(py_err)
 }
 
-/// Microsecond in-process RLVR reward oracle (`psefo_neural::reward::PsefoOracle`).
+/// Microsecond in-process RLVR reward oracle (`psefo::neural::reward::PsefoOracle`).
 #[pyfunction]
 #[pyo3(signature = (candidate_psefo, vocabulary_psefo, tables_json = None, expected = "true"))]
 fn score_rlvr_json(
@@ -556,7 +556,7 @@ fn score_rlvr_batch_json(
     .map_err(py_err)
 }
 
-/// Layer 1: Multilingual quantitative claim-span detector (`psefo_neural::detector`).
+/// Layer 1: Multilingual quantitative claim-span detector (`psefo::neural::detector`).
 #[pyfunction]
 fn detect_claims_json(py: Python<'_>, prose: &str) -> PyResult<String> {
     let text = prose.to_owned();
@@ -580,7 +580,7 @@ fn audit_prose_json(py: Python<'_>, prose: &str, known_ids: Option<Vec<String>>)
     .map_err(py_err)
 }
 
-/// Layer 3: Structural prose-to-claim semantic alignment checker (`psefo_neural::alignment`).
+/// Layer 3: Structural prose-to-claim semantic alignment checker (`psefo::neural::alignment`).
 #[pyfunction]
 fn check_alignment_json(py: Python<'_>, prose: &str, claim_psefo: &str, vocabulary_psefo: &str) -> PyResult<String> {
     let sentence = prose.to_owned();

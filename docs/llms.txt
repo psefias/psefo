@@ -1,9 +1,9 @@
 # Psefo (`psefo/1`)
 
-> Total, deterministic declarative specification language and pure-Rust Level-3 verification compiler that proves quantitative claims in prose against frozen tabular snapshots — and authors complete multilingual books and data videos (`book`, `video`, `scene`, `part`, `section`, `psefo`, `figure`, `table`, `panel`, `promise`, `verdict`, `limits`, `dossier`, `print_slot`) without hand-typed numbers — using exact rational arithmetic (`BigUint`/`Rat`), pre-rounded intervals (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), 41 stable diagnostic codes (`E001`–`E613`, incl. strict `E402` SHA-256 pinning, `E404` dataset controls, `E601`–`E607` book compilation guarantees, and `E610`–`E613` video scene guarantees; 184/184 core + 42/42 recheck conformance), built-in MCP/LSP servers, a 145.8 µs alignment-gated RLVR oracle (`psefo-neural`, F1 = 0.9500 structural / 0.9762 hybrid precision), and offline RFC 6962 + hybrid post-quantum (`Ed25519 + ML-DSA-65 / SLH-DSA`) receipts (`psefo-ledger`) with W3C PROV-DM, C2PA, and Sigstore export.
+> Total, deterministic declarative specification language and pure-Rust Level-3 verification compiler that proves quantitative claims in prose against frozen tabular snapshots — and authors complete multilingual books and data videos (`book`, `video`, `scene`, `part`, `section`, `psefo`, `figure`, `table`, `panel`, `promise`, `verdict`, `limits`, `dossier`, `print_slot`) without hand-typed numbers — using exact rational arithmetic (`BigUint`/`Rat`), pre-rounded intervals (`±0.5 × 10^-N`), Strong Kleene `K3` three-valued logic (`true`, `false`, `unproven`), 41 stable diagnostic codes (`E001`–`E613`, incl. strict `E402` SHA-256 pinning, `E404` dataset controls, `E601`–`E607` book compilation guarantees, and `E610`–`E613` video scene guarantees; 184/184 core + 42/42 recheck conformance), built-in MCP/LSP servers, a 145.8 µs alignment-gated RLVR oracle (`psefo neural`, F1 = 0.9500 structural / 0.9762 hybrid precision), and offline RFC 6962 + hybrid post-quantum (`Ed25519 + ML-DSA-65 / SLH-DSA`) receipts (`psefo ledger`) with W3C PROV-DM, C2PA, and Sigstore export.
 
 - Website & Live WASM Verifier: https://psefo.psefia.com/
-- Complete Documentation (16 pages, searchable `#anchors`): https://psefo.psefia.com/docs.html
+- Complete Documentation (17 pages, searchable `#anchors`): https://psefo.psefia.com/docs.html
 - Live Schema & Offline Receipt Verifier: https://psefo.psefia.com/schema-check.html
 - Source Code (Apache-2.0): https://github.com/psefias/psefo
 - Scientific Paper (PDF): https://psefo.psefia.com/paper/psefo-arxiv.pdf
@@ -13,7 +13,7 @@
 ## Installation
 
 - **Rust CLI / MCP / LSP (`crates.io`):** `cargo install psefo`
-- **Rust companion crates:** `psefo-neural` (3-layer pure-Rust RLVR + L1/L3 F1 eval), `psefo-ledger` (RFC 6962 Merkle + Ed25519 + FIPS 204/205 PQC receipts + PROV-DM/C2PA/Sigstore export)
+- **All in one program:** `psefo ledger` (RFC 6962 Merkle + Ed25519 + FIPS 204/205 receipts, PROV-DM/C2PA/Sigstore export), `psefo neural` (claim detection, RLVR reward, alignment), `psefo draft | compare | fetch` and `psefo check --host NAME` (rows from BigQuery, PostgreSQL and files of the web). In Rust these are the features `ledger`, `neural` and `source`, on by default
 - **Python (`PyO3`, `abi3-py39`, zero runtime deps):** `pip install psefo` (source in `python/`)
 - **TypeScript / JavaScript (`WASM`, Node 18+ / Browser / Edge):** `npm install psefo` (source in `ts/`)
 
@@ -31,7 +31,7 @@
 1. **Zero IEEE-754 floating-point drift & linear dependency cancellation:** All sums, ratios, percentages, and movements run on arbitrary-precision reduced rationals (`BigUint`/`Rat`) with live `AffineRat` noise-symbol tracking (`x - x = 0` exact across derived expressions, rolling windows, and comparisons). Example: `999_999_999_999_999.01 + 0.02 == 999_999_999_999_999.03` exact.
 2. **Pre-rounded interval soundness & bounded `N:1`/`1:1` joins:** Columns declared `rounded N` carry exact closed intervals `[v - 0.5*10^-N, v + 0.5*10^-N]`, while `universe`/`measure` blocks support bounded `join "right" on left = right [prefix "p_"]` clauses pinned inside `print data`.
 3. **Static compile-time & book/video-compilation gate (`E001`–`E613`):** Rejects missing comparison universes (`E101`), undeclared tie policies (`E102`), dimensional/unit mismatches (`E201`), undecided slot modifiers (`E210`), undeclared pre-rounding (`E213`), unbacked literal numbers in prose (`E305`), out-of-chapter references (`E306`), dataset control mismatches (`E404`), engine drift (`E501`), book compilation/visual/map/verdict violations (`E601`–`E607`), and video scene/caption/source violations (`E610`–`E613`) before shipping a single page or frame.
-4. **Built-in MCP server (`psefo mcp`) & Belnap FOUR multi-source adjudication:** 11 stdio JSON-RPC 2.0 tools (`psefo_check`, `psefo_check_multi_source`, `psefo_diagnose`, `psefo_recheck`, `psefo_record`, `psefo_sql`, `psefo_tree`, `psefo_fmt`, `psefo_day`, `psefo_codes`, `psefo_standard`) with mechanical `suggested_fix` diagnostics for single-turn agent self-repair and Belnap `true`/`false`/`unproven`/`both` conflict detection across rival sources.
+4. **Built-in MCP server (`psefo mcp`) & Belnap FOUR multi-source adjudication:** 11 stdio JSON-RPC 2.0 tools (`psefo_check`, `psefo_check_multi_source`, `psefo_diagnose`, `psefo_recheck`, `psefo_record`, `psefo_sql`, `psefo_tree`, `psefo_fmt`, `psefo_day`, `psefo_codes`, `psefo_standard`) with mechanical `suggested_fix` diagnostics for single-turn agent self-repair and Belnap `true`/`false`/`unproven`/`both` conflict detection across rival sources. Started with `--host` or `--allow`, it also has `psefo_query`, which reads rows from an allowed source.
 5. **Level-3 causal `recheck` & offline receipts:** Compares Q1 vs Q2 across 10 causal statuses (`same`, `moved`, `broken`, `repaired`, etc.) and generates `psefo-receipt/1` proofs verified offline in WebAssembly.
 
 ## Documentation Deep Anchors (`docs.html`)
@@ -50,5 +50,6 @@
 - EBNF Grammar & Schemas: https://psefo.psefia.com/docs.html#grammar
 - CLI Reference: https://psefo.psefia.com/docs.html#cli
 - MCP, LSP & WebAssembly: https://psefo.psefia.com/docs.html#mcp-lsp
-- Neuro-Symbolic RLVR (`psefo-neural`): https://psefo.psefia.com/docs.html#neural
-- Claim Ledger (`psefo-ledger`): https://psefo.psefia.com/docs.html#ledger
+- Sources & Drafts (`source`, `psefo draft`): https://psefo.psefia.com/docs.html#source
+- Neuro-Symbolic RLVR (`psefo neural`): https://psefo.psefia.com/docs.html#neural
+- Claim Ledger (`psefo ledger`): https://psefo.psefia.com/docs.html#ledger

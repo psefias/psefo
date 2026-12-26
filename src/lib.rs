@@ -1,13 +1,22 @@
 //! Psefo: a claim is what a sentence states, as data, checked against frozen rows. Text → tree → rules → verdict.
-//! The language is defined by spec and conformance (grammar, spec, cases.json); this crate reads no file and no network.
+//! The language is defined by spec and conformance (grammar, spec, cases.json); what checks reads no file and no network.
+//!
+//! Three parts are optional, and on by default: `source` brings rows from where they are kept, `ledger` signs what was checked,
+//! and `neural` works around the verifier. Without them (`default-features = false`) the language and the verifier remain.
 pub mod book;
 pub mod codes;
 pub mod day;
 pub mod eval;
 pub mod format;
+/// An append-only record of what was checked, signed, with receipts that a reader verifies alone.
+#[cfg(feature = "ledger")]
+pub mod ledger;
 pub mod lexer;
 pub mod model;
 pub mod multi;
+/// What finds claims in prose and scores what a model writes. It never gives a verdict.
+#[cfg(feature = "neural")]
+pub mod neural;
 pub mod parse;
 pub mod prints;
 pub mod recheck;
@@ -17,6 +26,9 @@ pub mod rules;
 #[cfg(feature = "schema")]
 pub mod schema;
 pub mod slot;
+/// Rows from where they are kept: BigQuery, PostgreSQL, or a file of the web. The only part that opens a connection.
+#[cfg(all(feature = "source", not(target_arch = "wasm32")))]
+pub mod source;
 pub mod strong;
 pub mod value;
 

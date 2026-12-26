@@ -107,11 +107,12 @@ An implementation may claim conformance at one of three levels:
 
 ---
 
-## 9. Companion Protocols & Reference Workspace (`v0.6.0`)
+## 9. Companion Protocols & Reference Implementation (`v0.6.0`)
 
-Around the normative `psefo/1` core, the reference Rust workspace provides four interoperable components:
+Around the normative `psefo/1` core, the reference implementation is one program, `psefo`, whose parts are optional features of one Rust crate:
 
-- **Agentic & Editor Protocols (`psefo mcp`, `psefo lsp`):** built directly into the single `psefo` binary — an 11-tool / 5-resource / 3-prompt Model Context Protocol server (`psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_sql`, recursive `import`) and a multi-file UTF-16 Language Server (`codeAction`, `documentSymbol`, `semanticTokens/full`, cross-file hover/definition/completion).
-- **Cryptographic Claim Ledger (`psefo-ledger`, `psefo-receipt/1`):** append-only RFC 6962/9162 domain-separated Merkle tree with inclusion & consistency proofs and Ed25519 + NIST FIPS 204/205 hybrid PQC signed checkpoints, plus W3C PROV-DM, C2PA, and Sigstore Rekor exporters.
+- **Agentic & Editor Protocols (`psefo mcp`, `psefo lsp`):** an 11-tool / 5-resource / 3-prompt Model Context Protocol server (`psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_sql`, recursive `import`) and a multi-file UTF-16 Language Server (`codeAction`, `documentSymbol`, `semanticTokens/full`, cross-file hover/definition/completion).
+- **Cryptographic Claim Ledger (`psefo ledger`, `psefo-receipt/1`):** append-only RFC 6962/9162 domain-separated Merkle tree with inclusion & consistency proofs and Ed25519 + NIST FIPS 204/205 hybrid PQC signed checkpoints, plus W3C PROV-DM, C2PA, and Sigstore Rekor exporters.
+- **Sources (`source` blocks; `psefo compare`, `fetch`, `draft`, and `check --host`):** the only part that opens a connection. It brings the rows of BigQuery, PostgreSQL or a CSV or JSON file of the web from the hosts that whoever runs it names, and evaluation starts only over rows whose `rows_sha256` is the declared one.
 - **WebAssembly Kernel (`psefo-wasm`):** 25 browser bindings compiling the identical Rust compiler, diagnostic engine, book readers (`read_tables`, `read_figures`, `read_dossiers`), Belnap multi-source adjudication (`check_multi_source`), `recheck`, hybrid PQC signing, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.
-- **Neuro-Symbolic Companion (`psefo-neural`):** pure-Rust three-layer pipeline for multilingual claim-span detection (L1), microsecond in-process RLVR reward scoring (L2), and prose-to-claim alignment verification (L3).
+- **Neuro-Symbolic Companion (`psefo neural`):** pure-Rust three-layer pipeline for multilingual claim-span detection (L1), microsecond in-process RLVR reward scoring (L2), and prose-to-claim alignment verification (L3).

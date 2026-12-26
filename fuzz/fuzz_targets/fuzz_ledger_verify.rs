@@ -1,6 +1,6 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use psefo_ledger::{
+use psefo::ledger::{
     encoding::decode_hex,
     schema::{ClaimReceipt, SignedCheckpoint},
     signing::{verify_checkpoint, verify_receipt},

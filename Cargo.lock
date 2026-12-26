@@ -1199,54 +1199,39 @@ dependencies = [
 name = "psefo"
 version = "0.6.0"
 dependencies = [
+ "csv",
+ "ed25519-dalek",
+ "fips204",
+ "fips205",
+ "getrandom 0.2.17",
  "indexmap",
  "jsonschema",
+ "postgres",
+ "rand_core 0.6.4",
+ "rustls",
  "schemars",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tokio-postgres-rustls",
  "unicode-normalization",
+ "ureq",
+ "webpki-roots",
+ "zip",
 ]
 
 [[package]]
 name = "psefo-ledger"
 version = "0.6.0"
 dependencies = [
- "ed25519-dalek",
- "fips204",
- "fips205",
- "getrandom 0.2.17",
- "indexmap",
  "psefo",
- "rand_core 0.6.4",
- "serde",
- "serde_json",
- "sha2 0.10.9",
 ]
 
 [[package]]
 name = "psefo-neural"
 version = "0.6.0"
 dependencies = [
- "indexmap",
  "psefo",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "psefo-source"
-version = "0.6.0"
-dependencies = [
- "csv",
- "postgres",
- "psefo",
- "rustls",
- "serde_json",
- "tokio-postgres-rustls",
- "ureq",
- "webpki-roots",
- "zip",
 ]
 
 [[package]]
@@ -1255,7 +1240,6 @@ version = "0.6.0"
 dependencies = [
  "indexmap",
  "psefo",
- "psefo-ledger",
  "serde",
  "serde_json",
  "wasm-bindgen",

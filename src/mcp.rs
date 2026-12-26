@@ -2,8 +2,10 @@
 //! Exposes deterministic claim validation, structured diagnostics with mechanical fixes,
 //! Level-3 causal recheck, record generation, SQL extraction, tree parsing, canonical formatting,
 //! date formatting, diagnostic codes, normative Psefo/1 specification resources, and agent prompts.
-use crate::{Folder, now};
+use crate::{Access, Folder, now};
 use indexmap::IndexMap;
+#[cfg(feature = "source")]
+use psefo::source::live::{self, Live};
 use psefo::{
     CHECK_SCHEMA, GRAMMAR, LANGUAGE, MemoryRows, Problem, Row, Rows, SCHEMA, STANDARD, Verdict, Vocabulary, book, book::Frozen,
     codes::CODES, day, parse_without_rows, prints, recheck::RecheckStatus, rules,
@@ -17,6 +19,16 @@ use std::{
 };
 
 const SUPPORTED_PROTOCOLS: &[&str] = &["2025-03-26", "2024-11-05"];
+
+/// Without the sources, there is nothing outside to ask.
+#[cfg(not(feature = "source"))]
+struct Live;
+#[cfg(not(feature = "source"))]
+impl Live {
+    fn check(&self, _: Vec<(String, String)>) -> Result<Value, String> {
+        Err(crate::left_out("source"))
+    }
+}
 
 /// In-memory frozen rows with computed SHA-256 prints for MCP checks.
 struct InlineData {
@@ -481,8 +493,16 @@ fn tool_err(message: String) -> Value {
     })
 }
 
-fn call_tool(name: &str, args: &Map<String, Value>) -> Value {
-    match run_tool(name, args) {
+fn call_tool(name: &str, args: &Map<String, Value>, live: &mut Option<Live>) -> Value {
+    let done = match (name, live) {
+        #[cfg(feature = "source")]
+        ("psefo_query", Some(live)) => live.query(&Value::Object(args.clone())),
+        ("psefo_check", Some(live)) if !args.contains_key("data_dir") && !args.contains_key("datasets") => {
+            read_inputs(args).and_then(|texts| live.check(texts))
+        }
+        _ => run_tool(name, args),
+    };
+    match done {
         Ok(payload) => tool_ok(payload),
         Err(why) => tool_err(why),
     }
@@ -792,7 +812,7 @@ fn rpc_err(id: Value, code: i64, message: impl Into<String>) -> Value {
     })
 }
 
-fn handle(req: &Value) -> Option<Value> {
+fn handle(req: &Value, live: &mut Option<Live>) -> Option<Value> {
     let id = req.get("id").cloned();
     let method = match req.get("method").and_then(Value::as_str) {
         Some(m) => m,
@@ -823,7 +843,15 @@ fn handle(req: &Value) -> Option<Value> {
             )
         }
         "ping" => rpc_ok(id, json!({})),
-        "tools/list" => rpc_ok(id, json!({ "tools": tool_definitions() })),
+        "tools/list" => {
+            #[allow(unused_mut)]
+            let mut tools = tool_definitions();
+            #[cfg(feature = "source")]
+            if let (Some(all), true) = (tools.as_array_mut(), live.is_some()) {
+                all.push(live::tool())
+            }
+            rpc_ok(id, json!({ "tools": tools }))
+        }
         "tools/call" => {
             let empty = Map::new();
             let p = params.unwrap_or(&empty);
@@ -831,7 +859,7 @@ fn handle(req: &Value) -> Option<Value> {
                 return Some(rpc_err(id, -32602, "tools/call requires \"name\""));
             };
             let args = p.get("arguments").and_then(Value::as_object).unwrap_or(&empty);
-            rpc_ok(id, call_tool(name, args))
+            rpc_ok(id, call_tool(name, args, live))
         }
         "resources/list" => rpc_ok(id, json!({ "resources": resource_definitions() })),
         "resources/read" => {
@@ -870,7 +898,12 @@ fn handle(req: &Value) -> Option<Value> {
     Some(response)
 }
 
-pub fn serve() -> Result<(), String> {
+/// With a source that may be read, an agent has `psefo_query` too, and `psefo_check` needs no data.
+pub fn serve(access: Access) -> Result<(), String> {
+    #[cfg(feature = "source")]
+    let mut live = access.any().then(|| Live::new(access.readers()));
+    #[cfg(not(feature = "source"))]
+    let mut live = access.any().then_some(Live);
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = stdout.lock();
@@ -881,7 +914,7 @@ pub fn serve() -> Result<(), String> {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(trimmed) {
-            Ok(req) => handle(&req),
+            Ok(req) => handle(&req, &mut live),
             Err(e) => Some(rpc_err(Value::Null, -32700, format!("parse error: {e}"))),
         };
         if let Some(msg) = reply {
