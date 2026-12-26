@@ -62,6 +62,23 @@ psefo-source compare book.psefo --host api.bcb.gov.br   # gives the rows_sha256 
 - Only the hosts of `--host` are opened, over https and on its own port. A redirect is refused, with the address it gives.
 - A file that is not UTF-8 is read as ISO-8859-1, unless its server says another alphabet or it has a byte that one does not use.
 
+### A draft from any address
+
+```bash
+psefo-source draft "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados?formato=json" --host api.bcb.gov.br > ipca.psefo
+```
+
+The draft finds the list of rows inside the file and writes the `source`, the `dataset` with its print, who the rows are about
+(`universe`), their time (`during each`), what is measured, and claims of the highest and the lowest, which are checked before
+the draft is given. It says in comments what it left out and why: lists, links, data of people, codes, flags of yes or no, and
+what is the same in every row, as the hour a file was made.
+
+**A person writes each `?`**, a unit and a period, and the text is refused until then: open data rarely says them. A person also
+reads what the draft chose: it goes by the names and the values of the columns, and may be wrong.
+
+Not drafted: a page of HTML, XML, one page of many, and rows that no column names, alone or with a time; the draft of these last
+says which two columns do.
+
 ### A file inside a zip, and the columns that are asked
 
 ```psefo

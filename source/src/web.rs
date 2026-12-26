@@ -1,5 +1,6 @@
 //! Rows of a CSV or JSON file at an https address, as an office of statistics publishes it. Only the hosts that whoever runs
 //! the program names are read, so that a text written by somebody else opens no other address.
+use crate::draft::{Draft, draft};
 use crate::select::Select;
 use crate::{Answer, Reader};
 use psefo::{Row, prints};
@@ -97,7 +98,6 @@ fn put(row: &mut Row, before: &str, from: Row) -> Result<(), String> {
         let name = format!("{before}{name}");
         match v {
             Value::Object(parts) => put(row, &format!("{name}."), parts)?,
-            Value::Array(_) => return Err(format!("column \"{name}\" is a list: a row has one value a column")),
             _ if row.contains_key(&name) => return Err(format!("the row has two columns \"{name}\"")),
             _ => _ = row.insert(name, v),
         }
@@ -111,20 +111,53 @@ fn flat(v: Value) -> Result<Row, String> {
     Ok(row)
 }
 
-/// Whether the file says that it is one page of many, in the ways servers of open data say it.
-fn partial(file: &Value) -> bool {
+/// Refuses a list inside a row. A query may leave its column out before.
+fn plain(rows: Vec<Row>) -> Result<Vec<Row>, String> {
+    match rows.iter().flatten().find(|(_, v)| v.is_array()) {
+        Some((name, _)) => Err(format!("column \"{name}\" is a list: a row has one value a column, and sql may leave it out")),
+        None => Ok(rows),
+    }
+}
+
+/// Every list of rows inside a file, with how many it has.
+fn places(v: &Value, at: &str, out: &mut Vec<(String, usize)>) {
+    let inner = |k: &str| format!("{at}/{}", k.replace('~', "~0").replace('/', "~1"));
+    match v {
+        Value::Array(a) if !a.is_empty() && a.iter().all(Value::is_object) => out.push((at.to_owned(), a.len())),
+        Value::Array(a) => a.iter().enumerate().for_each(|(i, v)| places(v, &inner(&i.to_string()), out)),
+        Value::Object(o) => o.iter().filter(|(k, _)| *k != "links").for_each(|(k, v)| places(v, &inner(k), out)),
+        _ => {}
+    }
+}
+
+/// What a file says of the rows that it does not give, in the ways servers of open data say it.
+fn partial(file: &Value, at: &str) -> Option<String> {
     let next = |l: &Value| l["rel"] == "next";
-    file["hasMore"] == true
-        || file.get("@odata.nextLink").is_some()
-        || file["links"].as_array().is_some_and(|l| l.iter().any(next))
-        || matches!((file[0]["page"].as_u64(), file[0]["pages"].as_u64()), (Some(_), Some(n)) if n > 1)
+    let links = file["links"].as_array().is_some_and(|l| l.iter().any(next));
+    let page = "says there is another page".to_owned();
+    if file["hasMore"] == true || file.get("@odata.nextLink").is_some() || links {
+        return Some(page);
+    }
+    let given = file.pointer(at)?.as_array()?.len() as u64;
+    // what is said of the list is beside it, at the top, or in the first of two parts
+    let beside = at.rsplit_once('/').and_then(|(up, _)| file.pointer(up));
+    for of in [beside, Some(file), file.get(0)].into_iter().flatten().filter_map(Value::as_object) {
+        for (name, n) in of.iter().filter_map(|(k, v)| Some((k.to_lowercase().replace('_', ""), v.as_u64()?))) {
+            match name.as_str() {
+                "pages" | "totalpages" | "totalpaginas" if n > 1 => return Some(page),
+                "total" | "totalregistros" | "totalelements" | "totalcount" | "totalfeatures" | "numbermatched" if n > given => {
+                    return Some(format!("says there are {n}, and gives {given}"));
+                }
+                _ => {}
+            }
+        }
+    }
+    None
 }
 /// The list of rows at a place inside the file, as in `#/dados`.
 fn inside(mut file: Value, at: &str) -> Result<Vec<Value>, String> {
-    if partial(&file) {
-        return Err(
-            "the file has only a part of the rows, and says there is another page: ask for all of them in the address".into()
-        );
+    if let Some(says) = partial(&file, at) {
+        return Err(format!("the file has only a part of the rows, and {says}: ask for all of them in the address"));
     }
     match file.pointer_mut(at).map(Value::take) {
         Some(Value::Array(rows)) => Ok(rows),
@@ -159,6 +192,9 @@ pub fn rows(text: &str, at: Option<&str>) -> Result<Vec<Row>, String> {
     let first = text.trim_start().chars().next();
     match (first, at) {
         (None, _) => Err("the file is empty".into()),
+        (Some('<'), _) if text.trim_start().starts_with("<?xml") => {
+            Err("the address gives XML: ask its server for JSON or CSV".into())
+        }
         (Some('<'), _) => Err("the address gives a page, not a CSV or JSON file".into()),
         (Some('[' | '{'), Some(at)) => inside(serde_json::from_str(text).map_err(json)?, at)?.into_iter().map(flat).collect(),
         (_, Some(at)) => Err(format!("#{at} is a place inside a file, and there is one only in JSON")),
@@ -180,9 +216,9 @@ pub fn rows(text: &str, at: Option<&str>) -> Result<Vec<Row>, String> {
     }
 }
 
-impl<G: Get> Reader for Web<G> {
-    fn read(&self, address: &str, sql: Option<&str>) -> Result<Answer, String> {
-        let select = sql.map(|q| Select::read(q, address)).transpose()?;
+impl<G: Get> Web<G> {
+    /// The text of the file at an address, the place that the address says inside it, and how many bytes were read.
+    fn open<'a>(&self, address: &'a str) -> Result<(String, Option<&'a str>, u64), String> {
         let host = host(address)?;
         let (address, mut at) = address.split_once('#').map_or((address, None), |(a, at)| (a, Some(at)));
         if !self.hosts.contains(&host) {
@@ -206,13 +242,43 @@ impl<G: Get> Reader for Web<G> {
             charset = None;
             fits(&body)?
         }
-        let mut rows = rows(&text(body, charset.as_deref())?, at)?;
-        if let Some(s) = select {
-            rows = s.of(rows)?
-        }
+        Ok((text(body, charset.as_deref())?, at, bytes))
+    }
+    fn few(&self, rows: Vec<Row>) -> Result<Vec<Row>, String> {
         if rows.len() > self.max_rows {
             return Err(format!("the file has {} rows, and the limit is {}", rows.len(), self.max_rows));
         }
+        Ok(rows)
+    }
+}
+impl<G: Get> Reader for Web<G> {
+    fn read(&self, address: &str, sql: Option<&str>) -> Result<Answer, String> {
+        let select = sql.map(|q| Select::read(q, address)).transpose()?;
+        let (text, at, bytes) = self.open(address)?;
+        let mut rows = rows(&text, at)?;
+        if let Some(s) = select {
+            rows = s.of(rows)?
+        }
+        let rows = plain(self.few(rows)?)?;
         Ok(Answer { print: prints::rows(&rows), rows, bytes })
+    }
+    /// The place of the rows is found when the address does not say it: the longest list.
+    fn draft(&self, address: &str) -> Result<Draft, String> {
+        let (text, at, _) = self.open(address)?;
+        let mut found = vec![];
+        if at.is_none()
+            && let Ok(v) = serde_json::from_str::<Value>(&text)
+        {
+            places(&v, "", &mut found);
+            found.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+        }
+        let mut address = address.to_owned();
+        let mut place = at.map(str::to_owned);
+        if let Some((at, _)) = found.first().filter(|(at, _)| !at.is_empty()) {
+            address = format!("{address}#{at}");
+            place = Some(at.clone())
+        }
+        let other: Vec<String> = found.iter().skip(1).map(|(at, n)| format!("#{at} ({n})")).collect();
+        draft(&address, &self.few(rows(&text, place.as_deref())?)?, &other)
     }
 }
