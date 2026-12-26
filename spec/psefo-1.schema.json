@@ -18,6 +18,16 @@
         "$ref": "#/$defs/Database"
       }
     },
+    "sources": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Source"
+      },
+      "description": "Where frozen rows are kept outside the files."
+    },
     "datasets": {
       "type": "object",
       "additionalProperties": {
@@ -178,6 +188,22 @@
       ],
       "description": "The database the data were frozen from: its version, the snapshot of each table, and what is prepared before the queries."
     },
+    "Source": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "address"
+      ],
+      "description": "A place outside the files that keeps the rows. The engine never opens it: it says where they are, and `rows_sha256` of\nthe dataset says which they are, so rows that changed there are refused. `kind` is a label the engine does not interpret."
+    },
     "Dataset": {
       "type": "object",
       "properties": {
@@ -205,13 +231,31 @@
             "null"
           ]
         },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The `source` block that keeps the rows, when they are not only in a file."
+        },
         "rows": {
           "type": "integer",
           "format": "uint64",
           "minimum": 0
         },
         "sha256": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The print of the file of the rows, byte by byte."
+        },
+        "rowsSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The print of the rows themselves, the same in any order and in any format."
         },
         "controls": {
           "type": "array",
@@ -260,8 +304,29 @@
       },
       "description": "A frozen table: where it comes from, the query/collection/rule that made it, and the sha256 of its rows.",
       "required": [
-        "rows",
-        "sha256"
+        "rows"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "sha256"
+          ],
+          "properties": {
+            "sha256": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "required": [
+            "rowsSha256"
+          ],
+          "properties": {
+            "rowsSha256": {
+              "type": "string"
+            }
+          }
+        }
       ]
     },
     "Control": {

@@ -41,11 +41,12 @@ fn a_tree_follows_the_schema() {
 }
 #[test]
 fn another_shape_is_refused() {
-    let broken: [fn(&mut Value); 4] = [
+    let broken: [fn(&mut Value); 5] = [
         |t| t["version"] = "psefo/2".into(),
         |t| t["numbers"]["beta.first"]["claim"]["position"] = "first".into(),
         |t| t["numbers"]["beta.first"]["record"] = "maybe".into(),
         |t| t["datasets"]["loans"]["sha256"] = Value::Null,
+        |t| drop(t["datasets"]["loans"].as_object_mut().unwrap().remove("sha256")),
     ];
     for (i, change) in broken.iter().enumerate() {
         let mut tree = library();

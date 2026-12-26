@@ -521,6 +521,7 @@ fn document_symbols_for(doc: &Document, text: &str) -> Vec<Value> {
                 Body::Record(_) => (14, "record"),
                 Body::Dataset(_) => (6, "dataset"),
                 Body::Database(_) => (6, "database"),
+                Body::Source(_) => (6, "source"),
                 Body::Section(_) => (3, "section"),
                 Body::Part(_) => (3, "part"),
                 Body::Import { .. } => (2, "import"),

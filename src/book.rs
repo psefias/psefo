@@ -71,6 +71,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                 Body::Record(_) => "record",
                 Body::Dataset(_) => "dataset",
                 Body::Database(_) => "database",
+                Body::Source(_) => "source",
                 Body::Prelude { .. } => "prelude",
                 // a book contains parts and sections by name: one name is one of them
                 Body::Section(_) | Body::Part(_) => "section or part",
@@ -102,6 +103,17 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                         return Err(format!("{f}:{}: claim {id} of scene {} is already in {other}", b.line, b.id));
                     }
                 }
+            }
+        }
+    }
+    let known = all.sources();
+    for ((f, _), p) in files.iter().zip(&read) {
+        for b in &p.document.blocks {
+            if let Body::Dataset(d) = &b.body
+                && let Some(s) = &d.from
+                && !known.contains_key(s.as_str())
+            {
+                return Err(format!("{f}:{} E203: \"{s}\" is not one of the sources", b.line));
             }
         }
     }
@@ -653,7 +665,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     let written: HashMap<&str, &String> =
         b.all.blocks.iter().filter_map(|x| Some((x.id.as_str(), x.written.as_ref()?))).collect();
     let datasets = b.all.datasets();
-    let sha = |t: &str| datasets.get(t).map(|d| d.sha256.clone());
+    let sha = |t: &str| datasets.get(t).and_then(|d| d.print());
     // rows frozen again since the answer: it was about other data
     let other_data = |r: &Record, tables: &[String]| matches!((r.prints.get("data"), prints::data(tables, sha)), (Some(was), Some(is)) if *was != is);
     let mut numbers = serde_json::to_value(b.all.entries()).unwrap_or_default();
@@ -701,6 +713,9 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     }
     let v = &b.vocabulary;
     let mut tree = json!({ "version": "psefo/1", "original": original, "databases": b.all.databases(), "datasets": b.all.datasets(), "preludes": b.all.preludes(), "periods": v.periods, "universes": v.universes, "measures": v.measures, "terms": v.terms, "numbers": numbers });
+    if !b.all.sources().is_empty() {
+        tree["sources"] = json!(b.all.sources())
+    }
     // a set of claims without prose keeps the tree it had
     let (sections, psefos) = (b.all.sections(), b.all.psefos());
     if let Some(front) = b.all.front().filter(|f| !f.is_empty()) {
@@ -769,18 +784,43 @@ pub fn rounding(b: &Book, folder: &dyn Frozen) -> Result<Vec<String>, String> {
     }
 }
 
+/// The print of a table: of its rows when the dataset gives it, so a file and a source answer the same; else of its file.
+pub fn table_sha(b: &Book, rows: &dyn Frozen, table: &str) -> Option<String> {
+    match b.all.datasets().get(table) {
+        Some(d) if d.rows_sha256.is_some() => Some(prints::rows(rows.rows(table))),
+        _ => rows.sha(table),
+    }
+}
+/// What must be brought from outside the files: each dataset with a source, where its rows are and the query that makes them.
+pub fn sources(b: &Book) -> Result<Value, String> {
+    let all = b.all.sources();
+    let mut out = serde_json::Map::new();
+    for (id, d) in b.all.datasets() {
+        let Some(name) = &d.from else { continue };
+        let query = if d.sql.is_some() { Some(sql(b, id, false, &[])?) } else { None };
+        out.insert(id.to_owned(), json!({ "from": name, "source": all.get(name.as_str()), "rows": d.rows, "sql": query }));
+    }
+    Ok(Value::Object(out))
+}
 /// Verify that the rows are the frozen ones: the `sha256` of every declared `dataset` (`E402`), then the totals somebody
 /// else published for it (`E404`). A wrong total refuses the whole book: what is counted wrong in one table may have been
 /// divided into another.
 pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
     for (id, d) in b.all.datasets() {
-        if let Some(actual) = rows.sha(id)
-            && actual != d.sha256
+        if let (Some(actual), Some(declared)) = (rows.sha(id), &d.sha256)
+            && actual != *declared
         {
             return Err(format!(
-                "E402: the rows of \"{id}\" are not the frozen ones: dataset sha256 mismatch (declared {}, got {actual})",
-                d.sha256
+                "E402: the rows of \"{id}\" are not the frozen ones: dataset sha256 mismatch (declared {declared}, got {actual})"
             ));
+        }
+        if let Some(declared) = &d.rows_sha256 {
+            let actual = prints::rows(rows.rows(id));
+            if actual != *declared {
+                return Err(format!(
+                    "E402: the rows of \"{id}\" are not the frozen ones: rows_sha256 mismatch (declared {declared}, got {actual})"
+                ));
+            }
         }
     }
     let wrong: Vec<String> = controls(b, rows).filter_map(Result::err).collect();
@@ -1245,7 +1285,7 @@ fn snapshots(b: &Book, rows: &dyn Frozen) -> IndexMap<String, crate::recheck::Sn
         let mut pr = Names::new();
         pr.insert("claim".into(), prints::claim(e));
         pr.insert("measures".into(), prints::measures(&b.vocabulary, claim));
-        if let Some(d) = prints::claim_data(&b.vocabulary, claim, |t| rows.sha(t), |d| rows.doc_sha(d)) {
+        if let Some(d) = prints::claim_data(&b.vocabulary, claim, |t| table_sha(b, rows, t), |d| rows.doc_sha(d)) {
             pr.insert("data".into(), d);
         }
         out.insert(id.clone(), crate::recheck::Snapshot::from_eval(&eval, ENGINE, eval.result.clone(), pr));
@@ -1371,7 +1411,7 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
                 ("written", Some(written.clone())),
                 ("claim", Some(prints::claim(e))),
                 ("measures", Some(prints::measures(&b.vocabulary, claim))),
-                ("data", prints::claim_data(&b.vocabulary, claim, |t| folder.sha(t), |d| folder.doc_sha(d))),
+                ("data", prints::claim_data(&b.vocabulary, claim, |t| table_sha(b, folder, t), |d| folder.doc_sha(d))),
             ]
             .into_iter()
             .filter_map(|(k, p)| Some((k, p?)))
@@ -1544,7 +1584,7 @@ pub fn put(b: &Book, changes: &IndexMap<String, Option<Change>>) -> Result<Vec<(
             Some(c) => {
                 let mut prints = Names::from_iter([("written".to_owned(), queried(b, &full))]);
                 let tables = prints::tables_of_query(full.query.as_deref().unwrap_or_default(), datasets.keys().copied());
-                if let Some(p) = prints::data(&tables, |t| datasets.get(t).map(|d| d.sha256.clone())).filter(|_| c.frozen) {
+                if let Some(p) = prints::data(&tables, |t| datasets.get(t).and_then(|d| d.print())).filter(|_| c.frozen) {
                     prints.insert("data".into(), p);
                 }
                 alone(Body::Record(Record {
@@ -1609,6 +1649,11 @@ pub fn sql(b: &Book, name: &str, setup: bool, set: &[(String, String)]) -> Resul
             Some((f, x.line + t.lines().skip(x.line - 1).position(|l| l.trim_end() == "  sql")? + 1))
         })
         .ok_or("the query is not in these files")?;
+    // the address of a source is said once, in its block: a query names it as {{lake}}
+    let sources = b.all.sources();
+    if let Some((name, source)) = d.from.as_deref().and_then(|s| sources.get_key_value(s)) {
+        query = query.replace(&format!("{{{{{name}}}}}"), &source.address)
+    }
     for (k, v) in set {
         query = query.replace(&format!("{{{{{k}}}}}"), v)
     }

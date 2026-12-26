@@ -2075,7 +2075,9 @@ fn rules_invalid_and_diagnose_comprehensive() {
         rules::invalid(&Body::Dataset(Dataset {
             origin: Origin { source: Some("s".into()), link: None, accessed: None },
             rows: 0,
-            sha256: "a".repeat(64),
+            from: None,
+            sha256: Some("a".repeat(64)),
+            rows_sha256: None,
             database: None,
             sql: None,
             collection: None,

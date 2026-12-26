@@ -883,11 +883,16 @@ impl Writer<'_> {
                 .chain(l.tables.iter().map(|(t, s)| format!("table {} snapshot {}", word(t), quote(s))))
                 .chain(raw(&l.sql))
                 .collect(),
+            Body::Source(s) => {
+                vec![format!("kind {}", word(&s.kind)), format!("address {}", quote(&s.address))]
+            }
             Body::Dataset(d) => {
                 let mut out = origin(&d.origin);
                 out.extend(given("database", &d.database));
+                out.extend(d.from.iter().map(|s| format!("from {}", word(s))));
                 out.push(format!("rows {}", d.rows));
-                out.push(format!("sha256 {}", quote(&d.sha256)));
+                out.extend(given("sha256", &d.sha256));
+                out.extend(given("rows_sha256", &d.rows_sha256));
                 out.extend(d.controls.iter().map(|c| {
                     let only = c.only.as_ref().map(|f| format!(" for {}", filter(f))).unwrap_or_default();
                     let (kind, states) = match &c.states {
@@ -1373,6 +1378,7 @@ impl Writer<'_> {
             },
             Body::Database(_) => "database",
             Body::Dataset(_) => "dataset",
+            Body::Source(_) => "source",
             Body::Record(_) => "record",
             Body::Book { .. } => "book",
             Body::Prelude { .. } => "prelude",

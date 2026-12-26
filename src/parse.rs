@@ -1405,16 +1405,36 @@ impl<'a> Parser<'a> {
         l.sql = self.string_after("sql", "the preparation")?;
         Ok(l)
     }
+    fn external(&mut self) -> Read<Source> {
+        self.need("kind")?;
+        let kind = self.name("what keeps the rows, as bigquery")?;
+        self.need("address")?;
+        let at = self.token().clone();
+        let address = self.string("where the rows are")?;
+        if address.trim().is_empty() {
+            return Self::fail_at("E103", "a source says its address", &at);
+        }
+        Ok(Source { kind, address })
+    }
     fn dataset(&mut self) -> Read<Dataset> {
         let origin = self.origin()?;
         if origin.source.is_none() {
             return self.fail("E103", "a dataset says its source: source \"National Statistics, …\"");
         }
         let database = self.string_after("database", "the version of the database")?;
+        let from = if self.word("from") { Some(self.name("a source")?) } else { None };
         self.need("rows")?;
         let rows = self.integer("how many rows")?;
-        self.need("sha256")?;
-        let sha256 = self.print("the print of the rows")?;
+        let sha256 = if self.word("sha256") { Some(self.print("the print of the file")?) } else { None };
+        let rows_sha256 = if self.word("rows_sha256") { Some(self.print("the print of the rows")?) } else { None };
+        if rows_sha256.is_none() {
+            if from.is_some() {
+                return self.fail("E103", "a dataset from a source gives the print of its rows: rows_sha256 \"…\"");
+            }
+            if sha256.is_none() {
+                self.need("sha256")?;
+            }
+        }
         let (mut notes, mut controls, mut public) = (vec![], Vec::<Control>::new(), vec![]);
         let (mut sql, mut collection, mut rule, mut query) = (None, None, None, None);
         loop {
@@ -1463,7 +1483,7 @@ impl<'a> Parser<'a> {
                 "a dataset of the database shows how it was extracted: \"sql\", \"query\", \"collection\", or \"rule\"",
             );
         }
-        Ok(Dataset { origin, database, rows, sha256, controls, public, notes, sql, collection, rule, query })
+        Ok(Dataset { origin, database, from, rows, sha256, rows_sha256, controls, public, notes, sql, collection, rule, query })
     }
     /// Who published the data, in every language of the book.
     fn public_source(&mut self) -> Read<PublicSource> {
@@ -4044,6 +4064,10 @@ impl<'a> Parser<'a> {
                 let id = self.string("its version")?;
                 block(id, Body::Database(self.database()?))
             }
+            "source" => {
+                let id = self.name("its name")?;
+                block(id, Body::Source(self.external()?))
+            }
             "dataset" => {
                 let id = self.string("its name")?;
                 block(id, Body::Dataset(self.dataset()?))
@@ -4072,6 +4096,7 @@ impl<'a> Parser<'a> {
                         "term",
                         "prelude",
                         "database",
+                        "source",
                         "dataset",
                         "record",
                         "queried",
@@ -4082,7 +4107,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, cited, unchecked, gap, defaults, named, import, part, section, psefo, period, universe, measure, term, prelude, database, dataset, record, queried, editorial or book, not {}{}",
+                        "a block starts with claim, cited, unchecked, gap, defaults, named, import, part, section, psefo, period, universe, measure, term, prelude, database, source, dataset, record, queried, editorial or book, not {}{}",
                         Self::describe(&head),
                         hint(near)
                     ),
