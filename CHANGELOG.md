@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
 ### Changed
 - **One program**: `psefo-source`, `psefo-ledger` and `psefo-neural` are parts of `psefo`, so that `cargo install psefo` brings everything. `psefo ledger …` and `psefo neural …` take the commands of the old programs. In Rust they are `psefo::source`, `psefo::ledger` and `psefo::neural`, features on by default; `default-features = false` leaves the language and the verifier, with no dependency on the network or on cryptography. The crates `psefo-ledger` and `psefo-neural` still work, and only forward to `psefo`. A release has one binary for each system.
 - **Sources in every command**: `psefo check`, `record`, `recheck`, `tables`, `figures` and `dossiers` read the rows of each `source` now, with `--host` or `--allow`. `psefo compare`, `fetch` and `draft` were commands of `psefo-source`. Without `--host` or `--allow` nothing outside is read.
