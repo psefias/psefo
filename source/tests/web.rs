@@ -27,15 +27,18 @@ const SERIES: &str = r#"[{"day":"01/01/2025","rate":"1.01"},{"day":"01/02/2025",
 
 #[test]
 fn json_and_csv_give_the_same_rows() {
-    let list = rows(SERIES).unwrap();
+    let list = rows(SERIES, None).unwrap();
     assert_eq!(json!(list), serde_json::from_str::<Value>(SERIES).unwrap());
-    assert_eq!(rows("{\"day\":\"01/01/2025\",\"rate\":\"1.01\"}\n{\"day\":\"01/02/2025\",\"rate\":\"0.99\"}\n").unwrap(), list);
+    assert_eq!(
+        rows("{\"day\":\"01/01/2025\",\"rate\":\"1.01\"}\n{\"day\":\"01/02/2025\",\"rate\":\"0.99\"}\n", None).unwrap(),
+        list
+    );
     for by in [",", ";", "\t"] {
         let csv = format!("\"day\"{by}\"rate\"\r\n\"01/01/2025\"{by}\"1.01\"\r\n\"01/02/2025\"{by}\"0.99\"\r\n");
-        assert_eq!(rows(&csv).unwrap(), list, "{by:?}");
+        assert_eq!(rows(&csv, None).unwrap(), list, "{by:?}");
     }
-    assert_eq!(json!(rows("code,name\n0012,\"A, B\"\n").unwrap()), json!([{ "code": "0012", "name": "A, B" }]));
-    assert_eq!(json!(rows("a;b\n1,5;\n").unwrap()), json!([{ "a": "1,5", "b": null }]));
+    assert_eq!(json!(rows("code,name\n0012,\"A, B\"\n", None).unwrap()), json!([{ "code": "0012", "name": "A, B" }]));
+    assert_eq!(json!(rows("a;b\n1,5;\n", None).unwrap()), json!([{ "a": "1,5", "b": null }]));
 }
 
 #[test]
@@ -49,9 +52,51 @@ fn a_file_that_is_not_a_table_is_refused() {
         ("a,a\n1,2\n", "each once"),
         ("a,b\n1\n", "CSV"),
     ] {
-        let e = rows(text).unwrap_err();
+        let e = rows(text, None).unwrap_err();
         assert!(e.contains(why), "{text}: {e}");
     }
+}
+
+#[test]
+fn the_address_says_where_the_rows_are_inside_the_file() {
+    let file = r#"{"dados":[{"id":1},{"id":2}],"links":[{"rel":"self"},{"rel":"last"}],"a/b":{"c":[{"x":1}]}}"#;
+    assert_eq!(json!(rows(file, Some("/dados")).unwrap()), json!([{ "id": 1 }, { "id": 2 }]));
+    assert_eq!(json!(rows(file, Some("/a~1b/c")).unwrap()), json!([{ "x": 1 }]));
+    for (text, at, why) in [
+        (file, None, "a list of rows is at #/dados, #/links"),
+        (file, Some("/items"), "nothing at #/items"),
+        (r#"{"a":{"b":1}}"#, Some("/a"), "not a list of rows"),
+        ("a,b\n1,2\n", Some("/a"), "only in JSON"),
+    ] {
+        let e = rows(text, at).unwrap_err();
+        assert!(e.contains(why), "{e}");
+    }
+    let whole = Web { max_bytes: 500, ..web(Fake(page(file))) };
+    assert_eq!(whole.read("https://api.example.org/a?b=1#/dados", None).unwrap().rows.len(), 2);
+}
+
+#[test]
+fn one_page_of_many_is_not_taken_for_the_whole() {
+    for (text, at) in [
+        (r#"{"items":[{"a":1}],"hasMore":true}"#, "/items"),
+        (r#"{"value":[{"a":1}],"@odata.nextLink":"https://x"}"#, "/value"),
+        (r#"{"dados":[{"a":1}],"links":[{"rel":"self"},{"rel":"next","href":"https://x"}]}"#, "/dados"),
+        (r#"[{"page":1,"pages":14},[{"a":1}]]"#, "/1"),
+    ] {
+        let e = rows(text, Some(at)).unwrap_err();
+        assert!(e.contains("only a part of the rows"), "{text}: {e}");
+    }
+    for (text, at) in [(r#"{"items":[{"a":1}],"hasMore":false}"#, "/items"), (r#"[{"page":1,"pages":1},[{"a":1}]]"#, "/1")] {
+        assert_eq!(rows(text, Some(at)).unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn a_structure_gives_a_column_to_each_of_its_parts() {
+    let r = rows(r#"[{"id":11,"region":{"id":1,"of":{"name":"North"}}}]"#, None).unwrap();
+    assert_eq!(json!(r), json!([{ "id": 11, "region.id": 1, "region.of.name": "North" }]));
+    let e = rows(r#"[{"a.b":1,"a":{"b":2}}]"#, None).unwrap_err();
+    assert!(e.contains("two columns \"a.b\""), "{e}");
 }
 
 #[test]

@@ -70,12 +70,45 @@ fn text(page: Page) -> Result<String, String> {
     Ok(text.strip_prefix('\u{feff}').map(str::to_owned).unwrap_or(text))
 }
 
-/// A row of JSON: one value a column.
+/// Puts the values of an object in a row. A structure gives a column to each of its parts, as in `region.name`.
+fn put(row: &mut Row, before: &str, from: Row) -> Result<(), String> {
+    for (name, v) in from {
+        let name = format!("{before}{name}");
+        match v {
+            Value::Object(parts) => put(row, &format!("{name}."), parts)?,
+            Value::Array(_) => return Err(format!("column \"{name}\" is a list: a row has one value a column")),
+            _ if row.contains_key(&name) => return Err(format!("the row has two columns \"{name}\"")),
+            _ => _ = row.insert(name, v),
+        }
+    }
+    Ok(())
+}
 fn flat(v: Value) -> Result<Row, String> {
-    let Value::Object(row) = v else { return Err("a row of JSON is an object, with the names of the columns".into()) };
-    match row.iter().find(|(_, v)| v.is_array() || v.is_object()) {
-        Some((name, _)) => Err(format!("column \"{name}\" is a list or a structure: a row has one value a column")),
-        None => Ok(row),
+    let Value::Object(from) = v else { return Err("a row of JSON is an object, with the names of the columns".into()) };
+    let mut row = Row::new();
+    put(&mut row, "", from)?;
+    Ok(row)
+}
+
+/// Whether the file says that it is one page of many, in the ways servers of open data say it.
+fn partial(file: &Value) -> bool {
+    let next = |l: &Value| l["rel"] == "next";
+    file["hasMore"] == true
+        || file.get("@odata.nextLink").is_some()
+        || file["links"].as_array().is_some_and(|l| l.iter().any(next))
+        || matches!((file[0]["page"].as_u64(), file[0]["pages"].as_u64()), (Some(_), Some(n)) if n > 1)
+}
+/// The list of rows at a place inside the file, as in `#/dados`.
+fn inside(mut file: Value, at: &str) -> Result<Vec<Value>, String> {
+    if partial(&file) {
+        return Err(
+            "the file has only a part of the rows, and says there is another page: ask for all of them in the address".into()
+        );
+    }
+    match file.pointer_mut(at).map(Value::take) {
+        Some(Value::Array(rows)) => Ok(rows),
+        Some(_) => Err(format!("what is at #{at} is not a list of rows")),
+        None => Err(format!("the file has nothing at #{at}")),
     }
 }
 
@@ -99,15 +132,30 @@ fn csv(text: &str) -> Result<Vec<Row>, String> {
         .collect()
 }
 
-/// The rows of a file: a list of JSON, JSON one object a line, or CSV with `,`, `;` or a tab.
-pub fn rows(text: &str) -> Result<Vec<Row>, String> {
+/// The rows of a file: a list of JSON, or the one `at` a place inside it, JSON one object a line, or CSV with `,`, `;` or a tab.
+pub fn rows(text: &str, at: Option<&str>) -> Result<Vec<Row>, String> {
     let json = |e: serde_json::Error| format!("the JSON cannot be read: {e}");
-    match text.trim_start().chars().next() {
-        None => Err("the file is empty".into()),
-        Some('[') => serde_json::from_str::<Vec<Value>>(text).map_err(json)?.into_iter().map(flat).collect(),
-        Some('{') => serde_json::Deserializer::from_str(text).into_iter().map(|v| flat(v.map_err(json)?)).collect(),
-        Some('<') => Err("the address gives a page, not a CSV or JSON file".into()),
-        Some(_) => csv(text),
+    let first = text.trim_start().chars().next();
+    match (first, at) {
+        (None, _) => Err("the file is empty".into()),
+        (Some('<'), _) => Err("the address gives a page, not a CSV or JSON file".into()),
+        (Some('[' | '{'), Some(at)) => inside(serde_json::from_str(text).map_err(json)?, at)?.into_iter().map(flat).collect(),
+        (_, Some(at)) => Err(format!("#{at} is a place inside a file, and there is one only in JSON")),
+        (Some('['), None) => serde_json::from_str::<Vec<Value>>(text).map_err(json)?.into_iter().map(flat).collect(),
+        (Some('{'), None) => {
+            let all: Vec<Value> = serde_json::Deserializer::from_str(text).into_iter().collect::<Result<_, _>>().map_err(json)?;
+            if let [Value::Object(file)] = &all[..] {
+                let lists: Vec<String> = file.iter().filter(|(_, v)| v.is_array()).map(|(n, _)| format!("#/{n}")).collect();
+                if !lists.is_empty() {
+                    return Err(format!(
+                        "the file is one object: a list of rows is at {}, at the end of the address",
+                        lists.join(", ")
+                    ));
+                }
+            }
+            all.into_iter().map(flat).collect()
+        }
+        (Some(_), None) => csv(text),
     }
 }
 
@@ -117,6 +165,7 @@ impl<G: Get> Reader for Web<G> {
             return Err("a source of kind web has no query: its dataset has no sql".into());
         }
         let host = host(address)?;
+        let (address, at) = address.split_once('#').map_or((address, None), |(a, at)| (a, Some(at)));
         if !self.hosts.contains(&host) {
             return Err(format!("the host {host} is not allowed: --host {host}"));
         }
@@ -131,7 +180,7 @@ impl<G: Get> Reader for Web<G> {
         if bytes > most {
             return Err(format!("the file has more than {most} bytes, which is the limit"));
         }
-        let rows = rows(&text(page)?)?;
+        let rows = rows(&text(page)?, at)?;
         if rows.len() > self.max_rows {
             return Err(format!("the file has {} rows, and the limit is {}", rows.len(), self.max_rows));
         }

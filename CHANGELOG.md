@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Rows kept outside the files**: `source lake kind bigquery address "…"`, `from lake` in a `dataset`, and `rows_sha256`, the print of the rows themselves, the same in any order and format. `psefo sources` says what to bring, and `psefo check FILE... --rows -` checks rows that were brought. The engine still opens no connection.
 - **`kind postgres`** in `psefo-source`: a query of a PostgreSQL database, in a read-only transaction. The password comes from the environment and goes only to a server named with `--host`, under TLS.
+- **Open data as it is served**: `#/dados` at the end of the address of a `web` source says where the rows are inside the file, a column with parts gives a column to each, and one page of many is refused.
 - **`kind web`** in `psefo-source`: a CSV or JSON file at an https address, as an office of statistics publishes it. Only the hosts named with `--host` are read, and a redirect is refused.
 - **`psefo-source`**: brings the rows of BigQuery, with read-only queries under a cost limit, as a CLI and as an MCP server with the tools `query` and `check`.
 
