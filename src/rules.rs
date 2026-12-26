@@ -269,7 +269,7 @@ impl Use {
             }
             Condition::Row { row } => {
                 for m in row {
-                    self.scalar(&m.scalar);
+                    m.scalars().for_each(|s| self.scalar(s));
                     self.bounds(&m.bounds, terms)
                 }
             }
@@ -283,7 +283,7 @@ impl Use {
                 self.bounds(bounds, terms)
             }
             Condition::Measured(m) => {
-                self.scalar(&m.scalar);
+                m.scalars().for_each(|s| self.scalar(s));
                 self.bounds(&m.bounds, terms)
             }
         }
@@ -398,6 +398,14 @@ impl<'a> Check<'a> {
             _ => {}
         }
     }
+    /// Whether every side is a text; the ones that are not are refused.
+    fn texts(&mut self, sides: [&Scalar; 2], what: &str) -> bool {
+        let numbers: Vec<_> = sides.into_iter().filter(|s| self.measure(s).unit != "text").collect();
+        for s in &numbers {
+            self.bad("E209", format!("{what}: {} {NOT_A_NAME}", s.measure))
+        }
+        numbers.is_empty()
+    }
     fn scoped(&mut self, over: &str, scope: Option<&Filter>) {
         if self.v.universes[over].expected(scope).is_none() {
             self.bad(
@@ -410,6 +418,11 @@ impl<'a> Check<'a> {
         }
     }
     fn quantity(&mut self, q: &Quantity, what: &str) {
+        self.place(q, what);
+        self.numeric(&q.scalar, what)
+    }
+    /// Where a quantity is read, whatever its unit.
+    fn place(&mut self, q: &Quantity, what: &str) {
         if let Some(o) = &q.over {
             self.scoped(o, q.scope.as_ref());
             let prev_set = self.set;
@@ -445,8 +458,7 @@ impl<'a> Check<'a> {
             self.numeric(&t.by, "the top");
             self.timed(Site::each(&t.by, q.over.as_deref()))
         }
-        self.timed(Site::of(q));
-        self.numeric(&q.scalar, what)
+        self.timed(Site::of(q))
     }
     fn bounds(&mut self, b: &Bounds, left: Option<Site>, what: &str) {
         for (_, o) in b.given() {
@@ -505,8 +517,9 @@ impl<'a> Check<'a> {
                 }
                 if row
                     .iter()
-                    .map(|r| {
-                        let m = self.measure(&r.scalar);
+                    .flat_map(Measured::scalars)
+                    .map(|s| {
+                        let m = self.measure(s);
                         (&m.data, &m.joins)
                     })
                     .collect::<IndexSet<_>>()
@@ -516,8 +529,10 @@ impl<'a> Check<'a> {
                     self.bad("E209", "row: every condition of one row reads the same data".into())
                 }
                 for r in row {
-                    if self.measure(&r.scalar).column.is_none() {
-                        self.bad("E209", format!("row: {} must be a column", r.scalar.measure))
+                    for s in r.scalars() {
+                        if self.measure(s).column.is_none() {
+                            self.bad("E209", format!("row: {} must be a column", s.measure))
+                        }
                     }
                     self.measured(r)
                 }
@@ -543,13 +558,25 @@ impl<'a> Check<'a> {
     fn measured(&mut self, m: &Measured) {
         let here = Site::each(&m.scalar, self.set);
         self.timed(here);
+        if let Some(a) = &m.against {
+            if !m.bounds.is_empty() || m.named() || m.decimals.is_some() {
+                self.bad("E210", format!("{}: another measure stands alone in its condition", m.scalar.measure))
+            } else if !matches!(a.is, Relation::Equal | Relation::Different) {
+                self.bad("E209", format!("{}: two texts are equal or different, with no order", m.scalar.measure))
+            } else if self.texts([&m.scalar, &a.scalar], "condition") {
+                let there = Site::each(&a.scalar, self.set);
+                self.timed(there);
+                self.pair(here, there, "condition", true)
+            }
+            return;
+        }
         if m.bounds.is_empty() != m.named() {
             self.bad("E210", format!("{}: a condition has bounds or a name", m.scalar.measure));
             return;
         }
         if m.named() {
             if self.measure(&m.scalar).unit != "text" {
-                self.bad("E209", format!("{}: is, among and tied are for names", m.scalar.measure))
+                self.bad("E209", format!("{}: is, among and tied are for names, and its unit is not \"text\"", m.scalar.measure))
             }
         } else {
             self.numeric(&m.scalar, "condition");
@@ -557,6 +584,8 @@ impl<'a> Check<'a> {
         }
     }
 }
+/// What the measure of a name lacks.
+const NOT_A_NAME: &str = "is not a name: its unit is not \"text\"";
 /// A limit no possible value could miss states nothing ("at least 0%"): amounts and ratios start at 0, a part ends at 100%.
 fn vacuous(b: &Bounds, top: Option<f64>) -> bool {
     b.given().all(|(s, o)| {
@@ -717,7 +746,7 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         Claim::Value { of, is, .. } => {
             let is_text = k.measure(&of.scalar).unit == "text";
             if (entry.kind == Kind::Label || named) != is_text {
-                k.bad("E209", format!("value: {} {}", of.scalar.measure, if is_text { "is a name" } else { "is not a name" }))
+                k.bad("E209", format!("value: {} {}", of.scalar.measure, if is_text { "is a name" } else { NOT_A_NAME }))
             }
             let is_date = k.measure(&of.scalar).unit == "date";
             if (entry.kind == Kind::Date) != is_date {
@@ -767,6 +796,22 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             }
             if ties.contains(who) {
                 k.bad("E210", "rank: \"tied_with\" lists the others, not the one ranked".into())
+            }
+        }
+        Claim::Compare { left, right, is, decimals }
+            if *is == Relation::Different
+                || *is == Relation::Equal && [left, right].iter().any(|q| k.measure(&q.scalar).unit == "text") =>
+        {
+            if k.texts([&left.scalar, &right.scalar], "compare") {
+                k.place(left, "compare");
+                k.place(right, "compare");
+                k.pair(Site::of(left), Site::of(right), "compare", true);
+                if left.summary.is_some() || right.summary.is_some() {
+                    k.bad("E209", "a name has no mean nor median".into())
+                }
+                if decimals.is_some() {
+                    k.bad("E209", "compare: a name has no decimals".into())
+                }
             }
         }
         Claim::Compare { left, right, .. } => {
@@ -853,7 +898,10 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
                 k.bounds(b, None, "movement");
             }
         }
-        Claim::CompareMovements { left, right, .. } => {
+        Claim::CompareMovements { left, right, is, .. } => {
+            if *is == Relation::Different {
+                k.bad("E209", "movement: \"different\" is of two texts".into())
+            }
             k.numeric(&left.scalar, "movement");
             k.numeric(&right.scalar, "movement");
             for mv in [left, right] {

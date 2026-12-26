@@ -3,7 +3,7 @@ window.PSEFO_ARCH_I18N = {
   en: {
     tag: 'en',
     title: 'Psefo — Level-3 Compiler & Neuro-Symbolic Architecture',
-    subtitle: 'Deterministic exact-rational claim verification · 160/160 + 42/42 conformance · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Deterministic exact-rational claim verification · 184/184 + 42/42 conformance · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Zoom out', zfit: 'Fit to view', zin: 'Zoom in',
       prev: 'Previous', play: 'Play', next: 'Next', restart: 'Restart',
@@ -59,7 +59,7 @@ window.PSEFO_ARCH_I18N = {
   pt: {
     tag: 'pt-BR',
     title: 'Psefo — Compilador Nível 3 & Arquitetura Neuro-Simbólica',
-    subtitle: 'Verificação exata em racionais · conformidade 160/160 + 42/42 · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Verificação exata em racionais · conformidade 184/184 + 42/42 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Diminuir zoom', zfit: 'Ajustar à tela', zin: 'Aumentar zoom',
       prev: 'Anterior', play: 'Reproduzir', next: 'Próximo', restart: 'Reiniciar',
@@ -115,7 +115,7 @@ window.PSEFO_ARCH_I18N = {
   es: {
     tag: 'es',
     title: 'Psefo — Compilador Nivel 3 y Arquitectura Neuro-Simbólica',
-    subtitle: 'Verificación racional exacta · conformidad 160/160 + 42/42 · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Verificación racional exacta · conformidad 184/184 + 42/42 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Alejar', zfit: 'Ajustar a vista', zin: 'Acercar',
       prev: 'Anterior', play: 'Reproducir', next: 'Siguiente', restart: 'Reiniciar',
@@ -171,7 +171,7 @@ window.PSEFO_ARCH_I18N = {
   fr: {
     tag: 'fr',
     title: 'Psefo — Compilateur Niveau 3 & Architecture Neuro-Symbolique',
-    subtitle: 'Vérification rationnelle exacte · conformité 160/160 + 42/42 · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Vérification rationnelle exacte · conformité 184/184 + 42/42 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Dézoomer', zfit: 'Ajuster à la vue', zin: 'Zoomer',
       prev: 'Précédent', play: 'Lire', next: 'Suivant', restart: 'Recommencer',
@@ -227,7 +227,7 @@ window.PSEFO_ARCH_I18N = {
   de: {
     tag: 'de',
     title: 'Psefo — Level-3-Compiler & Neuro-Symbolische Architektur',
-    subtitle: 'Exakte rationale Verifikation · 160/160 + 42/42 Konformität · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Exakte rationale Verifikation · 184/184 + 42/42 Konformität · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Verkleinern', zfit: 'Einpassen', zin: 'Vergrößern',
       prev: 'Zurück', play: 'Abspielen', next: 'Weiter', restart: 'Neu starten',
@@ -283,7 +283,7 @@ window.PSEFO_ARCH_I18N = {
   ja: {
     tag: 'ja',
     title: 'Psefo — レベル3コンパイラ & ニューロシンボリック構成',
-    subtitle: '厳密有理数検証 · 160/160 + 42/42 準拠 · 100% Rust · CLI / MCP / LSP',
+    subtitle: '厳密有理数検証 · 184/184 + 42/42 準拠 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: '縮小', zfit: '全体表示', zin: '拡大',
       prev: '前へ', play: '再生', next: '次へ', restart: '最初から',
@@ -339,7 +339,7 @@ window.PSEFO_ARCH_I18N = {
   zh: {
     tag: 'zh-CN',
     title: 'Psefo — 三级编译器与神经符号架构',
-    subtitle: '确定性精确有理数验证 · 160/160 + 42/42 合规 · 100% Rust · CLI / MCP / LSP',
+    subtitle: '确定性精确有理数验证 · 184/184 + 42/42 合规 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: '缩小', zfit: '适应视图', zin: '放大',
       prev: '上一步', play: '播放', next: '下一步', restart: '重新开始',

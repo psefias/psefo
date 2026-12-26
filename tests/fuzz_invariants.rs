@@ -408,6 +408,7 @@ fn fuzz_evaluator_random_tables_never_panics_and_is_deterministic() {
                     is: None,
                     among: None,
                     tied: false,
+                    against: None,
                 })],
             }),
             ..Default::default()

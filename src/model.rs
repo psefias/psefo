@@ -366,6 +366,9 @@ pub struct Measured {
     pub among: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tied: bool,
+    /// Another measure at the same entity: a text equal to it, or different from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against: Option<Against>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decimals: Option<u32>,
 }
@@ -373,6 +376,19 @@ impl Measured {
     pub fn named(&self) -> bool {
         self.is.is_some() || self.among.is_some() || self.tied
     }
+    /// The measures the condition reads, without those of its limits.
+    pub fn scalars(&self) -> impl Iterator<Item = &Scalar> {
+        std::iter::once(&self.scalar).chain(self.against.iter().map(|a| &a.scalar))
+    }
+}
+/// The other side of a condition that compares two texts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Against {
+    /// Only equal or different: texts have no order.
+    pub is: Relation,
+    #[serde(flatten)]
+    pub scalar: Scalar,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -479,6 +495,8 @@ pub enum Relation {
     Greater,
     Less,
     Equal,
+    /// Of two texts only.
+    Different,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

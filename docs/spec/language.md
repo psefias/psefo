@@ -31,6 +31,7 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 | `period` | The time span a datum refers to, plus optional revision date metadata |
 | `universe` | A closed set of entities, optional bounded `N:1`/`1:1` `join`s, declared `size` (verified against row count), key, and label columns |
 | `measure` | A base column value (`from`, optional `join`s, `value`, `unit`, `during`) or derived measure (`is a (share_of \| / \| + \| -) b`, rolling `over N col`) |
+| `measure … unit "text"` | A name or a code instead of an amount. The unit is exactly `"text"`: only then may a claim say `is "…"`, `among "…"`, `is equal_to` or `is different_from` another text |
 | `term` | A named reusable boolean condition citing measures (never another term) |
 | `database` / `dataset` | Frozen snapshot metadata, extraction SQL (`psefo sql`), row count, table SHA-256, the `control total` somebody else published, and the `public` source the reader is told |
 | `named` | Names that carry a number of their own (`named "BR-101", "covid-19"`), which the texts say without a claim |
@@ -67,7 +68,7 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `E206` | Type & Domain | `share_of` part is not contained within the whole |
 | `E207` | Type & Domain | `percent` applied to a change between two percentages without declaring `points` |
 | `E208` | Type & Domain | Measure grain mismatch relative to the target universe or aggregation scope |
-| `E209` | Type & Domain | Arithmetic across incompatible tables/entities, constant zero divisor, or direct/indirect derived-measure cycle |
+| `E209` | Type & Domain | A name, a date or an amount used as another of them (`is "…"` and `is different_from` need a measure whose unit is `"text"`), arithmetic across incompatible tables/entities, constant zero divisor, or direct/indirect derived-measure cycle |
 | `E210` | Type & Domain | Measure formula exceeds the decidable single-column or ratio-of-sums subset |
 | `E211` | Type & Domain | Invalid scope, missing series point, or malformed entity selector |
 | `E212` | Type & Domain | Invalid tie entity list (self-tie or duplicate tie partner) |
@@ -106,10 +107,27 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `q is bound less_than q2` | `q < q2` and `q2 - q` falls inside the bound; with a `%`, `100 · (q2 - q) / q2` does |
 | `rise in / fall in percent from q1 to q2 is bound` | `q2` is above (`rise`) or below (`fall`) `q1`, and the change, without its sign, falls inside the bound. `in points` too; the two may be of two columns |
 | `q is bound share_of q2` | `100 · q / q2` falls inside the bound |
+| `q is "A"` | The text of the cell is exactly `A`; the measure has `unit "text"` |
+| `q is equal_to q2`, `q is different_from q2`, both `unit "text"` | The two texts are the same, or are not. A tie of names is equal only to a tie of the same names |
+| `… have m is equal_to m2`, `… have m is different_from m2` | The same, of the two texts of each entity |
 | `q is 2026-11-18` | Cell matches ISO 8601 date exactly |
 | `m of p changes_by d from t1 to t2` | Difference (in `points`, `percent`, or `units`) falls inside `d` |
 | `rise in / fall in / change in m …` | Movement between two series points (or `from the previous col`, including `%`) matches |
 | `chart "x" shows m of all N …` | Every printed cell equals the datum at printed decimals and no entity is omitted |
+
+### Comparing Two Texts
+
+```psefo
+claim stock.up_to_date
+  all 87 items
+  have made_with is equal_to current
+
+claim lamp.up_to_date
+  made_with of "Lamp" in items
+  is equal_to current of "Lamp" in items
+```
+
+Both measures have `unit "text"`, the same base and the same period (`E209`, `E201`, `E202`). Texts are compared as they are written, capitals and accents included, and have no order: `higher_than` and `lower_than` are refused. An empty cell is neither equal to a text nor different from it: that entity is not decided, and the claim is `unproven` unless another entity settles it. A set has no single text, so what is said of many entities goes after `have`.
 
 ### Summaries & Subsets
 

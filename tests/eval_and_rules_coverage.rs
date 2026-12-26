@@ -990,6 +990,7 @@ fn eval_value_of_and_derived_and_windows_and_exact_signature() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
         },
     );
@@ -1173,6 +1174,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
             name: IndexMap::new(),
             wording: IndexMap::new(),
@@ -1276,6 +1278,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
         is: None,
         among: None,
         tied: false,
+        against: None,
     })];
     let e_empty_sub = make_entry(Kind::Number, Some(json!(0)), None, Claim::Value { of: q_empty_sub, is: None, text: None });
     assert_eq!(ev.evaluate(&e_empty_sub).verdict, Verdict::Unproven);
@@ -1315,6 +1318,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
                     is: None,
                     among: None,
                     tied: false,
+                    against: None,
                 }),
                 Condition::Measured(Measured {
                     scalar: scalar("score"),
@@ -1323,6 +1327,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
                     is: None,
                     among: None,
                     tied: false,
+                    against: None,
                 }),
             ],
             unit: None,
@@ -1369,6 +1374,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
                     is: None,
                     among: None,
                     tied: false,
+                    against: None,
                 }],
             }],
         },
@@ -1389,6 +1395,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
                     is: None,
                     among: None,
                     tied: false,
+                    against: None,
                 }],
             }],
         },
@@ -1654,6 +1661,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
         },
     ));
@@ -1673,6 +1681,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
             who: vec![json!(1), json!(999)],
         },
@@ -1696,6 +1705,7 @@ fn eval_summaries_top_qualifiers_rank_movements_and_quantifiers() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
             unit: None,
             is: None,
@@ -2264,6 +2274,7 @@ fn rules_invalid_and_diagnose_comprehensive() {
                     is: None,
                     among: None,
                     tied: false,
+                    against: None,
                 }],
             }],
         },
@@ -2819,6 +2830,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
             decimals: None,
             is: Some(OneOrMore::One("alpha".into())),
             among: Some("alpha".into()),
+            against: None,
             tied: false,
         })],
         unit: Some(CountAs::Percent),
@@ -2843,6 +2855,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
         },
     ));
@@ -2883,6 +2896,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         is: None,
         among: None,
         tied: false,
+        against: None,
     })];
     assert_eq!(
         ev.evaluate(&make_entry(Kind::Number, Some(json!(10)), None, Claim::Value { of: q_scoped_where, is: None, text: None }))
@@ -2898,6 +2912,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
         is: None,
         among: None,
         tied: false,
+        against: None,
     })];
     assert_eq!(
         ev.evaluate(&make_entry(
@@ -2988,6 +3003,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
         },
     );
@@ -3007,6 +3023,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
         },
     );
@@ -3026,6 +3043,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
                 is: None,
                 among: None,
                 tied: false,
+                against: None,
             })],
         },
     );
@@ -3105,6 +3123,7 @@ fn eval_remaining_semantic_branches_and_intervals() {
                     is: None,
                     among: None,
                     tied: false,
+                    against: None,
                 }],
             }],
         },
@@ -3496,7 +3515,8 @@ fn rules_remaining_semantic_diagnostics() {
                             decimals: None,
                             is: None,
                             among: None,
-                            tied: false
+                            tied: false,
+                            against: None
                         },
                         Measured {
                             scalar: scalar("other_ds"),
@@ -3504,7 +3524,8 @@ fn rules_remaining_semantic_diagnostics() {
                             decimals: None,
                             is: None,
                             among: None,
-                            tied: false
+                            tied: false,
+                            against: None
                         },
                     ]
                 }]
@@ -3544,6 +3565,7 @@ fn rules_remaining_semantic_diagnostics() {
                     decimals: None,
                     is: None,
                     among: None,
+                    against: None,
                     tied: false
                 })]
             }
@@ -3563,6 +3585,7 @@ fn rules_remaining_semantic_diagnostics() {
                     decimals: None,
                     is: Some(OneOrMore::One("A".into())),
                     among: None,
+                    against: None,
                     tied: false
                 })]
             }
