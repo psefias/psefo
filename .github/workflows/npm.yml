@@ -1,0 +1,39 @@
+name: Publish TypeScript Package (npm)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Build WASM & publish psefo to npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Verify WASM parity and run test suite
+        run: |
+          cmp -s docs/wasm/psefo_wasm.js ts/wasm/psefo_wasm.js
+          cmp -s docs/wasm/psefo_wasm_bg.wasm ts/wasm/psefo_wasm_bg.wasm
+          cd ts
+          npm test
+      - name: Publish to npm
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        working-directory: ts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "NPM_TOKEN secret is not configured; skipping npm publish."
+            exit 0
+          fi
+          npm publish --access public --provenance

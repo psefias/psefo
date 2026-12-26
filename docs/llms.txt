@@ -14,6 +14,8 @@
 
 - **Rust CLI / MCP / LSP (`crates.io`):** `cargo install psefo`
 - **Rust companion crates:** `psefo-neural` (3-layer pure-Rust RLVR + L1/L3 F1 eval), `psefo-ledger` (RFC 6962 Merkle + Ed25519 + FIPS 204/205 PQC receipts + PROV-DM/C2PA/Sigstore export)
+- **Python (`PyO3`, `abi3-py39`, zero runtime deps):** `pip install psefo` (source in `python/`)
+- **TypeScript / JavaScript (`WASM`, Node 18+ / Browser / Edge):** `npm install psefo` (source in `ts/`)
 
 ## Normative Machine-Readable Specifications
 
