@@ -47,7 +47,7 @@ jobs:
             sleep 30
           fi
 
-          for crate in psefo-ledger psefo-neural psefo-bigquery; do
+          for crate in psefo-ledger psefo-neural psefo-source; do
             if is_published "${crate}"; then
               echo "${crate} ${VERSION} is already published on crates.io."
             else

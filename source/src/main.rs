@@ -1,15 +1,15 @@
 use psefo::book;
-use psefo_bigquery::{Google, Limits, check, compare, fetch, mcp::Server};
+use psefo_source::{Google, Limits, check, compare, fetch, mcp::Server};
 use serde_json::json;
 use std::collections::HashMap;
 use std::process::ExitCode;
 
-const HELP: &str = "psefo-bigquery: rows of BigQuery for Psefo claims
+const HELP: &str = "psefo-source: rows of BigQuery for Psefo claims
 
-  psefo-bigquery check FILE...      the verdict of every claim, over the rows read now
-  psefo-bigquery compare FILE...    the declared print of each dataset beside the one its source gives now
-  psefo-bigquery fetch FILE...      the rows, one JSON object a line, for `psefo check FILE... --rows -`
-  psefo-bigquery mcp                an MCP server with the tools query and check
+  psefo-source check FILE...      the verdict of every claim, over the rows read now
+  psefo-source compare FILE...    the declared print of each dataset beside the one its source gives now
+  psefo-source fetch FILE...      the rows, one JSON object a line, for `psefo check FILE... --rows -`
+  psefo-source mcp                an MCP server with the tools query and check
 
   --project NAME      the project that pays; or GOOGLE_CLOUD_PROJECT
   --allow DATASET     a dataset that may be read, as data or project.data; may be repeated
@@ -70,7 +70,7 @@ fn run(args: &[String]) -> Result<bool, String> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "--version") {
-        println!("psefo-bigquery {}", env!("CARGO_PKG_VERSION"));
+        println!("psefo-source {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
     match run(&args) {

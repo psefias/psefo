@@ -87,7 +87,7 @@ impl<'a> Server<'a> {
             "initialize" => json!({
                 "protocolVersion": m["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": "psefo-bigquery", "version": env!("CARGO_PKG_VERSION") }
+                "serverInfo": { "name": "psefo-source", "version": env!("CARGO_PKG_VERSION") }
             }),
             "ping" => json!({}),
             "tools/list" => json!({ "tools": tools() }),

@@ -869,15 +869,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "psefo-bigquery"
-version = "0.5.0"
-dependencies = [
- "psefo",
- "serde_json",
- "ureq",
-]
-
-[[package]]
 name = "psefo-ledger"
 version = "0.5.0"
 dependencies = [
@@ -901,6 +892,15 @@ dependencies = [
  "psefo",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "psefo-source"
+version = "0.5.0"
+dependencies = [
+ "psefo",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

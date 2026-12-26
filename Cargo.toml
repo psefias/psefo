@@ -33,7 +33,7 @@ unicode-normalization = "0.1"
 jsonschema = { version = "0.33", default-features = false }
 
 [workspace]
-members = ["wasm", "neural", "ledger", "bigquery"]
+members = ["wasm", "neural", "ledger", "source"]
 exclude = ["python", "fuzz"]
 
 [profile.release]
