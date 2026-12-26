@@ -10,7 +10,7 @@ impl Get for Fake {
     }
 }
 fn web(body: &str) -> Web<Fake> {
-    Web { get: Fake(body.into()), hosts: vec!["api.bank.gov.br".into()], max_bytes: 100_000, max_rows: 100 }
+    Web { get: Fake(body.into()), hosts: vec!["api.bank.gov.br".into()], max_bytes: 100_000, max_rows: 100, max_pages: 9 }
 }
 fn draft(body: &str) -> String {
     web(body).draft("https://api.bank.gov.br/series?limit=2").unwrap().text

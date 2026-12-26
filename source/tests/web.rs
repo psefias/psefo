@@ -18,7 +18,7 @@ impl Get for Never {
     }
 }
 fn web<G>(get: G) -> Web<G> {
-    Web { get, hosts: vec!["api.example.org".into()], max_bytes: 200, max_rows: 3 }
+    Web { get, hosts: vec!["api.example.org".into()], max_bytes: 200, max_rows: 3, max_pages: 9 }
 }
 fn page(body: &str) -> Page {
     Page { status: 200, body: body.into(), ..Page::default() }
