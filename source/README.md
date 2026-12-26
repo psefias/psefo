@@ -55,8 +55,12 @@ psefo-source compare book.psefo --host api.bcb.gov.br   # gives the rows_sha256 
   JSON Pointer, and the server does not receive it.
 - A column with parts gives a column to each, named between backquotes in a measure: `` value `regiao.nome` ``. A list inside a
   row is refused.
-- **One page of many is refused** when the file says there is another (`hasMore`, `@odata.nextLink`, a link `next`, `pages`):
-  ask for all the rows in the address. A server that does not say it is caught only by `rows` and by who writes them.
+- **A list in pages is read whole.** The next page is the one the server gives (a link `next`, `_links`, `@odata.nextLink`, the
+  header `Link`), or the next number of a `pagina`, `page`, `offset` or `startIndex` that the address has. The rows are kept only
+  if they close: a total that is not reached, a row that comes in two pages, an empty page or a list that changes meanwhile is
+  refused. Begin at the first page.
+- **Ask for large pages**, as `itens=100` in the address: `--max-pages` (100) refuses more, at the first page when the server says
+  how many there are. A server that does not say there is another page is caught only by `rows` and by who writes them.
 - A file is a list of JSON, JSON one object a line, or CSV with `,`, `;` or a tab. A cell of CSV stays the text it is, and an
   empty one has no value. **A decimal comma is not turned into a point**: ask the server for JSON when it has both.
 - Only the hosts of `--host` are opened, over https and on its own port. A redirect is refused, with the address it gives.
@@ -76,7 +80,7 @@ what is the same in every row, as the hour a file was made.
 **A person writes each `?`**, a unit and a period, and the text is refused until then: open data rarely says them. A person also
 reads what the draft chose: it goes by the names and the values of the columns, and may be wrong.
 
-Not drafted: a page of HTML, XML, one page of many, and rows that no column names, alone or with a time; the draft of these last
+Not drafted: a page of HTML, XML, a list that does not come whole, and rows that no column names, alone or with a time; the draft of these last
 says which two columns do.
 
 ### A file inside a zip, and the columns that are asked
@@ -147,7 +151,7 @@ A check proves that a sentence follows from the rows. It does not prove that the
 
 - In BigQuery only a `SELECT` runs, after a dry run that says what it reads. `--allow` names the datasets; give the credential read access
   to these alone too.
-- `--max-bytes` (1 GB; 100 MB for a file of the web) and `--max-rows` (100 000) refuse the rest.
+- `--max-bytes` (1 GB; 100 MB for a file of the web, with all its pages) and `--max-rows` (100 000) refuse the rest.
 - Timestamps, lists and structures are refused: the query converts them, so that their text does not depend on who reads it.
 - `rows_sha256` says that rows changed; it does not bring the old ones back. Keep them in a file, or in a table that nobody
   writes to.

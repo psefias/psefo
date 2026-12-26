@@ -25,6 +25,7 @@ kind bigquery
 
 kind web              a CSV or JSON file at an https address
   --host NAME         a host that may be read, as api.bcb.gov.br; may be repeated. Without it, none is
+  --max-pages N       refuse a list in more pages than this, all of which are read (100)
 
 kind postgres         a query in a database at server/database, or server:port/database
   --host NAME         a server that may be read, with its port when the address has it
@@ -34,8 +35,8 @@ Exit code: 0 all true and the same, 1 something is not, 2 the text or the data c
 
 fn run(args: &[String]) -> Result<bool, String> {
     let command = args.first().map(String::as_str).unwrap_or_default();
-    let (mut project, mut allowed, mut hosts, mut max_bytes, mut max_rows, mut files) =
-        (std::env::var("GOOGLE_CLOUD_PROJECT").ok(), vec![], vec![], 1_000_000_000, 100_000, vec![]);
+    let (mut project, mut allowed, mut hosts, mut max_bytes, mut max_rows, mut max_pages, mut files) =
+        (std::env::var("GOOGLE_CLOUD_PROJECT").ok(), vec![], vec![], 1_000_000_000, 100_000, 100, vec![]);
     let mut rest = args.iter().skip(1);
     while let Some(a) = rest.next() {
         let mut value = || rest.next().cloned().ok_or_else(|| format!("{a} needs a value"));
@@ -45,6 +46,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             "--host" => hosts.push(value()?.to_ascii_lowercase()),
             "--max-bytes" => max_bytes = value()?.parse().map_err(|_| "--max-bytes is a whole number")?,
             "--max-rows" => max_rows = value()?.parse().map_err(|_| "--max-rows is a whole number")?,
+            "--max-pages" => max_pages = value()?.parse().map_err(|_| "--max-pages is a whole number")?,
             f if f.starts_with("--") => return Err(format!("unknown option {f}")),
             address if command == "draft" => files.push((address.to_owned(), String::new())),
             f => files.push((f.to_owned(), std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?)),
@@ -60,7 +62,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     let readers: Readers = [
         ("bigquery", Box::new(BigQuery { api: Google::default(), limits }) as Box<dyn Reader>),
         ("postgres", Box::new(postgres)),
-        ("web", Box::new(Web { get: Https::default(), hosts, max_bytes, max_rows })),
+        ("web", Box::new(Web { get: Https::default(), hosts, max_bytes, max_rows, max_pages })),
     ]
     .into();
     match command {

@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 pub mod bigquery;
 pub mod draft;
 pub mod mcp;
+mod pages;
 pub mod pg;
 pub mod select;
 pub mod web;

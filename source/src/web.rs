@@ -1,6 +1,7 @@
 //! Rows of a CSV or JSON file at an https address, as an office of statistics publishes it. Only the hosts that whoever runs
 //! the program names are read, so that a text written by somebody else opens no other address.
 use crate::draft::{Draft, draft};
+use crate::pages::{self, Says};
 use crate::select::Select;
 use crate::{Answer, Reader};
 use psefo::{Row, prints};
@@ -17,6 +18,8 @@ pub struct Page {
     pub status: u16,
     pub location: Option<String>,
     pub charset: Option<String>,
+    /// The header `Link`, where some servers say the next page.
+    pub link: Option<String>,
     pub body: Vec<u8>,
 }
 /// What gets an address: the network, or a test. It reads no more than `most` bytes and one, which says there was more.
@@ -33,14 +36,21 @@ impl Default for Https {
 }
 impl Get for Https {
     fn get(&self, address: &str, most: u64) -> Result<Page, String> {
-        let mut r = self.0.get(address).call().map_err(|e| format!("the address did not answer: {e}"))?;
+        let ask = || self.0.get(address).call().map_err(|e| format!("the address did not answer: {e}"));
+        let mut r = ask()?;
+        // a server that is busy for a moment is asked once more
+        if matches!(r.status().as_u16(), 429 | 502..=504) {
+            std::thread::sleep(Duration::from_secs(3));
+            r = ask()?
+        }
         let header = |name| r.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
         let (status, location) = (r.status().as_u16(), header("location"));
+        let link = header("link");
         let charset = header("content-type")
             .and_then(|t| t.split_once("charset=").map(|(_, c)| c.trim_matches(|c| c == '"' || c == ' ').to_ascii_lowercase()));
         let mut body = vec![];
         r.body_mut().as_reader().take(most + 1).read_to_end(&mut body).map_err(|e| format!("the answer stopped: {e}"))?;
-        Ok(Page { status, location, charset, body })
+        Ok(Page { status, location, charset, link, body })
     }
 }
 
@@ -50,6 +60,7 @@ pub struct Web<G> {
     pub hosts: Vec<String>,
     pub max_bytes: u64,
     pub max_rows: usize,
+    pub max_pages: u64,
 }
 
 /// The host of an address that may be read. One that carries a user or a port is refused, for it may hide another host.
@@ -125,40 +136,28 @@ fn places(v: &Value, at: &str, out: &mut Vec<(String, usize)>) {
     match v {
         Value::Array(a) if !a.is_empty() && a.iter().all(Value::is_object) => out.push((at.to_owned(), a.len())),
         Value::Array(a) => a.iter().enumerate().for_each(|(i, v)| places(v, &inner(&i.to_string()), out)),
-        Value::Object(o) => o.iter().filter(|(k, _)| *k != "links").for_each(|(k, v)| places(v, &inner(k), out)),
+        // CKAN describes the columns in "fields", beside the rows, and may have more of them than of rows
+        Value::Object(o) => o
+            .iter()
+            .filter(|(k, _)| *k != "links" && !(*k == "fields" && o.contains_key("records")))
+            .for_each(|(k, v)| places(v, &inner(k), out)),
         _ => {}
     }
 }
 
-/// What a file says of the rows that it does not give, in the ways servers of open data say it.
-fn partial(file: &Value, at: &str) -> Option<String> {
-    let next = |l: &Value| l["rel"] == "next";
-    let links = file["links"].as_array().is_some_and(|l| l.iter().any(next));
-    let page = "says there is another page".to_owned();
-    if file["hasMore"] == true || file.get("@odata.nextLink").is_some() || links {
-        return Some(page);
-    }
-    let given = file.pointer(at)?.as_array()?.len() as u64;
-    // what is said of the list is beside it, at the top, or in the first of two parts
-    let beside = at.rsplit_once('/').and_then(|(up, _)| file.pointer(up));
-    for of in [beside, Some(file), file.get(0)].into_iter().flatten().filter_map(Value::as_object) {
-        for (name, n) in of.iter().filter_map(|(k, v)| Some((k.to_lowercase().replace('_', ""), v.as_u64()?))) {
-            match name.as_str() {
-                "pages" | "totalpages" | "totalpaginas" if n > 1 => return Some(page),
-                "total" | "totalregistros" | "totalelements" | "totalcount" | "totalfeatures" | "numbermatched" if n > given => {
-                    return Some(format!("says there are {n}, and gives {given}"));
-                }
-                _ => {}
-            }
-        }
-    }
-    None
-}
 /// The list of rows at a place inside the file, as in `#/dados`.
 fn inside(mut file: Value, at: &str) -> Result<Vec<Value>, String> {
-    if let Some(says) = partial(&file, at) {
-        return Err(format!("the file has only a part of the rows, and {says}: ask for all of them in the address"));
+    let given = file.pointer(at).and_then(Value::as_array).map_or(0, |l| l.len() as u64);
+    let says = Says::of(&file, at, None);
+    if let Some(why) = says.lacks(says.total, 1, given, given) {
+        return Err(part(&why));
     }
+    list(&mut file, at)
+}
+fn part(why: &str) -> String {
+    format!("the file has only a part of the rows, and {why}: ask for all of them in the address")
+}
+fn list(file: &mut Value, at: &str) -> Result<Vec<Value>, String> {
     match file.pointer_mut(at).map(Value::take) {
         Some(Value::Array(rows)) => Ok(rows),
         Some(_) => Err(format!("what is at #{at} is not a list of rows")),
@@ -216,15 +215,22 @@ pub fn rows(text: &str, at: Option<&str>) -> Result<Vec<Row>, String> {
     }
 }
 
+/// A file that was opened: its text, the place that its address says inside it, how many bytes were read, and the next page
+/// that its server gives.
+struct File<'a> {
+    text: String,
+    at: Option<&'a str>,
+    bytes: u64,
+    next: Option<String>,
+}
+
 impl<G: Get> Web<G> {
-    /// The text of the file at an address, the place that the address says inside it, and how many bytes were read.
-    fn open<'a>(&self, address: &'a str) -> Result<(String, Option<&'a str>, u64), String> {
+    fn open<'a>(&self, address: &'a str, most: u64) -> Result<File<'a>, String> {
         let host = host(address)?;
         let (address, mut at) = address.split_once('#').map_or((address, None), |(a, at)| (a, Some(at)));
         if !self.hosts.contains(&host) {
             return Err(format!("the host {host} is not allowed: --host {host}"));
         }
-        let most = self.max_bytes.min(LARGEST);
         let page = self.get.get(address, most)?;
         match (page.status, &page.location) {
             (200, _) => {}
@@ -233,7 +239,11 @@ impl<G: Get> Web<G> {
         }
         let bytes = page.body.len() as u64;
         let fits = |b: &[u8]| {
-            if b.len() as u64 > most { Err(format!("the file has more than {most} bytes, which is the limit")) } else { Ok(()) }
+            if b.len() as u64 > most {
+                Err(format!("the file has more than {} bytes, which is the limit", self.most()))
+            } else {
+                Ok(())
+            }
         };
         fits(&page.body)?;
         let (mut body, mut charset) = (page.body, page.charset);
@@ -242,20 +252,91 @@ impl<G: Get> Web<G> {
             charset = None;
             fits(&body)?
         }
-        Ok((text(body, charset.as_deref())?, at, bytes))
+        Ok(File { text: text(body, charset.as_deref())?, at, bytes, next: page.link.as_deref().and_then(pages::header) })
+    }
+    fn most(&self) -> u64 {
+        self.max_bytes.min(LARGEST)
+    }
+    /// The rows of a file and of the pages after it, and how many bytes they are. What the pages say of the whole is held
+    /// against what came: a list that lacks a row, or has one twice, is refused.
+    fn whole(&self, address: &str, first: File, at: Option<&str>, few: bool) -> Result<(Vec<Row>, u64), String> {
+        let list_at = at.or(first.text.trim_start().starts_with('[').then_some(""));
+        let Some(at) = list_at.filter(|_| first.text.trim_start().starts_with(['[', '{'])) else {
+            return match first.next {
+                Some(_) => Err(part("its server says there is another page")),
+                None => Ok((rows(&first.text, at)?, first.bytes)),
+            };
+        };
+        let mut address = address.split('#').next().unwrap_or_default().to_owned();
+        let (mut file, mut all, mut bytes) = (first, vec![], 0);
+        let (mut total, mut seen) = (None, HashSet::new());
+        for read in 1.. {
+            bytes += file.bytes;
+            let mut json: Value = serde_json::from_str(&file.text).map_err(|e| format!("the JSON cannot be read: {e}"))?;
+            let says = Says::of(&json, at, file.next.as_deref());
+            let page = list(&mut json, at)?.into_iter().map(flat).collect::<Result<Vec<_>, _>>()?;
+            let given = page.len() as u64;
+            if read == 1 {
+                total = says.total
+            } else if total.is_some() && says.total.is_some_and(|n| Some(n) != total) {
+                return Err("the list changed while its pages were read: read it again".into());
+            }
+            let before = all.len() as u64 + given;
+            let lacks = says.lacks(total, read, before, given);
+            if read > 1 || lacks.is_some() {
+                let new: Vec<_> = page.iter().map(|r| prints::rows(std::slice::from_ref(r))).collect();
+                if new.iter().any(|r| seen.contains(r)) {
+                    return Err(format!("page {read} has a row of a page before it, so another may be missing: {FEWER}"));
+                }
+                seen.extend(new)
+            }
+            all.extend(page);
+            if total.is_some_and(|n| before > n) {
+                return Err(format!("the file says there are {} rows, and its pages have {before}", total.unwrap_or_default()));
+            }
+            // a server that counts its pages from zero, asked from one, gives the last of them empty
+            if read > 1 && given == 0 && total.is_none() && says.pages.is_some_and(|n| n >= read) {
+                return Err(format!("page {read} has no rows, and the file says it has: its pages may begin at 0"));
+            }
+            let Some(why) = lacks else { return Ok((all, bytes)) };
+            if read == 1 {
+                if pages::begins_late(&address) {
+                    return Err("the address asks for a page that is not the first: the ones before it would be missing".into());
+                }
+                if let Some(n) = total.filter(|n| few && *n > self.max_rows as u64) {
+                    return Err(self.too_many(n));
+                }
+                if let Some(n) = says.count(given).filter(|n| *n > self.max_pages) {
+                    return Err(format!("the list has {n} pages, and the limit is {}: {FEWER}", self.max_pages));
+                }
+            }
+            if given == 0 {
+                return Err(format!("page {read} has no rows, and the file {why}"));
+            }
+            if read >= self.max_pages {
+                return Err(format!("the list has more than {read} pages, which is the limit: {FEWER}"));
+            }
+            address = says.after(&address, given).ok_or_else(|| part(&why))?;
+            let next = self.open(&address, self.most().saturating_sub(bytes)).map_err(|e| format!("page {}: {e}", read + 1))?;
+            file = File { at: None, text: next.text, bytes: next.bytes, next: next.next };
+        }
+        unreachable!("the pages have a limit")
+    }
+    fn too_many(&self, n: u64) -> String {
+        format!("the file has {n} rows, and the limit is {}", self.max_rows)
     }
     fn few(&self, rows: Vec<Row>) -> Result<Vec<Row>, String> {
-        if rows.len() > self.max_rows {
-            return Err(format!("the file has {} rows, and the limit is {}", rows.len(), self.max_rows));
-        }
-        Ok(rows)
+        if rows.len() > self.max_rows { Err(self.too_many(rows.len() as u64)) } else { Ok(rows) }
     }
 }
+const FEWER: &str = "ask in the address for more rows a page, or for a part of the list";
+
 impl<G: Get> Reader for Web<G> {
     fn read(&self, address: &str, sql: Option<&str>) -> Result<Answer, String> {
         let select = sql.map(|q| Select::read(q, address)).transpose()?;
-        let (text, at, bytes) = self.open(address)?;
-        let mut rows = rows(&text, at)?;
+        let file = self.open(address, self.most())?;
+        let at = file.at;
+        let (mut rows, bytes) = self.whole(address, file, at, select.is_none())?;
         if let Some(s) = select {
             rows = s.of(rows)?
         }
@@ -264,10 +345,11 @@ impl<G: Get> Reader for Web<G> {
     }
     /// The place of the rows is found when the address does not say it: the longest list.
     fn draft(&self, address: &str) -> Result<Draft, String> {
-        let (text, at, _) = self.open(address)?;
+        let file = self.open(address, self.most())?;
+        let at = file.at;
         let mut found = vec![];
         if at.is_none()
-            && let Ok(v) = serde_json::from_str::<Value>(&text)
+            && let Ok(v) = serde_json::from_str::<Value>(&file.text)
         {
             places(&v, "", &mut found);
             found.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
@@ -279,6 +361,7 @@ impl<G: Get> Reader for Web<G> {
             place = Some(at.clone())
         }
         let other: Vec<String> = found.iter().skip(1).map(|(at, n)| format!("#{at} ({n})")).collect();
-        draft(&address, &self.few(rows(&text, place.as_deref())?)?, &other)
+        let (rows, _) = self.whole(&address, file, place.as_deref(), true)?;
+        draft(&address, &self.few(rows)?, &other)
     }
 }
