@@ -11,7 +11,7 @@
   <a href="https://psefo.psefia.com/"><img src="https://img.shields.io/badge/docs-psefo.psefia.com-1f3f8f?style=flat-square" alt="Documentation" /></a>
   <a href="https://crates.io/crates/psefo"><img src="https://img.shields.io/crates/v/psefo?style=flat-square&color=d9a74e" alt="crates.io" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-111111?style=flat-square" alt="Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/conformance-184%2F184%20%2B%2042%2F42-111111?style=flat-square" alt="Conformance" />
+  <img src="https://img.shields.io/badge/conformance-192%2F184%20%2B%2042%2F42-111111?style=flat-square" alt="Conformance" />
 </p>
 
 ---

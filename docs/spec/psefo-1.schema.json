@@ -3127,6 +3127,12 @@
             "$ref": "#/$defs/Credited3"
           }
         },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object"
+          }
+        },
         "promises": {
           "type": "array",
           "items": {
@@ -3165,6 +3171,7 @@
         "figures",
         "tables",
         "panels",
+        "objects",
         "promises",
         "verdicts",
         "limits",
@@ -3682,6 +3689,36 @@
         "source"
       ],
       "description": "A figure or a table with its public source in each language, from the datasets it reads."
+    },
+    "Object": {
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "alt": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What it shows, for who does not see it."
+        },
+        "caption": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "object",
+        "alt"
+      ],
+      "description": "An object of the catalogue (the universe `objects`) drawn in a book: which one, with which options, and its words."
     },
     "Promise": {
       "type": "object",

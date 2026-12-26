@@ -1044,6 +1044,17 @@ impl Writer<'_> {
                 let shows = p.shows.iter().map(|(id, n)| format!("\n    shows {}{}", word(id), said(n)));
                 parts.push(format!("  panel{}", titles.chain(shows).collect::<String>()));
             }
+            for o in &p.objects {
+                let mut lines = vec![format!("  object {}", quote(&o.object))];
+                lines.extend(o.options.iter().map(|(name, v)| format!("    option {} {}", word(name), cell(v))));
+                lines.extend(
+                    [("alt", &o.alt), ("caption", &o.caption)]
+                        .iter()
+                        .filter(|(_, n)| !n.is_empty())
+                        .map(|(w, n)| format!("    {w}{}", said(n))),
+                );
+                parts.push(lines.join("\n"));
+            }
             for pr in &p.promises {
                 let mut lines = vec![
                     "  promise".to_owned(),
