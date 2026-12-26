@@ -139,7 +139,10 @@ impl Select {
                 asked &= match has(&r, column)? {
                     Value::String(s) => s == *text,
                     Value::Null => false,
-                    v => v.to_string() == *text,
+                    Value::Bool(b) => text == if b { "true" } else { "false" },
+                    // a number is equal as it is written, not as it is near
+                    Value::Number(n) => serde_json::from_str::<Value>(text).is_ok_and(|v| v == Value::Number(n)),
+                    _ => false,
                 }
             }
             if !asked {
