@@ -1,6 +1,6 @@
-//! An MCP server for agents, over the standard input and output. `query` reads BigQuery and names the rows by their print;
+//! An MCP server for agents, over the standard input and output. `query` reads a source and names the rows by their print;
 //! `check` verifies what the agent wrote over those rows. The rows of a check never pass through the agent.
-use crate::{Api, Limits, check, query};
+use crate::{Readers, check};
 use psefo::Row;
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
@@ -14,9 +14,8 @@ const SHOWN: usize = 200;
 /// A whole text over three rows of uf, name and total, as the tool shows it to the agent.
 pub const EXAMPLE: &str = include_str!("example.psefo");
 
-pub struct Server<'a> {
-    api: &'a dyn Api,
-    limits: Limits,
+pub struct Server {
+    readers: Readers,
     kept: HashMap<String, Vec<Row>>,
     order: VecDeque<String>,
 }
@@ -25,8 +24,11 @@ fn tools() -> Value {
     json!([
         {
             "name": "query",
-            "description": "Run one read-only SELECT in BigQuery, under a cost limit. Returns the rows, how many they are and their rows_sha256. Give every column the name and the type a claim needs; convert timestamps to DATE or STRING. To state something of the result, write a .psefo text whose dataset has these rows and rows_sha256, and call check.",
-            "inputSchema": { "type": "object", "required": ["sql"], "properties": { "sql": { "type": "string", "description": "A GoogleSQL SELECT." } } }
+            "description": "Read rows: one read-only SELECT in BigQuery under a cost limit (`sql`), or a CSV or JSON file at an https address of an allowed host (`address`). Returns the rows, how many they are and their rows_sha256. Give every column the name and the type a claim needs; convert timestamps to DATE or STRING. To state something of the result, write a .psefo text whose dataset has these rows and rows_sha256, and call check.",
+            "inputSchema": { "type": "object", "properties": {
+                "sql": { "type": "string", "description": "A GoogleSQL SELECT." },
+                "address": { "type": "string", "description": "The https address of a CSV or JSON file." }
+            } }
         },
         {
             "name": "check",
@@ -45,15 +47,19 @@ fn tools() -> Value {
     ])
 }
 
-impl<'a> Server<'a> {
-    pub fn new(api: &'a dyn Api, limits: Limits) -> Self {
-        Self { api, limits, kept: HashMap::new(), order: VecDeque::new() }
+impl Server {
+    pub fn new(readers: Readers) -> Self {
+        Self { readers, kept: HashMap::new(), order: VecDeque::new() }
     }
     fn call(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
             "query" => {
-                let sql = args["sql"].as_str().ok_or("query needs \"sql\"")?;
-                let a = query(self.api, &self.limits, sql)?;
+                let (kind, address, sql) = match (args["sql"].as_str(), args["address"].as_str()) {
+                    (Some(sql), None) => ("bigquery", "", Some(sql)),
+                    (None, Some(address)) => ("web", address, None),
+                    _ => return Err("query needs \"sql\" or \"address\", and not both".into()),
+                };
+                let a = self.readers.get(kind).ok_or_else(|| format!("no source of kind {kind}"))?.read(address, sql)?;
                 let shown: Vec<&Row> = a.rows.iter().take(SHOWN).collect();
                 let out = json!({
                     "rows": a.rows.len(), "rows_sha256": a.print, "bytes": a.bytes,
@@ -75,7 +81,7 @@ impl<'a> Server<'a> {
                     .iter()
                     .map(|(f, t)| Ok((f.clone(), t.as_str().ok_or_else(|| format!("{f} is not a text"))?.to_owned())))
                     .collect::<Result<Vec<_>, String>>()?;
-                check(self.api, &self.limits, files, &self.kept)
+                check(&self.readers, files, &self.kept)
             }
             other => Err(format!("no tool \"{other}\"")),
         }
