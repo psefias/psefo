@@ -109,6 +109,33 @@ fn recording_twice_changes_nothing() {
     assert_eq!(b.read("a.psefo"), first);
 }
 #[test]
+fn a_claim_inside_a_passage_has_its_record() {
+    let b = Book::new("passage");
+    let claims: String = CLAIMS.trim_end().lines().map(|l| if l.is_empty() { "\n".into() } else { format!("  {l}\n") }).collect();
+    let text = format!(
+        "# kept\npsefo towns\n\n  title en \"Towns\"\n\n{claims}\n  en\n    Alfa has {{a.one}} people, and {{a.two}} is one more.\n"
+    );
+    b.write("a.psefo", &text);
+    assert_eq!(b.record("2026-12-16T13:58:19Z"), "2 true, 0 false, 0 unproven\n");
+    let first = b.read("a.psefo");
+    assert!(first.starts_with(&text) && first.contains("\nrecord a.one\n  true at 2026-12-16T13:58:19Z engine"), "{first}");
+    b.record("2026-12-20T13:58:19Z");
+    assert_eq!(b.read("a.psefo"), first, "recorded twice, nothing changes");
+    let t = b.tree("words.psefo a.psefo");
+    assert_eq!(t["numbers"], b.tree("words.psefo a.psefo --data data")["numbers"], "the tree is one, with the data and without");
+    assert_eq!(
+        (&t["numbers"]["a.one"]["record"], &t["numbers"]["a.two"]["evaluation"]["verdict"]),
+        (&json!("recorded"), &json!("true"))
+    );
+    assert_eq!(t["numbers"]["a.one"]["claim"]["of"]["at"], json!({ "id": 1 }));
+    // a sentence of the passage is not the claim
+    b.write("a.psefo", &first.replace("Alfa has", "The town of Alfa has"));
+    assert_eq!(b.tree("words.psefo a.psefo")["numbers"]["a.one"]["record"], "recorded");
+    b.write("a.psefo", &first.replace("is 10", "is >= 10"));
+    let t = b.tree("words.psefo a.psefo");
+    assert_eq!((&t["numbers"]["a.one"]["record"], &t["numbers"]["a.two"]["record"]), (&json!("stale"), &json!("recorded")));
+}
+#[test]
 fn a_reader_without_the_data_gets_values_and_verdicts() {
     let b = Book::new("reader");
     b.record("2026-12-16T13:58:19Z");

@@ -667,6 +667,12 @@ impl Prose {
     }
 }
 
+/// The claims of a block, itself or the ones inside a psefo or a scene: the id, the print as written, and the entities named.
+fn claims_of(x: &Block) -> impl Iterator<Item = (&String, &String, &IndexMap<String, Filter>)> {
+    let own = x.written.as_ref().map(|w| (&x.id, w, &x.entities));
+    own.into_iter().chain(x.inside.iter().map(|(id, (w, named))| (id, w, named)))
+}
+
 /// The tree a reader gets: every entry with its recorded answer. A claim changed after its record is stale and has none.
 pub fn tree(b: &Book) -> Result<Value, String> {
     let records = b.all.records();
@@ -676,7 +682,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     }
     let entries = b.all.entries();
     let written: HashMap<&str, &String> =
-        b.all.blocks.iter().filter_map(|x| Some((x.id.as_str(), x.written.as_ref()?))).collect();
+        b.all.blocks.iter().flat_map(claims_of).map(|(id, written, _)| (id.as_str(), written)).collect();
     let datasets = b.all.datasets();
     let sha = |t: &str| datasets.get(t).and_then(|d| d.print());
     // rows frozen again since the answer: it was about other data
@@ -1414,9 +1420,8 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
             trailing: p.document.trailing.clone(),
         };
         let mut records = vec![];
-        for x in &doc.blocks {
-            let (Body::Entry(_), Some(written)) = (&x.body, &x.written) else { continue };
-            let e = &entries[&x.id];
+        for (id, written, named) in doc.blocks.iter().flat_map(claims_of) {
+            let e = &entries[id];
             let Some(claim) = &e.claim else { continue };
             let a = evaluator.evaluate(e);
             counts[a.verdict as usize] += 1;
@@ -1443,17 +1448,17 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
                 note: None,
                 database: (read.len() == 1).then(|| read.remove(0)),
                 prints,
-                entities: x.entities.clone(),
+                entities: named.clone(),
                 signatures: Default::default(),
             };
-            if let Some(o) = old.get(x.id.as_str()) {
+            if let Some(o) = old.get(id.as_str()) {
                 let stands = r.verdict == Verdict::True
                     && o.verdict == Verdict::True
                     && ["claim", "measures"].iter().all(|k| o.prints.get(*k) == r.prints.get(*k));
                 if stands {
                     r.signatures = o.signatures.clone()
                 } else if !o.signatures.is_empty() {
-                    fallen.push(x.id.clone())
+                    fallen.push(id.clone())
                 }
                 if (&o.verdict, &o.engine, &o.result, &o.database, &o.prints, &o.entities)
                     == (&r.verdict, &r.engine, &r.result, &r.database, &r.prints, &r.entities)
@@ -1462,12 +1467,13 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
                 }
             }
             records.push(Block {
-                id: x.id.clone(),
+                id: id.clone(),
                 body: Body::Record(r),
                 comments: vec![],
                 line: 0,
                 written: None,
                 entities: Default::default(),
+                inside: Default::default(),
             });
         }
         doc.blocks.extend(records);
@@ -1579,7 +1585,15 @@ pub fn put(b: &Book, changes: &IndexMap<String, Option<Change>>) -> Result<Vec<(
             }
         }
         let alone = |body| {
-            let x = Block { id: id.clone(), body, comments: vec![], line: 0, written: None, entities: Default::default() };
+            let x = Block {
+                id: id.clone(),
+                body,
+                comments: vec![],
+                line: 0,
+                written: None,
+                entities: Default::default(),
+                inside: Default::default(),
+            };
             crate::format(&Document { blocks: vec![x], trailing: vec![] }, &none, None)
         };
         let mut write = |place: Option<(usize, usize, usize)>, text: String| match place {

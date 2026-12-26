@@ -69,6 +69,7 @@ struct Parser<'a> {
     rows: Option<&'a dyn Rows>,
     unread: bool,
     entities: IndexMap<String, Filter>,
+    inside: IndexMap<String, (String, IndexMap<String, Filter>)>,
 }
 
 /// `{table NAME 2}`: a table or a figure a text sends its reader to. Who prints the book numbers it.
@@ -2604,6 +2605,7 @@ impl<'a> Parser<'a> {
                     rows: self.rows,
                     unread: self.unread,
                     entities: IndexMap::new(),
+                    inside: IndexMap::new(),
                 };
                 let fig = sub.figure()?;
                 if sub.token().kind != T::End {
@@ -2664,6 +2666,7 @@ impl<'a> Parser<'a> {
                 rows: self.rows,
                 unread: self.unread,
                 entities: IndexMap::new(),
+                inside: IndexMap::new(),
             };
             match kind {
                 "pt" | "en" | "es" | "fr" | "de" => {
@@ -2769,11 +2772,11 @@ impl<'a> Parser<'a> {
                 }
                 "claim" | "cited" | "unchecked" | "gap" => {
                     let b = sub.block()?;
-                    for (u, es) in sub.entities {
-                        self.entities.entry(u).or_default().extend(es);
-                    }
                     if passage.entries.contains_key(&b.id) {
                         return Self::fail_at("E204", format!("claim {} is defined twice", b.id), head);
+                    }
+                    if let Some(written) = b.written {
+                        self.inside.insert(b.id.clone(), (written, b.entities));
                     }
                     if let Body::Entry(e) = b.body {
                         passage.entries.insert(b.id, e);
@@ -3256,6 +3259,7 @@ impl<'a> Parser<'a> {
                     rows: self.rows,
                     unread: self.unread,
                     entities: IndexMap::new(),
+                    inside: IndexMap::new(),
                 };
                 match kw.as_str() {
                     "figure" => {
@@ -3272,7 +3276,9 @@ impl<'a> Parser<'a> {
                     }
                     _ => {
                         let b = sub.block()?;
-                        self.entities.extend(sub.entities);
+                        if let Some(written) = b.written {
+                            self.inside.insert(b.id.clone(), (written, b.entities));
+                        }
                         if let Body::Entry(e) = b.body {
                             if s.entries.contains_key(&b.id) {
                                 return Self::fail_at("E204", format!("statement \"{}\" is defined twice in scene", b.id), &at);
@@ -3872,7 +3878,15 @@ impl<'a> Parser<'a> {
         let head = self.next();
         let kind = if head.kind == T::Name { head.text.as_str() } else { "" };
         let mut written = None;
-        let block = |id, body| Block { id, body, comments: vec![], line: head.line, written: None, entities: IndexMap::new() };
+        let block = |id, body| Block {
+            id,
+            body,
+            comments: vec![],
+            line: head.line,
+            written: None,
+            entities: IndexMap::new(),
+            inside: IndexMap::new(),
+        };
         let out = match kind {
             "defaults" => {
                 let (source, by) = self.credit()?;
@@ -4139,7 +4153,12 @@ impl<'a> Parser<'a> {
         }
         match crate::rules::invalid(&out.body) {
             Some(why) => Self::fail_at("E003", why, &head),
-            None => Ok(Block { written, entities: std::mem::take(&mut self.entities), ..out }),
+            None => Ok(Block {
+                written,
+                entities: std::mem::take(&mut self.entities),
+                inside: std::mem::take(&mut self.inside),
+                ..out
+            }),
         }
     }
     /// The statement, token by token: blanks, backquotes and the grouping of digits say nothing.
@@ -4207,7 +4226,17 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
                         column: last.column + last.width,
                         width: 0,
                     });
-                    match (Parser { list, at: 0, vocabulary: &reading, rows, unread, entities: IndexMap::new() }).block() {
+                    match (Parser {
+                        list,
+                        at: 0,
+                        vocabulary: &reading,
+                        rows,
+                        unread,
+                        entities: IndexMap::new(),
+                        inside: IndexMap::new(),
+                    })
+                    .block()
+                    {
                         Ok(b) => {
                             if let Body::Measure(m) = &b.body {
                                 vocabulary.measures.insert(b.id.clone(), m.clone());
@@ -4248,7 +4277,9 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let last = g.last().unwrap();
             let mut list = g.clone();
             list.push(Token { kind: T::End, text: String::new(), line: last.line, column: last.column + last.width, width: 0 });
-            match (Parser { list, at: 0, vocabulary: &reading, rows, unread, entities: IndexMap::new() }).block() {
+            match (Parser { list, at: 0, vocabulary: &reading, rows, unread, entities: IndexMap::new(), inside: IndexMap::new() })
+                .block()
+            {
                 Ok(b) => blocks[i] = Some(b),
                 Err(p) => problems.push(p),
             }
