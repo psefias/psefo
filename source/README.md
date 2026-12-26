@@ -1,4 +1,4 @@
-# `psefo-bigquery`
+# `psefo-source`
 
 Brings rows of BigQuery to [`psefo`](https://crates.io/crates/psefo). The verifier opens no connection; this crate reads the
 `source` blocks of kind `bigquery`, runs their queries and brings the rows.
@@ -19,9 +19,9 @@ dataset "loans"
 
 ```bash
 export GOOGLE_ACCESS_TOKEN="$(gcloud auth print-access-token)"   # or the service account of the machine
-psefo-bigquery check   book.psefo --project my-project --allow data   # the verdict of every claim
-psefo-bigquery compare book.psefo --project my-project               # what changed in the source since the text
-psefo-bigquery mcp --project my-project --allow data                 # for agents: the tools query and check
+psefo-source check   book.psefo --project my-project --allow data   # the verdict of every claim
+psefo-source compare book.psefo --project my-project               # what changed in the source since the text
+psefo-source mcp --project my-project --allow data                 # for agents: the tools query and check
 ```
 
 ## For an agent

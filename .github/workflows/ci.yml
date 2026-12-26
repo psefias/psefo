@@ -35,7 +35,7 @@ jobs:
           cargo package --locked
           cargo package --locked --list -p psefo-neural
           cargo package --locked --list -p psefo-ledger
-          cargo package --locked --list -p psefo-bigquery
+          cargo package --locked --list -p psefo-source
       - name: Verify spec, paper, and site integrity
         run: |
           for f in grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do

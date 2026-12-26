@@ -1,5 +1,5 @@
 use psefo::{book, prints};
-use psefo_bigquery::{Api, Limits, compare, mcp::Server, query};
+use psefo_source::{Api, Limits, compare, mcp::Server, query};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 
@@ -159,7 +159,7 @@ fn the_example_the_agent_sees_is_true() {
     let print = query(&fake, &limits(), "x").unwrap().print;
     let mut s = Server::new(&fake, limits());
     call(&mut s, "query", json!({ "sql": "x" }));
-    let text = psefo_bigquery::mcp::EXAMPLE.replace("ROWS_SHA256", &print);
+    let text = psefo_source::mcp::EXAMPLE.replace("ROWS_SHA256", &print);
     let r = call(&mut s, "check", json!({ "files": { "a.psefo": text } }));
     assert_eq!(r["structuredContent"]["summary"]["true"], 2, "{r}");
 }
