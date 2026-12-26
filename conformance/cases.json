@@ -1,6 +1,6 @@
 {
   "comment": "Conformance cases of Psefo, for any conforming engine. kind: verdict (text to answer; `oracle` is SQL over `data`, independent of any engine, and its answer must be `result`), format (text to `canonical`, to the same tree and back), refused (the first problem has this `error` code, at `at` line:column when specified, and its message holds every piece of `says`). `vocabulary` is Psefo text, read before every case; names of entities come from the rows.",
-  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n\nuniverse teams\n  from \"standings\"\n  key id\n  label name\n  size 6\n  name en \"teams\"\n\nmeasure points_for\n  from \"standings\"\n  value points\n  unit \"points\"\n  during p\n  name en \"points\"\n\nmeasure points_before\n  from \"standings\"\n  value points\n  unit \"points\"\n  during before\n  name en \"points\"\n\nmeasure report_day\n  from \"reports\"\n  value day\n  unit \"date\"\n  during p\n  name en \"day of the report\"\n",
+  "vocabulary": "period p\n  covers 2026\n  name en \"2026\"\n\nperiod before\n  covers 2022\n  name en \"2022\"\n\nuniverse cities\n  from \"city\"\n  key id\n  label name\n  size 6\n  sizes state \"X\" 3, \"Y\" 3\n  name en \"cities\"\n\nuniverse cities_with_votes\n  from \"city\"\n  only id one_of 1, 2, 3, 4, 5\n  key id\n  label name\n  size 5\n  sizes state \"X\" 3, \"Y\" 2\n  name en \"cities with votes\"\n\nuniverse states\n  from \"state\"\n  key code\n  size 2\n  name en \"states\"\n\nmeasure share\n  from \"city\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during p\n  name en \"share\"\n\nmeasure share_before\n  from \"city_before\"\n  ratio elected / valid\n  unit \"%\"\n  base \"valid votes\"\n  during before\n  name en \"share\"\n\nmeasure population\n  from \"city\"\n  sum population\n  unit \"people\"\n  during p\n  name en \"population\"\n\nmeasure leader\n  from \"votes\"\n  leader_of party by votes\n  unit \"text\"\n  base \"valid votes\"\n  during p\n  name en \"most voted\"\n\nterm small\n  means population < 1000\n  name en \"small\"\n\nuniverse years\n  from \"yearly\"\n  key year\n  size 4\n  name en \"years\"\n\nmeasure enrolled\n  from \"yearly\"\n  sum enrolled\n  unit \"children\"\n  during each year\n  absent is 0 because \"no school that year\"\n  name en \"enrolled children\"\n\nmeasure served\n  from \"yearly\"\n  ratio enrolled / children\n  unit \"%\"\n  base \"children\"\n  during each year\n  name en \"share of the children enrolled\"\n\nuniverse teams\n  from \"standings\"\n  key id\n  label name\n  size 6\n  name en \"teams\"\n\nmeasure points_for\n  from \"standings\"\n  value points\n  unit \"points\"\n  during p\n  name en \"points\"\n\nmeasure points_before\n  from \"standings\"\n  value points\n  unit \"points\"\n  during before\n  name en \"points\"\n\nmeasure report_day\n  from \"reports\"\n  value day\n  unit \"date\"\n  during p\n  name en \"day of the report\"\n\nuniverse items\n  from \"items\"\n  key id\n  label name\n  size 5\n  sizes box \"A\" 2, \"B\" 3\n  name en \"items\"\n\nmeasure made_with\n  from \"items\"\n  value made_with\n  unit \"text\"\n  during p\n  name en \"version it was made with\"\n\nmeasure current\n  from \"items\"\n  value current\n  unit \"text\"\n  during p\n  name en \"version of today\"\n\nmeasure first_version\n  from \"items\"\n  value made_with\n  unit \"text\"\n  during before\n  name en \"first version\"\n",
   "data": {
     "city": [
       {
@@ -150,6 +150,43 @@
       {
         "region": "South",
         "day": null
+      }
+    ],
+    "items": [
+      {
+        "id": 1,
+        "name": "Kite",
+        "box": "A",
+        "made_with": "k1",
+        "current": "k1"
+      },
+      {
+        "id": 2,
+        "name": "Lamp",
+        "box": "A",
+        "made_with": "l1",
+        "current": "l1"
+      },
+      {
+        "id": 3,
+        "name": "Mug",
+        "box": "B",
+        "made_with": "m1",
+        "current": "m2"
+      },
+      {
+        "id": 4,
+        "name": "Nail",
+        "box": "B",
+        "made_with": "n1",
+        "current": null
+      },
+      {
+        "id": 5,
+        "name": "Oar",
+        "box": "B",
+        "made_with": "o1",
+        "current": "o1"
       }
     ]
   },
@@ -1630,6 +1667,232 @@
       "error": "E209",
       "by": "rules",
       "why": ""
+    },
+    {
+      "id": "names.equal",
+      "kind": "verdict",
+      "claim": "claim t\n  made_with of \"Kite\" in items\n  is equal_to\n  current of \"Kite\" in items",
+      "verdict": "true",
+      "oracle": "select made_with = current from items where name='Kite'",
+      "result": true,
+      "why": "two columns with the same text"
+    },
+    {
+      "id": "names.equal_false",
+      "kind": "verdict",
+      "claim": "claim t\n  made_with of \"Mug\" in items\n  is equal_to\n  current of \"Mug\" in items",
+      "verdict": "false",
+      "oracle": "select made_with = current from items where name='Mug'",
+      "result": false,
+      "why": "m1 is not m2"
+    },
+    {
+      "id": "names.different",
+      "kind": "verdict",
+      "claim": "claim t\n  made_with of \"Mug\" in items\n  is different_from\n  current of \"Mug\" in items",
+      "verdict": "true",
+      "oracle": "select made_with = current from items where name='Mug'",
+      "result": false,
+      "why": "m1 is not m2"
+    },
+    {
+      "id": "names.different_false",
+      "kind": "verdict",
+      "claim": "claim t\n  made_with of \"Kite\" in items\n  is different_from\n  current of \"Kite\" in items",
+      "verdict": "false",
+      "oracle": "select made_with = current from items where name='Kite'",
+      "result": true,
+      "why": "the same text"
+    },
+    {
+      "id": "names.equal_missing",
+      "kind": "verdict",
+      "claim": "claim t\n  made_with of \"Nail\" in items\n  is equal_to\n  current of \"Nail\" in items",
+      "verdict": "unproven",
+      "oracle": "select made_with = current from items where name='Nail'",
+      "result": null,
+      "why": "an empty cell is equal to nothing"
+    },
+    {
+      "id": "names.different_missing",
+      "kind": "verdict",
+      "claim": "claim t\n  current of \"Nail\" in items\n  is different_from\n  made_with of \"Nail\" in items",
+      "verdict": "unproven",
+      "oracle": "select made_with = current from items where name='Nail'",
+      "result": null,
+      "why": "nor is it different from anything"
+    },
+    {
+      "id": "names.equal_set",
+      "kind": "verdict",
+      "claim": "claim t\n  made_with of all items in box \"A\"\n  is equal_to\n  current of all items in box \"A\"",
+      "verdict": "unproven",
+      "oracle": "select count(*) from items where box='A'",
+      "result": 2,
+      "why": "a set has no single text: say it of each with have"
+    },
+    {
+      "id": "names.each_equal",
+      "kind": "verdict",
+      "claim": "claim t\n  all 2 items in box \"A\"\n  have made_with is equal_to current",
+      "verdict": "true",
+      "oracle": "select count(*) from items where box='A' and made_with = current",
+      "result": 2,
+      "why": "compared row by row"
+    },
+    {
+      "id": "names.none_different",
+      "kind": "verdict",
+      "claim": "claim t\n  no items in box \"A\"\n  have made_with is different_from current",
+      "verdict": "true",
+      "oracle": "select count(*) from items where box='A' and made_with <> current",
+      "result": 0,
+      "why": "the same, said the other way"
+    },
+    {
+      "id": "names.each_equal_false",
+      "kind": "verdict",
+      "claim": "claim t\n  all 3 items in box \"B\"\n  have made_with is equal_to current",
+      "verdict": "false",
+      "oracle": "select count(*) from items where box='B' and made_with <> current",
+      "result": 1,
+      "why": "one that differs settles it, whatever the empty cell holds"
+    },
+    {
+      "id": "names.count_missing",
+      "kind": "verdict",
+      "claim": "claim t\n  1 of 3 items in box \"B\"\n  have made_with is different_from current",
+      "verdict": "unproven",
+      "oracle": "select count(*) from items where box='B' and current is null",
+      "result": 1,
+      "why": "the empty cell could change the count"
+    },
+    {
+      "id": "names.only",
+      "kind": "verdict",
+      "claim": "claim t\n  only \"Mug\" of 4 items\n  except \"Nail\"\n  have made_with is different_from current",
+      "verdict": "true",
+      "oracle": "select count(*) from items where name<>'Nail' and made_with <> current",
+      "result": 1,
+      "why": "which ones are out of date"
+    },
+    {
+      "id": "names.not_equal",
+      "kind": "verdict",
+      "claim": "claim t\n  some items in box \"B\"\n  have not made_with is equal_to current",
+      "verdict": "true",
+      "oracle": "select count(*) from items where box='B' and made_with <> current",
+      "result": 1,
+      "why": "not turns it around"
+    },
+    {
+      "id": "names.row",
+      "kind": "verdict",
+      "claim": "claim t\n  all 2 items in box \"A\"\n  have some row (made_with is equal_to current)",
+      "verdict": "true",
+      "oracle": "select count(*) from items where box='A' and made_with = current",
+      "result": 2,
+      "why": "two cells of one row"
+    },
+    {
+      "id": "format.names_equal",
+      "kind": "format",
+      "claim": "claim t\n  made_with of \"Kite\" in items\n  is different_from\n  current of \"Kite\" in items",
+      "canonical": "claim t\n  made_with of \"Kite\" in items\n  is different_from\n  current of \"Kite\" in items\n",
+      "why": "two texts compared"
+    },
+    {
+      "id": "format.names_each",
+      "kind": "format",
+      "claim": "claim t\n  all 2 items in box \"A\"\n  have made_with is equal_to current and not made_with is different_from current",
+      "canonical": "claim t\n  all 2 items in box \"A\"\n  have made_with is equal_to current\n    and not made_with is different_from current\n",
+      "why": "two texts compared in each entity"
+    },
+    {
+      "id": "type.names_order",
+      "kind": "refused",
+      "claim": "claim t\n  made_with of \"Kite\" in items\n  is higher_than\n  current of \"Kite\" in items",
+      "error": "E209",
+      "by": "rules",
+      "says": [
+        "is a name, not a number"
+      ],
+      "why": "texts have no order"
+    },
+    {
+      "id": "type.names_and_number",
+      "kind": "refused",
+      "claim": "claim t\n  leader of \"Alfa\" in cities\n  is equal_to\n  population of \"Alfa\" in cities",
+      "error": "E209",
+      "by": "rules",
+      "says": [
+        "population",
+        "its unit is not \"text\""
+      ],
+      "why": "a text and an amount"
+    },
+    {
+      "id": "type.numbers_different",
+      "kind": "refused",
+      "claim": "claim t\n  population of \"Alfa\" in cities\n  is different_from\n  population of \"Beta\" in cities",
+      "error": "E209",
+      "by": "rules",
+      "says": [
+        "population",
+        "its unit is not \"text\""
+      ],
+      "why": "different_from is for texts"
+    },
+    {
+      "id": "type.names_each_number",
+      "kind": "refused",
+      "claim": "claim t\n  some cities\n  have population is equal_to population",
+      "error": "E209",
+      "by": "rules",
+      "says": [
+        "population",
+        "its unit is not \"text\""
+      ],
+      "why": "equal_to in a condition is for texts"
+    },
+    {
+      "id": "type.names_period",
+      "kind": "refused",
+      "claim": "claim t\n  all 2 items in box \"A\"\n  have made_with is equal_to first_version",
+      "error": "E202",
+      "by": "rules",
+      "why": "two periods"
+    },
+    {
+      "id": "type.names_decimals",
+      "kind": "refused",
+      "claim": "claim t\n  made_with of \"Kite\" in items\n  is equal_to\n  current of \"Kite\" in items\n  decimals 1",
+      "error": "E209",
+      "by": "rules",
+      "says": [
+        "decimals"
+      ],
+      "why": "a text has no decimals"
+    },
+    {
+      "id": "type.number_as_name",
+      "kind": "refused",
+      "claim": "claim t\n  population of \"Alfa\" in cities\n  is \"A\"",
+      "error": "E209",
+      "by": "rules",
+      "says": [
+        "is not a name",
+        "its unit is not \"text\""
+      ],
+      "why": "the message says what the measure lacks"
+    },
+    {
+      "id": "type.names_no_measure",
+      "kind": "refused",
+      "claim": "claim t\n  all 2 items in box \"A\"\n  have made_with is equal_to \"k1\"",
+      "error": "E002",
+      "at": "3:30",
+      "why": "a text between quotes goes after is"
     }
   ]
 }

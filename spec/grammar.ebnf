@@ -170,6 +170,7 @@ movement    = ( "rise" | "fall" | "change" ) "in" scalar "from" column "to" colu
 about       = quantity "is" ( stated
                             | stated ( "times" | "share_of" | "more_than" | "less_than" ) quantity
                             | ( "higher_than" | "lower_than" | "equal_to" ) quantity [ decimals ]
+                            | ( "equal_to" | "different_from" ) quantity   (* two measures whose unit is "text" *)
                             | DAY                        (* a measure whose unit is "date" *)
                             | STRING | "tied" STRING { "," STRING } ) ;
 
@@ -194,7 +195,9 @@ condition   = "(" cond_expr ")"
                         | "change" "from" scalar "to" scalar signed [ decimals ]
                         | ( "rise" | "fall" | "change" ) "in" scalar "from" "the" "previous" NAME signed [ decimals ] ) ;
 measured    = scalar [ signed ] [ "is" ( STRING | "one_of" STRING { "," STRING } ) ] [ "among" STRING ] [ "tied" ]
-              [ decimals ] ;                                 (* at least one of them *)
+              [ decimals ]                                   (* at least one of them *)
+            | scalar "is" ( "equal_to" | "different_from" ) scalar ;
+              (* two measures whose unit is "text", at the same entity. The word different_from is not reserved *)
 stated      = limits | printed [ "and" limits ] ;
 printed     = NUMBER [ "%" ] [ "exact" | decimals ] ;
 limits      = operand "to" operand | signed ;

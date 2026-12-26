@@ -210,6 +210,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "higher_than",
     "lower_than",
     "equal_to",
+    "different_from",
     "without_ties",
     "tied_with",
     "and",

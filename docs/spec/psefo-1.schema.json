@@ -977,6 +977,17 @@
         "tied": {
           "type": "boolean"
         },
+        "against": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Against"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Another measure at the same entity: a text equal to it, or different from it."
+        },
         "decimals": {
           "type": [
             "integer",
@@ -1003,6 +1014,47 @@
         }
       ],
       "description": "One name or several."
+    },
+    "Against": {
+      "type": "object",
+      "properties": {
+        "is": {
+          "$ref": "#/$defs/Relation",
+          "description": "Only equal or different: texts have no order."
+        },
+        "measure": {
+          "type": "string"
+        },
+        "for": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "is",
+        "measure"
+      ],
+      "description": "The other side of a condition that compares two texts."
+    },
+    "Relation": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "greater",
+            "less",
+            "equal"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "different",
+          "description": "Of two texts only."
+        }
+      ]
     },
     "Direction": {
       "type": "string",
@@ -2586,14 +2638,6 @@
       "enum": [
         "highest",
         "lowest"
-      ]
-    },
-    "Relation": {
-      "type": "string",
-      "enum": [
-        "greater",
-        "less",
-        "equal"
       ]
     },
     "ChangeAs": {

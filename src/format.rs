@@ -17,6 +17,14 @@ fn quote(s: &str) -> String {
 fn day(e: &Entry) -> Option<&str> {
     e.value.as_ref().and_then(Value::as_str)
 }
+fn relation(r: Relation) -> &'static str {
+    match r {
+        Relation::Greater => "higher_than",
+        Relation::Less => "lower_than",
+        Relation::Equal => "equal_to",
+        Relation::Different => "different_from",
+    }
+}
 fn quotes(list: &[String]) -> String {
     list.iter().map(|s| quote(s)).collect::<Vec<_>>().join(", ")
 }
@@ -417,6 +425,9 @@ impl Writer<'_> {
             Some(OneOrMore::More(v)) => out += &format!(" is one_of {}", quotes(v)),
             None => {}
         }
+        if let Some(a) = &m.against {
+            out += &format!(" is {} {}", relation(a.is), scalar(&a.scalar))
+        }
         if let Some(a) = &m.among {
             out += &format!(" among {}", quote(a))
         }
@@ -555,20 +566,13 @@ impl Writer<'_> {
                     false,
                 )
             }
-            Claim::Compare { left, right, is, decimals: d } => {
-                let relation = match is {
-                    Relation::Greater => "higher_than",
-                    Relation::Less => "lower_than",
-                    Relation::Equal => "equal_to",
-                };
-                (
-                    vec![self.quantity(left), format!("is {relation}"), self.quantity(right)]
-                        .into_iter()
-                        .chain(d.map(|d| format!("decimals {d}")))
-                        .collect(),
-                    false,
-                )
-            }
+            Claim::Compare { left, right, is, decimals: d } => (
+                vec![self.quantity(left), format!("is {}", relation(*is)), self.quantity(right)]
+                    .into_iter()
+                    .chain(d.map(|d| format!("decimals {d}")))
+                    .collect(),
+                false,
+            ),
             Claim::Change { from, to, unit, direction: d, is } => {
                 let (name, sign) = match unit {
                     ChangeAs::Points => ("points", ""),
@@ -619,26 +623,19 @@ impl Writer<'_> {
                     true,
                 )
             }
-            Claim::CompareMovements { left, right, is, decimals: d } => {
-                let relation = match is {
-                    Relation::Greater => "higher_than",
-                    Relation::Less => "lower_than",
-                    Relation::Equal => "equal_to",
-                };
-                (
-                    vec![
-                        format!("{} in {}", direction(left.direction), scalar(&left.scalar)),
-                        format!("from {} to {}", filter(&left.from), filter(&left.to)),
-                        format!("is {relation}"),
-                        format!("{} in {}", direction(right.direction), scalar(&right.scalar)),
-                        format!("from {} to {}", filter(&right.from), filter(&right.to)),
-                    ]
-                    .into_iter()
-                    .chain(d.map(|d| format!("decimals {d}")))
-                    .collect(),
-                    false,
-                )
-            }
+            Claim::CompareMovements { left, right, is, decimals: d } => (
+                vec![
+                    format!("{} in {}", direction(left.direction), scalar(&left.scalar)),
+                    format!("from {} to {}", filter(&left.from), filter(&left.to)),
+                    format!("is {}", relation(*is)),
+                    format!("{} in {}", direction(right.direction), scalar(&right.scalar)),
+                    format!("from {} to {}", filter(&right.from), filter(&right.to)),
+                ]
+                .into_iter()
+                .chain(d.map(|d| format!("decimals {d}")))
+                .collect(),
+                false,
+            ),
             Claim::Quote { text, doc, text_sha256, normalize, offset } => {
                 let mut out = vec![
                     format!("quote {}", quote(text)),

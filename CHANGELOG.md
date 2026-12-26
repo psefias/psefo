@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **Two texts compared**: `made_with of "Lamp" in items is equal_to current of "Lamp" in items`, and of each entity, `all 87 items have made_with is equal_to current`. `is different_from` says the contrary. Both measures have `unit "text"`; texts have no order, and an empty cell leaves its entity undecided. In the tree, the condition gives `against`, and a relation may be `different`.
+- **What a measure lacks**: `E209` says `its unit is not "text"` when a name is said of a measure that is not one.
 - **Prose in the tree**: `psefo tree` (and WASM `tree`) returns `sections` (titles, and the psefos of each in order) and `psefos` (texts by language, figures, and the names of the claims, which stay in `numbers`). A set of claims without prose keeps the tree it had.
 - **Words of a source**: `cited law.number "12.527"` prints what the source says, as written, in every language. It is counted as cited, never as checked.
 - **Titles of a figure**: `figure shows … by …` takes a title for each language of the texts (`E301` when one is missing), whose numbers come from the claims of the psefo (`E303`, `E305`).

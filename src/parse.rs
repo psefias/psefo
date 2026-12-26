@@ -698,6 +698,17 @@ impl<'a> Parser<'a> {
         if percent && unit != "%" {
             return Self::fail_at("E201", format!("\"%\" in {}, whose unit is \"{unit}\"", scalar.measure), &at);
         }
+        if bounds.is_empty()
+            && self.is_word(0, "is")
+            && let Some(is) = [("equal_to", Relation::Equal), ("different_from", Relation::Different)]
+                .into_iter()
+                .find_map(|(w, is)| self.is_word(1, w).then_some(is))
+        {
+            self.next();
+            self.next();
+            let against = Some(Against { is, scalar: self.scalar()? });
+            return Ok(Measured { scalar, bounds, is: None, among: None, tied: false, against, decimals: None });
+        }
         // "is" and a limit belongs to the count around the condition: "have seats >= 4 is = 5"
         let named = self.is_word(0, "is") && (self.ahead(1).kind == T::String || self.is_word(1, "one_of"));
         let is = if named {
@@ -711,11 +722,14 @@ impl<'a> Parser<'a> {
             None
         };
         let among = if self.word("among") { Some(self.string("a name")?) } else { None };
-        let mut c = Measured { scalar, bounds, is, among, tied: self.word("tied"), decimals: None };
+        let mut c = Measured { scalar, bounds, is, among, tied: self.word("tied"), against: None, decimals: None };
         if c.bounds.is_empty() && !c.named() {
             return self.fail(
                 "E103",
-                format!("what is said of \"{}\"? Write a limit (\"< 50\"), is \"…\" or among \"…\"", c.scalar.measure),
+                format!(
+                    "what is said of \"{}\"? Write a limit (\"< 50\"), is \"…\", among \"…\" or is equal_to another measure",
+                    c.scalar.measure
+                ),
             );
         }
         c.decimals = self.decimals()?;
@@ -989,7 +1003,12 @@ impl<'a> Parser<'a> {
                 format!("nothing is said of \"{}\": write \"is\" and a number, a limit or a name", left.scalar.measure),
             );
         }
-        for (w, is) in [("higher_than", Relation::Greater), ("lower_than", Relation::Less), ("equal_to", Relation::Equal)] {
+        for (w, is) in [
+            ("higher_than", Relation::Greater),
+            ("lower_than", Relation::Less),
+            ("equal_to", Relation::Equal),
+            ("different_from", Relation::Different),
+        ] {
             if self.word(w) {
                 return Ok(Self::entry(Claim::Compare { left, right: self.quantity()?, is, decimals: self.decimals()? }, None));
             }

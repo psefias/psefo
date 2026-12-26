@@ -254,6 +254,15 @@ fn directed(mut e: Evaluation, proved: Tri) -> Evaluation {
     }
     e
 }
+/// Whether two names are the same, or not, as said. A tie is the same only as a tie of the same names.
+fn same_names(a: &Found, b: &Found, is: Relation) -> Tri {
+    let (Found::Names(a), Found::Names(b)) = (a, b) else { return None };
+    match is {
+        Relation::Equal => Some(a == b),
+        Relation::Different => Some(a != b),
+        Relation::Greater | Relation::Less => None,
+    }
+}
 fn from_to(v: &Json, from: Option<&Json>, to: Option<&Json>) -> bool {
     let side = |limit: &Json| match (exact(v), exact(limit)) {
         (Some(a), Some(b)) => a.cmp(&b),
@@ -1406,7 +1415,12 @@ impl<'a> Evaluator<'a> {
             }
         }))
     }
-    fn on_value(&self, c: &Measured, v: &Found) -> Tri {
+    /// Whether a condition holds, with each measure as `read` finds it.
+    fn on_value(&self, c: &Measured, read: impl Fn(&Scalar) -> Found) -> Tri {
+        let v = &read(&c.scalar);
+        if let Some(a) = &c.against {
+            return same_names(v, &read(&a.scalar), a.is);
+        }
         if !c.named() {
             return self.bounded(&v.printed(c.decimals)?, &c.bounds, &self.of(&c.scalar).unit);
         }
@@ -1457,10 +1471,11 @@ impl<'a> Evaluator<'a> {
                     return first.absent.is_some().then_some(false);
                 }
                 let seen = any(rows.iter().map(|r| {
-                    if row.iter().any(|x| !matches(r, x.scalar.only.as_ref()) || !matches(r, self.of(&x.scalar).only.as_ref())) {
+                    let outside = |s: &Scalar| !matches(r, s.only.as_ref()) || !matches(r, self.of(s).only.as_ref());
+                    if row.iter().flat_map(Measured::scalars).any(outside) {
                         return Some(false);
                     }
-                    all(row.iter().map(|x| self.on_value(x, &self.value_of(self.of(&x.scalar), &[*r]))))
+                    all(row.iter().map(|x| self.on_value(x, |s| self.value_of(self.of(s), &[*r]))))
                 }));
                 // a partial extract shows a row that meets the condition; that none meets it, it cannot show
                 if seen == Some(true) || first.partial.is_none() { seen } else { None }
@@ -1508,7 +1523,7 @@ impl<'a> Evaluator<'a> {
             Condition::Change { from, to, bounds, decimals } => {
                 self.bounded(&self.change(from, to, universe, key, *decimals)?, bounds, &self.of(from).unit)
             }
-            Condition::Measured(m) => self.on_value(m, &self.at(&m.scalar, universe, key)),
+            Condition::Measured(m) => self.on_value(m, |s| self.at(s, universe, key)),
         }
     }
     /// Evaluate a movement's start and end quantities.
@@ -1616,6 +1631,12 @@ impl<'a> Evaluator<'a> {
             },
             Claim::Compare { left, right, is, decimals } => {
                 let (a, b) = (self.quantity(left), self.quantity(right));
+                if self.of(&left.scalar).unit == "text" {
+                    let Found::Names(x) = &a else { return need(left, &a) };
+                    let Found::Names(y) = &b else { return need(right, &b) };
+                    let shown = format!("{} against {}", x.join(" = "), y.join(" = "));
+                    return Evaluation::new(same_names(&a, &b, *is), shown, vec![], vec![]);
+                }
                 let exact_diff_zero = a.affine().zip(b.affine()).is_some_and(|(ax, by)| {
                     let d = ax.sub(by).to_interval();
                     d.is_point() && d.lo == Exact::Fin(Rat::zero())
@@ -1625,11 +1646,12 @@ impl<'a> Evaluator<'a> {
                 let t = if exact_diff_zero {
                     match is {
                         Relation::Equal => Some(true),
-                        Relation::Greater | Relation::Less => Some(false),
+                        Relation::Greater | Relation::Less | Relation::Different => Some(false),
                     }
                 } else {
                     match is {
                         Relation::Equal => x.equal(&y),
+                        Relation::Different => x.equal(&y).map(|t| !t),
                         Relation::Greater => x.greater(&y),
                         Relation::Less => y.greater(&x),
                     }
@@ -1813,6 +1835,7 @@ impl<'a> Evaluator<'a> {
                 };
                 let rel_ok = match is {
                     Relation::Equal => x.equal(&y),
+                    Relation::Different => x.equal(&y).map(|t| !t),
                     Relation::Greater => x.greater(&y),
                     Relation::Less => y.greater(&x),
                 };
