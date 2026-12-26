@@ -6,6 +6,7 @@ reads the `source` blocks and brings the rows of the kinds it knows.
 | `kind` | Reads | Who allows it |
 |---|---|---|
 | `bigquery` | a query, or a whole table | `--project`, `--allow` |
+| `postgres` | a query | `--host` |
 | `web` | a CSV or JSON file at an https address | `--host` |
 
 ## BigQuery
@@ -55,9 +56,36 @@ psefo-source compare book.psefo --host api.bcb.gov.br   # gives the rows_sha256 
 - Only the hosts of `--host` are opened, over https and on its own port. A redirect is refused, with the address it gives.
 - A file that is not UTF-8 is read only when its server says iso-8859-1.
 
+## PostgreSQL
+
+```psefo
+source base
+  kind postgres
+  address "db.example.org/library"
+
+dataset "loans"
+  source "City libraries, yearly report"
+  from base
+  rows 4
+  rows_sha256 "…"
+  sql
+    select id, city, loans from yearly where year = 2026
+```
+
+```bash
+export PGUSER=reader PGPASSWORD=…          # never in the .psefo
+psefo-source check book.psefo --host db.example.org
+```
+
+- The address is `server/database`, or `server:port/database`; then `--host` has the port too.
+- The query runs inside a `select`, in a read-only transaction that ends in two minutes. Give the user read access to the
+  tables of the book and to nothing else: a function of the database still does what its owner allows.
+- The connection is under TLS with a certificate that is checked. `PGSSLROOTCERT` is the file of certificates of a database
+  whose authority is not public. Only `localhost` is spoken to without one.
+
 ## For an agent
 
-1. `query` runs a `SELECT` (`sql`) or reads a file of the web (`address`) and returns the rows and their `rows_sha256`.
+1. `query` runs a `SELECT` (`sql`) reads a file of the web (`address`) or queries PostgreSQL (both) and returns the rows and their `rows_sha256`.
 2. The agent writes what it wants to state as `.psefo`, in a dataset with that `rows_sha256`.
 3. `check` verifies it over the rows the server kept. They do not pass through the agent again, so it cannot change them.
 

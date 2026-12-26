@@ -24,10 +24,10 @@ fn tools() -> Value {
     json!([
         {
             "name": "query",
-            "description": "Read rows: one read-only SELECT in BigQuery under a cost limit (`sql`), or a CSV or JSON file at an https address of an allowed host (`address`). Returns the rows, how many they are and their rows_sha256. Give every column the name and the type a claim needs; convert timestamps to DATE or STRING. To state something of the result, write a .psefo text whose dataset has these rows and rows_sha256, and call check.",
+            "description": "Read rows: one read-only SELECT in BigQuery under a cost limit (`sql`), a CSV or JSON file at an https address (`address`), or a SELECT in PostgreSQL (both, with the address as server/database). Only allowed hosts are read. Returns the rows, how many they are and their rows_sha256. Give every column the name and the type a claim needs; convert timestamps to DATE or STRING. To state something of the result, write a .psefo text whose dataset has these rows and rows_sha256, and call check.",
             "inputSchema": { "type": "object", "properties": {
-                "sql": { "type": "string", "description": "A GoogleSQL SELECT." },
-                "address": { "type": "string", "description": "The https address of a CSV or JSON file." }
+                "sql": { "type": "string", "description": "A SELECT: GoogleSQL, or PostgreSQL when there is an address." },
+                "address": { "type": "string", "description": "The https address of a CSV or JSON file, or server/database of PostgreSQL." }
             } }
         },
         {
@@ -57,7 +57,8 @@ impl Server {
                 let (kind, address, sql) = match (args["sql"].as_str(), args["address"].as_str()) {
                     (Some(sql), None) => ("bigquery", "", Some(sql)),
                     (None, Some(address)) => ("web", address, None),
-                    _ => return Err("query needs \"sql\" or \"address\", and not both".into()),
+                    (Some(sql), Some(address)) => ("postgres", address, Some(sql)),
+                    _ => return Err("query needs \"sql\" or \"address\"".into()),
                 };
                 let a = self.readers.get(kind).ok_or_else(|| format!("no source of kind {kind}"))?.read(address, sql)?;
                 let shown: Vec<&Row> = a.rows.iter().take(SHOWN).collect();

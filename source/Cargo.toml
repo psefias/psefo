@@ -3,7 +3,7 @@ name = "psefo-source"
 version = "0.5.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Brings rows to Psefo from where they are kept, BigQuery or a CSV or JSON file of the web: read-only, under limits, a CLI and an MCP server for agents"
+description = "Brings rows to Psefo from where they are kept, BigQuery, PostgreSQL or a CSV or JSON file of the web: read-only, under limits, a CLI and an MCP server for agents"
 license = "Apache-2.0"
 readme = "README.md"
 homepage = "https://psefo.psefia.com"
@@ -15,6 +15,10 @@ include = ["src", "tests", "README.md"]
 
 [dependencies]
 csv = "1"
+postgres = "0.19"
 psefo = { version = "0.5.0", path = ".." }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+tokio-postgres-rustls = { version = "0.14", default-features = false }
 ureq = { version = "3", features = ["json"] }
+webpki-roots = "1"

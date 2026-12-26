@@ -1,5 +1,6 @@
 use psefo::book;
 use psefo_source::bigquery::{BigQuery, Google, Limits};
+use psefo_source::pg::Postgres;
 use psefo_source::web::{Https, Web};
 use psefo_source::{Reader, Readers, check, compare, fetch, mcp::Server};
 use serde_json::json;
@@ -24,6 +25,10 @@ kind bigquery
 kind web              a CSV or JSON file at an https address
   --host NAME         a host that may be read, as api.bcb.gov.br; may be repeated. Without it, none is
 
+kind postgres         a query in a database at server/database, or server:port/database
+  --host NAME         a server that may be read, with its port when the address has it
+  Who reads is PGUSER and PGPASSWORD. PGSSLROOTCERT is a file of certificates to trust in place of the public ones.
+
 Exit code: 0 all true and the same, 1 something is not, 2 the text or the data cannot be read.";
 
 fn run(args: &[String]) -> Result<bool, String> {
@@ -47,8 +52,12 @@ fn run(args: &[String]) -> Result<bool, String> {
         return Err(HELP.into());
     }
     let limits = Limits { project: project.unwrap_or_default(), allowed, max_bytes, max_rows };
+    let var = |n| std::env::var(n).ok().filter(|v| !v.is_empty());
+    let (user, password, roots) = (var("PGUSER").unwrap_or_default(), var("PGPASSWORD"), var("PGSSLROOTCERT"));
+    let postgres = Postgres { user, password, roots, hosts: hosts.clone(), max_bytes, max_rows };
     let readers: Readers = [
         ("bigquery", Box::new(BigQuery { api: Google::default(), limits }) as Box<dyn Reader>),
+        ("postgres", Box::new(postgres)),
         ("web", Box::new(Web { get: Https::default(), hosts, max_bytes, max_rows })),
     ]
     .into();
