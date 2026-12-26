@@ -24,7 +24,7 @@ fn tools() -> Value {
     json!([
         {
             "name": "query",
-            "description": "Read rows: one read-only SELECT in BigQuery under a cost limit (`sql`), a CSV or JSON file at an https address (`address`), or a SELECT in PostgreSQL (both, with the address as server/database). Only allowed hosts are read. Returns the rows, how many they are and their rows_sha256. Give every column the name and the type a claim needs; convert timestamps to DATE or STRING. To state something of the result, write a .psefo text whose dataset has these rows and rows_sha256, and call check.",
+            "description": "Read rows: one read-only SELECT in BigQuery under a cost limit (`sql`), a CSV or JSON file, or one inside a zip, at an https address (`address`; to keep some columns and rows, also `sql` as select a, b from {{source}} where c = 'x'), or a SELECT in PostgreSQL (both, with the address as server/database). Only allowed hosts are read. Returns the rows, how many they are and their rows_sha256. Give every column the name and the type a claim needs; convert timestamps to DATE or STRING. To state something of the result, write a .psefo text whose dataset has these rows and rows_sha256, and call check.",
             "inputSchema": { "type": "object", "properties": {
                 "sql": { "type": "string", "description": "A SELECT: GoogleSQL, or PostgreSQL when there is an address." },
                 "address": { "type": "string", "description": "The https address of a CSV or JSON file, or server/database of PostgreSQL." }
@@ -54,9 +54,14 @@ impl Server {
     fn call(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
             "query" => {
+                let of_file;
                 let (kind, address, sql) = match (args["sql"].as_str(), args["address"].as_str()) {
                     (Some(sql), None) => ("bigquery", "", Some(sql)),
                     (None, Some(address)) => ("web", address, None),
+                    (Some(sql), Some(address)) if address.starts_with("https://") => {
+                        of_file = sql.replace("{{source}}", address);
+                        ("web", address, Some(of_file.as_str()))
+                    }
                     (Some(sql), Some(address)) => ("postgres", address, Some(sql)),
                     _ => return Err("query needs \"sql\" or \"address\"".into()),
                 };

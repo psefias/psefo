@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 pub mod bigquery;
 pub mod mcp;
 pub mod pg;
+pub mod select;
 pub mod web;
 
 /// The rows of a query, with the print that names them.
