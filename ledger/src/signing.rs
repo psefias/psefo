@@ -3,7 +3,10 @@
 use crate::{
     encoding::{decode_hex, decode_hex_32, decode_hex_64, encode_hex},
     merkle::{Hash32, inclusion_proof, merkle_root, verify_inclusion},
-    schema::{CHECKPOINT_SCHEMA, ClaimReceipt, LEDGER_SCHEMA, LedgerEntry, RECEIPT_SCHEMA, SignedCheckpoint, VerifyReport},
+    schema::{
+        CHECKPOINT_SCHEMA, ClaimReceipt, HYBRID_CHECKPOINT_SCHEMA, LEDGER_SCHEMA, LedgerEntry, RECEIPT_SCHEMA, SignedCheckpoint,
+        VerifyReport,
+    },
 };
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use fips204::{
@@ -333,33 +336,56 @@ impl KeyPair {
         timestamp: impl Into<String>,
     ) -> SignedCheckpoint {
         let mut cp = SignedCheckpoint {
-            schema: CHECKPOINT_SCHEMA.to_owned(),
+            schema: if self.pq.is_some() { HYBRID_CHECKPOINT_SCHEMA } else { CHECKPOINT_SCHEMA }.to_owned(),
             origin: origin.into(),
             tree_size,
             root_hash: encode_hex(root),
             timestamp: timestamp.into(),
             public_key: self.public_hex(),
             signature: String::new(),
-            pq_algorithm: None,
-            pq_public_key: None,
+            pq_algorithm: self.pq.as_ref().map(|pq| pq.algorithm().as_str().to_owned()),
+            pq_public_key: self.pq_public_hex(),
             pq_signature: None,
         };
         let payload = cp.signing_payload();
         let sig = self.signing.sign(payload.as_bytes());
         cp.signature = encode_hex(&sig.to_bytes());
         if let Some(pq) = &self.pq {
-            cp.pq_algorithm = Some(pq.algorithm().as_str().to_owned());
-            cp.pq_public_key = Some(pq.public_hex());
             cp.pq_signature = pq.sign(payload.as_bytes()).ok();
         }
         cp
     }
 }
 
+/// The keys a reader expects, learnt from the publisher and not from the receipt.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pins<'a> {
+    pub public_key: Option<&'a str>,
+    /// With it, a checkpoint without the post-quantum signature is refused, even one whose Ed25519 signature is right.
+    pub pq_public_key: Option<&'a str>,
+}
+impl<'a> From<Option<&'a str>> for Pins<'a> {
+    fn from(public_key: Option<&'a str>) -> Self {
+        Self { public_key, pq_public_key: None }
+    }
+}
+
 /// Verify an Ed25519 signature (and optional post-quantum FIPS 204/205 co-signature) over a `SignedCheckpoint`.
 pub fn verify_checkpoint(cp: &SignedCheckpoint, pinned_pubkey: Option<&str>) -> Result<(), String> {
-    if cp.schema != CHECKPOINT_SCHEMA {
-        return Err(format!("unexpected checkpoint schema: {:?} (expected {:?})", cp.schema, CHECKPOINT_SCHEMA));
+    verify_checkpoint_with(cp, pinned_pubkey.into())
+}
+/// As `verify_checkpoint`, with the post-quantum key pinned too.
+pub fn verify_checkpoint_with(cp: &SignedCheckpoint, pins: Pins) -> Result<(), String> {
+    if cp.schema != CHECKPOINT_SCHEMA && cp.schema != HYBRID_CHECKPOINT_SCHEMA {
+        return Err(format!(
+            "unexpected checkpoint schema: {:?} (expected {CHECKPOINT_SCHEMA:?} or {HYBRID_CHECKPOINT_SCHEMA:?})",
+            cp.schema
+        ));
+    }
+    if let Some(expected) = pins.pq_public_key
+        && cp.pq_public_key.as_ref().is_none_or(|k| k.trim().to_lowercase() != expected.trim().to_lowercase())
+    {
+        return Err("the checkpoint has no signature of the pinned post-quantum key".into());
     }
     if cp.origin.trim().is_empty() || cp.origin.contains('\n') || cp.origin.contains('\r') {
         return Err("invalid checkpoint origin: must be non-empty single-line text".into());
@@ -371,7 +397,7 @@ pub fn verify_checkpoint(cp: &SignedCheckpoint, pinned_pubkey: Option<&str>) -> 
     if cp.root_hash != encode_hex(&root_bytes) {
         return Err("invalid checkpoint root_hash: must be canonical 64-char lowercase hex".into());
     }
-    if let Some(expected) = pinned_pubkey
+    if let Some(expected) = pins.public_key
         && expected.trim().to_lowercase() != cp.public_key.trim().to_lowercase()
     {
         return Err(format!("checkpoint public_key {} does not match pinned key {}", cp.public_key, expected.trim()));
@@ -387,7 +413,10 @@ pub fn verify_checkpoint(cp: &SignedCheckpoint, pinned_pubkey: Option<&str>) -> 
     vk.verify_strict(payload.as_bytes(), &sig).map_err(|_| "invalid Ed25519 checkpoint signature".to_owned())?;
 
     // Verify optional hybrid post-quantum signature; reject partial/half-stripped metadata.
-    let any_pq = cp.pq_algorithm.is_some() || cp.pq_public_key.is_some() || cp.pq_signature.is_some();
+    let any_pq = cp.schema == HYBRID_CHECKPOINT_SCHEMA
+        || cp.pq_algorithm.is_some()
+        || cp.pq_public_key.is_some()
+        || cp.pq_signature.is_some();
     if any_pq {
         let algo_raw = cp.pq_algorithm.as_deref().ok_or("incomplete PQC metadata: missing pq_algorithm")?;
         let pk_hex = cp.pq_public_key.as_deref().ok_or("incomplete PQC metadata: missing pq_public_key")?;
@@ -428,12 +457,18 @@ pub fn verify_checkpoint(cp: &SignedCheckpoint, pinned_pubkey: Option<&str>) -> 
 /// Fully verify a self-contained offline `ClaimReceipt` (`psefo-receipt/1`).
 ///
 /// Checks five cryptographic invariants:
-/// 1. Schema tags (`psefo-receipt/1`, `psefo-ledger/1`, `psefo-checkpoint/1`).
+/// 1. Schema tags (`psefo-receipt/1`, `psefo-ledger/1`, `psefo-checkpoint/1` or `/2`).
 /// 2. Combined `proof` print recomputes identically from `(claim, measures, data, engine)`.
 /// 3. RFC 6962 `leaf_hash` recomputes identically from `SHA-256(0x00 || canonical_payload)`.
 /// 4. RFC 6962 Merkle inclusion proof links `leaf_hash` at `entry.index` to `checkpoint.root_hash`.
 /// 5. Ed25519 signature on `checkpoint` verifies (and matches `pinned_pubkey` if provided).
+///
+/// Without a pinned key a receipt is only whole: anyone can sign one with a key of their own, and `warnings` says so.
 pub fn verify_receipt(receipt: &ClaimReceipt, pinned_pubkey: Option<&str>) -> Result<VerifyReport, String> {
+    verify_receipt_with(receipt, pinned_pubkey.into())
+}
+/// As `verify_receipt`, with the post-quantum key pinned too.
+pub fn verify_receipt_with(receipt: &ClaimReceipt, pins: Pins) -> Result<VerifyReport, String> {
     if receipt.schema != RECEIPT_SCHEMA {
         return Err(format!("unexpected receipt schema: {:?} (expected {:?})", receipt.schema, RECEIPT_SCHEMA));
     }
@@ -464,11 +499,19 @@ pub fn verify_receipt(receipt: &ClaimReceipt, pinned_pubkey: Option<&str>) -> Re
     };
 
     // 4. Ed25519 (+ optional PQC) checkpoint signature + optional pubkey pin
-    let sig_res = verify_checkpoint(&receipt.checkpoint, pinned_pubkey);
+    let sig_res = verify_checkpoint_with(&receipt.checkpoint, pins);
     let signature_valid = sig_res.is_ok();
-    let pubkey_pinned = pinned_pubkey.is_some();
+    let pubkey_pinned = pins.public_key.is_some();
     let pq_algorithm = receipt.checkpoint.pq_algorithm.clone();
     let pq_signature_valid = pq_algorithm.as_ref().map(|_| signature_valid);
+
+    let mut warnings = vec![];
+    if !pubkey_pinned {
+        warnings.push("nobody checked whose key signed it: compare public_key with the one the publisher gives elsewhere".into())
+    }
+    if pq_algorithm.is_some() && receipt.checkpoint.schema == CHECKPOINT_SCHEMA && pins.pq_public_key.is_none() {
+        warnings.push("a checkpoint of version 1: its post-quantum signature could be taken out and nothing would show it".into())
+    }
 
     let valid = proof_print_valid && leaf_hash_valid && inclusion_valid && signature_valid;
     let report = VerifyReport {
@@ -487,6 +530,8 @@ pub fn verify_receipt(receipt: &ClaimReceipt, pinned_pubkey: Option<&str>) -> Re
         pubkey_pinned,
         pq_algorithm,
         pq_signature_valid,
+        pq_pubkey_pinned: pins.pq_public_key.is_some(),
+        warnings,
     };
 
     if !valid {

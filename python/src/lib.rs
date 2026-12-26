@@ -370,8 +370,7 @@ fn build_receipts_json(
         let b = book::book(texts.into_iter().collect(), Some(&store), false)?;
         let (answers, warnings) = book::check(&b, &store)?;
         let entries = b.all.entries();
-        let written_map: HashMap<&str, &String> =
-            b.all.blocks.iter().filter_map(|blk| Some((blk.id.as_str(), blk.written.as_ref()?))).collect();
+        let written_map = b.all.written();
         let engine = format!("psefo {}", env!("CARGO_PKG_VERSION"));
         let mut ledger_entries = Vec::new();
         for (idx, (cid, eval)) in answers.iter().enumerate() {
@@ -381,7 +380,7 @@ fn build_receipts_json(
             let mp = prints::measures(&b.vocabulary, claim);
             let dp = prints::claim_data(&b.vocabulary, claim, |t| book::table_sha(&b, &store, t), |d| store.doc_sha(d))
                 .unwrap_or_else(|| prints::sha256(b"{}"));
-            let written = written_map.get(cid.as_str()).map(|s| (*s).clone());
+            let written = written_map.get(cid.as_str()).map(|s| s.to_string());
             ledger_entries.push(LedgerEntry::build(
                 idx as u64,
                 cid.clone(),

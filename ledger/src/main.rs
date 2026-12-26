@@ -2,7 +2,7 @@
 use psefo_ledger::{
     export::{ExportFormat, export_receipt},
     schema::ClaimReceipt,
-    signing::{KeyPair, PqAlgorithm, verify_receipt},
+    signing::{KeyPair, Pins, PqAlgorithm, verify_receipt_with},
     store::{DirData, LedgerStore},
 };
 use serde_json::json;
@@ -23,8 +23,9 @@ const HELP: &str = "psefo-ledger: cryptographic claim transparency ledger (RFC 6
       Evaluate claims against frozen JSONL data, append entries, and sign a new Merkle checkpoint.
   psefo-ledger prove --ledger LEDGER_DIR --claim ID_OR_INDEX [--out RECEIPT.json]
       Generate a self-contained offline inclusion receipt (psefo-receipt/1).
-  psefo-ledger verify RECEIPT.json [--pubkey HEX]
-      Verify a claim receipt offline (proof print + leaf hash + Merkle path + Ed25519 signature).
+  psefo-ledger verify RECEIPT.json --pubkey HEX [--pq-pubkey HEX]
+      Verify a claim receipt offline (proof print + leaf hash + Merkle path + signatures) and that the publisher signed it.
+      The keys come from the publisher, never from the receipt. --any-signer only checks that the receipt is whole.
   psefo-ledger inspect --ledger LEDGER_DIR
       Audit every entry, recompute the Merkle root, and verify the signed checkpoint.
   psefo-ledger export RECEIPT.json --format prov-dm|c2pa|sigstore [--asset-sha256 HEX] [--out FILE]
@@ -131,10 +132,16 @@ fn run(args: &[String]) -> Result<bool, String> {
         }
         "verify" => {
             let receipt_path = rest.first().ok_or("verify requires RECEIPT.json")?;
-            let pubkey = flag_val(rest, "--pubkey");
+            let (pubkey, pq) = (flag_val(rest, "--pubkey"), flag_val(rest, "--pq-pubkey"));
+            if pubkey.is_none() && !rest.iter().any(|a| a == "--any-signer") {
+                return Err("whose receipt is it? give --pubkey HEX, the key the publisher makes public; anyone can sign a receipt with a key of their own. --any-signer only checks that it is whole".into());
+            }
+            if pq.is_none() && rest.iter().any(|a| a == "--pq-pubkey") {
+                return Err("--pq-pubkey needs its key".into());
+            }
             let raw = fs::read_to_string(receipt_path).map_err(|e| format!("{receipt_path}: {e}"))?;
             let receipt: ClaimReceipt = serde_json::from_str(&raw).map_err(|e| format!("{receipt_path}: {e}"))?;
-            let report = verify_receipt(&receipt, pubkey.as_deref())?;
+            let report = verify_receipt_with(&receipt, Pins { public_key: pubkey.as_deref(), pq_public_key: pq.as_deref() })?;
             println!("{:#}", json!(report));
             Ok(report.valid)
         }

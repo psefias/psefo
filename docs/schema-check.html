@@ -324,6 +324,13 @@ textarea.code-editor {
         <span class="hint" id="activeSchemaLabel">spec/psefo-1.schema.json</span>
       </div>
       <textarea id="jsonInput" class="code-editor" spellcheck="false" aria-label="JSON payload"></textarea>
+      <div class="custom-schema-wrap" id="receiptKeyWrap">
+        <div class="panel-hd">
+          <strong><label for="receiptKey">Publisher's Ed25519 key</label></strong>
+          <span class="hint">from the publisher, never from the receipt</span>
+        </div>
+        <input id="receiptKey" type="text" spellcheck="false" autocomplete="off" placeholder="64 hexadecimal digits" style="width:100%;box-sizing:border-box;padding:10px 12px;border:0;background:transparent;color:inherit;font-family:monospace">
+      </div>
       <div class="custom-schema-wrap" id="customSchemaWrap">
         <div class="panel-hd">
           <strong data-t="customSchemaTitle">Custom Draft 2020-12 JSON Schema</strong>
@@ -531,6 +538,8 @@ textarea.code-editor {
   let activeMode = ['ast', 'check', 'receipt', 'custom'].includes(qSchema) ? qSchema : 'ast';
 
   const jsonInput = document.getElementById('jsonInput');
+  const receiptKey = document.getElementById('receiptKey');
+  receiptKey.addEventListener('input', function () { runValidation(); });
   const customSchemaWrap = document.getElementById('customSchemaWrap');
   const customSchemaInput = document.getElementById('customSchemaInput');
   const verdictBanner = document.getElementById('verdictBanner');
@@ -626,12 +635,14 @@ textarea.code-editor {
       }
       const t0 = performance.now();
       try {
-        const rep = JSON.parse(receiptWasm.verify_receipt(jsonInput.value, null));
+        const rep = JSON.parse(receiptWasm.verify_receipt(jsonInput.value, receiptKey.value.trim() || null));
         const ms = (performance.now() - t0).toFixed(2);
         const pqBadge = rep.pq_algorithm ? ' + ' + esc(rep.pq_algorithm) : '';
         timingLabel.textContent = ms + ' ms · WASM (RFC 6962 + Ed25519' + pqBadge + ')';
         verdictBanner.className = 'verdict-banner ok';
-        verdictTitle.textContent = 'Cryptographic claim receipt verified offline';
+        verdictTitle.textContent = rep.pubkey_pinned
+          ? 'Claim receipt verified, and signed by the key you gave'
+          : 'The receipt is whole. Whose key signed it was not checked';
         verdictMeta.textContent = rep.claim_id + ' · ' + rep.verdict;
         const pqRow = rep.pq_algorithm
           ? ' · <strong>PQC (' + esc(rep.pq_algorithm) + '):</strong> ' + (rep.pq_signature_valid ? '✓ valid' : '✗ invalid')
@@ -644,7 +655,8 @@ textarea.code-editor {
           ' · <strong>Merkle path:</strong> ' + (rep.inclusion_valid ? '✓ valid' : '✗ failed') +
           ' · <strong>Ed25519 signature:</strong> ' + (rep.signature_valid ? '✓ valid' : '✗ invalid') + pqRow + '<br>' +
           '<strong>Root hash:</strong> <code>' + esc(rep.root_hash) + '</code><br>' +
-          '<strong>Publisher key:</strong> <code>' + esc(rep.public_key) + '</code>' +
+          '<strong>Key that signed it:</strong> <code>' + esc(rep.public_key) + '</code>' +
+          (rep.warnings || []).map(function (w) { return '<br><strong>Not proved:</strong> ' + esc(w); }).join('') +
           '</div>';
       } catch (err) {
         const ms = (performance.now() - t0).toFixed(2);
@@ -703,6 +715,7 @@ textarea.code-editor {
       b.setAttribute('aria-selected', b.getAttribute('data-schema') === m ? 'true' : 'false');
     });
     customSchemaWrap.classList.toggle('on', m === 'custom');
+    document.getElementById('receiptKeyWrap').classList.toggle('on', m === 'receipt');
     activeSchemaLabel.textContent = m === 'ast'
       ? 'spec/psefo-1.schema.json'
       : (m === 'check' ? 'spec/psefo-check-1.schema.json' : (m === 'receipt' ? 'psefo-receipt/1 (RFC 6962 + Ed25519 WASM)' : 'custom.schema.json'));

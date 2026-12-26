@@ -681,8 +681,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
         return Err("there are signatures and no language they answer for: write book NAME written_in pt".into());
     }
     let entries = b.all.entries();
-    let written: HashMap<&str, &String> =
-        b.all.blocks.iter().flat_map(claims_of).map(|(id, written, _)| (id.as_str(), written)).collect();
+    let written = b.all.written();
     let datasets = b.all.datasets();
     let sha = |t: &str| datasets.get(t).and_then(|d| d.print());
     // rows frozen again since the answer: it was about other data

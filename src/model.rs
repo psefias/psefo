@@ -1972,6 +1972,12 @@ impl Document {
     pub fn datasets(&self) -> IndexMap<&str, &Dataset> {
         self.blocks.iter().filter_map(|b| if let Body::Dataset(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }
+    /// The print of every claim as it is written, the ones inside a psefo or a scene too.
+    pub fn written(&self) -> IndexMap<&str, &str> {
+        let own = self.blocks.iter().filter_map(|b| Some((b.id.as_str(), b.written.as_deref()?)));
+        let inside = self.blocks.iter().flat_map(|b| &b.inside).map(|(id, (w, _))| (id.as_str(), w.as_str()));
+        own.chain(inside).collect()
+    }
     pub fn records(&self) -> IndexMap<&str, &Record> {
         self.blocks.iter().filter_map(|b| if let Body::Record(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }

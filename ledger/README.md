@@ -13,10 +13,20 @@ psefo-ledger keygen  --out publisher.key.json          # includes ML-DSA-65 hybr
 psefo-ledger init    --dir ledger/ --origin "example.org/psefo-log"
 psefo-ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json
 psefo-ledger prove   --ledger ledger/ --claim beta.first --out receipt.json
-psefo-ledger verify  receipt.json [--pubkey <HEX>]
+psefo-ledger verify  receipt.json --pubkey <HEX> [--pq-pubkey <HEX>]
 psefo-ledger export  receipt.json --format prov-dm      # prov-dm | c2pa | sigstore
 psefo-ledger inspect --ledger ledger/
 ```
+
+## What it proves, and what it does not
+
+- **The past is checked before it is signed again.** `commit` and `prove` stop when an entry was altered, taken out or added by hand, or when another key signed the ledger.
+- **A receipt needs the key of its publisher.** Anyone can sign a receipt with a key of their own: take the key from the publisher, never from the receipt. `verify --any-signer` only says that a receipt is whole.
+- **The post-quantum signature cannot be taken out** of a `psefo-checkpoint/2`: both signatures cover it. One of version 1 is still read, with a warning. Against someone who can forge Ed25519, pin the second key too: `--pq-pubkey`.
+- **The holder of the key can write another history**, and an older copy of the whole folder is still a signed ledger. Only a checkpoint kept by someone else shows it: publish each `checkpoint.json` where you cannot change it.
+- **The origin of the data is not proved**: a claim was checked over those rows, and nothing says that the rows are right.
+
+It was not reviewed by an independent security auditor.
 
 ## Documentation & Live Verifier
 
