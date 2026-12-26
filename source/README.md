@@ -37,13 +37,13 @@ psefo-source mcp --project my-project --allow data                 # for agents:
 ```psefo
 source bank
   kind web
-  address "https://api.bcb.gov.br/dados/serie/bcdata.sgs.4390/dados?formato=json&dataInicial=01/01/2025&dataFinal=31/03/2025"
+  address "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados?formato=json&dataInicial=01/01/2025&dataFinal=31/03/2025"
 
 dataset "prices"
-  source "Banco Central do Brasil, series 4390"
+  source "Banco Central do Brasil, series 433, IPCA"
   from bank
   rows 3
-  rows_sha256 "6fd06bec5837fd948e8c5567bfc071b6ba531beb0c1da9ff4c7efe074e0399f2"
+  rows_sha256 "2d4d46c400684c5ec768fca0c2a84a9db32e4f3faa5dc2a5af5dba1ca6f9ceb1"
 ```
 
 ```bash
@@ -51,10 +51,20 @@ psefo-source compare book.psefo --host api.bcb.gov.br   # gives the rows_sha256 
 ```
 
 - The dataset has no `sql`: all the rows of the file are its rows.
+- When the list of rows is inside the file, the end of the address says where: `…/deputados?siglaUf=AC&itens=100#/dados`. It is a
+  JSON Pointer, and the server does not receive it.
+- A column with parts gives a column to each, named between backquotes in a measure: `` value `regiao.nome` ``. A list inside a
+  row is refused.
+- **One page of many is refused** when the file says there is another (`hasMore`, `@odata.nextLink`, a link `next`, `pages`):
+  ask for all the rows in the address. A server that does not say it is caught only by `rows` and by who writes them.
 - A file is a list of JSON, JSON one object a line, or CSV with `,`, `;` or a tab. A cell of CSV stays the text it is, and an
   empty one has no value. **A decimal comma is not turned into a point**: ask the server for JSON when it has both.
 - Only the hosts of `--host` are opened, over https and on its own port. A redirect is refused, with the address it gives.
 - A file that is not UTF-8 is read only when its server says iso-8859-1.
+
+Read in December 2026, each with its address: Banco Central (SGS and PTAX), IBGE (SIDRA and localities), Câmara dos Deputados,
+Tesouro Nacional (Siconfi), Ipeadata, INPE, BrasilAPI, World Bank and Our World in Data. Not read: the list of the Senado,
+which has lists inside its rows.
 
 ## PostgreSQL
 
