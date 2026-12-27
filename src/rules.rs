@@ -1017,9 +1017,13 @@ pub fn check_document(doc: &Document, outer: &Vocabulary) -> Vec<Problem> {
                 }
             }
             Body::Ask(e) => {
-                for d in diagnose(&v, &entries, &crate::ask::supposed(&v, e)) {
-                    out.push(Problem { code: d.code, line: b.line, column: 1, message: d.message });
+                let mut found: Vec<Problem> = vec![];
+                for d in crate::ask::to_check(&v, e).iter().flat_map(|e| diagnose(&v, &entries, e)) {
+                    if !found.iter().any(|p| p.message == d.message) {
+                        found.push(Problem { code: d.code, line: b.line, column: 1, message: d.message });
+                    }
                 }
+                out.extend(found);
             }
             Body::Psefo(p) => {
                 for e in p.entries.values().filter(|e| e.claim.is_some()) {

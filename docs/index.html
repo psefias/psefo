@@ -28,7 +28,7 @@
   "alternateName": "psefo/1",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Linux, macOS, Windows, WebAssembly",
-  "softwareVersion": "0.7.0",
+  "softwareVersion": "0.8.0",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
   "url": "https://psefo.psefia.com/",
   "downloadUrl": "https://crates.io/crates/psefo",
@@ -990,6 +990,11 @@ button {
   gap: 20px;
 }
 
+.bento-ask-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+}
 .bento-row-a {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -2135,6 +2140,24 @@ h2:hover .sec-anchor,
           </article>
         </div>
 
+        <article class="paper-card bento-ask">
+          <div>
+            <h3 data-i18n="b5.title">Ask, and get a proved answer</h3>
+            <p data-i18n="b5.desc">Put a "?" where you do not know: who, how much, how many, in what place, which ones. The answer comes with the claim that states it, already proved. When the data do not decide, there is no answer, and it says why.</p>
+          </div>
+          <div class="bento-ask-pair">
+            <pre class="code-sample">ask first
+  ? is 1st highest
+  of 4 cities
+  by reading</pre>
+            <pre class="code-sample">claim first
+  "Beta" is 1st highest
+  of 4 cities
+  by reading
+  without_ties</pre>
+          </div>
+        </article>
+
         <div class="bento-row-b">
           <article class="paper-card">
             <div>
@@ -2165,7 +2188,7 @@ h2:hover .sec-anchor,
             <div class="layers-grid">
               <div class="layer-chip">
                 <strong>CLI</strong>
-                <span data-i18n="b4.c1">CI checks, records, Level-3 causal recheck, and canonical formatting.</span>
+                <span data-i18n="b4.c1">CI checks, answers to questions, records, Level-3 causal recheck, and canonical formatting.</span>
               </div>
               <div class="layer-chip">
                 <strong>MCP</strong>
@@ -2277,7 +2300,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
       <div class="docs-hub-grid">
         <a class="docs-hub-card" href="docs.html#statements">
           <span class="docs-hub-tag" data-i18n="hub.c1Tag">Language Reference</span>
-          <h3 data-i18n="hub.c1Title">Statements, Summaries &amp; Passages <span>→</span></h3>
+          <h3 data-i18n="hub.c1Title">Statements, Questions &amp; Passages <span>→</span></h3>
           <p data-i18n="hub.c1Desc">Vocabulary blocks, exact summaries, time-series movements, filters, exclusions, and multilingual passages.</p>
         </a>
         <a class="docs-hub-card" href="docs.html#standard">
@@ -2297,7 +2320,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
         </a>
         <a class="docs-hub-card" href="docs.html#mcp">
           <span class="docs-hub-tag" data-i18n="hub.c5Tag">Tools &amp; Agents</span>
-          <h3 data-i18n="hub.c5Title">CLI, MCP (10 Tools), LSP &amp; WASM <span>→</span></h3>
+          <h3 data-i18n="hub.c5Title">CLI, MCP (12 Tools), LSP &amp; WASM <span>→</span></h3>
           <p data-i18n="hub.c5Desc">Single native binary powering CI, coding agents over stdio JSON-RPC, UTF-16 editors, and browser WASM.</p>
         </a>
         <a class="docs-hub-card" href="docs.html#neural">
@@ -2486,8 +2509,8 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
   }
 
   const CLI_SNIPPETS = {
-    cli: 'cargo install psefo\n\npsefo check   book.psefo chapter.psefo --data data/\npsefo check   book.psefo --host api.bcb.gov.br          # rows read now from their source\npsefo draft   "https://api.example.org/list" --host api.example.org > draft.psefo\npsefo check   book.psefo chapter.psefo --source a=dir_a --source b=dir_b --json\npsefo record  book.psefo chapter.psefo --data data/\npsefo recheck book.psefo chapter.psefo --data data/\npsefo fmt     chapter.psefo --write',
-    mcp: '# Start the built-in stdio MCP server\npsefo mcp\npsefo mcp --host api.example.org   # and psefo_query, over the hosts you name\n\n# 12 tools exposed to AI agents:\n# psefo_check, psefo_check_multi_source, psefo_diagnose, psefo_recheck,\n# psefo_record, psefo_sql, psefo_tree, psefo_fmt, psefo_day, psefo_codes, psefo_standard\n# 5 spec resources + 3 repair/formalization prompts',
+    cli: 'cargo install psefo\n\npsefo check   book.psefo chapter.psefo --data data/\npsefo check   book.psefo --host api.bcb.gov.br          # rows read now from their source\npsefo draft   "https://api.example.org/list" --host api.example.org > draft.psefo\npsefo check   book.psefo chapter.psefo --source a=dir_a --source b=dir_b --json\npsefo ask     book.psefo questions.psefo --data data/\npsefo record  book.psefo chapter.psefo --data data/\npsefo recheck book.psefo chapter.psefo --data data/\npsefo fmt     chapter.psefo --write',
+    mcp: '# Start the built-in stdio MCP server\npsefo mcp\npsefo mcp --host api.example.org   # and psefo_query, over the hosts you name\n\n# 12 tools exposed to AI agents:\n# psefo_check, psefo_ask, psefo_check_multi_source, psefo_diagnose, psefo_recheck,\n# psefo_record, psefo_sql, psefo_tree, psefo_fmt, psefo_day, psefo_codes, psefo_standard\n# 5 spec resources + 3 repair/formalization prompts',
     lsp: '# Start the built-in multi-file UTF-16 LSP server for IDEs\npsefo lsp\n\n# Workspace import resolution, live E001-E613 diagnostics, quick-fix codeAction,\n# hover, cross-file go-to-definition, documentSymbol, semanticTokens & formatting',
     neural: 'cargo install psefo\n\npsefo neural detect prose.txt\npsefo neural reward candidate.psefo --vocab book.psefo --data data/\npsefo neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first',
     ledger: 'cargo install psefo\n\npsefo ledger keygen  --out publisher.key.json\npsefo ledger init    --dir ledger/ --origin "psefo.psefia.com/log"\npsefo ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json\npsefo ledger prove   --ledger ledger/ --claim beta.first --out receipt.json\npsefo ledger verify  receipt.json --pubkey <HEX>',
@@ -2548,7 +2571,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
       if (/^\s*(\/\/|#)/.test(line)) {
         return '<span class="tok-cmt">' + escHtml(line) + '</span>';
       }
-      const rx = /("(?:[^"\\]|\\.)*")|(\{[a-zA-Z0-9_.-]+\})|(\bE\d{3}\b)|(\b\d+(?:\.\d+)?(?:st|nd|rd|th|%)?\b)|(\b(?:psefo|claim|measure|period|universe|record|section|figure|import|from|to|is|of|by|sum|rounded|across|total|fall|rise|change|in|year|without_ties|with_ties|highest|lowest|except|where|and|or|not|en|pt|es|fr|de|ja|zh|print|engine|result|true|false|unproven)\b)|([><=]+)/g;
+      const rx = /("(?:[^"\\]|\\.)*")|(\{[a-zA-Z0-9_.-]+\})|(\bE\d{3}\b)|(\b\d+(?:\.\d+)?(?:st|nd|rd|th|%)?\b)|(\b(?:psefo|ask|claim|measure|period|universe|record|section|figure|import|from|to|is|of|by|sum|rounded|across|total|fall|rise|change|in|year|without_ties|with_ties|highest|lowest|except|where|and|or|not|en|pt|es|fr|de|ja|zh|print|engine|result|true|false|unproven)\b)|([><=]+)/g;
       let out = '', last = 0, m;
       while ((m = rx.exec(line)) !== null) {
         if (m.index > last) out += escHtml(line.slice(last, m.index));
@@ -2562,7 +2585,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
       }
       if (last < line.length) out += escHtml(line.slice(last));
       // Highlight identifier right after claim/measure/psefo/record
-      out = out.replace(/(<span class="tok-kw">(?:claim|measure|psefo|record)<\/span>\s+)([a-zA-Z_][a-zA-Z0-9_.-]*)/g, '$1<span class="tok-key">$2</span>');
+      out = out.replace(/(<span class="tok-kw">(?:ask|claim|measure|psefo|record)<\/span>\s+)([a-zA-Z_][a-zA-Z0-9_.-]*)/g, '$1<span class="tok-key">$2</span>');
       return out;
     }).join('\n');
   }
@@ -2594,7 +2617,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
       const hashIdx = line.indexOf(' #');
       const codePart = hashIdx >= 0 ? line.slice(0, hashIdx) : line;
       const cmtPart = hashIdx >= 0 ? line.slice(hashIdx) : '';
-      const rx = /("(?:[^"\\]|\\.)*")|(--[a-zA-Z0-9_-]+)|(\b(?:cargo|psefo neural|psefo)\b)|(\b(?:install|check|record|recheck|fmt|tree|sql|schema|mcp|lsp|detect|reward|align)\b)|(\b[a-zA-Z0-9_./-]+\.(?:psefo|txt|jsonl)\b|\bdata\/|\bneural\b)|(\|)/g;
+      const rx = /("(?:[^"\\]|\\.)*")|(--[a-zA-Z0-9_-]+)|(\b(?:cargo|psefo neural|psefo)\b)|(\b(?:install|check|ask|record|recheck|fmt|tree|sql|schema|mcp|lsp|detect|reward|align)\b)|(\b[a-zA-Z0-9_./-]+\.(?:psefo|txt|jsonl)\b|\bdata\/|\bneural\b)|(\|)/g;
       let out = '<span class="tok-prompt">$ </span>', last = 0, m;
       while ((m = rx.exec(codePart)) !== null) {
         if (m.index > last) out += escHtml(codePart.slice(last, m.index));
@@ -3346,6 +3369,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
   // Initialize before iframe settles so flowdiag-theme matches immediately
   const bentoCode = document.getElementById('bentoPsefo');
   if (bentoCode) bentoCode.innerHTML = highlightPsefo(bentoCode.textContent);
+  document.querySelectorAll('.bento-ask pre').forEach(function (el) { el.innerHTML = highlightPsefo(el.textContent); });
   const bentoNeural = document.getElementById('bentoNeural');
   if (bentoNeural) bentoNeural.innerHTML = highlightCli(bentoNeural.textContent);
   const neuralPipe = document.getElementById('neuralPipeline');

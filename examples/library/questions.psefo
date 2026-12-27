@@ -1,0 +1,17 @@
+ask first
+  ? is 1st highest
+  of 4 cities
+  by reading
+
+ask first_two
+  ? are 1st to 2nd highest
+  of 4 cities
+  by reading
+
+ask above_half
+  ? of 4 cities
+  have reading > 50%
+
+ask lent_by_each
+  loans of each cities
+  is ?

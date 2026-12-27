@@ -715,7 +715,7 @@ td { color: var(--ty-ink-2); }
         <img src="logo-mark.svg" alt="Psefo" width="26" height="26">
         <span>psefo</span>
       </a>
-      <span class="ver-pill">v0.7.0</span>
+      <span class="ver-pill">v0.8.0</span>
     </div>
 
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
@@ -774,7 +774,7 @@ td { color: var(--ty-ink-2); }
       <div class="nav-group-title" data-dt="gLang">Language Reference</div>
       <ul class="nav-list">
         <li><a href="#syntax" data-nav-page="syntax">Layout &amp; Vocabulary</a></li>
-        <li><a href="#statements" data-nav-page="statements">Claims, Summaries &amp; Filters</a></li>
+        <li><a href="#statements" data-nav-page="statements">Claims, Questions &amp; Filters</a></li>
         <li><a href="#series-passages" data-nav-page="series-passages">Time Series, Passages &amp; Dates</a></li>
         <li><a href="#books" data-nav-page="books">Books &amp; Videos Authoring</a></li>
       </ul>
@@ -848,7 +848,7 @@ td { color: var(--ty-ink-2); }
         <h2 id="overview-guarantees">Five Structural Guarantees</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.7.0</code></th></tr></thead>
+            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.8.0</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
               <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>41 stable diagnostic codes (<code>E001</code>–<code>E613</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
@@ -890,7 +890,7 @@ td { color: var(--ty-ink-2); }
         <p>That is the whole of Psefo: one program with the compiler, the readers of outside sources, the signed ledger, the neural layers, and the MCP and LSP servers. Until 0.6 these were four programs; <code>psefo-ledger</code> and <code>psefo-neural</code> are still published and do the same as <code>psefo ledger</code> and <code>psefo neural</code>.</p>
 
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
-        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.7.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.8.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
@@ -908,7 +908,7 @@ td { color: var(--ty-ink-2); }
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
-psefo = { version = "0.7.0", default-features = false }   # the language and the verifier alone</code></pre>
+psefo = { version = "0.8.0", default-features = false }   # the language and the verifier alone</code></pre>
         </div>
         <p>Three parts are optional, and on by default:</p>
         <div class="table-wrap">
@@ -996,6 +996,7 @@ claim beta.first
           <pre><code data-lang="cli">psefo check   book.psefo chapter.psefo --data data
 psefo record  book.psefo chapter.psefo --data data
 psefo recheck book.psefo chapter.psefo --data data
+psefo ask     book.psefo questions.psefo --data data
 psefo fmt     chapter.psefo --write</code></pre>
         </div>
         <div class="callout ok">
@@ -1050,12 +1051,12 @@ measure four_year_share
       </section>
 
       <!-- PAGE 5: CLAIMS, SUMMARIES & FILTERS -->
-      <section class="doc-page" id="statements" data-group="Language Reference" data-title="Claims, Summaries &amp; Filters">
+      <section class="doc-page" id="statements" data-group="Language Reference" data-title="Claims, Questions &amp; Filters">
         <div class="breadcrumb">Language Reference <span>/</span> Claims, Summaries &amp; Filters</div>
-        <h1 id="statements-top">Claim Statements, Summaries &amp; Filters</h1>
+        <h1 id="statements-top">Claim Statements, Questions, Summaries &amp; Filters</h1>
         <p class="lead">Every claim asserts one decidable statement over a named universe or entity, using exact unrounded values and explicit tie, rounding, and weighting declarations.</p>
 
-        <h2 id="stmt-forms">All 13 Claim Statement Forms</h2>
+        <h2 id="stmt-forms">Claim Statement Forms</h2>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Statement Syntax</th><th>Truth Condition</th></tr></thead>
@@ -1064,17 +1065,50 @@ measure four_year_share
               <tr id="stmt-quant"><td><code>all N</code>, <code>some</code>, <code>no</code>, <code>most</code><a class="row-anchor" href="#stmt-quant">#</a></td><td>All; at least one; none; strictly more than half (exact half is not <code>most</code>).</td></tr>
               <tr id="stmt-only"><td><code>only A, B of N … have c</code><a class="row-anchor" href="#stmt-only">#</a></td><td>The exact set satisfying <code>c</code> is <code>{A, B}</code>.</td></tr>
               <tr id="stmt-rank"><td><code>A is kth highest/lowest … by m</code><a class="row-anchor" href="#stmt-rank">#</a></td><td>Rank <code>k = 1 +</code> entities strictly better; ties MUST match <code>without_ties</code> or <code>tied_with</code>.</td></tr>
-              <tr id="stmt-top"><td><code>A, B are top n … by m</code><a class="row-anchor" href="#stmt-top">#</a></td><td>First <code>n</code> entities by <code>m</code> are exactly <code>A, B</code> in order.</td></tr>
               <tr id="stmt-bound"><td><code>q is bound</code><a class="row-anchor" href="#stmt-bound">#</a></td><td>Quantity falls inside <code>bound</code> (exact or rounded once at declared decimals).</td></tr>
               <tr id="stmt-times"><td><code>q is bound times q2</code><a class="row-anchor" href="#stmt-times">#</a></td><td>Exact ratio <code>q / q2</code> lies inside <code>bound</code>.</td></tr>
               <tr id="stmt-more"><td><code>q is bound more_than q2</code><a class="row-anchor" href="#stmt-more">#</a></td><td><code>q &gt; q2</code> and exact difference <code>q - q2</code> lies inside <code>bound</code> (larger side comes first); <code>less_than</code> when the first side is the smaller. With <code>%</code>, the difference is a percentage of <code>q2</code>.</td></tr>
               <tr id="stmt-fall"><td><code>rise in / fall in percent from q1 to q2 is bound</code><a class="row-anchor" href="#stmt-fall">#</a></td><td>The direction is proved and the change, without its sign, lies inside <code>bound</code>. Also <code>in points</code>, and between two columns.</td></tr>
               <tr id="stmt-share"><td><code>q is bound share_of q2</code><a class="row-anchor" href="#stmt-share">#</a></td><td><code>100 · q / q2</code> lies inside <code>bound</code> (part must lie inside whole, <code>E206</code>).</td></tr>
               <tr id="stmt-date"><td><code>q is 2026-11-18</code><a class="row-anchor" href="#stmt-date">#</a></td><td>Date cell equals that exact ISO 8601 calendar day.</td></tr>
-              <tr id="stmt-change"><td><code>m of p changes_by d from t1 to t2</code><a class="row-anchor" href="#stmt-change">#</a></td><td>Change in declared basis (<code>points</code>, <code>percent</code>, or <code>units</code>) lies inside <code>d</code>.</td></tr>
+              <tr id="stmt-compare"><td><code>q is higher_than / lower_than / equal_to q2</code><a class="row-anchor" href="#stmt-compare">#</a></td><td>The order of two quantities, exact or rounded once at declared <code>decimals</code>. Two texts are only <code>equal_to</code> or <code>different_from</code>.</td></tr>
               <tr id="stmt-moved"><td><code>rise/fall/change in m …</code><a class="row-anchor" href="#stmt-moved">#</a></td><td>Movement between two points or <code>from the previous col</code> (including <code>%</code>) matches.</td></tr>
             </tbody>
           </table>
+        </div>
+
+        <h2 id="questions">Questions (<code>ask</code>)</h2>
+        <p>A question is a claim with one <code>?</code> in the place of what is not known. <code>psefo ask</code> answers every <code>ask</code> of the files, <code>psefo_ask</code> does it for an agent, and <code>ask</code> in JavaScript and Python.</p>
+        <div class="code-block">
+          <div class="code-hd"><span>psefo · who, and the first ones with their values</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">ask first
+  ? is 1st highest
+  of 4 cities
+  by reading
+
+ask first_two
+  ? are 1st to 2nd highest
+  of 4 cities
+  by reading</code></pre>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Asked</th><th>Written</th><th>Answer</th></tr></thead>
+            <tbody>
+              <tr id="ask-value"><td>How much<a class="row-anchor" href="#ask-value">#</a></td><td><code>loans of "Alfa" in cities is ?</code></td><td>A number, a name or a day, as the measure is. Also <code>? times</code>, <code>? more_than</code>, <code>?% share_of</code>, and <code>change in percent from … to … is ?</code>.</td></tr>
+              <tr id="ask-count"><td>How many<a class="row-anchor" href="#ask-count">#</a></td><td><code>? of 4 cities have reading &gt; 50%</code></td><td>A count, or a share with <code>?%</code>.</td></tr>
+              <tr id="ask-who"><td>Who<a class="row-anchor" href="#ask-who">#</a></td><td><code>? is 1st highest of 4 cities by reading</code></td><td>The entity, or all the tied.</td></tr>
+              <tr id="ask-place"><td>In what place<a class="row-anchor" href="#ask-place">#</a></td><td><code>"Alfa" is ? highest of 4 cities by reading</code></td><td>The position.</td></tr>
+              <tr id="ask-which"><td>Which ones<a class="row-anchor" href="#ask-which">#</a></td><td><code>only ? of 4 cities have reading &gt; 50%</code></td><td>The list, which may be empty.</td></tr>
+              <tr id="ask-places"><td>The first ones<a class="row-anchor" href="#ask-places">#</a></td><td><code>? are 1st to 2nd highest of 4 cities by reading</code></td><td>A line for each: place, who and value. A tie at the last place brings all the tied.</td></tr>
+              <tr id="ask-each"><td>The value of each<a class="row-anchor" href="#ask-each">#</a></td><td><code>reading of each cities is ?</code></td><td>A line for each. Who has no value stays, with the reason, and the answer as a whole is <code>unproven</code>.</td></tr>
+              <tr id="ask-yes"><td>Is it so<a class="row-anchor" href="#ask-yes">#</a></td><td><code>all 4 cities have reading &gt; 5%</code></td><td>Yes or no: any statement, without <code>?</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout ok">
+          <strong>An answer is a proved claim</strong>
+          What the data give fills the <code>?</code>, and the claim it makes goes through the same verifier as any other. If it is not <code>true</code> there is no answer: <code>unproven</code> when the data do not decide it, <code>false</code> when the question supposes what is not so. It does not group by a column that is not a universe, nor answer why, what will happen, or a question in prose.
         </div>
 
         <h2 id="summaries">Aggregate Summaries</h2>
@@ -1413,7 +1447,7 @@ psefo p1
             <thead><tr><th>Command</th><th>Purpose &amp; Flags</th></tr></thead>
             <tbody>
               <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims, dataset controls, figures, tables, dossiers, and editorial verdicts against <code>--data &lt;dir&gt;</code> or, with <code>--host</code> or <code>--allow</code>, over rows read now from their <a href="#source">source</a>, or adjudicate rival folders with <code>--source NAME=DIR</code> (Belnap <code>FOUR</code>); optional <code>--json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
-              <tr id="cli-ask"><td><code>psefo ask</code><a class="row-anchor" href="#cli-ask">#</a></td><td>Answer every <code>ask</code> of the files over <code>--data &lt;dir&gt;</code>: a claim with a <code>?</code> in the place of what is not known (how much, how many, who, in what place, which ones), or a yes-or-no question. Each answer comes with the claim that states it, already proved; optional <code>--json</code>.</td></tr>
+              <tr id="cli-ask"><td><code>psefo ask</code><a class="row-anchor" href="#cli-ask">#</a></td><td>Answer every <code>ask</code> of the files over <code>--data &lt;dir&gt;</code>: a claim with a <code>?</code> in the place of what is not known (how much, how many, who, in what place, which ones, the first five with their values, the value of each one), or a yes-or-no question. Each answer comes with the claim that states it, already proved; optional <code>--json</code>.</td></tr>
               <tr id="cli-record"><td><code>psefo record</code><a class="row-anchor" href="#cli-record">#</a></td><td>Write/update <code>record</code> blocks with verdicts, UTC timestamp, engine version, and 4 SHA-256 prints.</td></tr>
               <tr id="cli-recheck"><td><code>psefo recheck</code><a class="row-anchor" href="#cli-recheck">#</a></td><td>Compare archived records vs fresh evaluation across the 10-status lattice + multilingual revision plan (<code>--json</code>).</td></tr>
               <tr id="cli-tree"><td><code>psefo tree</code><a class="row-anchor" href="#cli-tree">#</a></td><td>Emit canonical <code>psefo/1</code> JSON AST (works without <code>--data</code>; <code>--published</code> strips internal author/issue metadata; <code>--batch</code> processes many books).</td></tr>
@@ -1494,7 +1528,7 @@ psefo p1
         <p>Zero-dependency multi-file UTF-16 LSP server with workspace <code>import</code> indexing and a 16 MiB frame limit: live <code>E001</code>–<code>E613</code> diagnostics, quick-fix <code>textDocument/codeAction</code>, cross-file hover &amp; go-to-definition, completion, <code>documentSymbol</code>, <code>semanticTokens/full</code>, and canonical formatting.</p>
 
         <h2 id="wasm">WebAssembly Target (<code>psefo-wasm</code>)</h2>
-        <p id="wasm-bindings">Compiles both the symbolic kernel and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>25 browser bindings</strong>: <code>tree</code>, <code>fmt</code>, <code>diagnose</code>, <code>check</code>, <code>read_tables</code>, <code>read_figures</code>, <code>read_dossiers</code>, <code>check_full</code>, <code>check_multi_source</code>, <code>recheck</code>, <code>recheck_diff</code>, <code>seal</code>, <code>build_receipts</code>, <code>build_receipts_hybrid</code>, <code>sign_receipt</code>, <code>sign_receipt_hybrid</code>, <code>export_receipt</code>, <code>derive_pubkey</code>, <code>verify_receipt</code>, <code>put</code>, <code>day</code>, <code>day_in_full</code>, <code>print_slot</code>, <code>schema</code>, and <code>codes</code>.</p>
+        <p id="wasm-bindings">Compiles both the symbolic kernel and offline ledger verifier to <code>wasm32-unknown-unknown</code> with <strong>26 browser bindings</strong>: <code>tree</code>, <code>fmt</code>, <code>diagnose</code>, <code>check</code>, <code>read_tables</code>, <code>read_figures</code>, <code>read_dossiers</code>, <code>check_full</code>, <code>check_multi_source</code>, <code>recheck</code>, <code>recheck_diff</code>, <code>seal</code>, <code>build_receipts</code>, <code>build_receipts_hybrid</code>, <code>sign_receipt</code>, <code>sign_receipt_hybrid</code>, <code>export_receipt</code>, <code>derive_pubkey</code>, <code>verify_receipt</code>, <code>put</code>, <code>day</code>, <code>day_in_full</code>, <code>print_slot</code>, <code>schema</code>, and <code>codes</code>.</p>
       </section>
 
       <!-- PAGE: SOURCES -->
@@ -1683,7 +1717,7 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
     ['E104', 'Completeness', 'Change or movement claim omits unit basis (points, percent, or units).'],
     ['E105', 'Completeness', 'Mean omits weighting (simple mean or mean weighted_by w).'],
     ['E201', 'Type', 'Incompatible measure units or bases across a comparison, or top n covering all entities.'],
-    ['E202', 'Type', 'Incompatible time periods across a comparison (outside changes_by / movements).'],
+    ['E202', 'Type', 'Incompatible time periods across a comparison (outside changes and movements).'],
     ['E203', 'Type', 'Reference to an undefined measure, universe, period, or term (suggests nearest match).'],
     ['E204', 'Type', 'Duplicate identifier definition within the same namespace.'],
     ['E205', 'Type', 'Vacuous or impossible bound for the declared unit domain.'],
@@ -1741,7 +1775,7 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
 
   // Syntax highlighters
   function highlightPsefo(src) {
-    const kw = /\b(import|book|video|scene|caption|fps|narration|written_in|part|section|question|presentation|method|appendix|kind|cover_art|cover_alt|fact|audience|named|classes|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|choropleth|symbol_map|table|order|asc|desc|lookup|ranking|first|with|column|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|less_than|share_of|higher_than|lower_than|equal_to|different_from|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|en|pt|es|fr|de|ja|zh)\b/g;
+    const kw = /\b(import|book|video|scene|caption|fps|narration|written_in|part|section|question|presentation|method|appendix|kind|cover_art|cover_alt|fact|audience|named|classes|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|ask|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|choropleth|symbol_map|table|order|asc|desc|lookup|ranking|first|with|column|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|less_than|share_of|higher_than|lower_than|equal_to|different_from|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|en|pt|es|fr|de|ja|zh)\b/g;
     return src.split('\n').map(function (line) {
       if (/^\s*#/.test(line)) return '<span class="tok-cmt">' + escHtml(line) + '</span>';
       return escHtml(line)
@@ -1759,7 +1793,7 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
       const cmt = idx >= 0 ? '<span class="tok-cmt">' + escHtml(line.slice(idx)) + '</span>' : '';
       const styled = escHtml(code)
         .replace(/^(\s*)(cargo|psefo neural|psefo ledger|psefo|cd|git)\b/, '$1<span class="tok-cmd">$2</span>')
-        .replace(/\b(install|check|record|recheck|tree|tables|figures|dossiers|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect|test|clone|train-detector|train-align)\b/g, '<span class="tok-sub">$1</span>')
+        .replace(/\b(install|check|ask|record|recheck|tree|tables|figures|dossiers|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect|test|clone|train-detector|train-align)\b/g, '<span class="tok-sub">$1</span>')
         .replace(/(--[a-z-]+|\b-[a-z]\b)/g, '<span class="tok-key">$1</span>')
         .replace(/("[^"]*")/g, '<span class="tok-str">$1</span>');
       return styled + cmt;

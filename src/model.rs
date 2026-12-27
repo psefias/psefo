@@ -1871,6 +1871,17 @@ pub struct Part {
     pub contains: Vec<String>,
 }
 
+/// What a block `ask` asks.
+#[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
+pub enum Question {
+    /// A claim with a place left open: see `ask::open`.
+    One(Entry),
+    /// Who is in each place, from one to another, with the value that puts them there.
+    Places { set: Set, by: By, order: Order, from: u64, to: u64, decimals: Option<u32> },
+    /// The value of each entity of a set.
+    Each { scalar: Scalar, set: Set, decimals: Option<u32> },
+}
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::large_enum_variant)]
 pub enum Body {
@@ -1893,8 +1904,7 @@ pub enum Body {
     /// Names with a number in them, which is part of the name.
     Named(Vec<String>),
     Entry(Entry),
-    /// A claim with a place left open: see `ask::open`.
-    Ask(Entry),
+    Ask(Question),
     Database(Database),
     Source(Source),
     Dataset(Dataset),
@@ -1980,7 +1990,7 @@ impl Document {
         let inside = self.blocks.iter().flat_map(|b| &b.inside).map(|(id, (w, _))| (id.as_str(), w.as_str()));
         own.chain(inside).collect()
     }
-    pub fn questions(&self) -> IndexMap<&str, &Entry> {
+    pub fn questions(&self) -> IndexMap<&str, &Question> {
         self.blocks.iter().filter_map(|b| if let Body::Ask(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }
     pub fn records(&self) -> IndexMap<&str, &Record> {

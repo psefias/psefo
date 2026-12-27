@@ -36,6 +36,15 @@ claim beta.first
   without_ties
 ```
 
+A question is a claim with a `?` in the place of what is not known. The answer is a claim already proved:
+
+```psefo
+ask first
+  ? is 1st highest
+  of 4 cities
+  by reading
+```
+
 ```bash
 cd examples/library
 psefo check    book.psefo chapter.psefo --data data
@@ -63,7 +72,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | **JSON Schemas &amp; Live Validator** | [psefo.psefia.com/schema-check.html](https://psefo.psefia.com/schema-check.html) |
 | **Offline Claim Receipt Verifier (WASM)** | [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt) |
 | **Interactive Architecture Walkthrough** | [psefo.psefia.com/architecture.html](https://psefo.psefia.com/architecture.html) |
-| **CLI, MCP (11 Tools) &amp; LSP Reference** | [psefo.psefia.com/docs.html#cli](https://psefo.psefia.com/docs.html#cli) |
+| **CLI, MCP (12 Tools) &amp; LSP Reference** | [psefo.psefia.com/docs.html#cli](https://psefo.psefia.com/docs.html#cli) |
 | **Sources &amp; Drafts** | [psefo.psefia.com/docs.html#source](https://psefo.psefia.com/docs.html#source) |
 | **Neuro-Symbolic RLVR (`psefo neural`)** | [psefo.psefia.com/docs.html#neural](https://psefo.psefia.com/docs.html#neural) |
 | **Claim Transparency Ledger (`psefo ledger`)** | [psefo.psefia.com/docs.html#ledger](https://psefo.psefia.com/docs.html#ledger) |

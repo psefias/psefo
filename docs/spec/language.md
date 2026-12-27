@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.7.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.8.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -61,7 +61,7 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `E104` | Completeness | Change/movement claim omits unit basis (`points`, `percent`, or `units`) |
 | `E105` | Completeness | Mean omits weighting (`simple mean` or `mean weighted_by w`) |
 | `E201` | Type & Domain | Incompatible measure units or bases across a comparison, or `top n` covering all entities |
-| `E202` | Type & Domain | Incompatible time periods across a comparison (outside `changes_by` / movements) |
+| `E202` | Type & Domain | Incompatible time periods across a comparison (outside changes and movements) |
 | `E203` | Type & Domain | Reference to an undefined measure, universe, period, or term (suggests nearest match) |
 | `E204` | Type & Domain | Duplicate identifier definition within the same namespace |
 | `E205` | Type & Domain | Vacuous or impossible bound for the declared unit domain |
@@ -100,7 +100,6 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `all N`, `some`, `no`, `most` | All; at least one; none; strictly more than half |
 | `only A, B of N … have c` | The set satisfying `c` is exactly `{A, B}` |
 | `A is kth lowest/highest … by m` | Rank `k = 1 +` count strictly better, and ties match `without_ties` / `tied_with` |
-| `A, B are top n … by m` | The first `n` entities by `m` are exactly `A, B` in order |
 | `q is bound` | Quantity falls inside the bound (`exact` or rounded to declared decimals) |
 | `q is bound times q2` | Exact ratio `q / q2` falls inside the bound |
 | `q is bound more_than q2` | `q > q2` and `q - q2` falls inside the bound; with a `%`, `100 · (q - q2) / q2` does |
@@ -111,7 +110,6 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `q is equal_to q2`, `q is different_from q2`, both `unit "text"` | The two texts are the same, or are not. A tie of names is equal only to a tie of the same names |
 | `… have m is equal_to m2`, `… have m is different_from m2` | The same, of the two texts of each entity |
 | `q is 2026-11-18` | Cell matches ISO 8601 date exactly |
-| `m of p changes_by d from t1 to t2` | Difference (in `points`, `percent`, or `units`) falls inside `d` |
 | `rise in / fall in / change in m …` | Movement between two series points (or `from the previous col`, including `%`) matches |
 | `chart "x" shows m of all N …` | Every printed cell equals the datum at printed decimals and no entity is omitted |
 
@@ -153,15 +151,18 @@ ask first
 | Who | `? is 1st highest of 6 cities by population` | the entity, or all the tied |
 | In what place | `"Delta" is ? highest of 6 cities by population` | the position |
 | Which ones | `only ? of 6 cities have population > 5000` | the list, which may be empty |
+| The first ones, with their values | `? are 1st to 5th highest of 6 cities by population` | a line for each: place, who, value |
+| The value of each one | `population of each cities in state "X" is ?` | a line for each: who, value |
 | Is it so | `all 6 cities have population > 100`: any statement, without `?` | true or false |
 
 - **An answer is a proved claim.** What the data give fills the place, and the claim it makes goes through the verifier. Only a claim that is `true` is an answer, and it comes with it, ready to be kept.
 - **No answer is said, with its reason.** `unproven` when the data do not decide it: one entity without a value leaves open who is first. `false` when the question supposes what is not so: the fall of what rose, the 2nd place when two are tied at the 1st.
 - **Decimals:** the ones the data were stored with, or all that the value has; a value that does not end has 4, or fewer when a range has no more in common. `is ? decimals 1` asks for one.
 - **Ties** are not written in a question about a place: the answer says them.
+- **An answer of many lines** is as many proved claims: the place and the value of each. Who is tied at the last place comes too, so 1st to 5th may bring six. In `of each`, who has no value stays in the list with the reason, and the answer is `unproven` as a whole.
 - Questions are not part of the tree, of `check` nor of `record`.
 
-**What cannot be asked.** A question goes as far as a claim does. It gives one value, one place or one list of names, never a table: the five largest with their values are a `table` in a `psefo`. It does not group by a column that is not a universe, does not ask for a measure or a period that nobody defined, and does not answer why, what will happen, or a question in prose.
+**What cannot be asked.** A question goes as far as a claim does. It gives one measure at a time. With `by change from … to …` the lines say the place, not how much it changed. It does not group by a column that is not a universe, does not ask for a measure or a period that nobody defined, and does not answer why, what will happen, or a question in prose.
 
 ### Summaries & Subsets
 

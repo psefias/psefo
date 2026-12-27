@@ -16,6 +16,7 @@ __all__ = [
     "diagnose",
     "format",
     "tree",
+    "ask",
     "read_tables",
     "read_figures",
     "read_dossiers",
@@ -164,6 +165,18 @@ def tree(
     """Build the canonical `psefo/1` JSON AST."""
     texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
     return json.loads(_call(_psefo.tree_json, texts_json, published))
+
+
+def ask(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any] | None = None,
+    *,
+    vocab: str | None = None,
+) -> dict[str, Any]:
+    """Answer every `ask` over frozen tables; each answer comes with the claims that state it, already proved."""
+    texts_json = json.dumps(_normalize_texts(source, vocab=vocab), ensure_ascii=False)
+    tables_json = _normalize_tables(tables or {})
+    return json.loads(_call(_psefo.ask_json, texts_json, tables_json))
 
 
 def read_tables(

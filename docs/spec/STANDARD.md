@@ -1,6 +1,6 @@
 # Psefo/1 Standard
 
-**Version:** `psefo/1` (`v0.7.0`)  
+**Version:** `psefo/1` (`v0.8.0`)  
 **Status:** Open Specification  
 **License:** Apache-2.0
 
@@ -68,7 +68,7 @@ Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 
 1. **Exact rational arithmetic:** all totals, ratios, shares, rolling windows, and movements MUST be computed over exact reduced rationals (`BigUint`/`Rat`), never binary IEEE-754 floating point (`f64`). Decimal rounding (half away from zero) applies at most once, at the comparison boundary declared by the claim.
 2. **Pre-rounded interval & affine correlation propagation:** a column declared `rounded` to `N` decimals MUST be represented as the closed rational interval `v ± 1 / (2 · 10^N)` across signed arithmetic (`+`, `-`, `*`, `/` over zero-free intervals). Correlated pre-rounded source cells tracked through linear derived combinations (`+`, `-`, rolling `over N`, means, differences, and comparisons) MUST preserve shared noise symbols via exact rational Affine Arithmetic (`AffineRat`) so identities such as `x - x = 0` hold without dependency widening. If the resulting interval straddles the claim boundary, the verdict MUST be `unproven`.
-3. **Strong Kleene $\mathbb{K}_3$ & Belnap $\mathcal{FOUR}$ adjudication:** in single-source evaluation, `and` and `or` follow Strong Kleene three-valued logic. When evaluating the same book against multiple sources (`psefo check --source NOME=DIR...`, `evaluate_multi_source`, MCP `psefo_check_multi_source`), verdicts aggregate across sources under Belnap $\mathcal{FOUR}$ (`true`, `false`, `unproven`, `both` on contradiction).
+3. **Strong Kleene $\mathbb{K}_3$ & Belnap $\mathcal{FOUR}$ adjudication:** in single-source evaluation, `and` and `or` follow Strong Kleene three-valued logic. When evaluating the same book against multiple sources (`psefo check --source NAME=DIR...`, `evaluate_multi_source`, MCP `psefo_check_multi_source`), verdicts aggregate across sources under Belnap $\mathcal{FOUR}$ (`true`, `false`, `unproven`, `both` on contradiction).
 4. **Bounded `N:1` / `1:1` joins & missing values:** optional `join "right" on left = right [prefix "p_"]` clauses on `universe` and `measure` MUST enforce unique right-table keys (rejecting Cartesian blow-up or unprefixed column collisions with `unproven`) and include all joined table digests inside `print data`. A missing row, `null` cell, or zero denominator MUST evaluate to `unproven`, never silently to zero, unless the measure explicitly declares `absent is 0 because "…"`.
 5. **Declared universe size:** if the number of frozen rows for a universe differs from its declared `size`, claims over that universe MUST evaluate to `unproven`.
 6. **Dates:** calendar dates MUST use ISO 8601 extended form (`YYYY-MM-DD`). Non-existent dates MUST be refused (`E003`), and ambiguous formats in data cells (e.g. `04/10/2026`) MUST evaluate to `unproven`.
@@ -104,16 +104,16 @@ An implementation may claim conformance at one of three levels:
 - **Level 1 — Syntax & Tree:** passes all `format` and parser `refused` cases in `conformance/cases.json` and emits trees valid under `spec/psefo-1.schema.json`.
 - **Level 2 — Verifier:** satisfies Level 1 and passes all `184/184` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
 - **Questions (optional):** an engine that answers `ask` passes `conformance/ask.json`. Every answer it gives is a claim that Level 2 finds `true`; without one it gives no answer, and says whether the question is `false` in what it supposes or `unproven`.
-- **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 pinning, `record` generation, staleness detection, and all `42/42` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust compiler (`psefo 0.7.0`) conforms at **Level 3**.
+- **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 pinning, `record` generation, staleness detection, and all `42/42` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust compiler (`psefo 0.8.0`) conforms at **Level 3**.
 
 ---
 
-## 9. Companion Protocols & Reference Implementation (`v0.7.0`)
+## 9. Companion Protocols & Reference Implementation (`v0.8.0`)
 
 Around the normative `psefo/1` core, the reference implementation is one program, `psefo`, whose parts are optional features of one Rust crate:
 
 - **Agentic & Editor Protocols (`psefo mcp`, `psefo lsp`):** a 12-tool / 5-resource / 3-prompt Model Context Protocol server (`psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_ask`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_sql`, recursive `import`) and a multi-file UTF-16 Language Server (`codeAction`, `documentSymbol`, `semanticTokens/full`, cross-file hover/definition/completion).
 - **Cryptographic Claim Ledger (`psefo ledger`, `psefo-receipt/1`):** append-only RFC 6962/9162 domain-separated Merkle tree with inclusion & consistency proofs and Ed25519 + NIST FIPS 204/205 hybrid PQC signed checkpoints, plus W3C PROV-DM, C2PA, and Sigstore Rekor exporters.
 - **Sources (`source` blocks; `psefo compare`, `fetch`, `draft`, and `check --host`):** the only part that opens a connection. It brings the rows of BigQuery, PostgreSQL or a CSV or JSON file of the web from the hosts that whoever runs it names, and evaluation starts only over rows whose `rows_sha256` is the declared one.
-- **WebAssembly Kernel (`psefo-wasm`):** 25 browser bindings compiling the identical Rust compiler, diagnostic engine, book readers (`read_tables`, `read_figures`, `read_dossiers`), Belnap multi-source adjudication (`check_multi_source`), `recheck`, hybrid PQC signing, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.
+- **WebAssembly Kernel (`psefo-wasm`):** 26 browser bindings compiling the identical Rust compiler, diagnostic engine, book readers (`read_tables`, `read_figures`, `read_dossiers`), Belnap multi-source adjudication (`check_multi_source`), `recheck`, hybrid PQC signing, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.
 - **Neuro-Symbolic Companion (`psefo neural`):** pure-Rust three-layer pipeline for multilingual claim-span detection (L1), microsecond in-process RLVR reward scoring (L2), and prose-to-claim alignment verification (L3).

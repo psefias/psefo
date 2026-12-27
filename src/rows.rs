@@ -43,6 +43,8 @@ pub fn text(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Number(n) => match n.as_f64() {
+            // an integer is written many times faster than a float with no decimals; only -0 differs between the two
+            Some(x) if x.fract() == 0.0 && x.abs() < 9e15 && (x != 0.0 || x.is_sign_positive()) => (x as i64).to_string(),
             Some(x) if x.fract() == 0.0 && x.abs() < 9e15 => format!("{x:.0}"),
             Some(x) => x.to_string(),
             None => n.to_string(),
@@ -78,7 +80,13 @@ pub fn cell_is(v: Option<&Value>, want: &Value) -> bool {
                 x >= a && x <= b
             }
         }
-        w => v == w || text(v) == text(w),
+        w => {
+            v == w
+                || match (v.as_f64(), w.as_f64()) {
+                    (Some(a), Some(b)) => a.to_bits() == b.to_bits(),
+                    _ => text(v) == text(w),
+                }
+        }
     }
 }
 pub fn matches(row: &Row, f: Option<&Filter>) -> bool {

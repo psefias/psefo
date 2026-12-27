@@ -16,7 +16,8 @@ const PLACES: u32 = 4;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Answer {
-    /// "634446.3", "49.96%", "SP"; a list for the entities of "only ?" or of a tie; true or false when nothing was left open.
+    /// "634446.3", "49.96%", "SP"; a list for the entities of "only ?" or of a tie; true or false when nothing was left open; a
+    /// list of `Line` for the questions that have many.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub answer: Option<Value>,
     /// The unit of a number that is not a percentage.
@@ -25,19 +26,50 @@ pub struct Answer {
     /// Of the claim that answers. Without an answer: false when the question supposes what is not so, unproven when the data do
     /// not decide it.
     pub verdict: Verdict,
-    /// The answer as a claim, ready to be kept in a file and checked by anyone.
+    /// The answer as a claim, or as the claims of its lines, ready to be kept in a file and checked by anyone.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub claim: Option<String>,
     pub result: String,
     pub evidence: Vec<String>,
     pub reasons: Vec<String>,
 }
+/// One line of an answer that has many: who, in what place, and the value, or why there is none.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Line {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<u64>,
+    pub who: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
 impl Answer {
+    /// Answered, with no line left without a value.
+    pub fn whole(&self) -> bool {
+        self.answer.is_some() && self.verdict != Verdict::Unproven
+    }
     /// For a person: "634446.3 habitantes", "SP", "yes", or why there is no answer.
     pub fn said(&self) -> String {
         let one = |v: &Value| match v {
             Value::Bool(b) => if *b { "yes" } else { "no" }.to_owned(),
             Value::Array(all) if all.is_empty() => "none".into(),
+            Value::Array(all) if all[0].is_object() => all
+                .iter()
+                .map(|l| {
+                    let place = l.get("place").map(|p| format!("{p}. ")).unwrap_or_default();
+                    let value = match (l.get("value"), l.get("why")) {
+                        (Some(Value::Array(v)), _) => format!(": {}", v.iter().map(text).collect::<Vec<_>>().join(", ")),
+                        (Some(v), _) => format!(": {}", text(v)),
+                        (None, Some(why)) => format!(": not decided ({})", text(why)),
+                        _ => String::new(),
+                    };
+                    let unit = l.get("unit").map(|u| format!(" {}", text(u))).unwrap_or_default();
+                    format!("\n  {place}{}{value}{unit}", text(&l["who"]))
+                })
+                .collect(),
             Value::Array(all) => all.iter().map(text).collect::<Vec<_>>().join(", "),
             v => text(v),
         };
@@ -108,11 +140,48 @@ pub(crate) fn supposed(v: &Vocabulary, e: &Entry) -> Entry {
     e
 }
 
+/// The claims that a question supposes, for the rules to see.
+pub(crate) fn to_check(v: &Vocabulary, q: &Question) -> Vec<Entry> {
+    let entry = |claim| Entry { claim: Some(claim), ..Entry::default() };
+    let fact = |claim| Entry { kind: Kind::Fact, ..entry(claim) };
+    match q {
+        Question::One(e) => vec![supposed(v, e)],
+        Question::Places { set, by, order, from, decimals, .. } => vec![fact(Claim::Rank {
+            set: set.clone(),
+            by: by.clone(),
+            order: *order,
+            who: json!("?"),
+            position: *from,
+            ties: vec![],
+            decimals: *decimals,
+        })],
+        Question::Each { scalar, set, decimals } => {
+            let how_many = entry(Claim::Count { set: set.clone(), conditions: vec![], unit: None, is: None });
+            let one = Entry { decimals: *decimals, ..entry(value_of(v, scalar, &set.over, json!("?"))) };
+            vec![Entry { value: Some(json!(1)), decimals: Some(0), ..how_many }, supposed(v, &one)]
+        }
+    }
+}
+fn value_of(v: &Vocabulary, scalar: &Scalar, over: &str, key: Value) -> Claim {
+    let at = v.universes.get(over).map(|u| Filter::from_iter([(u.key.clone(), key)]));
+    let of = Quantity {
+        summary: None,
+        scalar: scalar.clone(),
+        at,
+        over: None,
+        scope: None,
+        except: vec![],
+        subset: vec![],
+        top: None,
+    };
+    Claim::Value { of, is: None, text: None }
+}
+
 /// The answers of a document's questions, by their ids.
 pub fn answers(doc: &Document, v: &Vocabulary, rows: &dyn Rows) -> IndexMap<String, Answer> {
     let (entries, none) = (doc.questions(), IndexMap::new());
     let with = Evaluator::new(v, &none, rows);
-    entries.into_iter().map(|(id, e)| (id.to_owned(), with.ask(id, e))).collect()
+    entries.into_iter().map(|(id, q)| (id.to_owned(), with.ask_many(id, q))).collect()
 }
 pub fn answer(v: &Vocabulary, rows: &dyn Rows, id: &str, question: &Entry) -> Answer {
     Evaluator::new(v, &IndexMap::new(), rows).ask(id, question)
@@ -139,7 +208,123 @@ fn one_number(x: &Interval, stored: Option<&(Rat, u32)>, asked: Option<u32>) -> 
     }
 }
 
+/// The entities of a set in order: key, name and the value that orders them.
+type Ranking = Vec<(String, String, Interval)>;
+
 impl Evaluator<'_> {
+    pub fn ask_many(&self, id: &str, question: &Question) -> Answer {
+        let v = self.vocabulary();
+        if let Question::One(e) = question {
+            return self.ask(id, e);
+        }
+        let refused: Vec<String> =
+            to_check(v, question).iter().flat_map(|e| crate::rules::problems(v, &IndexMap::new(), e)).collect();
+        if !refused.is_empty() {
+            let result = "refused".into();
+            return Answer::none(Evaluation { verdict: Verdict::False, result, evidence: vec![], reasons: refused });
+        }
+        let (mut lines, mut changed, mut claims) = (vec![], vec![], vec![]);
+        // the value of one, as a question of its own
+        let mut line = |scalar: &Scalar, set: &Set, place, key: &str, who: String, decimals| {
+            let claim = value_of(v, scalar, &set.over, self.key_value(&set.over, key));
+            let a =
+                self.ask(&format!("{id}.value_{}", lines.len() + 1), &Entry { claim: Some(claim), decimals, ..Entry::default() });
+            let why = a.answer.is_none().then(|| a.reasons.first().unwrap_or(&a.result).clone());
+            lines.push(Line { place, who, value: a.answer, unit: a.unit, why });
+            a.claim
+        };
+        match question {
+            Question::One(_) => unreachable!("answered above"),
+            Question::Each { scalar, set, decimals } => {
+                let (people, lacking) = match self.entities_of(set) {
+                    Ok(x) => x,
+                    Err(why) => return Answer::none(no_answer(Verdict::Unproven, why)),
+                };
+                for (key, name) in people {
+                    claims.extend(line(scalar, set, None, &key, name, *decimals));
+                }
+                let why = Some("it is not in the data".to_owned());
+                lines.extend(lacking.into_iter().map(|who| Line { place: None, who, value: None, unit: None, why: why.clone() }));
+            }
+            Question::Places { set, by, order, from, to, decimals } => {
+                let list = match self.ranking(set, by, *order, *decimals) {
+                    Ok(x) => x,
+                    Err(why) => return Answer::none(no_answer(Verdict::Unproven, why)),
+                };
+                if usize::try_from(*to).map_or(true, |n| n > list.len()) {
+                    return Answer::none(no_answer(Verdict::False, format!("there are {} in the set", list.len())));
+                }
+                let mut places = 0;
+                for (i, (key, name, _)) in list.iter().enumerate() {
+                    let (place, claim) = self.in_place(&list, i, set, by, *order, *decimals);
+                    if place > *to {
+                        break;
+                    }
+                    if place < *from {
+                        continue;
+                    }
+                    places += 1;
+                    let e = Entry { kind: Kind::Fact, claim: Some(claim), ..Entry::default() };
+                    let proved = self.evaluate(&e);
+                    if proved.verdict != Verdict::True {
+                        return Answer::none(proved);
+                    }
+                    claims.push(self.said(&format!("{id}.place_{}", places), &e));
+                    match by {
+                        By::Value(s) => claims.extend(line(s, set, Some(place), key, name.clone(), *decimals)),
+                        // how much it changed is asked with "change in … from … to … is ?"
+                        By::Change { .. } => {
+                            changed.push(Line { place: Some(place), who: name.clone(), value: None, unit: None, why: None })
+                        }
+                    }
+                }
+            }
+        }
+        lines.append(&mut changed);
+        if lines.is_empty() {
+            let why = match question {
+                Question::Places { .. } => "nobody has these places: a tie before them",
+                _ => "nobody is in the set",
+            };
+            return Answer::none(no_answer(Verdict::False, why.into()));
+        }
+        let open = lines.iter().filter(|l| l.why.is_some()).count();
+        Answer {
+            answer: Some(json!(lines)),
+            unit: None,
+            verdict: if open == 0 { Verdict::True } else { Verdict::Unproven },
+            claim: (!claims.is_empty()).then(|| claims.join("\n")),
+            result: format!("{} of {} with a value", lines.len() - open, lines.len()),
+            evidence: vec![],
+            reasons: vec![],
+        }
+    }
+    /// Everyone in order, or why the order is open.
+    fn ranking(&self, set: &Set, by: &By, order: Order, decimals: Option<u32>) -> Result<Ranking, String> {
+        let (people, mut open) = self.entities_of(set)?;
+        let mut list = vec![];
+        for (key, name) in people {
+            match self.ranked_by(by, &set.over, &key, decimals) {
+                Some(x) => list.push((key, name, x)),
+                None => open.push(name),
+            }
+        }
+        if !open.is_empty() {
+            return Err(format!("no value for {}: the order is open", some_of(open)));
+        }
+        list.sort_by(|a, b| if order == Order::Highest { b.2.lo.cmp(&a.2.lo) } else { a.2.lo.cmp(&b.2.lo) });
+        Ok(list)
+    }
+    /// The place of one of the ranking, and the claim that says it, with who is tied.
+    fn in_place(&self, list: &Ranking, i: usize, set: &Set, by: &By, order: Order, decimals: Option<u32>) -> (u64, Claim) {
+        let me = &list[i];
+        let before = |x: &Interval| if order == Order::Highest { x.greater(&me.2) } else { me.2.greater(x) };
+        let position = 1 + list.iter().filter(|x| before(&x.2) == Some(true)).count() as u64;
+        let ties = list.iter().filter(|x| x.0 != me.0 && x.2.equal(&me.2) == Some(true));
+        let ties = ties.map(|x| self.key_value(&set.over, &x.0)).collect();
+        let who = self.key_value(&set.over, &me.0);
+        (position, Claim::Rank { set: set.clone(), by: by.clone(), order, who, position, ties, decimals })
+    }
     pub fn ask(&self, id: &str, question: &Entry) -> Answer {
         let v = self.vocabulary();
         let refused = crate::rules::problems(v, &IndexMap::new(), &supposed(v, question));
@@ -233,25 +418,12 @@ impl Evaluator<'_> {
     /// Who is in a place, or in what place someone is, with who is tied.
     fn placed(&self, question: &Entry, claim: &Claim) -> Result<(Entry, Value, Option<String>), Evaluation> {
         let Claim::Rank { set, by, order, who, position, decimals, .. } = claim else { unreachable!("only a rank has a place") };
-        let unproven = |why| no_answer(Verdict::Unproven, why);
-        let (people, open) = self.entities_of(set).map_err(unproven)?;
-        let mut open: Vec<String> = open;
-        let mut list = vec![];
-        for (key, name) in &people {
-            match self.ranked_by(by, &set.over, key, *decimals) {
-                Some(x) => list.push((key, name, x)),
-                None => open.push(name.clone()),
-            }
-        }
-        if !open.is_empty() {
-            return Err(unproven(format!("no value for {}: the order is open", some_of(open))));
-        }
-        list.sort_by(|a, b| if *order == Order::Highest { b.2.lo.cmp(&a.2.lo) } else { a.2.lo.cmp(&b.2.lo) });
+        let list = self.ranking(set, by, *order, *decimals).map_err(|why| no_answer(Verdict::Unproven, why))?;
         let wanted = text(who);
         let i = if who.is_null() {
             usize::try_from(*position).unwrap_or(usize::MAX).saturating_sub(1)
         } else {
-            list.iter().position(|x| **x.0 == wanted).unwrap_or(usize::MAX)
+            list.iter().position(|x| x.0 == wanted).unwrap_or(usize::MAX)
         };
         let Some(me) = list.get(i) else {
             let why = if who.is_null() {
@@ -261,29 +433,18 @@ impl Evaluator<'_> {
             };
             return Err(no_answer(Verdict::False, why));
         };
-        let before = |x: &Interval| if *order == Order::Highest { x.greater(&me.2) } else { me.2.greater(x) };
-        let place = 1 + list.iter().filter(|x| before(&x.2) == Some(true)).count() as u64;
+        let (place, filled) = self.in_place(&list, i, set, by, *order, *decimals);
         let ties: Vec<_> = list.iter().filter(|x| x.0 != me.0 && x.2.equal(&me.2) == Some(true)).collect();
         if who.is_null() && place != *position {
             let who: Vec<&str> = [me].into_iter().chain(ties.iter().copied()).map(|x| x.1.as_str()).collect();
             return Err(no_answer(Verdict::False, format!("nobody has this place: a tie at {place}, {}", who.join(", "))));
         }
-        let key = |k: &str| self.key_value(&set.over, k);
-        let filled = Claim::Rank {
-            set: set.clone(),
-            by: by.clone(),
-            order: *order,
-            who: if who.is_null() { key(me.0) } else { who.clone() },
-            position: place,
-            ties: ties.iter().map(|x| key(x.0)).collect(),
-            decimals: *decimals,
-        };
         let answer = if !who.is_null() {
             json!(place.to_string())
         } else if ties.is_empty() {
             json!(me.1)
         } else {
-            json!([me].into_iter().chain(ties.iter().copied()).map(|x| x.1).collect::<Vec<_>>())
+            json!([me].into_iter().chain(ties.iter().copied()).map(|x| x.1.as_str()).collect::<Vec<_>>())
         };
         Ok((Entry { claim: Some(filled), ..question.clone() }, answer, None))
     }
