@@ -346,10 +346,8 @@ psefo panel
     .unwrap();
 
     let bin = env!("CARGO_BIN_EXE_psefo");
-    let chk = Command::new(bin)
-        .args(["check", book_file.to_str().unwrap(), "--data", data_dir.to_str().unwrap()])
-        .output()
-        .unwrap();
+    let chk =
+        Command::new(bin).args(["check", book_file.to_str().unwrap(), "--data", data_dir.to_str().unwrap()]).output().unwrap();
     assert!(
         chk.status.success(),
         "table words column should be preserved by Parquet pruning: stderr={}",
