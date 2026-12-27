@@ -40,5 +40,10 @@ jobs:
         run: firebase deploy --only hosting --project psefia-prod --non-interactive
       - name: Check that the site is the one of this commit
         run: |
-          curl -fsS --retry 3 --max-time 60 "https://psefo.web.app/docs.html?commit=${GITHUB_SHA}" -o "$RUNNER_TEMP/docs.html"
-          cmp docs/docs.html "$RUNNER_TEMP/docs.html"
+          # the new release takes some seconds to reach every server of the hosting
+          for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            curl -fsS --retry 3 --max-time 60 "https://psefo.web.app/docs.html?commit=${GITHUB_SHA}&try=${try}" -o "$RUNNER_TEMP/docs.html"
+            if cmp docs/docs.html "$RUNNER_TEMP/docs.html"; then exit 0; fi
+            sleep 10
+          done
+          exit 1
