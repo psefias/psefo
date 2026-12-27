@@ -1893,6 +1893,45 @@
       "error": "E002",
       "at": "3:30",
       "why": "a text between quotes goes after is"
+    },
+    {
+      "id": "format.table_of_claims",
+      "kind": "format",
+      "claim": "psefo beside\n\n  claim a\n    population of \"Alfa\" in cities\n    is 9000\n\n  claim b\n    population of \"Beta\" in cities\n    is 200\n\n  table of claims\n    pt \"Lado a lado\"\n    labels pt \"O que se contou\"\n    columns pt \"Alfa\" pt \"Beta\"\n    row pt \"Moradores\" shows a b\n",
+      "canonical": "psefo beside\n\n  claim a\n    population of \"Alfa\" in cities\n    is 9000\n\n  claim b\n    population of \"Beta\" in cities\n    is 200\n\n  table of claims\n    pt \"Lado a lado\"\n    labels pt \"O que se contou\"\n    columns pt \"Alfa\" pt \"Beta\"\n    row pt \"Moradores\" shows a b\n",
+      "why": "an indicator a row, a statement a cell",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "format.table_of_words",
+      "kind": "format",
+      "claim": "psefo beside\n\n  claim a\n    population of \"Alfa\" in cities\n    is 9000\n\n  claim b\n    population of \"Beta\" in cities\n    is 200\n\n  table of words\n    pt \"Em palavras\"\n    columns pt \"Antes\" pt \"Depois\"\n    row pt \"Alfa\" says pt \"{a} moradores\" pt \"mais\"\n    row pt \"Beta\" says pt \"{b} moradores\" pt \"menos\"\n",
+      "canonical": "psefo beside\n\n  claim a\n    population of \"Alfa\" in cities\n    is 9000\n\n  claim b\n    population of \"Beta\" in cities\n    is 200\n\n  table of words\n    pt \"Em palavras\"\n    columns pt \"Antes\" pt \"Depois\"\n    row pt \"Alfa\" says pt \"{a} moradores\" pt \"mais\"\n    row pt \"Beta\" says pt \"{b} moradores\" pt \"menos\"\n",
+      "why": "words in each cell, with slots",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "table.row_short",
+      "kind": "refused",
+      "claim": "psefo beside\n\n  claim a\n    population of \"Alfa\" in cities\n    is 9000\n\n  claim b\n    population of \"Beta\" in cities\n    is 200\n\n  table of claims\n    pt \"Lado a lado\"\n    labels pt \"O que se contou\"\n    columns pt \"Alfa\" pt \"Beta\"\n    row pt \"Moradores\" shows a\n",
+      "error": "E103",
+      "says": [
+        "1 cells",
+        "2 columns"
+      ],
+      "why": "a row has a cell for each column",
+      "needs": "the Rust engine"
+    },
+    {
+      "id": "table.words_loose_number",
+      "kind": "refused",
+      "claim": "psefo beside\n\n  claim a\n    population of \"Alfa\" in cities\n    is 9000\n\n  claim b\n    population of \"Beta\" in cities\n    is 200\n\n  table of words\n    pt \"Em palavras\"\n    columns pt \"Antes\" pt \"Depois\"\n    row pt \"Alfa\" says pt \"{a} moradores\" pt \"40 a mais\"\n    row pt \"Beta\" says pt \"{b} moradores\" pt \"menos\"\n",
+      "error": "E305",
+      "says": [
+        "40"
+      ],
+      "why": "a number in a table of words is a slot of a statement",
+      "needs": "the Rust engine"
     }
   ]
 }

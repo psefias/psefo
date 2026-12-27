@@ -748,6 +748,49 @@ button {
   white-space: pre;
 }
 
+.wb-ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wb-ask[hidden] { display: none; }
+.wb-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ty-line);
+  background: var(--ty-surface-raised);
+  color: var(--ty-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wb-chip:hover, .wb-chip[aria-pressed='true'] { border-color: var(--ty-brand); color: var(--ty-brand); }
+.wb-file { position: relative; overflow: hidden; }
+.wb-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.wb-file:focus-within { outline: 2px solid var(--ty-brand); outline-offset: 2px; }
+.wb-local { font-size: 12px; color: var(--ty-ink-3); }
+.wb-pane pre { max-height: 300px; overflow-y: auto; }
+.wb-lines {
+  flex-basis: 100%;
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 18px;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 14px;
+}
+.wb-lines[hidden] { display: none; }
+.wb-lines dt { color: var(--ty-ink); }
+.wb-lines dd { margin: 0; font-family: var(--ty-font-mono); font-weight: 600; overflow-wrap: anywhere; }
+.wb-proof { flex-basis: 100%; font-size: 12.5px; color: var(--ty-ink-3); }
+.wb-proof summary { cursor: pointer; }
+.wb-proof pre {
+  margin: 8px 0 0;
+  max-height: 220px;
+  overflow: auto;
+  font-family: var(--ty-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ty-ink);
+}
+
 .wb-verdict {
   display: flex;
   flex-wrap: wrap;
@@ -1978,7 +2021,8 @@ h2:hover .sec-anchor,
       <!-- Real Interactive Claim Verifier -->
       <div class="workbench" aria-label="Interactive Psefo claim verifier">
         <div class="wb-tabs" role="tablist">
-          <button type="button" class="wb-tab" role="tab" aria-selected="true" data-case="rank" data-i18n="wb.tab1">Ranking</button>
+          <button type="button" class="wb-tab" role="tab" aria-selected="true" data-case="ask" data-i18n="wb.tab0">Ask</button>
+          <button type="button" class="wb-tab" role="tab" aria-selected="false" data-case="rank" data-i18n="wb.tab1">Ranking</button>
           <button type="button" class="wb-tab" role="tab" aria-selected="false" data-case="rounded" data-i18n="wb.tab2">Pre-rounded interval</button>
           <button type="button" class="wb-tab" role="tab" aria-selected="false" data-case="error" data-i18n="wb.tab3">Static error E101</button>
           <button type="button" class="wb-tab" role="tab" aria-selected="false" data-case="cents" data-i18n="wb.tab4">Exact trillion cents</button>
@@ -1994,11 +2038,20 @@ h2:hover .sec-anchor,
               <button type="button" class="wb-btn primary" id="wbRunBtn" data-i18n="wb.verify" hidden>Verify (WASM)</button>
             </div>
           </div>
+          <div class="wb-ask" id="wbAsk" hidden>
+            <button type="button" class="wb-chip" data-ask="0" data-i18n="wb.q0">Who reads most?</button>
+            <button type="button" class="wb-chip" data-ask="1" data-i18n="wb.q1">The first two</button>
+            <button type="button" class="wb-chip" data-ask="2" data-i18n="wb.q2">How many above 40%?</button>
+            <button type="button" class="wb-chip" data-ask="3" data-i18n="wb.q3">The value of each</button>
+            <button type="button" class="wb-chip" data-ask="4" data-i18n="wb.q4">How much in Gama?</button>
+            <label class="wb-btn wb-file"><span data-i18n="wb.open">Open my table</span><input type="file" id="wbFile" accept=".csv,.tsv,.json,.jsonl,.ndjson"></label>
+            <span class="wb-local" data-i18n="wb.local">CSV or JSON, up to 5 MB. It stays in your browser.</span>
+          </div>
           <div class="wb-code-grid">
             <div class="wb-pane">
               <div class="wb-pane-hd"><span>claim.psefo</span><span>psefo/1</span></div>
               <pre id="wbPsefo"></pre>
-              <textarea id="wbPsefoEdit" class="wb-textarea" wrap="off" spellcheck="false" hidden aria-label="Edit claim.psefo"></textarea>
+              <textarea id="wbPsefoEdit" class="wb-textarea" wrap="off" spellcheck="false" maxlength="40000" hidden aria-label="Edit claim.psefo"></textarea>
             </div>
             <div class="wb-pane">
               <div class="wb-pane-hd"><span>snapshot.jsonl</span><span id="wbFormula">reading = readers / people (%)</span></div>
@@ -2006,12 +2059,14 @@ h2:hover .sec-anchor,
               <textarea id="wbDataEdit" class="wb-textarea" wrap="off" spellcheck="false" hidden aria-label="Edit snapshot.jsonl"></textarea>
             </div>
           </div>
-          <div class="wb-verdict">
+          <div class="wb-verdict" aria-live="polite">
             <div class="verdict-left">
               <span class="v-badge ok" id="wbBadge">true</span>
               <span class="v-detail" id="wbDetail"></span>
             </div>
             <span class="v-print" id="wbPrint"></span>
+            <dl class="wb-lines" id="wbLines" hidden></dl>
+            <details class="wb-proof" id="wbProof" hidden><summary data-i18n="wb.proof">The claim that proves it</summary><pre id="wbClaim"></pre></details>
           </div>
         </div>
       </div>
@@ -2441,7 +2496,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
             <li data-i18n="cloud.oss1">Complete <code>psefo/1</code> compiler: exact <code>BigUint/Rat</code>, pre-rounded intervals, and Kleene K3 logic</li>
             <li data-i18n="cloud.oss2">Single native binary: CLI, local stdio <code>psefo mcp</code>, UTF-16 <code>psefo lsp</code>, and browser <code>psefo-wasm</code></li>
             <li data-i18n="cloud.oss3">Companion crates on crates.io: <code>psefo neural</code> RLVR oracle and <code>psefo ledger</code> RFC 6962 primitives</li>
-            <li data-i18n="cloud.oss4">Full normative specification, Draft 2020-12 JSON Schemas, and 184 + 42 conformance suites</li>
+            <li data-i18n="cloud.oss4">Full normative specification, Draft 2020-12 JSON Schemas, and 188 + 42 conformance suites</li>
           </ul>
           <div class="cloud-ctas">
             <a class="btn-secondary" href="#quickstart" data-i18n="cloud.ossCta">Install locally</a>
@@ -2522,7 +2577,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
   let lang = State ? State.getLang() : 'en';
   let mode = State ? State.getTheme() : 'light';
 
-  let currentCase = 'rank';
+  let currentCase = 'ask';
   let currentCli = 'cli';
 
   const langTrigger = document.getElementById('langTrigger');
@@ -2571,7 +2626,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
       if (/^\s*(\/\/|#)/.test(line)) {
         return '<span class="tok-cmt">' + escHtml(line) + '</span>';
       }
-      const rx = /("(?:[^"\\]|\\.)*")|(\{[a-zA-Z0-9_.-]+\})|(\bE\d{3}\b)|(\b\d+(?:\.\d+)?(?:st|nd|rd|th|%)?\b)|(\b(?:psefo|ask|claim|measure|period|universe|record|section|figure|import|from|to|is|of|by|sum|rounded|across|total|fall|rise|change|in|year|without_ties|with_ties|highest|lowest|except|where|and|or|not|en|pt|es|fr|de|ja|zh|print|engine|result|true|false|unproven)\b)|([><=]+)/g;
+      const rx = /("(?:[^"\\]|\\.)*")|(\{[a-zA-Z0-9_.-]+\})|(\bE\d{3}\b)|(\b\d+(?:\.\d+)?(?:st|nd|rd|th|%)?\b)|(\b(?:psefo|ask|claim|measure|period|universe|record|section|figure|table|import|from|to|is|of|by|sum|rounded|across|total|fall|rise|change|in|year|without_ties|with_ties|highest|lowest|except|where|and|or|not|en|pt|es|fr|de|ja|zh|print|engine|result|true|false|unproven)\b)|([><=]+)/g;
       let out = '', last = 0, m;
       while ((m = rx.exec(line)) !== null) {
         if (m.index > last) out += escHtml(line.slice(last, m.index));
@@ -2635,7 +2690,22 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
     }).join('\n');
   }
 
+  const READING = 'period y2026\n  covers 2026\n  name en "2026"\n\nuniverse cities\n  from "loans"\n  key id\n  label city\n  size 4\n  name en "cities"\n\nmeasure reading\n  from "loans"\n  ratio readers / people\n  unit "%"\n  base "people"\n  during y2026\n  name en "reading share"\n';
+  const QUESTIONS = [
+    'ask reads_most\n  ? is 1st highest\n  of 4 cities\n  by reading',
+    'ask first_two\n  ? are 1st to 2nd highest\n  of 4 cities\n  by reading',
+    'ask above_40\n  ? of 4 cities\n  have reading > 40%',
+    'ask reading_of_each\n  reading of each cities\n  is ? decimals 1',
+    'ask in_gama\n  reading of "Gama" in cities\n  is ?'
+  ];
   const WASM_PRESETS = {
+    ask: {
+      table: 'loans',
+      formula: 'reading = readers / people (%)',
+      vocab: READING,
+      claim: QUESTIONS[0],
+      data: '{"id":1,"city":"Alfa","people":9000,"readers":4500}\n{"id":2,"city":"Beta","people":2000,"readers":1240}\n{"id":3,"city":"Gama","people":3000,"readers":900}\n{"id":4,"city":"Delta","people":6000,"readers":1500}'
+    },
     rank: {
       table: 'loans',
       formula: 'reading = readers / people (%)',
@@ -2673,56 +2743,110 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
     }
   };
 
-  let psefoWasm = null;
+  let wb = null; // workbench.js, with the kernel in a worker
+  let psefo = null;
   let wbEditMode = false;
+  let wbRun = 0;
+  let ownTable = null; // the table a reader opened: { data }
 
-  function runWasmWorkbench(caseId, claimText, dataText) {
-    if (!psefoWasm) return false;
+  function wbSay(key) { return I18N[lang][key] || I18N.en[key] || key; }
+  function wbShow(badge, cls, detail, print, lines, claim) {
+    const el = document.getElementById('wbBadge');
+    el.textContent = badge;
+    el.className = 'v-badge ' + cls;
+    document.getElementById('wbDetail').textContent = detail;
+    document.getElementById('wbPrint').textContent = print;
+    const list = document.getElementById('wbLines');
+    list.hidden = !lines;
+    list.replaceChildren.apply(list, (lines || []).slice(0, 200).flatMap(function (l) {
+      const who = document.createElement('dt'), what = document.createElement('dd');
+      who.textContent = l[0];
+      what.textContent = l[1];
+      return [who, what];
+    }));
+    document.getElementById('wbProof').hidden = !claim;
+    document.getElementById('wbClaim').innerHTML = claim ? highlightPsefo(claim.slice(0, 20000)) : '';
+  }
+  async function runWorkbench(caseId, claimText, dataText) {
+    if (!psefo) return false;
+    const run = ++wbRun, late = function () { return run !== wbRun; };
     const preset = WASM_PRESETS[caseId] || WASM_PRESETS.rank;
-    const filesJson = JSON.stringify({ 'book.psefo': preset.vocab, 'claim.psefo': claimText });
-    const tablesJson = JSON.stringify({ [preset.table]: dataText });
+    const own = caseId === 'ask' && ownTable;
+    const files = JSON.stringify(own ? { 'claim.psefo': claimText } : { 'book.psefo': preset.vocab, 'claim.psefo': claimText });
+    const rows = JSON.stringify(own ? { file: own.data } : { [preset.table]: dataText });
     const t0 = performance.now();
-    const badge = document.getElementById('wbBadge');
-    const detail = document.getElementById('wbDetail');
-    const printEl = document.getElementById('wbPrint');
+    const took = function () { return 'WASM · ' + (performance.now() - t0).toFixed(1) + ' ms'; };
+    // the last answer never stands under a new question
+    const working = setTimeout(function () { if (!late()) wbShow('…', 'warn', wbSay('wb.working'), ''); }, 120);
     try {
-      const diag = JSON.parse(psefoWasm.diagnose(filesJson));
+      if (rows.length > 4 * wb.LIMITS.bytes) throw new Error('big');
+      const diag = JSON.parse(await psefo('diagnose', files));
+      if (late()) return true;
       if (!diag.ok && diag.diagnostics && diag.diagnostics.length) {
-        const d0 = diag.diagnostics[0];
-        const ms = (performance.now() - t0).toFixed(2);
-        badge.textContent = d0.code;
-        badge.className = 'v-badge err';
-        detail.textContent = d0.message;
-        printEl.textContent = 'WASM static gate · ' + ms + ' ms';
+        wbShow(diag.diagnostics[0].code, 'err', diag.diagnostics[0].message, took());
         return true;
       }
-      const res = JSON.parse(psefoWasm.check_full(filesJson, tablesJson));
-      const ms = (performance.now() - t0).toFixed(2);
+      if (caseId === 'ask') {
+        const answers = Object.entries(JSON.parse(await psefo('ask', files, rows)));
+        if (late()) return true;
+        if (!answers.length) { wbShow('?', 'warn', wbSay('wb.noQuestion'), took()); return true; }
+        const a = answers[0][1];
+        if (a.answer === undefined || a.answer === null) {
+          wbShow(wbSay('wb.noAnswer'), 'warn', (a.reasons || []).concat(a.evidence || []).join('; ') || a.result, took());
+          return true;
+        }
+        const lines = wb.lines(a, { yes: wbSay('wb.yes'), no: wbSay('wb.no'), none: wbSay('wb.none') });
+        const one = lines.length === 1 && !lines[0][1];
+        const whole = a.verdict !== 'unproven';
+        wbShow(wbSay(whole ? 'wb.proved' : 'wb.partly'), whole ? 'ok' : 'warn', one ? lines[0][0] : '', took(), one ? null : lines, a.claim);
+        return true;
+      }
+      const res = JSON.parse(await psefo('check_full', files, rows));
+      if (late()) return true;
       const ids = Object.keys(res.verdicts || {});
-      if (!ids.length) {
-        badge.textContent = 'ok';
-        badge.className = 'v-badge ok';
-        detail.textContent = 'No claims in snippet';
-        printEl.textContent = 'WASM · ' + ms + ' ms';
-        return true;
-      }
+      if (!ids.length) { wbShow('ok', 'ok', 'No claims in snippet', took()); return true; }
       const id = ids[0];
       const v = res.verdicts[id];
       const p = (res.prints && res.prints[id]) || {};
-      badge.textContent = v.verdict;
-      badge.className = 'v-badge ' + (v.verdict === 'true' ? 'ok' : (v.verdict === 'false' ? 'err' : 'warn'));
       const extra = (v.reasons && v.reasons.length ? ' — ' + v.reasons[0] : (v.evidence && v.evidence.length ? ' — ' + v.evidence[0] : ''));
-      detail.textContent = id + ': ' + v.result + extra;
       const hash = p.proof || p.data || p.claim;
-      printEl.textContent = hash ? ('proof ' + hash.slice(0, 10) + '… · ' + ms + ' ms') : ('WASM · ' + ms + ' ms');
-      return true;
+      wbShow(v.verdict, v.verdict === 'true' ? 'ok' : (v.verdict === 'false' ? 'err' : 'warn'), id + ': ' + v.result + extra,
+        (hash ? 'proof ' + hash.slice(0, 10) + '… · ' : '') + took());
     } catch (err) {
-      badge.textContent = 'error';
-      badge.className = 'v-badge err';
-      detail.textContent = String(err);
-      printEl.textContent = 'WASM';
-      return true;
+      if (late()) return true;
+      const known = { slow: 'wb.slow', big: 'wb.big' }[err.message];
+      wbShow('error', 'err', known ? wbSay(known) : String(err.message || err), 'WASM');
+    } finally {
+      clearTimeout(working);
     }
+    return true;
+  }
+  async function openTable(file) {
+    if (!wb || !file) return;
+    wbRun++;
+    wbShow('…', 'warn', wbSay('wb.working'), '');
+    try {
+      if (file.size > wb.LIMITS.bytes) throw new Error('big');
+      const made = wb.vocabulary(wb.table(file.name, await file.text()), new Date().getFullYear());
+      ownTable = { data: made.data };
+      const text = made.question + '\n' + made.text;
+      const lines = made.data.split('\n');
+      document.getElementById('wbSentence').textContent = file.name;
+      document.getElementById('wbFormula').textContent = lines.length + ' ' + wbSay('wb.rows');
+      document.getElementById('wbPsefoEdit').value = text;
+      document.getElementById('wbDataEdit').value = lines.slice(0, 50).join('\n');
+      setWbEditMode(true);
+      pressChip(-1);
+      runWorkbench('ask', text, '');
+    } catch (err) {
+      wbRun++;
+      wbShow('error', 'err', wbSay({ big: 'wb.big', numbers: 'wb.noNumbers' }[err.message] || 'wb.badFile'), '');
+    }
+  }
+  function pressChip(n) {
+    document.querySelectorAll('[data-ask]').forEach(function (el) {
+      el.setAttribute('aria-pressed', el.getAttribute('data-ask') === String(n) ? 'true' : 'false');
+    });
   }
 
   function setWbEditMode(on) {
@@ -2738,6 +2862,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
     preD.hidden = on;
     edP.hidden = !on;
     edD.hidden = !on;
+    edD.readOnly = Boolean(ownTable);
     if (fmtBtn) fmtBtn.hidden = !on;
     runBtn.hidden = !on;
     editBtn.textContent = on ? (I18N[lang]['wb.view'] || 'View highlighted') : (I18N[lang]['wb.edit'] || 'Edit live');
@@ -2754,6 +2879,13 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
     const preset = WASM_PRESETS[id];
     const claimSrc = preset ? preset.claim : c.psefo;
     const dataSrc = preset ? preset.data : c.data;
+    if (ownTable) {
+      ownTable = null;
+      setWbEditMode(false);
+    }
+    document.getElementById('wbAsk').hidden = id !== 'ask';
+    document.getElementById('wbDataEdit').readOnly = false;
+    pressChip(0);
     const formulaEl = document.getElementById('wbFormula');
     if (formulaEl && preset && preset.formula) formulaEl.textContent = preset.formula;
     document.getElementById('wbSentence').textContent = t.sentence;
@@ -2761,13 +2893,8 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
     document.getElementById('wbData').innerHTML = highlightJsonl(dataSrc);
     document.getElementById('wbPsefoEdit').value = claimSrc;
     document.getElementById('wbDataEdit').value = dataSrc;
-    if (!runWasmWorkbench(id, claimSrc, dataSrc)) {
-      const badge = document.getElementById('wbBadge');
-      badge.textContent = c.badge;
-      badge.className = 'v-badge ' + c.cls;
-      document.getElementById('wbDetail').textContent = t.detail;
-      document.getElementById('wbPrint').textContent = c.print;
-    }
+    if (psefo) runWorkbench(id, claimSrc, dataSrc);
+    else wbShow(c.badge, c.cls, t.detail, c.print);
     document.querySelectorAll('[data-case]').forEach(function (el) {
       el.setAttribute('aria-selected', el.getAttribute('data-case') === id ? 'true' : 'false');
     });
@@ -2776,42 +2903,57 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
   document.getElementById('wbEditBtn').addEventListener('click', function () {
     setWbEditMode(!wbEditMode);
   });
-  document.getElementById('wbRunBtn').addEventListener('click', function () {
-    runWasmWorkbench(currentCase, document.getElementById('wbPsefoEdit').value, document.getElementById('wbDataEdit').value);
-  });
-  const wbFmtBtn = document.getElementById('wbFmtBtn');
-  if (wbFmtBtn) {
-    wbFmtBtn.addEventListener('click', function () {
-      if (!psefoWasm) return;
-      const edP = document.getElementById('wbPsefoEdit');
-      try {
-        edP.value = psefoWasm.fmt(edP.value).trim();
-        runWasmWorkbench(currentCase, edP.value, document.getElementById('wbDataEdit').value);
-      } catch (err) {
-        runWasmWorkbench(currentCase, edP.value, document.getElementById('wbDataEdit').value);
-      }
-    });
+  function rerun() {
+    runWorkbench(currentCase, document.getElementById('wbPsefoEdit').value, document.getElementById('wbDataEdit').value);
   }
+  document.getElementById('wbRunBtn').addEventListener('click', rerun);
+  document.getElementById('wbFmtBtn').addEventListener('click', async function () {
+    if (!psefo) return;
+    const edP = document.getElementById('wbPsefoEdit');
+    try {
+      const own = currentCase === 'ask' && ownTable;
+      const files = own ? {} : { 'book.psefo': WASM_PRESETS[currentCase].vocab };
+      files['claim.psefo'] = edP.value;
+      const out = JSON.parse(await psefo('fmt', JSON.stringify(files)))['claim.psefo'];
+      // without the rows a name stands as {"name": …}: that is not text for a person, so it is left as it was
+      if (out && !out.includes('{"name"')) edP.value = out.trim();
+    } catch (err) { /* the run says what is wrong */ }
+    rerun();
+  });
   let wbDebounce = null;
   ['wbPsefoEdit', 'wbDataEdit'].forEach(function (elId) {
     document.getElementById(elId).addEventListener('input', function () {
       clearTimeout(wbDebounce);
-      wbDebounce = setTimeout(function () {
-        runWasmWorkbench(currentCase, document.getElementById('wbPsefoEdit').value, document.getElementById('wbDataEdit').value);
-      }, 220);
+      wbDebounce = setTimeout(rerun, 220);
     });
   });
+  document.querySelectorAll('[data-ask]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      const n = Number(el.getAttribute('data-ask'));
+      if (ownTable) renderCase('ask');
+      pressChip(n);
+      document.getElementById('wbPsefoEdit').value = QUESTIONS[n];
+      document.getElementById('wbPsefo').innerHTML = highlightPsefo(QUESTIONS[n]);
+      rerun();
+    });
+  });
+  document.getElementById('wbFile').addEventListener('change', function (ev) {
+    openTable(ev.target.files[0]);
+    ev.target.value = '';
+  });
 
-  import('./wasm/psefo_wasm.js').then(function (mod) {
-    return mod.default().then(function () {
-      psefoWasm = mod;
-      const pill = document.getElementById('wbWasmPill');
-      if (pill) pill.textContent = 'WASM · live Rust kernel';
+  import('./workbench.js').then(function (mod) {
+    wb = mod;
+    const pill = document.getElementById('wbWasmPill');
+    const call = mod.kernel(function (ok) {
+      pill.hidden = !ok;
+      if (!ok || psefo) return;
+      pill.textContent = 'WASM · live Rust kernel';
+      psefo = call;
       renderCase(currentCase);
     });
   }).catch(function () {
-    const pill = document.getElementById('wbWasmPill');
-    if (pill) pill.hidden = true;
+    document.getElementById('wbWasmPill').hidden = true;
   });
 
   const SPEC_DOCS = {

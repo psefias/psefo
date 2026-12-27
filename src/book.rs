@@ -5,6 +5,7 @@ use crate::{
     model::{
         Block, Body, Claim, Condition, Control, Document, Dossier, Drawn, EditorialVerdict, Entry, Figure, Filter, Front, Kind,
         Limits, Names, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Scene, Sign, Table, VerdictState,
+        WrittenCell,
     },
     parse, parse_without_rows, prints,
     rows::{exact, matches},
@@ -199,8 +200,7 @@ fn whole(all: &Document) -> Result<(), String> {
         }
     }
     for (id, p) in &psefos {
-        let titles =
-            p.figures.iter().flat_map(|f| [&f.titles, &f.note]).chain(p.tables.iter().flat_map(|t| [&t.titles, &t.note]));
+        let titles = p.figures.iter().flat_map(|f| [&f.titles, &f.note]).chain(p.tables.iter().flat_map(Table::sentences));
         for r in p.texts.values().chain(titles.chain([&p.titles]).flat_map(Names::values)).flat_map(|t| parse::references(t)) {
             let there = psefos.get(r.psefo.as_str()).map_or(0, |x| if r.table { x.tables.len() } else { x.figures.len() });
             if r.at == 0 || r.at > there {
@@ -416,8 +416,7 @@ fn whole(all: &Document) -> Result<(), String> {
         .flat_map(|sec| sec.contains.iter().map(String::as_str))
         .collect();
     for (id, p) in &psefos {
-        let titles =
-            p.figures.iter().flat_map(|f| [&f.titles, &f.note]).chain(p.tables.iter().flat_map(|t| [&t.titles, &t.note]));
+        let titles = p.figures.iter().flat_map(|f| [&f.titles, &f.note]).chain(p.tables.iter().flat_map(Table::sentences));
         for r in p.texts.values().chain(titles.chain([&p.titles]).flat_map(Names::values)).flat_map(|t| parse::references(t)) {
             if !chapter_psefos.contains(r.psefo.as_str()) {
                 return Err(format!(
@@ -574,8 +573,23 @@ fn credit<'a>(b: &'a Book, read: Use, languages: impl Iterator<Item = &'a String
 }
 /// What the claims a panel shows read.
 fn of_panel(b: &Book, p: &Passage, panel: &Panel) -> Use {
+    of_claims(b, p, panel.shows.keys())
+}
+/// What a table reads: its rows, or the claims of its written rows.
+fn of_table(b: &Book, p: &Passage, t: &Table) -> Use {
+    let Some(w) = &t.written else { return Use::of_table(t, &b.vocabulary.terms) };
+    let mut ids = vec![];
+    for c in w.rows.iter().flat_map(|r| &r.cells) {
+        match c {
+            WrittenCell::Claim(id) => ids.push(id.clone()),
+            WrittenCell::Said(n) => ids.extend(n.values().flat_map(|t| parse::statements(t))),
+        }
+    }
+    of_claims(b, p, ids.iter())
+}
+fn of_claims<'a>(b: &Book, p: &Passage, ids: impl Iterator<Item = &'a String>) -> Use {
     let mut all = Use::default();
-    for claim in panel.shows.keys().filter_map(|id| p.entries.get(id)?.claim.as_ref()) {
+    for claim in ids.filter_map(|id| p.entries.get(id)?.claim.as_ref()) {
         let u = Use::of(claim, &b.vocabulary.terms);
         all.measures.extend(u.measures);
         all.universes.extend(u.universes);
@@ -637,7 +651,7 @@ fn shown<'a>(b: &'a Book, id: &'a str, p: &'a Passage) -> impl Iterator<Item = (
         .enumerate()
         .map(move |(i, d)| (format!("dossier {} of psefo {id}", i + 1), Use::of_dossier(d, &b.vocabulary.terms)));
     figures
-        .chain(tables.map(move |(i, t)| (format!("table {} of psefo {id}", i + 1), Use::of_table(t, &b.vocabulary.terms))))
+        .chain(tables.map(move |(i, t)| (format!("table {} of psefo {id}", i + 1), of_table(b, p, t))))
         .chain(panels)
         .chain(dossiers)
 }
@@ -649,11 +663,7 @@ impl Prose {
             claims: p.entries.keys().cloned().collect(),
             gaps: p.entries.iter().filter(|(_, e)| e.kind == Kind::Gap).map(|(k, _)| k.clone()).collect(),
             figures: p.figures.iter().map(|f| Credited { source: source(Use::of_figure(f)), shown: f.clone() }).collect(),
-            tables: p
-                .tables
-                .iter()
-                .map(|t| Credited { source: source(Use::of_table(t, &b.vocabulary.terms)), shown: t.clone() })
-                .collect(),
+            tables: p.tables.iter().map(|t| Credited { source: source(of_table(b, p, t)), shown: t.clone() }).collect(),
             panels: p.panels.iter().map(|x| Credited { source: source(of_panel(b, p, x)), shown: x.clone() }).collect(),
             promises: p.promises.clone(),
             verdicts: p.verdicts.clone(),
@@ -1123,7 +1133,7 @@ fn strong_words(b: &Book) -> Vec<String> {
         p.titles.iter().for_each(|(l, w)| read(format!("the title of psefo {id}"), l, w, &p.entries));
         let titles = p.figures.iter().flat_map(|f| [("a figure", &f.titles), ("a figure", &f.note)]);
         let titles = titles
-            .chain(p.tables.iter().flat_map(|t| [("a table", &t.titles), ("a table", &t.note)]))
+            .chain(p.tables.iter().flat_map(|t| t.sentences().map(|n| ("a table", n))))
             .chain(p.panels.iter().map(|x| ("a panel", &x.titles)))
             .chain(p.verdicts.iter().flat_map(|v| [("a verdict", &v.statement), ("a verdict", &v.detail)]))
             .chain(p.limits.iter().map(|l| ("limits", &l.titles)))

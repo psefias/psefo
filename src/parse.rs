@@ -2507,6 +2507,9 @@ impl<'a> Parser<'a> {
     }
     fn table(&mut self) -> Read<Table> {
         self.need_or("of", "E101", "Say what the rows are: \"table of all cities\", \"table of top 10 cities by loans\"")?;
+        if self.is_word(0, "claims") || self.is_word(0, "words") {
+            return self.written_table();
+        }
         let mut top = None;
         if self.is_word(0, "top") || self.is_word(0, "bottom") {
             let bottom = self.next().text == "bottom";
@@ -2553,6 +2556,7 @@ impl<'a> Parser<'a> {
         let titles = self.in_languages("the title of the table")?;
         let (mut columns, mut highlight, mut total, mut says, mut note) =
             (vec![], vec![], Names::new(), IndexMap::new(), Names::new());
+        let mut totals = vec![];
         while self.token().kind != T::End {
             let at = self.token().clone();
             if self.word("column") {
@@ -2573,6 +2577,18 @@ impl<'a> Parser<'a> {
                 highlight = list;
             } else if self.word("with") {
                 self.need_or("total", "E002", "expected \"with total\" followed by its label in each language")?;
+                if self.word("of") {
+                    self.need("all")?;
+                    let of = self.token().clone();
+                    let Set { over: other, scope, except, subset } = self.set()?;
+                    if other != over {
+                        let why = format!("the rows of the table are {over}, and this total is of {other}");
+                        return Self::fail_at("E209", why, &of);
+                    }
+                    let titles = self.in_languages("the label of the total row")?;
+                    totals.push(TableTotal { scope, except, subset, titles });
+                    continue;
+                }
                 if !total.is_empty() {
                     return Self::fail_at("E204", "a table has one total row", &at);
                 }
@@ -2597,7 +2613,123 @@ impl<'a> Parser<'a> {
         if columns.is_empty() {
             return self.fail("E103", "a table has no column: write \"column <measure>\" or \"words <column>\"");
         }
-        Ok(Table { titles, over, scope, except, subset, top, order, lookup, ranking, highlight, total, columns, says, note })
+        Ok(Table {
+            titles,
+            over,
+            scope,
+            except,
+            subset,
+            top,
+            order,
+            lookup,
+            ranking,
+            highlight,
+            total,
+            totals,
+            columns,
+            written: None,
+            says,
+            note,
+        })
+    }
+    /// `pt "1995" en "1995" pt "2026" en "2026"`: things side by side, a language said again begins the next.
+    fn side_by_side(&mut self, what: &str) -> Read<Vec<Names>> {
+        let mut out = vec![Names::new()];
+        while self.is_language() {
+            let language = self.next().text;
+            if out.last().is_some_and(|n| n.contains_key(&language)) {
+                out.push(Names::new());
+            }
+            let words = self.string(what)?;
+            if let Some(last) = out.last_mut() {
+                last.insert(language, words);
+            }
+        }
+        if out[0].is_empty() {
+            return self.fail("E103", format!("{what} is missing: a language and its words, found {}", self.seen()));
+        }
+        Ok(out)
+    }
+    /// `table of claims` and `table of words`: the rows are written, and have a cell for each column.
+    fn written_table(&mut self) -> Read<Table> {
+        let words = self.next().text == "words";
+        let titles = self.in_languages("the title of the table")?;
+        let (mut labels, mut columns, mut rows, mut note) = (Names::new(), vec![], vec![], Names::new());
+        while self.token().kind != T::End {
+            let at = self.token().clone();
+            if self.word("labels") {
+                if !labels.is_empty() {
+                    return Self::fail_at("E204", "a table has one head over the titles of its rows", &at);
+                }
+                labels = self.in_languages("the head over the titles of the rows")?;
+            } else if self.word("columns") {
+                if !columns.is_empty() {
+                    return Self::fail_at("E204", "a table has one line of columns", &at);
+                }
+                columns = self.side_by_side("the title of a column")?;
+            } else if self.word("row") {
+                if columns.is_empty() {
+                    return Self::fail_at(
+                        "E103",
+                        "the columns come before the rows: write \"columns\" and the title of each",
+                        &at,
+                    );
+                }
+                let titles = self.in_languages("the title of the row")?;
+                let cells: Vec<WrittenCell> = if words {
+                    self.need_or("says", "E002", "a row of a table of words \"says\" the words of each column")?;
+                    self.side_by_side("the words of a cell")?.into_iter().map(WrittenCell::Said).collect()
+                } else {
+                    self.need_or("shows", "E002", "a row of a table of claims \"shows\" a claim for each column")?;
+                    let mut ids = vec![];
+                    while ids.len() < columns.len()
+                        && self.token().kind != T::End
+                        && !self.is_word(0, "row")
+                        && !self.is_word(0, "note")
+                    {
+                        ids.push(WrittenCell::Claim(self.name("the id of a statement")?));
+                    }
+                    ids
+                };
+                if cells.len() != columns.len() {
+                    let why = format!("this row has {} cells and the table has {} columns", cells.len(), columns.len());
+                    return Self::fail_at("E103", why, &at);
+                }
+                rows.push(WrittenRow { titles, cells });
+            } else if self.word("note") {
+                if !note.is_empty() {
+                    return Self::fail_at("E204", "a table has one note", &at);
+                }
+                note = self.in_languages("the note of the table")?;
+            } else {
+                let of = if words { "words" } else { "claims" };
+                return self.fail(
+                    "E002",
+                    format!("inside a table of {of}, expected labels, columns, row or note, found {}", self.seen()),
+                );
+            }
+        }
+        if rows.is_empty() {
+            return self.fail("E103", "a table has no row: write \"columns\" and then a \"row\" for each line");
+        }
+        Ok(Table {
+            titles,
+            over: String::new(),
+            scope: None,
+            except: vec![],
+            subset: vec![],
+            top: None,
+            order: None,
+            lookup: None,
+            ranking: false,
+            highlight: vec![],
+            total: Names::new(),
+            totals: vec![],
+            columns: vec![],
+            written: Some(Written { words, labels, columns, rows }),
+            says: IndexMap::new(),
+            note,
+        })
     }
     /// `first "Alfa", "Beta"`: the rows the reader is offered before asking for one.
     fn lookup_first(&mut self, over: &str, scope: Option<&Filter>) -> Read<Vec<Value>> {
@@ -2802,6 +2934,10 @@ impl<'a> Parser<'a> {
                         self.entities.entry(u).or_default().extend(es);
                     }
                     let heads = table.columns.iter().map(|c| &c.titles).chain(table.says.values());
+                    let heads = heads
+                        .chain(table.totals.iter().map(|t| &t.titles))
+                        .chain(table.written.iter().flat_map(|w| w.columns.iter().chain([&w.labels])))
+                        .chain(table.written.iter().flat_map(|w| w.rows.iter().map(|r| &r.titles)));
                     for lang in
                         std::iter::once(&table.titles).chain(heads).chain([&table.total, &table.note]).flat_map(|n| n.keys())
                     {
@@ -2928,6 +3064,17 @@ impl<'a> Parser<'a> {
             }
             all_used.insert(id.clone());
         }
+        for cell in passage.tables.iter().flat_map(|t| &t.written).flat_map(|w| &w.rows).flat_map(|r| &r.cells) {
+            let WrittenCell::Claim(id) = cell else { continue };
+            if !passage.entries.contains_key(id) {
+                let why = format!(
+                    "a table shows \"{id}\", which this psefo does not state{}",
+                    hint(nearest(id, known.iter().copied()))
+                );
+                return Self::fail_at("E303", why, &text_lines[0]);
+            }
+            all_used.insert(id.clone());
+        }
         for v in &passage.verdicts {
             for (role, id) in std::iter::once(("verdict", &v.of)).chain(v.delta.as_ref().map(|d| ("verdict delta", d))) {
                 if !passage.entries.contains_key(id) {
@@ -2950,6 +3097,19 @@ impl<'a> Parser<'a> {
                 .chain(t.columns.iter().map(|c| ("the title of a column", &c.titles, false)))
                 .chain(t.says.values().map(|w| ("a word of a table", w, false)))
                 .chain((!t.total.is_empty()).then_some(("the total label of a table", &t.total, false)))
+                .chain(t.totals.iter().map(|x| ("the total label of a table", &x.titles, false)))
+                .chain(t.written.iter().flat_map(|w| {
+                    let heads = w.columns.iter().chain((!w.labels.is_empty()).then_some(&w.labels));
+                    // a row of words states what it says; the title of a row of claims says what the numbers are
+                    let rows = w.rows.iter().flat_map(|r| {
+                        let said = r.cells.iter().filter_map(|c| match c {
+                            WrittenCell::Said(n) => Some(("a cell of a table", n, true)),
+                            WrittenCell::Claim(_) => None,
+                        });
+                        std::iter::once(("the title of a row", &r.titles, w.words)).chain(said)
+                    });
+                    heads.map(|n| ("the title of a column", n, false)).chain(rows)
+                }))
                 .chain((!t.note.is_empty()).then_some(("the note of a table", &t.note, true)))
         });
         let promises = passage.promises.iter().flat_map(|p| {

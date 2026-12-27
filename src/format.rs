@@ -220,7 +220,29 @@ impl Writer<'_> {
         };
         format!("{}{}", size.map(|n| format!("{n} ")).unwrap_or_default(), self.plain_set(set))
     }
+    fn written(t: &Table, w: &Written) -> String {
+        let mut lines = vec![format!("  table of {}", if w.words { "words" } else { "claims" })];
+        lines.extend(t.titles.iter().map(|(lang, w)| format!("    {lang} {}", quote(w))));
+        if !w.labels.is_empty() {
+            lines.push(format!("    labels{}", said(&w.labels)));
+        }
+        lines.push(format!("    columns{}", w.columns.iter().map(said).collect::<String>()));
+        lines.extend(w.rows.iter().map(|r| {
+            let cells = r.cells.iter().map(|c| match c {
+                WrittenCell::Claim(id) => format!(" {}", word(id)),
+                WrittenCell::Said(n) => said(n),
+            });
+            format!("    row{} {}{}", said(&r.titles), if w.words { "says" } else { "shows" }, cells.collect::<String>())
+        }));
+        if !t.note.is_empty() {
+            lines.push(format!("    note{}", said(&t.note)))
+        }
+        lines.join("\n")
+    }
     fn table(&self, t: &Table) -> String {
+        if let Some(w) = &t.written {
+            return Self::written(t, w);
+        }
         let (which, by) = t.top.as_ref().map_or(("all".into(), String::new()), |t| {
             (format!("{} {}", if t.bottom { "bottom" } else { "top" }, t.n), format!(" by {}", scalar(&t.by)))
         });
@@ -245,6 +267,10 @@ impl Writer<'_> {
         if !t.highlight.is_empty() {
             lines.push(format!("    highlight {}", self.entities(&set, &t.highlight)));
         }
+        lines.extend(t.totals.iter().map(|x| {
+            let quals = self.qualifiers(&t.over, x.scope.as_ref(), &x.except, &x.subset);
+            format!("    with total of all {}{}{quals}{}", word(&t.over), scope(x.scope.as_ref()), said(&x.titles))
+        }));
         if !t.total.is_empty() {
             lines.push(format!("    with total{}", said(&t.total)));
         }

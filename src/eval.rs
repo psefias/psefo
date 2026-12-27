@@ -112,6 +112,10 @@ pub enum Cell {
     Words(String),
     Missing(String),
     Box(BoxStats),
+    /// A claim of the psefo, printed as the text prints it.
+    Claim(String),
+    /// Words in each language, with the slots of a text.
+    Said(Names),
 }
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct TableRow {
@@ -1021,6 +1025,22 @@ impl<'a> Evaluator<'a> {
     }
     /// The rows of a table, read from the frozen rows. A cell without a value says why; a table that cannot be read is refused.
     pub fn read_table(&self, t: &Table) -> Result<Vec<TableRow>, String> {
+        if let Some(w) = &t.written {
+            let cells = |r: &WrittenRow| {
+                let one = |c: &WrittenCell| match c {
+                    WrittenCell::Claim(id) => Cell::Claim(id.clone()),
+                    WrittenCell::Said(n) => Cell::Said(n.clone()),
+                };
+                r.cells.iter().map(one).collect()
+            };
+            let row = |(i, r): (usize, &WrittenRow)| TableRow {
+                key: (i + 1).to_string(),
+                name: String::new(),
+                cells: cells(r),
+                total: false,
+            };
+            return Ok(w.rows.iter().enumerate().map(row).collect());
+        }
         let u = self.universe(&t.over);
         let mut x = self.members(&t.over, t.scope.as_ref());
         if let Some(p) = x.problem {
@@ -1070,58 +1090,80 @@ impl<'a> Evaluator<'a> {
                 .collect();
             out.push(TableRow { key: key.clone(), name: name.clone(), cells, total: false });
         }
+        for (i, other) in t.totals.iter().enumerate() {
+            let set = Table {
+                scope: other.scope.clone(),
+                except: other.except.clone(),
+                subset: other.subset.clone(),
+                top: None,
+                ..t.clone()
+            };
+            let mut x = self.members(&t.over, other.scope.as_ref());
+            if let Some(p) = x.problem {
+                return Err(p);
+            }
+            self.apply_qualifiers(&mut x, &t.over, &other.except, &other.subset)?;
+            if x.list.is_empty() {
+                return Err(format!("total {} of the table is of nobody", i + 1));
+            }
+            let cells = self.total_cells(&set, &x)?;
+            out.push(TableRow { key: format!("__total_{}__", i + 1), name: String::new(), cells, total: true });
+        }
         if !t.total.is_empty() {
-            let cells = t
-                .columns
-                .iter()
-                .map(|c| match &c.shows {
-                    Shown::Words(_) => Ok(Cell::Words(String::new())),
-                    Shown::Measure(s) => {
-                        let m_def = self.of(s);
-                        let found = if m_def.column.is_some()
-                            && !matches!(m_def.unit.as_str(), "%" | "text" | "date")
-                            && m_def.derived.is_none()
-                        {
-                            // For per-entity `value` count/amount columns, sum the exact entity values of the table rows.
-                            let mut sum = Interval::point(Rat::zero());
-                            let mut missing_why = None;
-                            for m in &x.list {
-                                match self.at(s, &t.over, &m.key).range() {
-                                    Some(i) => sum = sum.plus(&i),
-                                    None => {
-                                        missing_why = Some(format!("missing {} for {}", s.measure, m.name));
-                                        break;
-                                    }
-                                }
-                            }
-                            if let Some(why) = missing_why {
-                                Found::Nothing(why)
-                            } else if !x.lacking.is_empty() {
-                                Found::Nothing(format!("missing {} entities", x.lacking.len()))
-                            } else {
-                                Found::number(sum, None, None)
-                            }
-                        } else {
-                            let q = Quantity {
-                                summary: None,
-                                scalar: s.clone(),
-                                at: None,
-                                over: Some(t.over.clone()),
-                                scope: t.scope.clone(),
-                                except: t.except.clone(),
-                                subset: t.subset.clone(),
-                                top: t.top.clone(),
-                            };
-                            self.quantity(&q)
-                        };
-                        let decimals = c.decimals.or(m_def.rounded);
-                        self.format_table_value(&found, s, "total", decimals)
-                    }
-                })
-                .collect::<Result<Vec<_>, String>>()?;
+            let cells = self.total_cells(t, &x)?;
             out.push(TableRow { key: "__total__".into(), name: String::new(), cells, total: true });
         }
         Ok(out)
+    }
+    /// The total of each column over the rows of a table.
+    fn total_cells(&self, t: &Table, x: &Members) -> Result<Vec<Cell>, String> {
+        t.columns
+            .iter()
+            .map(|c| match &c.shows {
+                Shown::Words(_) => Ok(Cell::Words(String::new())),
+                Shown::Measure(s) => {
+                    let m_def = self.of(s);
+                    let found = if m_def.column.is_some()
+                        && !matches!(m_def.unit.as_str(), "%" | "text" | "date")
+                        && m_def.derived.is_none()
+                    {
+                        // For per-entity `value` count/amount columns, sum the exact entity values of the table rows.
+                        let mut sum = Interval::point(Rat::zero());
+                        let mut missing_why = None;
+                        for m in &x.list {
+                            match self.at(s, &t.over, &m.key).range() {
+                                Some(i) => sum = sum.plus(&i),
+                                None => {
+                                    missing_why = Some(format!("missing {} for {}", s.measure, m.name));
+                                    break;
+                                }
+                            }
+                        }
+                        if let Some(why) = missing_why {
+                            Found::Nothing(why)
+                        } else if !x.lacking.is_empty() {
+                            Found::Nothing(format!("missing {} entities", x.lacking.len()))
+                        } else {
+                            Found::number(sum, None, None)
+                        }
+                    } else {
+                        let q = Quantity {
+                            summary: None,
+                            scalar: s.clone(),
+                            at: None,
+                            over: Some(t.over.clone()),
+                            scope: t.scope.clone(),
+                            except: t.except.clone(),
+                            subset: t.subset.clone(),
+                            top: t.top.clone(),
+                        };
+                        self.quantity(&q)
+                    };
+                    let decimals = c.decimals.or(m_def.rounded);
+                    self.format_table_value(&found, s, "total", decimals)
+                }
+            })
+            .collect()
     }
     /// The entity profiles of a dossier, read from the frozen rows.
     pub fn read_dossier(&self, d: &Dossier) -> Result<Vec<DossierItem>, String> {
