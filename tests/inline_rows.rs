@@ -286,3 +286,75 @@ fn parquet_roundtrip_column_pruning_and_hybrid_cli() {
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[cfg(feature = "parquet")]
+#[test]
+fn parquet_column_pruning_keeps_table_words_columns() {
+    let tmp = std::env::temp_dir().join(format!("psefo_pq_words_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let data_dir = tmp.join("data");
+    std::fs::create_dir_all(&data_dir).unwrap();
+
+    let rows = vec![
+        row_obj(json!({"code": "01", "name": "Alfa", "loans": 120, "status": "ok"})),
+        row_obj(json!({"code": "02", "name": "Beta", "loans": 300, "status": "pending"})),
+    ];
+    let pq_path = data_dir.join("cities.parquet");
+    let _ = psefo::parquet::write_file(&pq_path, "cities", &rows).unwrap();
+    let file_sha = prints::sha256(&std::fs::read(&pq_path).unwrap());
+
+    let book_file = tmp.join("book.psefo");
+    std::fs::write(
+        &book_file,
+        format!(
+            r#"dataset "cities"
+  source "Test"
+  rows 2
+  sha256 "{}"
+
+period y2026
+  covers 2026
+
+universe cities
+  from "cities"
+  key code
+  label name
+  size 2
+
+measure loans
+  from "cities"
+  value loans
+  unit "books"
+  during y2026
+
+psefo panel
+  claim c1
+    loans of "Alfa" in cities
+    is 120
+
+  table of all cities
+    pt "Cidades"
+    words status pt "Situação"
+    column loans pt "Livros"
+
+  pt
+    Alfa teve {{c1}} livros.
+"#,
+            file_sha
+        ),
+    )
+    .unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_psefo");
+    let chk = Command::new(bin)
+        .args(["check", book_file.to_str().unwrap(), "--data", data_dir.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(
+        chk.status.success(),
+        "table words column should be preserved by Parquet pruning: stderr={}",
+        String::from_utf8_lossy(&chk.stderr)
+    );
+    assert!(String::from_utf8_lossy(&chk.stdout).contains("1 true, 0 false, 0 unproven"));
+    let _ = std::fs::remove_dir_all(&tmp);
+}

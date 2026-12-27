@@ -1857,13 +1857,24 @@ pub fn parquet_columns(b: &Book, dataset: &str) -> Option<Vec<String>> {
             Value::Object(map) => {
                 for (k, val) in map {
                     match k.as_str() {
-                        "for" | "in" | "at" | "words" => {
+                        "for" | "in" | "at" | "from" | "to" => {
                             if let Value::Object(inner) = val {
                                 for col in inner.keys() {
                                     cols.insert(col.clone());
                                 }
                             }
                         }
+                        "words" => match val {
+                            Value::String(s) => {
+                                cols.insert(s.clone());
+                            }
+                            Value::Object(inner) => {
+                                for col in inner.keys() {
+                                    cols.insert(col.clone());
+                                }
+                            }
+                            _ => {}
+                        },
                         "by" | "over" | "previous" | "column" => {
                             if let Value::String(s) = val {
                                 cols.insert(s.clone());
