@@ -1016,6 +1016,11 @@ pub fn check_document(doc: &Document, outer: &Vocabulary) -> Vec<Problem> {
                     out.push(Problem { code: d.code, line: b.line, column: 1, message: d.message });
                 }
             }
+            Body::Ask(e) => {
+                for d in diagnose(&v, &entries, &crate::ask::supposed(&v, e)) {
+                    out.push(Problem { code: d.code, line: b.line, column: 1, message: d.message });
+                }
+            }
             Body::Psefo(p) => {
                 for e in p.entries.values().filter(|e| e.claim.is_some()) {
                     for d in diagnose(&v, &entries, e) {

@@ -103,6 +103,7 @@ An implementation may claim conformance at one of three levels:
 
 - **Level 1 — Syntax & Tree:** passes all `format` and parser `refused` cases in `conformance/cases.json` and emits trees valid under `spec/psefo-1.schema.json`.
 - **Level 2 — Verifier:** satisfies Level 1 and passes all `184/184` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
+- **Questions (optional):** an engine that answers `ask` passes `conformance/ask.json`. Every answer it gives is a claim that Level 2 finds `true`; without one it gives no answer, and says whether the question is `false` in what it supposes or `unproven`.
 - **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 pinning, `record` generation, staleness detection, and all `42/42` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust compiler (`psefo 0.7.0`) conforms at **Level 3**.
 
 ---
@@ -111,7 +112,7 @@ An implementation may claim conformance at one of three levels:
 
 Around the normative `psefo/1` core, the reference implementation is one program, `psefo`, whose parts are optional features of one Rust crate:
 
-- **Agentic & Editor Protocols (`psefo mcp`, `psefo lsp`):** an 11-tool / 5-resource / 3-prompt Model Context Protocol server (`psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_sql`, recursive `import`) and a multi-file UTF-16 Language Server (`codeAction`, `documentSymbol`, `semanticTokens/full`, cross-file hover/definition/completion).
+- **Agentic & Editor Protocols (`psefo mcp`, `psefo lsp`):** a 12-tool / 5-resource / 3-prompt Model Context Protocol server (`psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_ask`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_sql`, recursive `import`) and a multi-file UTF-16 Language Server (`codeAction`, `documentSymbol`, `semanticTokens/full`, cross-file hover/definition/completion).
 - **Cryptographic Claim Ledger (`psefo ledger`, `psefo-receipt/1`):** append-only RFC 6962/9162 domain-separated Merkle tree with inclusion & consistency proofs and Ed25519 + NIST FIPS 204/205 hybrid PQC signed checkpoints, plus W3C PROV-DM, C2PA, and Sigstore Rekor exporters.
 - **Sources (`source` blocks; `psefo compare`, `fetch`, `draft`, and `check --host`):** the only part that opens a connection. It brings the rows of BigQuery, PostgreSQL or a CSV or JSON file of the web from the hosts that whoever runs it names, and evaluation starts only over rows whose `rows_sha256` is the declared one.
 - **WebAssembly Kernel (`psefo-wasm`):** 25 browser bindings compiling the identical Rust compiler, diagnostic engine, book readers (`read_tables`, `read_figures`, `read_dossiers`), Belnap multi-source adjudication (`check_multi_source`), `recheck`, hybrid PQC signing, and offline `verify_receipt` directly to `wasm32-unknown-unknown`.

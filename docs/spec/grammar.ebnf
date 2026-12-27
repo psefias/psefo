@@ -23,7 +23,7 @@
    - Contextual identifiers: in `COLUMN` positions, any plain name (including keywords) is accepted without backquotes.
    - Digits may be grouped with underscores (`157_646_356`); canonical form groups integers with 5+ digits. *)
 file        = { block } ;
-block       = import | part | period | universe | measure | derived | term | defaults | named | claim | cited | unchecked | section | psefo
+block       = import | part | period | universe | measure | derived | term | defaults | named | claim | ask | cited | unchecked | section | psefo
             | video | scene | database | dataset | record | book | queried | editorial | gap | prelude ;
 import      = "import" STRING ;
 
@@ -145,6 +145,16 @@ editorial   = "editorial" ID NUMBER [ "as" STRING ] [ "label" STRING ] [ "during
 cited       = "cited" ID [ DAY | STRING ] origin { "note" STRING } ;
 unchecked   = "unchecked" ID [ origin ] "because" STRING { "note" STRING } ;
 claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] credit ;
+
+(* A question: a statement with one "?" in the place of what is not known, or a yes-or-no question without it. The word ask is
+   not reserved. An answer is the statement with its place filled, and it is one only when the verifier finds it true. *)
+ask         = "ask" ID ( asked_value | asked_who | asked_place | asked_which | statement ) ;
+asked       = "?" [ "%" ] [ "decimals" INTEGER ] ;
+asked_value = (* a count, change, moved or about whose printed number, name or day is asked, without limits *) ;
+asked_who   = "?" "is" ORDINAL ranking ;                      (* the answer says the tie *)
+asked_place = entity "is" "?" ranking ;
+ranking     = ( "lowest" | "highest" ) "of" set "by" ( scalar | "change" "from" scalar "to" scalar ) [ decimals ] ;
+asked_which = "only" "?" "of" set have ;
 
 statement   = count | quantified | only | rank | change | moved | quote_claim | absence_claim | reference_claim | adjudication_claim | about ;
 quote_claim = "quote" STRING { "in" STRING | "text_sha256" PRINT | "normalize" | "offset" INTEGER } ;

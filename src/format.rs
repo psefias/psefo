@@ -484,6 +484,9 @@ impl Writer<'_> {
             let frac_digits = ex.split_once('.').map_or(0, |(_, f)| f.len() as u32);
             return Some(if frac_digits == d { format!("{}{u}", digits(ex)) } else { format!("{}{u} decimals {d}", digits(ex)) });
         }
+        if e.claim.is_some() && crate::ask::open(e) == Some(crate::ask::Open::Value) {
+            return Some(format!("?{u}{}", decimals(e.decimals)));
+        }
         let v = e.number()?;
         let Some(d) = e.decimals else { return Some(format!("{}{u} exact", digits(&Num(v).to_string()))) };
         let fixed = format!("{v:.*}", d as usize);
@@ -543,7 +546,14 @@ impl Writer<'_> {
                 ([vec![format!("most {}", self.plain_set(set))], have(conditions)].concat(), false)
             }
             Claim::Only { set, conditions, who } => (
-                [vec![format!("only {}", self.entities(set, who)), format!("of {}", self.set(set))], have(conditions)].concat(),
+                [
+                    vec![
+                        format!("only {}", if who.is_empty() { "?".into() } else { self.entities(set, who) }),
+                        format!("of {}", self.set(set)),
+                    ],
+                    have(conditions),
+                ]
+                .concat(),
                 false,
             ),
             Claim::Rank { set, by, order, who, position, ties, decimals: d } => {
@@ -551,20 +561,24 @@ impl Writer<'_> {
                     By::Change { from, to } => format!("change from {} to {}", scalar(from), scalar(to)),
                     By::Value(s) => scalar(s),
                 };
-                (
-                    vec![
-                        format!(
-                            "{} is {} {}",
-                            self.entity(set, who),
-                            ordinal(*position),
-                            if *order == Order::Highest { "highest" } else { "lowest" }
-                        ),
-                        format!("of {}", self.set(set)),
-                        format!("by {by}{}", decimals(*d)),
-                        if ties.is_empty() { "without_ties".into() } else { format!("tied_with {}", self.entities(set, ties)) },
-                    ],
-                    false,
-                )
+                let ties = if who.is_null() || *position == 0 {
+                    None
+                } else if ties.is_empty() {
+                    Some("without_ties".into())
+                } else {
+                    Some(format!("tied_with {}", self.entities(set, ties)))
+                };
+                let lines = [
+                    format!(
+                        "{} is {} {}",
+                        if who.is_null() { "?".into() } else { self.entity(set, who) },
+                        if *position == 0 { "?".into() } else { ordinal(*position) },
+                        if *order == Order::Highest { "highest" } else { "lowest" }
+                    ),
+                    format!("of {}", self.set(set)),
+                    format!("by {by}{}", decimals(*d)),
+                ];
+                (lines.into_iter().chain(ties).collect(), false)
             }
             Claim::Compare { left, right, is, decimals: d } => (
                 vec![self.quantity(left), format!("is {}", relation(*is)), self.quantity(right)]
@@ -982,7 +996,7 @@ impl Writer<'_> {
             Body::Entry(e) if e.kind == Kind::Gap => {
                 given("issue", &e.issue).into_iter().chain(given("written_by", &e.by)).chain(notes(&e.notes)).collect()
             }
-            Body::Entry(e) => {
+            Body::Entry(e) | Body::Ask(e) => {
                 let Some(claim) = &e.claim else {
                     return origin(&e.origin).into_iter().chain(given("because", &e.reason)).chain(notes(&e.notes)).collect();
                 };
@@ -1367,6 +1381,7 @@ impl Writer<'_> {
             Body::Universe(_) => "universe",
             Body::Measure(_) => "measure",
             Body::Term(_) => "term",
+            Body::Ask(_) => "ask",
             Body::Entry(e) => match e.kind {
                 Kind::Cited => "cited",
                 Kind::Unchecked => "unchecked",

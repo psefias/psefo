@@ -129,6 +129,40 @@ claim lamp.up_to_date
 
 Both measures have `unit "text"`, the same base and the same period (`E209`, `E201`, `E202`). Texts are compared as they are written, capitals and accents included, and have no order: `higher_than` and `lower_than` are refused. An empty cell is neither equal to a text nor different from it: that entity is not decided, and the claim is `unproven` unless another entity settles it. A set has no single text, so what is said of many entities goes after `have`.
 
+### Questions
+
+A question is a claim with one `?` in the place of what is not known. `psefo ask FILE... --data DIR` answers every `ask` of the files.
+
+```psefo
+ask alfa.population
+  population of "Alfa" in cities
+  is ?
+
+ask first
+  ? is 1st highest
+  of 6 cities
+  by population
+```
+
+| Asked | Written | Answer |
+|---|---|---|
+| How much | `population of "Alfa" in cities is ?`, `total population of all cities is ?` | a number, a name or a day, as the measure is |
+| How much more, how many times, what share | `A is ? more_than B`, `is ?% more_than`, `is ? times`, `is ?% share_of` | a number |
+| How much it changed | `change in percent from A to B is ?`, `fall in points from A to B is ?` | a number |
+| How many | `? of 6 cities have population < 1000`, `?% of 6 cities have …` | a number |
+| Who | `? is 1st highest of 6 cities by population` | the entity, or all the tied |
+| In what place | `"Delta" is ? highest of 6 cities by population` | the position |
+| Which ones | `only ? of 6 cities have population > 5000` | the list, which may be empty |
+| Is it so | `all 6 cities have population > 100`: any statement, without `?` | true or false |
+
+- **An answer is a proved claim.** What the data give fills the place, and the claim it makes goes through the verifier. Only a claim that is `true` is an answer, and it comes with it, ready to be kept.
+- **No answer is said, with its reason.** `unproven` when the data do not decide it: one entity without a value leaves open who is first. `false` when the question supposes what is not so: the fall of what rose, the 2nd place when two are tied at the 1st.
+- **Decimals:** the ones the data were stored with, or all that the value has; a value that does not end has 4, or fewer when a range has no more in common. `is ? decimals 1` asks for one.
+- **Ties** are not written in a question about a place: the answer says them.
+- Questions are not part of the tree, of `check` nor of `record`.
+
+**What cannot be asked.** A question goes as far as a claim does. It gives one value, one place or one list of names, never a table: the five largest with their values are a `table` in a `psefo`. It does not group by a column that is not a universe, does not ask for a measure or a period that nobody defined, and does not answer why, what will happen, or a question in prose.
+
 ### Summaries & Subsets
 
 | Summary | Rule |
