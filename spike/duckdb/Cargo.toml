@@ -7,7 +7,8 @@ publish = false
 [workspace]
 
 [dependencies]
-psefo = { path = "../..", default-features = false }
+psefo = { path = "../..", default-features = false, features = ["ledger"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 duckdb = { version = "=1.20001.0", features = ["bundled"] }
 
