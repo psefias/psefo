@@ -3,7 +3,7 @@
 
 Native Rust bindings (`PyO3`) for **Psefo** — the total, exact-rational verification compiler, microsecond RLVR reward oracle (`psefo neural`), and offline RFC 6962 + Ed25519 receipt verifier (`psefo ledger`).
 
-Zero Python runtime dependencies. Exact `BigUint`/`Rat` arithmetic (no IEEE-754 float drift) with live `AffineRat` correlation cancellation, pre-rounded interval semantics (`±0.5 × 10^-N`), Strong Kleene `K3` & Belnap `FOUR` (`check_multi_source`) logic, bounded `join`s, whole-book readers (`read_tables`, `read_figures`, `read_dossiers`), hybrid FIPS 204/205 PQC + PROV-DM/C2PA/Sigstore receipts, and 37 static & compilation diagnostic codes (`E001`–`E607`) running natively in-process with the Python GIL released.
+Zero Python runtime dependencies. Exact `BigUint`/`Rat` arithmetic (no IEEE-754 float drift) with live `AffineRat` correlation cancellation, pre-rounded interval semantics (`±0.5 × 10^-N`), Strong Kleene `K3` & Belnap `FOUR` (`check_multi_source`) logic, bounded `join`s, whole-book readers (`read_tables`, `read_figures`, `read_dossiers`), hybrid FIPS 204/205 PQC + PROV-DM/C2PA/Sigstore receipts, and 41 diagnostic codes (`E001`–`E613`) running natively in-process with the Python GIL released.
 
 ## Install
 
@@ -58,6 +58,14 @@ res = psefo.check(claim, tables, vocab=vocab)
 assert res["ok"] is True
 print(res["verdicts"]["beta.first"])
 print(res["prints"]["beta.first"]["proof"])
+
+# or ask: the answer comes with the claim that states it, already proved
+question = """ask first
+  ? is 1st highest
+  of 4 cities
+  by reading
+"""
+print(psefo.ask(question, tables, vocab=vocab)["first"]["answer"])  # Beta
 ```
 
 ### 2. Catch pre-rounded traps (`12.4` vs `12.5` → `unproven`, not `true`)

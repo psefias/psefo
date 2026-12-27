@@ -865,30 +865,14 @@ impl<'a> Parser<'a> {
         }
         self.need("is")?;
         let asked_place = self.open("?");
-        if !asked_place && self.token().kind != T::Ordinal {
-            return self.fail("E002", format!("expected a position (\"1st\", \"9th\"), found {}", self.seen()));
-        }
-        let position = if asked_place { 0 } else { self.next().text.trim_end_matches(char::is_alphabetic).parse().unwrap_or(0) };
-        let order = if self.word("lowest") {
-            Order::Lowest
-        } else if self.word("highest") {
-            Order::Highest
-        } else {
-            return self.fail("E002", format!("expected \"lowest\" or \"highest\", found {}", self.seen()));
-        };
+        let position = if asked_place { 0 } else { self.place()? };
+        let order = self.order()?;
         let set = self.of_set()?;
         let after = std::mem::replace(&mut self.at, back);
         let who = if asked_who { Value::Null } else { self.entity(&set.over, set.scope.as_ref())? };
         self.at = after;
         self.need_or("by", "E103", "By which measure?")?;
-        let by = if self.word("change") {
-            self.need("from")?;
-            let from = self.scalar()?;
-            self.need("to")?;
-            By::Change { from, to: self.scalar()? }
-        } else {
-            By::Value(self.scalar()?)
-        };
+        let by = self.by()?;
         let decimals = self.decimals()?;
         let asked = asked_who || asked_place;
         let ties = if asked {
@@ -908,6 +892,69 @@ impl<'a> Parser<'a> {
             return Self::fail_at("E003", "a position starts at 1st", &self.list[back]);
         }
         Ok(Self::entry(Claim::Rank { set, by, order, who, position, ties, decimals }, None))
+    }
+    /// The questions that have many lines: "? are 1st to 5th highest of …", "MEASURE of each UNIVERSE is ?".
+    fn question(&mut self) -> Read<Question> {
+        if self.is_mark(0, "?") && self.is_word(1, "are") {
+            self.next();
+            self.next();
+            let at = self.token().clone();
+            let from = self.place()?;
+            self.need("to")?;
+            let to = self.place()?;
+            if from == 0 || to < from {
+                return Self::fail_at("E003", "places go from the first to the last: \"1st to 5th\"", &at);
+            }
+            let (order, set) = (self.order()?, self.of_set()?);
+            self.need_or("by", "E103", "By which measure?")?;
+            let (by, decimals) = (self.by()?, self.decimals()?);
+            if self.is_word(0, "without_ties") || self.is_word(0, "tied_with") {
+                return self.fail("E002", "a question about a place does not say the tie: the answer does");
+            }
+            return Ok(Question::Places { set, by, order, from, to, decimals });
+        }
+        let each = self.list[self.at..]
+            .windows(2)
+            .any(|t| t.iter().all(|t| t.kind == T::Name) && t[0].text == "of" && t[1].text == "each");
+        if !each {
+            return self.statement().map(Question::One);
+        }
+        let scalar = self.scalar()?;
+        self.need("of")?;
+        self.need("each")?;
+        let at = self.token().clone();
+        let set = self.set_of(None, &at)?;
+        self.need("is")?;
+        let s = self.stated()?;
+        let Some(p) = s.printed.as_ref().filter(|p| p.asked) else {
+            return Self::fail_at("E103", "the value of each one is asked: \"is ?\"", &s.at);
+        };
+        Self::unit_is(&s, self.unit(&scalar.measure), &scalar.measure)?;
+        Ok(Question::Each { scalar, set, decimals: p.decimals })
+    }
+    fn place(&mut self) -> Read<u64> {
+        if self.token().kind != T::Ordinal {
+            return self.fail("E002", format!("expected a position (\"1st\", \"9th\"), found {}", self.seen()));
+        }
+        Ok(self.next().text.trim_end_matches(char::is_alphabetic).parse().unwrap_or(0))
+    }
+    fn order(&mut self) -> Read<Order> {
+        if self.word("lowest") {
+            Ok(Order::Lowest)
+        } else if self.word("highest") {
+            Ok(Order::Highest)
+        } else {
+            self.fail("E002", format!("expected \"lowest\" or \"highest\", found {}", self.seen()))
+        }
+    }
+    fn by(&mut self) -> Read<By> {
+        if !self.word("change") {
+            return self.scalar().map(By::Value);
+        }
+        self.need("from")?;
+        let from = self.scalar()?;
+        self.need("to")?;
+        Ok(By::Change { from, to: self.scalar()? })
     }
     fn only(&mut self) -> Read<Entry> {
         if self.open("?") {
@@ -3986,7 +4033,7 @@ impl<'a> Parser<'a> {
                 if self.token().kind == T::End {
                     return self.fail("E103", "the question asks nothing");
                 }
-                let e = self.statement()?;
+                let e = self.question()?;
                 self.asking = false;
                 block(id, Body::Ask(e))
             }

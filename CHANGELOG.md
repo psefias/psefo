@@ -6,8 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### Added
-- **Questions**: `ask NAME` holds a claim with one `?` in the place of what is not known: how much, how many, who is in a place, in what place someone is, which ones; without a `?` it is a yes-or-no question. `psefo ask FILE... --data DIR [--json]`, `ask::answers` in Rust and `psefo_ask` in the MCP server answer them. An answer is a claim that the verifier found true, and comes with it; without one, the reasons say why. Cases in `conformance/ask.json`.
+- **Questions**: `ask NAME` holds a claim with one `?` in the place of what is not known: how much, how many, who is in a place, in what place someone is, which ones; without a `?` it is a yes-or-no question. `psefo ask FILE... --data DIR [--json]`, `ask::answers` in Rust, `ask` in JavaScript and Python, and `psefo_ask` in the MCP server answer them. `? are 1st to 5th highest of … by …` and `MEASURE of each UNIVERSE is ?` answer with a line for each, place and value, every one proved. An answer is a claim that the verifier found true, and comes with it; without one, the reasons say why. Cases in `conformance/ask.json`.
 
 ## [0.7.0] - 2026-12-26
 

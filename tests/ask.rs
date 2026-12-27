@@ -26,13 +26,16 @@ impl World {
         assert_eq!(again.document.blocks[0].body, read.document.blocks[0].body, "{canonical}");
         assert_eq!(format(&again.document, &self.v, Some(&self.rows)), canonical);
         let a = psefo::ask::answers(&read.document, &self.v, &self.rows).swap_remove("q").unwrap();
-        // whatever is answered is a claim, and the verifier finds it true
+        // whatever is answered is a claim, or many, and the verifier finds them true
         if let Some(claim) = &a.claim {
             let read = parse(claim, &self.v, Some(&self.rows));
             assert!(read.problems.is_empty(), "{claim}: {:?}", read.problems);
             let entries = read.document.entries();
-            let e = psefo::Evaluator::new(&self.v, &entries, &self.rows).evaluate(&entries["q"]);
-            assert_eq!(e.verdict, Verdict::True, "{claim}\n{e:?}");
+            assert!(!entries.is_empty());
+            for entry in entries.values() {
+                let e = psefo::Evaluator::new(&self.v, &entries, &self.rows).evaluate(entry);
+                assert_eq!(e.verdict, Verdict::True, "{claim}\n{e:?}");
+            }
         }
         a
     }
@@ -77,6 +80,49 @@ fn who_and_in_what_place() {
     w.none("? is 9th highest of 6 cities by population", Verdict::False, "6");
     // Zeta has no votes: nobody can say who is first
     w.none("? is 1st highest of 6 cities by share", Verdict::Unproven, "Zeta");
+}
+#[test]
+fn the_first_ones_with_their_values() {
+    let w = world();
+    let a = w.ask("? are 1st to 2nd highest of 6 cities by population");
+    let two = json!([
+        {"place": 1, "who": "Alfa", "value": "9000", "unit": "people"},
+        {"place": 2, "who": "Delta", "value": "8000", "unit": "people"}
+    ]);
+    assert_eq!((a.answer.as_ref(), a.verdict), (Some(&two), Verdict::True), "{a:?}");
+    let claim = a.claim.unwrap();
+    assert!(claim.contains("claim q.place_1") && claim.contains("claim q.value_2"), "{claim}");
+    // a tie at the edge brings all the tied: two are the 1st, and nobody is the 2nd
+    let a = w.ask("? are 1st to 2nd lowest of 5 cities_with_votes by share");
+    let who: Vec<_> =
+        a.answer.as_ref().unwrap().as_array().unwrap().iter().map(|l| (l["place"].clone(), l["who"].clone())).collect();
+    assert_eq!(who, [(json!(1), json!("Beta")), (json!(1), json!("Gama"))], "{a:?}");
+    w.none("? are 2nd to 2nd lowest of 5 cities_with_votes by share", Verdict::False, "tie");
+    w.none("? are 5th to 9th highest of 6 cities by population", Verdict::False, "6");
+    w.none("? are 1st to 2nd highest of 6 cities by share", Verdict::Unproven, "Zeta");
+    assert_eq!(w.refused("? are 3rd to 1st highest of 6 cities by population").0, "E003");
+    assert_eq!(w.refused("? are 0th to 1st highest of 6 cities by population").0, "E003");
+}
+#[test]
+fn the_value_of_each_one() {
+    let w = world();
+    let a = w.ask("population of each cities in state \"X\" is ?");
+    let lines = a.answer.as_ref().unwrap().as_array().unwrap();
+    assert!(lines.len() == 3 && lines[0]["who"] == "Alfa" && lines[0]["value"] == "9000", "{a:?}");
+    assert_eq!(a.verdict, Verdict::True);
+    // who has no value is said, with the reason, and the list is not whole
+    let a = w.ask("share of each cities is ? decimals 1");
+    let lines = a.answer.as_ref().unwrap().as_array().unwrap();
+    let zeta = lines.iter().find(|l| l["who"] == "Zeta").unwrap();
+    assert!(lines.len() == 6 && zeta.get("value").is_none() && zeta["why"].is_string(), "{a:?}");
+    assert!(a.verdict == Verdict::Unproven && !a.whole(), "{a:?}");
+    assert_eq!(lines[0]["value"], "50.0%");
+    // names and days are values too
+    let a = w.ask("made_with of each items is ?");
+    assert!(a.answer.unwrap().as_array().unwrap().iter().any(|l| l["who"] == "Mug" && l["value"] == "m1"));
+    assert_eq!(w.refused("population of each cities is ?%").0, "E201");
+    assert!(w.refused("population of each cities is 9000").1.contains('?'));
+    assert_eq!(parse("claim c\n  population of each cities is 3", &w.v, Some(&w.rows)).problems.len(), 1);
 }
 #[test]
 fn how_many_and_which() {

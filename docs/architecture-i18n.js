@@ -22,7 +22,7 @@ window.PSEFO_ARCH_I18N = {
     badges: { gate: '◆ GATE', async: 'async', sync: 'sync', phase: 'PHASE', fail: '✕ fail', start: '▶ start', end: '■ end' },
     nodes: {
       neural:     ['psefo neural (Rust)', 'L1 Detect · L2 RLVR · L3 Align'],
-      source:     ['.psefo Source', 'Vocab · Claims · Passages'],
+      source:     ['.psefo Source', 'Vocab · Claims · Questions'],
       prose:      ['Prose & Books', 'en · pt · es · fr · de · ja · zh'],
       jsonl:      ['Frozen JSONL', 'Tabular Snapshots · Zero SQL'],
       parser:     ['Parser & psefo/1 AST', 'Off-Side · Round-Trip · Schema'],
@@ -56,7 +56,7 @@ window.PSEFO_ARCH_I18N = {
       s3: ['3. Static Type Checker (E001–E613)', 'Parser & AST → Type Checker → [valid] AST', 'Before touching any row, **41 stable diagnostic codes** reject missing universes (`E101`), undeclared ties (`E102`), unit/base/period mismatches (`E201`–`E202`), vacuous limits (`E205`), undeclared pre-rounding (`E213`), and unbacked prose numbers (`E305`).'],
       s4: ['4. Exact Rational & Kleene Engine', 'Frozen JSONL → SHA-256 Pin & Intervals → Exact Engine', 'Zero IEEE-754 `f64` drift. Every aggregation, ratio, percentage, and movement uses **reduced arbitrary-precision rationals (`BigUint`/`Rat`)**, exact half-away-from-zero decimal rounding, exact pre-rounded intervals `± 1/(2·10^N)` with `AffineRat` correlation cancellation, and **Kleene K3 / Belnap FOUR logic** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 SHA-256 Prints & Level-3 Recheck', 'Exact Rational Engine → 4 Prints · Recheck · Verdict', 'Four canonical SHA-256 prints (`claim`, `measures`, `data`, `written`) drive **Level-3 incremental `recheck`** (42/42 conformance): classifies `same`, `moved`, `broken`, `unsettled`, detects engine drift (`E501`), and flags which multilingual passages require revision.'],
-      s6: ['6. Single Native Binary: CLI, MCP & LSP', '4 Prints · Verdict → CLI · MCP · LSP', 'One Rust program, `psefo`, powers CI (`psefo check`, `record`, `recheck`, `fmt`, `tree`, `schema`), coding agents via **Model Context Protocol** (`psefo mcp`), and IDEs via **Language Server Protocol** (`psefo lsp`).'],
+      s6: ['6. Single Native Binary: CLI, MCP & LSP', '4 Prints · Verdict → CLI · MCP · LSP', 'One Rust program, `psefo`, powers CI (`psefo check`, `ask`, `record`, `recheck`, `fmt`, `tree`, `schema`), coding agents via **Model Context Protocol** (`psefo mcp`), and IDEs via **Language Server Protocol** (`psefo lsp`).'],
       s7: ['7. Pure-Rust Neuro-Symbolic RLVR', 'Prose → psefo neural → Kernel → RLVR Reward', 'The verification kernel stays 100% symbolic, while **`psefo neural`** (100% Rust) adds 3 layers: **L1** multilingual claim-span detector, **L2** microsecond in-process RLVR oracle (`parse +0.2`, `type +0.3`, `eval +0.5`, `canonical +0.1`), and **L3** prose↔claim alignment verifier.'],
       s8: ['8. Rows Kept Outside', 'Outside Sources → rows_sha256 → Frozen Rows', 'The verifier opens no connection. The part **`source`** brings rows from **BigQuery**, **PostgreSQL** or a **CSV or JSON file of the web**, only from the hosts you name. Rows whose print is not the declared `rows_sha256` are refused (`E402`). `psefo draft` writes a first `.psefo` from an address, with a `?` where a person decides.'],
       s9: ['9. Signed Ledger & Receipts', '4 Prints · Verdict → Signed Ledger', '**`psefo ledger`** keeps what was checked in an append-only **RFC 6962 Merkle tree**, signed with **Ed25519** and a post-quantum signature, and gives receipts that anyone verifies offline with the key of the publisher. It proves what was checked and when it was signed; it does not prove that the rows are right.']
@@ -84,7 +84,7 @@ window.PSEFO_ARCH_I18N = {
     badges: { gate: '◆ PORTÃO', async: 'assíncrono', sync: 'síncrono', phase: 'ETAPA', fail: '✕ erro', start: '▶ início', end: '■ fim' },
     nodes: {
       neural:     ['psefo neural (Rust)', 'C1 Detectar · C2 RLVR · C3 Alinhar'],
-      source:     ['Código .psefo', 'Vocabulário · Claims · Passagens'],
+      source:     ['Código .psefo', 'Vocabulário · Claims · Perguntas'],
       prose:      ['Prosa & Livros', 'en · pt · es · fr · de · ja · zh'],
       jsonl:      ['JSONL Congelado', 'Snapshots Tabulares · Sem SQL'],
       parser:     ['Parser & AST psefo/1', 'Indentação · Round-Trip · Schema'],
@@ -118,7 +118,7 @@ window.PSEFO_ARCH_I18N = {
       s3: ['3. Verificador Estático (E001–E613)', 'Parser & AST → Verificador → AST [válida]', 'Antes de ler uma única linha, **41 códigos estáveis** rejeitam universos ausentes (`E101`), empates não declarados (`E102`), choques de unidade/período (`E201`–`E202`), limites vazios (`E205`), pré-arredondamento omitido (`E213`) e números soltos na prosa (`E305`).'],
       s4: ['4. Motor Racional Exato & Lógica de Kleene', 'JSONL Congelado → SHA-256 & Intervalos → Motor Exato', 'Zero erro de ponto flutuante `f64`. Toda agregação, razão, percentual e variação usa **racionais reduzidos de precisão arbitrária (`BigUint`/`Rat`)**, arredondamento decimal exato, intervalos `± 1/(2·10^N)` com cancelamento afim `AffineRat`, e **lógica Kleene K3 / Belnap FOUR** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 Prints SHA-256 & Recheck Nível 3', 'Motor Racional Exato → 4 Prints · Recheck · Veredicto', 'Quatro impressões SHA-256 (`claim`, `measures`, `data`, `written`) conduzem o **`recheck` incremental Nível 3** (42/42): classifica `same`, `moved`, `broken`, `unsettled`, detecta deriva do motor (`E501`) e aponta quais passagens precisam de revisão.'],
-      s6: ['6. Binário Nativo Único: CLI, MCP & LSP', '4 Prints · Veredicto → CLI · MCP · LSP', 'Um único programa em Rust, o `psefo`, alimenta CI (`psefo check`, `record`, `recheck`, `fmt`, `tree`, `schema`), agentes via **Model Context Protocol** (`psefo mcp`) e editores via **Language Server Protocol** (`psefo lsp`).'],
+      s6: ['6. Binário Nativo Único: CLI, MCP & LSP', '4 Prints · Veredicto → CLI · MCP · LSP', 'Um único programa em Rust, o `psefo`, alimenta CI (`psefo check`, `ask`, `record`, `recheck`, `fmt`, `tree`, `schema`), agentes via **Model Context Protocol** (`psefo mcp`) e editores via **Language Server Protocol** (`psefo lsp`).'],
       s7: ['7. RLVR Neuro-Simbólico em Rust Puro', 'Prosa → psefo neural → Núcleo → Recompensa RLVR', 'O núcleo de verificação permanece 100% simbólico, enquanto **`psefo neural`** (100% Rust) adiciona 3 camadas: **C1** detector multilíngue de trechos factuais, **C2** oráculo RLVR em microssegundos (`parse +0.2`, `type +0.3`, `eval +0.5`, `canonical +0.1`) e **C3** alinhamento prosa↔afirmação.'],
       s8: ['8. Linhas Guardadas Fora', 'Fontes Externas → rows_sha256 → Linhas Congeladas', 'O verificador não abre conexão. A parte **`source`** traz linhas do **BigQuery**, do **PostgreSQL** ou de um **arquivo CSV ou JSON da web**, só dos endereços que você nomeia. Linhas cuja impressão não é o `rows_sha256` declarado são recusadas (`E402`). `psefo draft` escreve um primeiro `.psefo` a partir de um endereço, com `?` onde uma pessoa decide.'],
       s9: ['9. Ledger Assinado & Recibos', '4 Prints · Veredicto → Ledger Assinado', '**`psefo ledger`** guarda o que foi conferido em uma **árvore de Merkle RFC 6962** que só cresce, assinada com **Ed25519** e uma assinatura pós-quântica, e dá recibos que qualquer pessoa verifica offline com a chave de quem publicou. Prova o que foi conferido e assinado; não prova que as linhas estão certas.']
@@ -146,7 +146,7 @@ window.PSEFO_ARCH_I18N = {
     badges: { gate: '◆ PUERTA', async: 'asíncrono', sync: 'síncrono', phase: 'FASE', fail: '✕ fallo', start: '▶ inicio', end: '■ fin' },
     nodes: {
       neural:     ['psefo neural (Rust)', 'C1 Detectar · C2 RLVR · C3 Alinear'],
-      source:     ['Fuente .psefo', 'Vocab · Afirmaciones · Pasajes'],
+      source:     ['Fuente .psefo', 'Vocab · Afirmaciones · Preguntas'],
       prose:      ['Prosa y Libros', 'en · pt · es · fr · de · ja · zh'],
       jsonl:      ['JSONL Congelado', 'Tablas Inmutables · Sin SQL'],
       parser:     ['Parser y AST psefo/1', 'Indentación · Round-Trip · Schema'],
@@ -180,7 +180,7 @@ window.PSEFO_ARCH_I18N = {
       s3: ['3. Verificador Estático (E001–E613)', 'Parser y AST → Verificador → AST [válido]', 'Antes de leer una fila, **41 códigos estables** rechazan universos faltantes (`E101`), empates omitidos (`E102`), choques de unidad/periodo (`E201`–`E202`), prerredondeo no declarado (`E213`) y números sueltos (`E305`).'],
       s4: ['4. Motor Racional Exacto y Kleene', 'JSONL Congelado → Intervalos → Motor Exacto', 'Cero deriva IEEE-754 `f64`. Cada cálculo usa **racionales exactos (`BigUint`/`Rat`)**, intervalos `± 1/(2·10^N)` con cancelación afín `AffineRat`, y **lógica Kleene K3 / Belnap FOUR** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 Huellas SHA-256 y Recheck Nivel 3', 'Motor Exacto → 4 Prints · Recheck · Veredicto', 'Cuatro huellas SHA-256 (`claim`, `measures`, `data`, `written`) impulsan el **`recheck` incremental Nivel 3** (42/42), clasificando `same`, `moved`, `broken`, `unsettled` y deriva del motor (`E501`).'],
-      s6: ['6. Binario Nativo Único: CLI, MCP y LSP', '4 Prints · Veredicto → CLI · MCP · LSP', 'Un solo programa en Rust, `psefo`, impulsa CI (`psefo check`, `recheck`, `fmt`, `tree`, `schema`), agentes via **MCP** (`psefo mcp`) e IDEs via **LSP** (`psefo lsp`).'],
+      s6: ['6. Binario Nativo Único: CLI, MCP y LSP', '4 Prints · Veredicto → CLI · MCP · LSP', 'Un solo programa en Rust, `psefo`, impulsa CI (`psefo check`, `ask`, `recheck`, `fmt`, `tree`, `schema`), agentes via **MCP** (`psefo mcp`) e IDEs via **LSP** (`psefo lsp`).'],
       s7: ['7. RLVR Neuro-Simbólico en Rust Puro', 'Prosa → psefo neural → Núcleo → Recompensa RLVR', 'El núcleo permanece 100% simbólico mientras **`psefo neural`** aporta 3 capas en Rust: **C1** detector multilingüe, **C2** oráculo RLVR en microsegundos y **C3** verificación de alineación prosa↔afirmación.'],
       s8: ['8. Filas Guardadas Fuera', 'Fuentes Externas → rows_sha256 → Filas Congeladas', 'El verificador no abre conexiones. La parte **`source`** trae filas de **BigQuery**, **PostgreSQL** o un **archivo CSV o JSON de la web**, solo de los hosts que nombras. Se rechazan las filas cuya huella no es el `rows_sha256` declarado (`E402`). `psefo draft` escribe un primer `.psefo` desde una dirección, con `?` donde decide una persona.'],
       s9: ['9. Ledger Firmado y Recibos', '4 Prints · Veredicto → Ledger Firmado', '**`psefo ledger`** guarda lo verificado en un **árbol de Merkle RFC 6962** que solo crece, firmado con **Ed25519** y una firma poscuántica, y da recibos que cualquiera verifica sin conexión con la clave de quien publicó. Prueba lo que se verificó y firmó; no prueba que las filas sean correctas.']
@@ -208,7 +208,7 @@ window.PSEFO_ARCH_I18N = {
     badges: { gate: '◆ PORTE', async: 'async', sync: 'sync', phase: 'PHASE', fail: '✕ échec', start: '▶ début', end: '■ fin' },
     nodes: {
       neural:     ['psefo neural (Rust)', 'C1 Détecter · C2 RLVR · C3 Aligner'],
-      source:     ['Source .psefo', 'Vocab · Assertions · Passages'],
+      source:     ['Source .psefo', 'Vocab · Assertions · Questions'],
       prose:      ['Prose & Livres', 'en · pt · es · fr · de · ja · zh'],
       jsonl:      ['JSONL Figé', 'Instantanés Tabulaires · Zéro SQL'],
       parser:     ['Parseur & AST psefo/1', 'Indentation · Round-Trip · Schéma'],
@@ -242,7 +242,7 @@ window.PSEFO_ARCH_I18N = {
       s3: ['3. Vérificateur Statique (E001–E613)', 'Parseur & AST → Vérificateur → AST [valide]', 'Avant de lire une ligne, **41 diagnostics stables** rejettent univers manquants (`E101`), égalités non déclarées (`E102`), incompatibilités d’unité/période (`E201`–`E202`), pré-arrondi omis (`E213`) et nombres isolés (`E305`).'],
       s4: ['4. Moteur Rationnel Exact & Kleene', 'JSONL Figé → Intervalles → Moteur Exact', 'Zéro dérive flottante `f64`. Chaque calcul utilise des **rationnels exacts (`BigUint`/`Rat`)**, des intervalles `± 1/(2·10^N)` avec annulation affine `AffineRat`, et la **logique Kleene K3 / Belnap FOUR** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 Empreintes SHA-256 & Recheck Niveau 3', 'Moteur Exact → 4 Empreintes · Recheck · Verdict', 'Quatre empreintes SHA-256 (`claim`, `measures`, `data`, `written`) pilotent le **`recheck` incrémental Niveau 3** (42/42), classant `same`, `moved`, `broken`, `unsettled` et la dérive moteur (`E501`).'],
-      s6: ['6. Binaire Natif Unique : CLI, MCP & LSP', '4 Empreintes · Verdict → CLI · MCP · LSP', 'Un seul programme en Rust, `psefo`, alimente la CI (`psefo check`, `recheck`, `fmt`, `tree`, `schema`), les agents via **MCP** (`psefo mcp`) et les éditeurs via **LSP** (`psefo lsp`).'],
+      s6: ['6. Binaire Natif Unique : CLI, MCP & LSP', '4 Empreintes · Verdict → CLI · MCP · LSP', 'Un seul programme en Rust, `psefo`, alimente la CI (`psefo check`, `ask`, `recheck`, `fmt`, `tree`, `schema`), les agents via **MCP** (`psefo mcp`) et les éditeurs via **LSP** (`psefo lsp`).'],
       s7: ['7. RLVR Neuro-Symbolique Pur Rust', 'Prose → psefo neural → Noyau → Récompense RLVR', 'Le noyau reste 100 % symbolique tandis que **`psefo neural`** ajoute 3 couches en Rust : **C1** détecteur multilingue, **C2** oracle RLVR en microsecondes et **C3** vérification d’alignement prose↔assertion.'],
       s8: ['8. Lignes Conservées Ailleurs', 'Sources Externes → rows_sha256 → Lignes Figées', 'Le vérificateur n’ouvre aucune connexion. La partie **`source`** apporte des lignes de **BigQuery**, de **PostgreSQL** ou d’un **fichier CSV ou JSON du web**, seulement depuis les hôtes que vous nommez. Les lignes dont l’empreinte n’est pas le `rows_sha256` déclaré sont refusées (`E402`). `psefo draft` écrit un premier `.psefo` à partir d’une adresse, avec un `?` là où une personne décide.'],
       s9: ['9. Registre Signé & Reçus', '4 Empreintes · Verdict → Registre Signé', '**`psefo ledger`** garde ce qui a été vérifié dans un **arbre de Merkle RFC 6962** en ajout seul, signé avec **Ed25519** et une signature post-quantique, et donne des reçus que chacun vérifie hors ligne avec la clé de l’éditeur. Il prouve ce qui a été vérifié et signé ; il ne prouve pas que les lignes sont justes.']
@@ -270,7 +270,7 @@ window.PSEFO_ARCH_I18N = {
     badges: { gate: '◆ GATE', async: 'async', sync: 'sync', phase: 'PHASE', fail: '✕ Fehler', start: '▶ Start', end: '■ Ende' },
     nodes: {
       neural:     ['psefo neural (Rust)', 'S1 Erkennen · S2 RLVR · S3 Abgleich'],
-      source:     ['.psefo-Quelltext', 'Vokabular · Aussagen · Passagen'],
+      source:     ['.psefo-Quelltext', 'Vokabular · Aussagen · Fragen'],
       prose:      ['Prosa & Bücher', 'en · pt · es · fr · de · ja · zh'],
       jsonl:      ['Eingefrorenes JSONL', 'Tabellen-Snapshots · Kein SQL'],
       parser:     ['Parser & psefo/1 AST', 'Einrückung · Round-Trip · Schema'],
@@ -304,7 +304,7 @@ window.PSEFO_ARCH_I18N = {
       s3: ['3. Statischer Typprüfer (E001–E613)', 'Parser & AST → Prüfer → [gültiger] AST', 'Bevor eine Zeile gelesen wird, weisen **41 stabile Codes** fehlende Grundgesamtheiten (`E101`), fehlende Gleichstandsregeln (`E102`), Einheiten-/Zeitraumfehler (`E201`–`E202`), nicht deklarierte Vorrundung (`E213`) und ungedeckte Zahlen (`E305`) zurück.'],
       s4: ['4. Exakte Rational- & Kleene-Engine', 'JSONL → SHA-256 & Intervalle → Exakte Engine', 'Kein IEEE-754-`f64`-Drift. Jede Berechnung nutzt **exakte Brüche (`BigUint`/`Rat`)**, exakte Intervalle `± 1/(2·10^N)` mit `AffineRat`-Korrelationskürzung und **Kleene-K3- / Belnap-FOUR-Logik** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 SHA-256-Prints & Level-3-Recheck', 'Exakte Engine → 4 Prints · Recheck · Urteil', 'Vier SHA-256-Prints (`claim`, `measures`, `data`, `written`) steuern das **inkrementelle Level-3-`recheck`** (42/42), klassifizieren `same`, `moved`, `broken`, `unsettled` und erkennen Engine-Drift (`E501`).'],
-      s6: ['6. Ein natives Binary: CLI, MCP & LSP', '4 Prints · Urteil → CLI · MCP · LSP', 'Ein einziges Rust-Programm, `psefo`, betreibt CI (`psefo check`, `recheck`, `fmt`, `tree`, `schema`), Agenten via **MCP** (`psefo mcp`) und Editoren via **LSP** (`psefo lsp`).'],
+      s6: ['6. Ein natives Binary: CLI, MCP & LSP', '4 Prints · Urteil → CLI · MCP · LSP', 'Ein einziges Rust-Programm, `psefo`, betreibt CI (`psefo check`, `ask`, `recheck`, `fmt`, `tree`, `schema`), Agenten via **MCP** (`psefo mcp`) und Editoren via **LSP** (`psefo lsp`).'],
       s7: ['7. Reines Rust Neuro-Symbolisches RLVR', 'Prosa → psefo neural → Kern → RLVR-Reward', 'Der Verifikationskern bleibt 100 % symbolisch, während **`psefo neural`** 3 Rust-Schichten bietet: **S1** mehrsprachige Erkennung, **S2** Mikrosekunden-RLVR-Orakel und **S3** Prosa↔Aussage-Abgleich.'],
       s8: ['8. Extern Gespeicherte Zeilen', 'Externe Quellen → rows_sha256 → Eingefrorene Zeilen', 'Der Prüfer öffnet keine Verbindung. Der Teil **`source`** holt Zeilen aus **BigQuery**, **PostgreSQL** oder einer **CSV- oder JSON-Datei im Web**, nur von den Hosts, die Sie nennen. Zeilen, deren Abdruck nicht dem deklarierten `rows_sha256` entspricht, werden abgelehnt (`E402`). `psefo draft` schreibt aus einer Adresse ein erstes `.psefo`, mit einem `?`, wo ein Mensch entscheidet.'],
       s9: ['9. Signiertes Ledger & Belege', '4 Prints · Urteil → Signiertes Ledger', '**`psefo ledger`** hält das Geprüfte in einem nur wachsenden **RFC-6962-Merkle-Baum** fest, signiert mit **Ed25519** und einer Post-Quanten-Signatur, und gibt Belege aus, die jeder offline mit dem Schlüssel des Herausgebers prüft. Es beweist, was geprüft und signiert wurde, nicht, dass die Zeilen stimmen.']
@@ -332,7 +332,7 @@ window.PSEFO_ARCH_I18N = {
     badges: { gate: '◆ ゲート', async: '非同期', sync: '同期', phase: 'フェーズ', fail: '✕ 失敗', start: '▶ 開始', end: '■ 終了' },
     nodes: {
       neural:     ['psefo neural (Rust)', 'L1 検出 · L2 RLVR · L3 整合'],
-      source:     ['.psefo ソース', '語彙 · 主張 · 多言語本文'],
+      source:     ['.psefo ソース', '語彙 · 主張 · 質問'],
       prose:      ['本文・書籍', 'en · pt · es · fr · de · ja · zh'],
       jsonl:      ['凍結 JSONL', '表スナップショット · SQL 不要'],
       parser:     ['パーサ & psefo/1 AST', 'インデント · 可逆変換 · スキーマ'],
@@ -366,7 +366,7 @@ window.PSEFO_ARCH_I18N = {
       s3: ['3. 静的型検査器（E001–E613）', 'パーサ & AST → 静的検査 → [妥当] AST', '行データを1行も読む前に、**41種の安定コード**が母集団欠落（`E101`）、同率規則未指定（`E102`）、単位/期間不整合（`E201`–`E202`）、丸め未宣言（`E213`）、根拠なき数値（`E305`）を拒否します。'],
       s4: ['4. 厳密有理数 & Kleene 3値エンジン', '凍結 JSONL → 区間 → 厳密エンジン', 'IEEE-754 `f64` 誤差を排除。すべての集計・比率・変化を**任意精度既約有理数（`BigUint`/`Rat`）**、厳密区間 `± 1/(2·10^N)`・`AffineRat` 相関相殺、**Kleene K3 / Belnap FOUR 論理**（`true`, `false`, `unproven`, `both`）で評価します。'],
       s5: ['5. 4つの SHA-256 印 & レベル3 Recheck', '厳密エンジン → 4つの印 · Recheck · 判定', '4つの SHA-256 印（`claim`, `measures`, `data`, `written`）が**レベル3増分 `recheck`**（42/42）を駆動し、`same` / `moved` / `broken` / `unsettled` とエンジンドリフト（`E501`）を検出します。'],
-      s6: ['6. 単一ネイティブバイナリ：CLI・MCP・LSP', '4つの印 · 判定 → CLI · MCP · LSP', '単一の Rust プログラム `psefo` が CI（`psefo check`, `recheck`, `fmt`, `tree`, `schema`）、**MCP** サーバ（`psefo mcp`）、**LSP** サーバ（`psefo lsp`）を統合提供します。'],
+      s6: ['6. 単一ネイティブバイナリ：CLI・MCP・LSP', '4つの印 · 判定 → CLI · MCP · LSP', '単一の Rust プログラム `psefo` が CI（`psefo check`, `ask`, `recheck`, `fmt`, `tree`, `schema`）、**MCP** サーバ（`psefo mcp`）、**LSP** サーバ（`psefo lsp`）を統合提供します。'],
       s7: ['7. 純 Rust ニューロシンボリック RLVR', '本文 → psefo neural → カーネル → RLVR 報酬', '検証カーネルは 100% シンボリックに保ちつつ、**`psefo neural`** が3層を追加：**L1** 多言語主張検出、**L2** マイクロ秒 RLVR オラクル、**L3** 本文↔主張の整合検証。'],
       s8: ['8. 外部に保管された行', '外部ソース → rows_sha256 → 凍結された行', '検証器は接続を開きません。**`source`** の部分が、指定したホストからのみ **BigQuery**、**PostgreSQL**、**Web 上の CSV・JSON ファイル**の行を読み取ります。宣言された `rows_sha256` と一致しない行は拒否されます（`E402`）。`psefo draft` はアドレスから最初の `.psefo` を書き、人が決める箇所に `?` を残します。'],
       s9: ['9. 署名付き台帳と受領証', '4つの印 · 判定 → 署名付き台帳', '**`psefo ledger`** は検証した内容を追記専用の **RFC 6962 Merkle 木**に記録し、**Ed25519** と耐量子署名で署名します。受領証は発行者の鍵があれば誰でもオフラインで検証できます。証明するのは検証と署名の事実であり、行の正しさではありません。']
@@ -394,7 +394,7 @@ window.PSEFO_ARCH_I18N = {
     badges: { gate: '◆ 闸门', async: '异步', sync: '同步', phase: '阶段', fail: '✕ 失败', start: '▶ 开始', end: '■ 结束' },
     nodes: {
       neural:     ['psefo neural (Rust)', 'L1 检测 · L2 RLVR · L3 对齐'],
-      source:     ['.psefo 源码', '词表 · 断言 · 多语言段落'],
+      source:     ['.psefo 源码', '词表 · 断言 · 提问'],
       prose:      ['正文与书籍', 'en · pt · es · fr · de · ja · zh'],
       jsonl:      ['冻结 JSONL', '表格快照 · 零 SQL'],
       parser:     ['解析器与 psefo/1 AST', '缩进语法 · 无损往返 · Schema'],
@@ -428,7 +428,7 @@ window.PSEFO_ARCH_I18N = {
       s3: ['3. 静态类型检查器（E001–E613）', '解析器与 AST → 静态检查器 → [有效] AST', '在读取任何一行数据之前，**41 个稳定诊断码**会拦截缺失总体（`E101`）、未声明并列规则（`E102`）、单位/周期冲突（`E201`–`E202`）、未声明预舍入（`E213`）及无依据数字（`E305`）。'],
       s4: ['4. 精确有理数与 Kleene 三值引擎', '冻结 JSONL → 区间 → 精确引擎', '零 IEEE-754 `f64` 漂移。所有汇总、比率与变动均使用**任意精度约简有理数（`BigUint`/`Rat`）**、精确区间 `± 1/(2·10^N)` 与 `AffineRat` 相关相消，以及 **Kleene K3 / Belnap FOUR 逻辑**（`true`, `false`, `unproven`, `both`）。'],
       s5: ['5. 4 项 SHA-256 印记与三级 Recheck', '精确引擎 → 4 项印记 · Recheck · 结论', '四项规范 SHA-256 印记（`claim`, `measures`, `data`, `written`）驱动**三级增量 `recheck`**（42/42），精确区分 `same`、`moved`、`broken`、`unsettled` 与引擎漂移（`E501`）。'],
-      s6: ['6. 单一原生二进制：CLI、MCP 与 LSP', '4 项印记 · 结论 → CLI · MCP · LSP', '单一 Rust 程序 `psefo` 同时提供 CI（`psefo check`, `recheck`, `fmt`, `tree`, `schema`）、智能体 **MCP**（`psefo mcp`）与编辑器 **LSP**（`psefo lsp`）。'],
+      s6: ['6. 单一原生二进制：CLI、MCP 与 LSP', '4 项印记 · 结论 → CLI · MCP · LSP', '单一 Rust 程序 `psefo` 同时提供 CI（`psefo check`, `ask`, `recheck`, `fmt`, `tree`, `schema`）、智能体 **MCP**（`psefo mcp`）与编辑器 **LSP**（`psefo lsp`）。'],
       s7: ['7. 纯 Rust 神经符号 RLVR', '正文 → psefo neural → 内核 → RLVR 奖励', '验证内核保持 100% 符号化，**`psefo neural`** 提供三层纯 Rust 能力：**L1** 多语言主张检测、**L2** 微秒级进程内 RLVR 奖励预言机，以及 **L3** 正文↔断言对齐校验。'],
       s8: ['8. 存放在外部的行', '外部数据源 → rows_sha256 → 冻结的行', '验证器不打开任何连接。**`source`** 部分只从您指定的主机读取 **BigQuery**、**PostgreSQL** 或**网络上的 CSV、JSON 文件**中的行。印记与声明的 `rows_sha256` 不符的行会被拒绝（`E402`）。`psefo draft` 可根据地址写出初稿 `.psefo`，在需要人决定之处留下 `?`。'],
       s9: ['9. 签名账本与收据', '4 项印记 · 结论 → 签名账本', '**`psefo ledger`** 将已核验的内容存入只增不改的 **RFC 6962 Merkle 树**，以 **Ed25519** 和后量子签名签署，并给出收据，任何人都可用发布者的密钥离线验证。它证明核验与签署的事实，不证明这些行本身正确。']

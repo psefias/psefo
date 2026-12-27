@@ -4,6 +4,12 @@ __version__: str
 
 class PsefoError(ValueError): ...
 
+def ask(
+    source: str | Mapping[str, str],
+    tables: Mapping[str, Any] | None = ...,
+    *,
+    vocab: str | None = ...,
+) -> dict[str, Any]: ...
 def check(
     source: str | Mapping[str, str],
     tables: Mapping[str, Any],

@@ -381,6 +381,8 @@ pub struct Evaluator<'a> {
     syms: RefCell<HashMap<(String, usize), u64>>,
     /// The number that the last claim was compared with: what a question asks for.
     seen: RefCell<Option<Seen>>,
+    /// The keys of a universe as its data write them, by their text.
+    keys: RefCell<HashMap<String, HashMap<String, Json>>>,
 }
 impl<'a> Evaluator<'a> {
     pub fn new(v: &'a Vocabulary, entries: &'a IndexMap<String, Entry>, rows: &'a dyn Rows) -> Self {
@@ -392,6 +394,7 @@ impl<'a> Evaluator<'a> {
             groups: RefCell::default(),
             syms: RefCell::default(),
             seen: RefCell::default(),
+            keys: RefCell::default(),
         }
     }
     fn cell_sym(&self, col: &str, row: &Row) -> u64 {
@@ -474,10 +477,15 @@ impl<'a> Evaluator<'a> {
     }
     /// A key as the data write it: a number stays a number.
     pub(crate) fn key_value(&self, over: &str, key: &str) -> Json {
-        let u = self.universe(over);
-        let table = self.table(&u.data, &u.joins).ok();
-        let own = table.as_ref().and_then(|t| t.iter().filter_map(|r| r.get(&u.key)).find(|v| text(v) == key).cloned());
-        own.unwrap_or_else(|| key.into())
+        if !self.keys.borrow().contains_key(over) {
+            let u = self.universe(over);
+            let mut own = HashMap::new();
+            for v in self.table(&u.data, &u.joins).iter().flat_map(|t| t.iter()).filter_map(|r| r.get(&u.key)) {
+                own.entry(text(v)).or_insert_with(|| v.clone());
+            }
+            self.keys.borrow_mut().insert(over.to_owned(), own);
+        }
+        self.keys.borrow()[over].get(key).cloned().unwrap_or_else(|| key.into())
     }
 
     /// A claim the rules refuse is false: it is not evaluated.

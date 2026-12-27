@@ -56,7 +56,7 @@ class FakeDataFrame:
 
 class TestPsefoBindings(unittest.TestCase):
     def test_version_and_metadata(self) -> None:
-        self.assertEqual(psefo.__version__, "0.7.0")
+        self.assertEqual(psefo.__version__, "0.8.0")
         c = psefo.codes()
         self.assertIn("E101", c)
         self.assertIn("E305", c)
@@ -72,6 +72,14 @@ class TestPsefoBindings(unittest.TestCase):
         prints = res["prints"]["beta.first"]
         for key in ("claim", "measures", "data", "proof"):
             self.assertEqual(len(prints[key]), 64)
+
+    def test_ask_answers_with_a_proved_claim(self) -> None:
+        text = """ask first
+  ? is 1st highest of 4 cities by reading
+"""
+        res = psefo.ask(text, {"loans": CITIES_ROWS}, vocab=CITIES_VOCAB)
+        self.assertEqual(res["first"]["answer"], "Beta")
+        self.assertIn("is 1st highest", res["first"]["claim"])
 
     def test_check_dataframe_duck_typing(self) -> None:
         df = FakeDataFrame(CITIES_ROWS)

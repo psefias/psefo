@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import {
   VERSION,
   PsefoError,
+  ask,
   check,
   checkMultiSource,
   diagnose,
@@ -61,7 +62,7 @@ const RANK_CLAIM = `claim beta.first
 `;
 
 test('version, diagnostic codes, and JSON schema', async () => {
-  assert.equal(VERSION, '0.7.0');
+  assert.equal(VERSION, '0.8.0');
   const c = await codes();
   assert.ok(c.E101);
   assert.ok(c.E305);
@@ -417,4 +418,31 @@ test('printSlot prints a slot from an entry of the tree', async () => {
   assert.equal(await printSlot(entry, 'in_billions 1', 'pt'), '1,2 bilhão');
   assert.equal(await printSlot({ kind: 'number', value: 73.8, decimals: 2 }, '', 'pt'), '73,80');
   await assert.rejects(() => printSlot(entry, 'abs', 'pt'), /E210/);
+});
+
+test('ask answers a question with a claim already proved', async () => {
+  const vocab = `period p
+  covers 2026
+  name en "2026"
+
+universe cities
+  from "city"
+  key id
+  label name
+  size 2
+  name en "cities"
+
+measure people
+  from "city"
+  sum people
+  unit "people"
+  during p
+  name en "people"
+`;
+  const city = [{ id: 1, name: 'Alfa', people: 9 }, { id: 2, name: 'Beta', people: 3 }];
+  const text = 'ask first\n  ? is 1st highest of 2 cities by people\n\nask all\n  ? are 1st to 2nd highest of 2 cities by people\n';
+  const res = await ask(text, { city }, { vocab });
+  assert.equal(res.first.answer, 'Alfa');
+  assert.match(res.first.claim, /without_ties/);
+  assert.deepEqual(res.all.answer[1], { place: 2, who: 'Beta', value: '3', unit: 'people' });
 });

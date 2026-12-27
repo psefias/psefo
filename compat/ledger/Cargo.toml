@@ -1,6 +1,6 @@
 [package]
 name = "psefo-ledger"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Moved: this is the part `ledger` of the crate psefo, and the command `psefo ledger`"
@@ -14,4 +14,4 @@ categories = ["cryptography", "command-line-utilities", "data-structures"]
 include = ["src", "README.md"]
 
 [dependencies]
-psefo = { version = "0.7.0", path = "../..", default-features = false, features = ["ledger"] }
+psefo = { version = "0.8.0", path = "../..", default-features = false, features = ["ledger"] }

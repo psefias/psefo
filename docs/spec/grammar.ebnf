@@ -148,13 +148,15 @@ claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] cre
 
 (* A question: a statement with one "?" in the place of what is not known, or a yes-or-no question without it. The word ask is
    not reserved. An answer is the statement with its place filled, and it is one only when the verifier finds it true. *)
-ask         = "ask" ID ( asked_value | asked_who | asked_place | asked_which | statement ) ;
+ask         = "ask" ID ( asked_value | asked_who | asked_place | asked_which | asked_places | asked_each | statement ) ;
 asked       = "?" [ "%" ] [ "decimals" INTEGER ] ;
 asked_value = (* a count, change, moved or about whose printed number, name or day is asked, without limits *) ;
 asked_who   = "?" "is" ORDINAL ranking ;                      (* the answer says the tie *)
 asked_place = entity "is" "?" ranking ;
 ranking     = ( "lowest" | "highest" ) "of" set "by" ( scalar | "change" "from" scalar "to" scalar ) [ decimals ] ;
 asked_which = "only" "?" "of" set have ;
+asked_places = "?" "are" ORDINAL "to" ORDINAL ranking ;        (* many lines: who is in each place, and the value *)
+asked_each  = scalar "of" "each" NAME [ scope ] [ qualifiers ] "is" asked ;   (* many lines: the value of each one *)
 
 statement   = count | quantified | only | rank | change | moved | quote_claim | absence_claim | reference_claim | adjudication_claim | about ;
 quote_claim = "quote" STRING { "in" STRING | "text_sha256" PRINT | "normalize" | "offset" INTEGER } ;

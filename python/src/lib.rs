@@ -625,6 +625,20 @@ fn print_slot(entry_json: &str, modifiers: &str, language: &str) -> PyResult<Str
     psefo::slot::print_json(entry_json, modifiers, language).map_err(py_err)
 }
 
+/// Answer every `ask` from frozen tables: each answer with the claims that state it, proved.
+#[pyfunction]
+fn ask_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<String> {
+    let texts_owned = texts_json.to_owned();
+    let tables_owned = tables_json.to_owned();
+    py.allow_threads(move || {
+        let store = parse_store(&tables_owned, None)?;
+        let texts: Texts = read_json("texts", &texts_owned)?;
+        let b = book::book(texts.into_iter().collect(), Some(&store), false)?;
+        serde_json::to_string(&book::ask(&b, &store)?).map_err(|e| e.to_string())
+    })
+    .map_err(py_err)
+}
+
 /// Read the rows of the tables of each psefo from frozen tables.
 #[pyfunction]
 fn read_tables_json(py: Python<'_>, texts_json: &str, tables_json: &str) -> PyResult<String> {
@@ -693,6 +707,7 @@ fn _psefo(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(diagnose_json, m)?)?;
     m.add_function(wrap_pyfunction!(format_json, m)?)?;
     m.add_function(wrap_pyfunction!(tree_json, m)?)?;
+    m.add_function(wrap_pyfunction!(ask_json, m)?)?;
     m.add_function(wrap_pyfunction!(read_tables_json, m)?)?;
     m.add_function(wrap_pyfunction!(read_figures_json, m)?)?;
     m.add_function(wrap_pyfunction!(read_dossiers_json, m)?)?;

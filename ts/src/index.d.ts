@@ -194,6 +194,28 @@ export function formatDay(day: string, language?: string): Promise<string>;
 
 export function printSlot(entry: Record<string, unknown>, modifiers?: string, language?: string): Promise<string>;
 
+export interface AnswerLine {
+  place?: number;
+  who: string;
+  value?: string | string[];
+  unit?: string;
+  why?: string;
+}
+
+export interface Answer {
+  /** Absent when there is none: `verdict` and `reasons` say why. */
+  answer?: string | boolean | string[] | AnswerLine[];
+  unit?: string;
+  verdict: 'true' | 'false' | 'unproven';
+  /** The answer as claims, already proved. */
+  claim?: string;
+  result: string;
+  evidence: string[];
+  reasons: string[];
+}
+
+export function ask(source: PsefoSource, tables?: TableInput, options?: { vocab?: string }): Promise<Record<string, Answer>>;
+
 export function readTables(
   source: PsefoSource,
   tables?: TableInput,

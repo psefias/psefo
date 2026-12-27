@@ -1,5 +1,5 @@
 {
- "comment": "Questions of Psefo, over the vocabulary and the data of cases.json. `answer` is null when there is none, and `verdict` says why: unproven (the data do not decide it) or false (the question supposes what is not so).",
+ "comment": "Questions of Psefo, over the vocabulary and the data of cases.json. An answer of many lines is a list of them. `answer` is null when there is none, and `verdict` says why: unproven (the data do not decide it) or false (the question supposes what is not so).",
  "cases": [
   {
    "id": "value",
@@ -103,6 +103,57 @@
   {
    "id": "no_such_fall",
    "question": "fall in points from enrolled of state \"X\", year 2019 to enrolled of state \"X\", year 2020 is ?",
+   "answer": null,
+   "verdict": "false"
+  },
+  {
+   "id": "places",
+   "question": "? are 1st to 2nd highest of 6 cities by population",
+   "answer": [
+    {
+     "place": 1,
+     "who": "Alfa",
+     "value": "9000",
+     "unit": "people"
+    },
+    {
+     "place": 2,
+     "who": "Delta",
+     "value": "8000",
+     "unit": "people"
+    }
+   ]
+  },
+  {
+   "id": "each",
+   "question": "population of each cities in state \"X\" is ?",
+   "answer": [
+    {
+     "who": "Alfa",
+     "value": "9000",
+     "unit": "people"
+    },
+    {
+     "who": "Beta",
+     "value": "200",
+     "unit": "people"
+    },
+    {
+     "who": "Gama",
+     "value": "300",
+     "unit": "people"
+    }
+   ]
+  },
+  {
+   "id": "open.places",
+   "question": "? are 1st to 2nd highest of 6 cities by share",
+   "answer": null,
+   "verdict": "unproven"
+  },
+  {
+   "id": "no_such_places",
+   "question": "? are 5th to 9th highest of 6 cities by population",
    "answer": null,
    "verdict": "false"
   }

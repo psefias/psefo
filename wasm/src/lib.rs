@@ -142,6 +142,14 @@ pub fn check(texts: &str, tables: &str, documents: Option<String>) -> Result<Str
     serde_json::to_string(&book::check(&b, &store)?.0).map_err(|e| e.to_string())
 }
 
+/// The answer of every `ask`: {"id": {"answer", "verdict", "claim", …}}. An answer comes with the claims that state it, proved.
+#[wasm_bindgen]
+pub fn ask(texts: &str, tables: &str) -> Result<String, String> {
+    let store = parse_store(tables, None)?;
+    let b = book::book(read::<Texts>("texts", texts)?.into_iter().collect(), Some(&store), false)?;
+    serde_json::to_string(&book::ask(&b, &store)?).map_err(|e| e.to_string())
+}
+
 /// The points of the figures of each psefo, read from the frozen rows: {"psefo": [[{"by", "over", "value": {"number": "24"}}]]}.
 #[wasm_bindgen]
 pub fn read_figures(texts: &str, tables: &str) -> Result<String, String> {

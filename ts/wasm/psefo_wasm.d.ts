@@ -5,6 +5,10 @@
  */
 export function tree(texts: string, published: boolean): string;
 /**
+ * A day as a language prints it: "2026-11-18" is 18/11/2026 in pt, es and fr, 18.11.2026 in de and Nov. 18, 2026 in en.
+ */
+export function day(day: string, language: string): string;
+/**
  * A day, a month or a year in full, as `{id in_full}` prints it: "18 de novembro de 2026", "November 2026".
  */
 export function day_in_full(date: string, language: string): string;
@@ -34,6 +38,10 @@ export function diagnose(texts: string): string;
  * The verdict of every claim: {"id": {"verdict", "result", …}}. Enforces strict dataset `sha256` (`E402`).
  */
 export function check(texts: string, tables: string, documents?: string | null): string;
+/**
+ * Evaluate every claim and automatically seal canonical `record` blocks (with all 4 SHA-256 prints) into the `.psefo` texts.
+ */
+export function seal(texts: string, tables: string, at: string, documents?: string | null): string;
 /**
  * Build canonical RFC 6962 `psefo-receipt/1` receipts directly in WebAssembly (signed with Ed25519 when `secret_key_hex`
  * is supplied, or canonical unsigned receipts when omitted/empty).
@@ -70,9 +78,9 @@ export function verify_receipt(receipt_json: string, pinned_pubkey?: string | nu
  */
 export function put(texts: string, changes: string): string;
 /**
- * A day as a language prints it: "2026-11-18" is 18/11/2026 in pt, es and fr, 18.11.2026 in de and Nov. 18, 2026 in en.
+ * The answer of every `ask`: {"id": {"answer", "verdict", "claim", …}}. An answer comes with the claims that state it, proved.
  */
-export function day(day: string, language: string): string;
+export function ask(texts: string, tables: string): string;
 /**
  * The points of the figures of each psefo, read from the frozen rows: {"psefo": [[{"by", "over", "value": {"number": "24"}}]]}.
  */
@@ -105,15 +113,12 @@ export function recheck(texts: string, tables: string, documents?: string | null
  * if `old_tables` is `None`/empty, embedded `record` blocks in `old_texts` are used as the baseline.
  */
 export function recheck_diff(old_texts: string, old_tables: string | null | undefined, new_texts: string, new_tables: string, old_documents?: string | null, new_documents?: string | null): string;
-/**
- * Evaluate every claim and automatically seal canonical `record` blocks (with all 4 SHA-256 prints) into the `.psefo` texts.
- */
-export function seal(texts: string, tables: string, at: string, documents?: string | null): string;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
   readonly memory: WebAssembly.Memory;
+  readonly ask: (a: number, b: number, c: number, d: number) => [number, number, number, number];
   readonly build_receipts: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number, number];
   readonly build_receipts_hybrid: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => [number, number, number, number];
   readonly check: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];

@@ -9,6 +9,7 @@ import initWasm, {
   diagnose as wasmDiagnose,
   fmt as wasmFmt,
   tree as wasmTree,
+  ask as wasmAsk,
   read_tables as wasmReadTables,
   read_figures as wasmReadFigures,
   read_dossiers as wasmReadDossiers,
@@ -28,7 +29,7 @@ import initWasm, {
   codes as wasmCodes,
 } from '../wasm/psefo_wasm.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 
 export class PsefoError extends Error {
   constructor(message) {
@@ -187,6 +188,16 @@ export async function tree(source, options = {}) {
   await init();
   const textsJson = normalizeTexts(source, options.vocab);
   return JSON.parse(wrapWasm(() => wasmTree(textsJson, Boolean(options.published))));
+}
+
+/**
+ * Answer every `ask` over frozen tables. Each answer comes with the claims that state it, already proved.
+ */
+export async function ask(source, tables = {}, options = {}) {
+  await init();
+  const textsJson = normalizeTexts(source, options.vocab);
+  const tablesJson = normalizeTables(tables);
+  return JSON.parse(wrapWasm(() => wasmAsk(textsJson, tablesJson)));
 }
 
 /**

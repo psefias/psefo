@@ -386,7 +386,7 @@ fn run(args: &[String]) -> Result<bool, String> {
                     }
                 }
             }
-            return Ok(answers.values().all(|a| a.answer.is_some()));
+            return Ok(answers.values().all(|a| a.whole()));
         }
         "tables" => {
             let read = book::tables(&b, folder.as_ref().ok_or("tables needs --data")?)?;

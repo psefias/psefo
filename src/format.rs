@@ -996,7 +996,26 @@ impl Writer<'_> {
             Body::Entry(e) if e.kind == Kind::Gap => {
                 given("issue", &e.issue).into_iter().chain(given("written_by", &e.by)).chain(notes(&e.notes)).collect()
             }
-            Body::Entry(e) | Body::Ask(e) => {
+            Body::Ask(Question::Places { set, by, order, from, to, decimals }) => {
+                let who = Claim::Rank {
+                    set: set.clone(),
+                    by: by.clone(),
+                    order: *order,
+                    who: Value::Null,
+                    position: *from,
+                    ties: vec![],
+                    decimals: *decimals,
+                };
+                let mut out = self.statement(&Entry::default(), &who).0;
+                let order = if *order == Order::Lowest { "lowest" } else { "highest" };
+                out[0] = format!("? are {} to {} {order}", ordinal(*from), ordinal(*to));
+                out
+            }
+            Body::Ask(Question::Each { scalar: s, set, decimals: d }) => vec![
+                format!("{} of each {}", scalar(s), self.plain_set(set)),
+                format!("is ?{}{}", percent(self.unit(&s.measure)), decimals(*d)),
+            ],
+            Body::Entry(e) | Body::Ask(Question::One(e)) => {
                 let Some(claim) = &e.claim else {
                     return origin(&e.origin).into_iter().chain(given("because", &e.reason)).chain(notes(&e.notes)).collect();
                 };
