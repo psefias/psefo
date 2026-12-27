@@ -1,0 +1,44 @@
+name: Docs site
+
+# Every push to main publishes docs/ at psefo.psefia.com (Firebase Hosting, site `psefo` of psefia-prod).
+# GitHub signs in with a short-lived token that only this file on main can get: there is no key, and never a
+# pull_request trigger here, as this repository is public.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: docs-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # the tip of main, not the commit of the push: a late run never puts an older site over a newer one
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # before the sign-in, so that no install script runs with a credential at hand
+      - run: npm install --global --ignore-scripts firebase-tools@16.0.1
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/807863084146/locations/global/workloadIdentityPools/github/providers/psefo
+          service_account: psefo-docs-deployer@psefia-prod.iam.gserviceaccount.com
+      - name: Publish
+        run: firebase deploy --only hosting --project psefia-prod --non-interactive
+      - name: Check that the site is the one of this commit
+        run: |
+          curl -fsS --retry 3 --max-time 60 "https://psefo.web.app/docs.html?commit=${GITHUB_SHA}" -o "$RUNNER_TEMP/docs.html"
+          cmp docs/docs.html "$RUNNER_TEMP/docs.html"
