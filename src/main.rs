@@ -34,6 +34,8 @@ Check
 
 Write
   psefo draft ADDRESS --host NAME            a .psefo drafted from a CSV or JSON file of the web, with a ? where a person writes
+  psefo inline FILE... --data DIR [--max-rows N] [--parquet] [--write]
+                                             writes small datasets inline in .psefo (and large ones to Zstd .parquet with --parquet)
   psefo fmt FILE... [--data DIR] [--write]   the canonical text
   psefo lsp                                  the language in an editor (LSP, over the standard input and output)
 
@@ -82,14 +84,18 @@ impl Access {
         false
     }
 }
-/// The frozen extracts of a folder, each read once and only when a claim needs it.
+type DataFile = (PathBuf, OnceCell<Vec<Row>>, OnceCell<String>);
+
+/// The frozen extracts of a folder, each read once and only when a claim needs it (.jsonl or .parquet).
 pub(crate) struct Folder {
     dir: PathBuf,
-    files: HashMap<String, (OnceCell<Vec<Row>>, OnceCell<String>)>,
+    files: HashMap<String, DataFile>,
     docs: HashMap<String, (PathBuf, OnceCell<String>)>,
     broken: Mutex<Vec<String>>,
     /// Rows brought from a source, not from a file of the folder.
     brought: HashMap<String, Vec<Row>>,
+    /// Optional column projection per dataset for Parquet column pruning.
+    projected: HashMap<String, Vec<String>>,
 }
 impl Folder {
     /// Rows brought by whoever read the source, one JSON object a line: {"dataset": "name", "row": {…}}.
@@ -106,10 +112,17 @@ impl Folder {
         Ok(())
     }
     fn empty(name: &str) -> Self {
-        Self { dir: name.into(), files: HashMap::new(), docs: HashMap::new(), broken: Mutex::default(), brought: HashMap::new() }
+        Self {
+            dir: name.into(),
+            files: HashMap::new(),
+            docs: HashMap::new(),
+            broken: Mutex::default(),
+            brought: HashMap::new(),
+            projected: HashMap::new(),
+        }
     }
     pub(crate) fn open(dir: &Path) -> std::io::Result<Self> {
-        let mut files = HashMap::new();
+        let mut files: HashMap<String, DataFile> = HashMap::new();
         let mut docs = HashMap::new();
         for entry in fs::read_dir(dir)?.flatten() {
             let path = entry.path();
@@ -118,7 +131,9 @@ impl Folder {
             }
             let Some(name) = entry.file_name().to_str().map(str::to_owned) else { continue };
             if let Some(stem) = name.strip_suffix(".jsonl") {
-                files.insert(stem.to_owned(), Default::default());
+                files.insert(stem.to_owned(), (path, OnceCell::new(), OnceCell::new()));
+            } else if let Some(stem) = name.strip_suffix(".parquet") {
+                files.entry(stem.to_owned()).or_insert_with(|| (path, OnceCell::new(), OnceCell::new()));
             } else {
                 docs.insert(name.clone(), (path.clone(), OnceCell::new()));
                 for ext in [".txt", ".md", ".html", ".json"] {
@@ -128,12 +143,29 @@ impl Folder {
                 }
             }
         }
-        Ok(Self { dir: dir.into(), files, docs, broken: Mutex::default(), brought: HashMap::new() })
+        Ok(Self { dir: dir.into(), files, docs, broken: Mutex::default(), brought: HashMap::new(), projected: HashMap::new() })
     }
-    fn path(&self, data: &str) -> PathBuf {
-        self.dir.join(format!("{data}.jsonl"))
+    /// Restrict Parquet reads of each dataset to only the columns referenced by `b` (true column pruning).
+    fn prune_for(&mut self, b: &book::Book) {
+        for id in b.all.datasets().keys() {
+            if let Some(cols) = book::parquet_columns(b, id) {
+                self.projected.insert((*id).to_owned(), cols);
+            }
+        }
     }
-    fn read(path: &Path) -> Result<Vec<Row>, String> {
+    fn read(path: &Path, projected: Option<&[String]>) -> Result<Vec<Row>, String> {
+        if path.extension().and_then(|e| e.to_str()) == Some("parquet") {
+            #[cfg(feature = "parquet")]
+            {
+                let refs: Option<Vec<&str>> = projected.map(|v| v.iter().map(String::as_str).collect());
+                return psefo::parquet::read_file(path, refs.as_deref());
+            }
+            #[cfg(not(feature = "parquet"))]
+            {
+                let _ = projected;
+                return Err(left_out("parquet"));
+            }
+        }
         let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
         BufReader::with_capacity(1 << 20, file)
             .lines()
@@ -161,11 +193,11 @@ impl Frozen for Folder {
         if self.brought.contains_key(data) {
             return None;
         }
-        self.files.get(data).and_then(|(_, sha)| {
-            let s = sha.get_or_init(|| match fs::read(self.path(data)) {
+        self.files.get(data).and_then(|(path, _, sha)| {
+            let s = sha.get_or_init(|| match fs::read(path) {
                 Ok(b) => prints::sha256(&b),
                 Err(e) => {
-                    self.fail(format!("{}: {e}", self.path(data).display()));
+                    self.fail(format!("{}: {e}", path.display()));
                     String::new()
                 }
             });
@@ -179,8 +211,9 @@ impl Rows for Folder {
             return rows;
         }
         match self.files.get(data) {
-            Some((rows, _)) => rows.get_or_init(|| {
-                Self::read(&self.path(data)).unwrap_or_else(|why| {
+            Some((path, rows, _)) => rows.get_or_init(|| {
+                let cols = self.projected.get(data).map(Vec::as_slice);
+                Self::read(path, cols).unwrap_or_else(|why| {
                     self.fail(why);
                     vec![]
                 })
@@ -218,8 +251,8 @@ fn now() -> String {
 }
 
 fn run(args: &[String]) -> Result<bool, String> {
-    let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
-        (vec![], None, None, vec![], None, vec![], vec![]);
+    let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags, mut inline_max_rows) =
+        (vec![], None, None, vec![], None, vec![], vec![], None);
     let command = args.first().map(String::as_str).unwrap_or_default();
     let mut access = Access::default();
     let mut rest = args.iter().skip(1);
@@ -227,6 +260,10 @@ fn run(args: &[String]) -> Result<bool, String> {
         match a.as_str() {
             "--data" => data = Some(rest.next().ok_or("--data needs a folder")?),
             "--rows" => brought = Some(rest.next().ok_or("--rows needs a file, or - for the standard input")?),
+            "--max-rows" if command == "inline" => {
+                let v = rest.next().ok_or("--max-rows needs a whole number")?;
+                inline_max_rows = Some(v.parse::<u64>().map_err(|_| "--max-rows is a whole number")?);
+            }
             "--source" => {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--source needs NAME=DIR")?;
                 sources.push((k.to_owned(), v.to_owned()));
@@ -236,7 +273,7 @@ fn run(args: &[String]) -> Result<bool, String> {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--set needs NAME=value")?;
                 set.push((k.to_owned(), v.to_owned()))
             }
-            "--published" | "--json" | "--write" | "--batch" | "--setup" | "--check" => flags.push(a.as_str()),
+            "--published" | "--json" | "--write" | "--batch" | "--setup" | "--check" | "--parquet" => flags.push(a.as_str()),
             f if access.option(f, &mut rest)? => {}
             f if f.starts_with("--") => return Err(format!("unknown option {f}")),
             f => files.push(f.to_owned()),
@@ -288,7 +325,8 @@ fn run(args: &[String]) -> Result<bool, String> {
     }
     let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
     if ![
-        "check", "ask", "recheck", "fmt", "tree", "tables", "figures", "dossiers", "record", "sql", "sources", "compare", "fetch",
+        "check", "ask", "recheck", "fmt", "inline", "tree", "tables", "figures", "dossiers", "record", "sql", "sources",
+        "compare", "fetch",
     ]
     .contains(&command)
         || files.is_empty()
@@ -354,20 +392,76 @@ fn run(args: &[String]) -> Result<bool, String> {
         }
         folder.get_or_insert_with(|| Folder::empty("the rows that were read")).brought.extend(rows)
     }
-    let rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
-    let b = book::book(texts, rows, rows.is_none() && ["tree", "sql", "sources"].contains(&command))?;
-    if let Some(f) = &folder {
+    let parse_rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
+    let b = book::book(texts, parse_rows, parse_rows.is_none() && ["tree", "sql", "sources"].contains(&command))?;
+    if let Some(f) = &mut folder {
         let datasets = b.all.datasets();
         if let Some(d) = f.brought.keys().find(|d| datasets.get(d.as_str()).is_none_or(|x| x.rows_sha256.is_none())) {
             return Err(format!("E402: rows were brought for \"{d}\", and no dataset of that name gives their rows_sha256"));
         }
+        if command != "inline" {
+            f.prune_for(&b);
+        }
     }
+    let inline_folder = (folder.is_none() && b.has_inline_rows()).then(|| Folder::empty("no --data folder"));
+    let data_folder = folder.as_ref().or(inline_folder.as_ref());
     match command {
         "sql" => println!("{}", book::sql(&b, &name, flag("--setup"), &set)?),
         "sources" => println!("{:#}", book::sources(&b)?),
         "tree" => println!("{:#}", if flag("--published") { book::published(book::tree(&b)?) } else { book::tree(&b)? }),
+        "inline" => {
+            let folder = folder.as_ref().ok_or("inline needs --data")?;
+            let want_parquet = flag("--parquet");
+            #[cfg(not(feature = "parquet"))]
+            if want_parquet {
+                return Err(left_out("parquet"));
+            }
+            #[cfg_attr(not(feature = "parquet"), allow(unused_mut))]
+            let mut parquet_shas: HashMap<String, String> = HashMap::new();
+            #[cfg(feature = "parquet")]
+            if want_parquet {
+                book::verify_datasets(&b, folder)?;
+                for (id, d) in b.all.datasets() {
+                    if d.written.is_some() || d.from.is_some() {
+                        continue;
+                    }
+                    let rows = folder.rows(id);
+                    if !rows.is_empty() && inline_max_rows.is_some_and(|limit| rows.len() as u64 > limit) {
+                        let out_path = folder.dir.join(format!("{id}.parquet"));
+                        if flag("--write") {
+                            psefo::parquet::write_file(&out_path, id, rows)?;
+                            let bytes = fs::read(&out_path).map_err(|e| format!("{}: {e}", out_path.display()))?;
+                            parquet_shas.insert((*id).to_owned(), prints::sha256(&bytes));
+                        } else {
+                            parquet_shas.insert((*id).to_owned(), "0".repeat(64));
+                        }
+                    }
+                }
+            }
+            let r = book::inline_datasets(&b, folder, inline_max_rows, &parquet_shas)?;
+            folder.whole()?;
+            if flag("--write") {
+                for (f, text) in &r.changed {
+                    fs::write(f, text).map_err(|e| format!("{f}: {e}"))?
+                }
+                println!(
+                    "inlined {} dataset(s) ({} rows), wrote {} parquet file(s) ({} rows) in {} file(s); skipped {} large, {} empty",
+                    r.inlined_datasets,
+                    r.inlined_rows,
+                    r.parquet_datasets.len(),
+                    r.parquet_rows,
+                    r.changed.len(),
+                    r.skipped_large,
+                    r.skipped_empty
+                );
+            } else {
+                for (_, text) in &r.changed {
+                    print!("{text}");
+                }
+            }
+        }
         "ask" => {
-            let folder = folder.as_ref().ok_or("ask needs --data")?;
+            let folder = data_folder.ok_or("ask needs --data")?;
             let answers = book::ask(&b, folder)?;
             folder.whole()?;
             if answers.is_empty() {
@@ -389,19 +483,25 @@ fn run(args: &[String]) -> Result<bool, String> {
             return Ok(answers.values().all(|a| a.whole()));
         }
         "tables" => {
-            let read = book::tables(&b, folder.as_ref().ok_or("tables needs --data")?)?;
+            let folder = data_folder.ok_or("tables needs --data")?;
+            let read = book::tables(&b, folder)?;
+            folder.whole()?;
             println!("{}", serde_json::to_string_pretty(&read).map_err(|e| e.to_string())?)
         }
         "figures" => {
-            let read = book::figures(&b, folder.as_ref().ok_or("figures needs --data")?)?;
+            let folder = data_folder.ok_or("figures needs --data")?;
+            let read = book::figures(&b, folder)?;
+            folder.whole()?;
             println!("{}", serde_json::to_string_pretty(&read).map_err(|e| e.to_string())?)
         }
         "dossiers" => {
-            let read = book::dossiers(&b, folder.as_ref().ok_or("dossiers needs --data")?)?;
+            let folder = data_folder.ok_or("dossiers needs --data")?;
+            let read = book::dossiers(&b, folder)?;
+            folder.whole()?;
             println!("{}", serde_json::to_string_pretty(&read).map_err(|e| e.to_string())?)
         }
         "record" => {
-            let folder = folder.as_ref().ok_or("record needs --data")?;
+            let folder = data_folder.ok_or("record needs --data")?;
             let r = book::record(&b, folder, &at.unwrap_or_else(now))?;
             folder.whole()?;
             for w in r.warnings {
@@ -416,7 +516,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             }
         }
         "recheck" => {
-            let folder = folder.as_ref().ok_or("recheck needs --data")?;
+            let folder = data_folder.ok_or("recheck needs --data")?;
             let report = book::recheck(&b, folder)?;
             folder.whole()?;
             let clean = report.values().all(|r| {
@@ -432,8 +532,11 @@ fn run(args: &[String]) -> Result<bool, String> {
             return Ok(clean);
         }
         "fmt" => {
+            let rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
+            let fmt_view = b.rows_with(rows);
+            let fmt_rows = if b.has_inline_rows() { Some(&fmt_view as &dyn Rows) } else { rows };
             for ((f, t), p) in b.files.iter().zip(&b.read) {
-                let out = psefo::format(&p.document, &b.vocabulary, rows);
+                let out = psefo::format(&p.document, &b.vocabulary, fmt_rows);
                 if !flag("--write") {
                     print!("{out}")
                 } else if out != *t {
@@ -477,7 +580,7 @@ fn run(args: &[String]) -> Result<bool, String> {
                 }
                 return Ok(count4(Verdict4::True) == answers.len());
             }
-            let folder = folder.as_ref().ok_or("check needs --data")?;
+            let folder = data_folder.ok_or("check needs --data")?;
             let (answers, warnings) = book::check(&b, folder)?;
             folder.whole()?;
             for w in warnings {

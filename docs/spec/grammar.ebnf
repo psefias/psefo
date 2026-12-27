@@ -103,9 +103,11 @@ database    = "database" STRING "frozen_on" DAY { "table" NAME "snapshot" STRING
    brings the rows. A query names the address as {{lake}}. The words kind, address and rows_sha256 are not reserved. *)
 source      = "source" NAME "kind" NAME "address" STRING ;
 (* "sha256" is the print of the file, byte by byte; "rows_sha256" is the print of the rows, the same in any order and format.
-   A dataset has one or both, and "rows_sha256" when it says "from". *)
+   A dataset has one or both, and "rows_sha256" when it says "from" or writes its rows inline with "columns" and "row". *)
 dataset     = "dataset" STRING origin [ "database" STRING ] [ "from" NAME ] "rows" INTEGER [ "sha256" PRINT ] [ "rows_sha256" PRINT ]
-              { control | public | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL } ;
+              { control | public | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL | inline_rows } ;
+inline_rows = "columns" COLUMN { COLUMN } { "row" { inline_cell } } ;
+inline_cell = STRING | NUMBER | "true" | "false" | "empty" | JSON_ARRAY | JSON_OBJECT ;
 (* What somebody else published of a column: its total, or a limit of every row. Rows that are not so are refused, and with
    them the whole book. A total is exact unless it says how far it may be and why. A cell without a value says nothing.
    The words control, every and within are not reserved. *)

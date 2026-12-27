@@ -300,6 +300,17 @@
             "string",
             "null"
           ]
+        },
+        "written": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WrittenRows"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rows themselves, written in the text: `columns` once, then a `row` a line. No file keeps them."
         }
       },
       "description": "A frozen table: where it comes from, the query/collection/rule that made it, and the sha256 of its rows.",
@@ -1117,6 +1128,29 @@
         "covers"
       ],
       "description": "Who published the data, in the words of each language: institution, survey, what it covers and its table."
+    },
+    "WrittenRows": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "columns",
+        "rows"
+      ],
+      "description": "Rows written in the text of a dataset. A cell written `empty` is `null`: it has no value, and is never zero."
     },
     "Period": {
       "type": "object",

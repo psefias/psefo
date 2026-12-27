@@ -552,7 +552,14 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                     (b, answers, warnings)
                 }
                 (Some(_), Some(_)) => return Err("provide either \"data_dir\" or \"datasets\", not both".into()),
-                (None, None) => return Err("psefo_check requires either \"datasets\" or \"data_dir\"".into()),
+                (None, None) => {
+                    let b = book::book(texts, None, false)?;
+                    if !b.has_inline_rows() {
+                        return Err("psefo_check requires either \"datasets\" or \"data_dir\"".into());
+                    }
+                    let (answers, warnings) = book::check(&b, &book::NoRows)?;
+                    (b, answers, warnings)
+                }
             };
             let count = |v| answers.values().filter(|a| a.verdict == v).count();
             let n_true = count(Verdict::True);
@@ -585,7 +592,13 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                     book::ask(&book::book(texts, Some(&inline), false)?, &inline)?
                 }
                 (Some(_), Some(_)) => return Err("provide either \"data_dir\" or \"datasets\", not both".into()),
-                (None, None) => return Err("psefo_ask requires either \"datasets\" or \"data_dir\"".into()),
+                (None, None) => {
+                    let b = book::book(texts, None, false)?;
+                    if !b.has_inline_rows() {
+                        return Err("psefo_ask requires either \"datasets\" or \"data_dir\"".into());
+                    }
+                    book::ask(&b, &book::NoRows)?
+                }
             };
             Ok(json!({ "ok": !answers.is_empty() && answers.values().all(|a| a.whole()), "answers": answers }))
         }
