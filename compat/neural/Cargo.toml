@@ -1,6 +1,6 @@
 [package]
 name = "psefo-neural"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Moved: this is the part `neural` of the crate psefo, and the command `psefo neural`"
@@ -14,4 +14,4 @@ categories = ["science", "text-processing", "command-line-utilities"]
 include = ["src", "README.md"]
 
 [dependencies]
-psefo = { version = "0.8.0", path = "../..", default-features = false, features = ["neural"] }
+psefo = { version = "0.9.0", path = "../..", default-features = false, features = ["neural"] }

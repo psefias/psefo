@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 ### Added
 - **Tables with written rows**: `table of claims` has an indicator a row and a statement of the `psefo` in each cell; `table of words` has words, where a number has to be a slot. Both count among the tables of the `psefo`. `psefo tables` gives their cells as `{"claim": id}` and `{"said": {language: words}}`, and the tree has them in `written`.
 - **The total of another set**: `with total of all cities in region "N" pt "Norte"` in a table is a subtotal, or the whole beside a part. `psefo tables` gives its row with the key `__total_1__`, before `__total__`.
