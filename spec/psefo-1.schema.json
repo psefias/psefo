@@ -3479,7 +3479,8 @@
           }
         },
         "over": {
-          "type": "string"
+          "type": "string",
+          "description": "The universe of its rows; none when the rows are written."
         },
         "in": {
           "type": [
@@ -3544,11 +3545,29 @@
           },
           "description": "Computed summary total row (`with total pt \"Total\" en \"Total\"`)."
         },
+        "totals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TableTotal"
+          },
+          "description": "Rows with the total of other sets, before the total of the table: a subtotal, or the whole beside a part."
+        },
         "columns": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/TableColumn"
           }
+        },
+        "written": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Written"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Rows written one by one, of claims or of words, in the place of the entities of a universe."
         },
         "says": {
           "type": "object",
@@ -3575,7 +3594,6 @@
       },
       "required": [
         "titles",
-        "over",
         "columns",
         "source"
       ],
@@ -3595,6 +3613,38 @@
         "by"
       ],
       "description": "Explicit sort order for `table of all` or `dossier of all`."
+    },
+    "TableTotal": {
+      "type": "object",
+      "properties": {
+        "in": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "except": {
+          "type": "array",
+          "items": true
+        },
+        "subset": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        },
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "titles"
+      ],
+      "description": "`with total of all cities in region \"N\" pt \"Norte\"`: the same columns, over another set of the universe of the table."
     },
     "TableColumn": {
       "type": "object",
@@ -3650,6 +3700,95 @@
         }
       ],
       "description": "What a column of a table shows: a measure of each row, or a column of the data printed as it is written."
+    },
+    "Written": {
+      "type": "object",
+      "properties": {
+        "words": {
+          "type": "boolean",
+          "description": "Whether the cells are words, and not claims."
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The head over the titles of the rows."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WrittenRow"
+          }
+        }
+      },
+      "required": [
+        "columns",
+        "rows"
+      ],
+      "description": "The rows of a `table of claims` or a `table of words`. Every row has a cell for each column."
+    },
+    "WrittenRow": {
+      "type": "object",
+      "properties": {
+        "titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WrittenCell"
+          }
+        }
+      },
+      "required": [
+        "titles",
+        "cells"
+      ]
+    },
+    "WrittenCell": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "claim": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "claim"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "said"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "A cell of a written row: a claim of the psefo, or words in each language, which may have slots."
     },
     "Credited3": {
       "type": "object",

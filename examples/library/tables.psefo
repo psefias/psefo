@@ -1,0 +1,30 @@
+psefo side_by_side
+
+  claim alfa_loans
+    loans of "Alfa" in cities
+    is 18_200
+
+  claim beta_loans
+    loans of "Beta" in cities
+    is 9100
+
+  claim alfa_reading
+    reading of "Alfa" in cities
+    is 50%
+
+  claim beta_reading
+    reading of "Beta" in cities
+    is 62%
+
+  table of claims
+    en "Two libraries, side by side"
+    labels en "What was counted"
+    columns en "Alfa" en "Beta"
+    row en "Books lent" shows alfa_loans beta_loans
+    row en "Share of the people who borrowed one" shows alfa_reading beta_reading
+
+  table of words
+    en "What each library says"
+    columns en "Its rule" en "What it lent"
+    row en "Alfa" says en "A card for each person" en "{alfa_loans} books"
+    row en "Beta" says en "A card for each family" en "{beta_loans} books"

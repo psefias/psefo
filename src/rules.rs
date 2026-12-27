@@ -172,8 +172,11 @@ impl Use {
     /// What a table of a book reads.
     pub fn of_table(t: &Table, terms: &IndexMap<String, Term>) -> Self {
         let mut u = Self::default();
+        if t.written.is_some() {
+            return u;
+        }
         u.universes.insert(t.over.clone());
-        for c in &t.subset {
+        for c in t.subset.iter().chain(t.totals.iter().flat_map(|x| &x.subset)) {
             u.condition(c, terms)
         }
         if let Some(top) = &t.top {

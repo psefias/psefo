@@ -59,7 +59,13 @@ table       = "table" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" ] 
                                [ "as" ( "lookup" [ "first" entity { "," entity } ] | "ranking" ) ]
                            | ( "top" | "bottom" ) INTEGER set "by" scalar [ "as" "ranking" ] ) said
               { "column" scalar [ decimals ] said | "words" COLUMN said | "highlight" entity { "," entity }
-              | "with" "total" said | "says" STRING said | "note" said } ;   (* at least one column *)
+              | "with" "total" [ "of" "all" set ] said | "says" STRING said | "note" said }   (* at least one column *)
+            | "table" "of" "claims" said { "labels" said | "columns" side_by_side | "row" said "shows" ID { ID } | "note" said }
+            | "table" "of" "words" said { "labels" said | "columns" side_by_side | "row" said "says" side_by_side | "note" said } ;
+(* "with total of all" is the total of another set of the same universe: a subtotal, or the whole beside a part. The rows of
+   a table of claims or of words are written, after its columns, and each has a cell for each column: a statement of the
+   psefo, or words, where a number has to be a slot. "labels" is the head over the titles of the rows. *)
+side_by_side = said { said } ;                               (* pt "a" en "b" pt "c" en "d": a language said again is the next *)
 dossier     = "dossier" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" ] ]
                              | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
               { "first" entity { "," entity } | "field" scalar [ decimals ] said | "words" COLUMN said

@@ -47,6 +47,6 @@
     "url": "https://github.com/psefias/psefo/issues"
   },
   "scripts": {
-    "test": "node --test test/psefo.test.mjs"
+    "test": "node --test test/psefo.test.mjs test/workbench.test.mjs"
   }
 }

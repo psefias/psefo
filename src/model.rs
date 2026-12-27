@@ -1375,13 +1375,54 @@ pub struct TableColumn {
     pub decimals: Option<u32>,
     pub titles: Names,
 }
-/// A table of the entities of a universe. Its numbers are read from the frozen rows: none is typed.
+/// `with total of all cities in region "N" pt "Norte"`: the same columns, over another set of the universe of the table.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct TableTotal {
+    #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Filter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subset: Vec<Condition>,
+    pub titles: Names,
+}
+/// A cell of a written row: a claim of the psefo, or words in each language, which may have slots.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum WrittenCell {
+    Claim(String),
+    Said(Names),
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WrittenRow {
+    pub titles: Names,
+    pub cells: Vec<WrittenCell>,
+}
+/// The rows of a `table of claims` or a `table of words`. Every row has a cell for each column.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Written {
+    /// Whether the cells are words, and not claims.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub words: bool,
+    /// The head over the titles of the rows.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub labels: Names,
+    pub columns: Vec<Names>,
+    pub rows: Vec<WrittenRow>,
+}
+/// A table of the entities of a universe, or of rows that are written. Its numbers are read from the frozen rows: none is typed.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Table {
     pub titles: Names,
+    /// The universe of its rows; none when the rows are written.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub over: String,
-    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
     pub scope: Option<Filter>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub except: Vec<Value>,
@@ -1405,12 +1446,31 @@ pub struct Table {
     /// Computed summary total row (`with total pt "Total" en "Total"`).
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub total: Names,
+    /// Rows with the total of other sets, before the total of the table: a subtotal, or the whole beside a part.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub totals: Vec<TableTotal>,
     pub columns: Vec<TableColumn>,
+    /// Rows written one by one, of claims or of words, in the place of the entities of a universe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written: Option<Written>,
     /// Words of the data as each language says them.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub says: IndexMap<String, Names>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub note: Names,
+}
+impl Table {
+    /// The sentences it says: its title, its note, and the words of its written rows.
+    pub fn sentences(&self) -> impl Iterator<Item = &Names> {
+        let rows = self.written.iter().filter(|w| w.words).flat_map(|w| &w.rows);
+        let cells = rows.flat_map(|r| {
+            std::iter::once(&r.titles).chain(r.cells.iter().filter_map(|c| match c {
+                WrittenCell::Said(n) => Some(n),
+                WrittenCell::Claim(_) => None,
+            }))
+        });
+        [&self.titles, &self.note].into_iter().chain(cells)
+    }
 }
 /// A parametric profile template instantiated for every entity of a universe (e.g. municipality atlas or MP profiles).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
