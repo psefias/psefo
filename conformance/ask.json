@@ -1,0 +1,110 @@
+{
+ "comment": "Questions of Psefo, over the vocabulary and the data of cases.json. `answer` is null when there is none, and `verdict` says why: unproven (the data do not decide it) or false (the question supposes what is not so).",
+ "cases": [
+  {
+   "id": "value",
+   "question": "population of \"Alfa\" in cities is ?",
+   "answer": "9000"
+  },
+  {
+   "id": "value.decimals",
+   "question": "share of \"Alfa\" in cities is ? decimals 1",
+   "answer": "50.0%"
+  },
+  {
+   "id": "value.mean",
+   "question": "simple mean share of all cities in state \"X\" is ?",
+   "answer": "35.0533%"
+  },
+  {
+   "id": "name",
+   "question": "made_with of \"Mug\" in items is ?",
+   "answer": "m1"
+  },
+  {
+   "id": "day",
+   "question": "report_day of region \"North\" is ?",
+   "answer": "2026-11-13"
+  },
+  {
+   "id": "times",
+   "question": "population of \"Alfa\" in cities is ? times population of \"Gama\" in cities",
+   "answer": "30"
+  },
+  {
+   "id": "change",
+   "question": "change in percent from enrolled of state \"X\", year 2019 to enrolled of state \"X\", year 2020 is ?",
+   "answer": "20%"
+  },
+  {
+   "id": "count",
+   "question": "? of 6 cities have population < 1000",
+   "answer": "4"
+  },
+  {
+   "id": "who",
+   "question": "? is 1st highest of 6 cities by population",
+   "answer": "Alfa"
+  },
+  {
+   "id": "who.tied",
+   "question": "? is 1st lowest of 5 cities_with_votes by share",
+   "answer": [
+    "Beta",
+    "Gama"
+   ]
+  },
+  {
+   "id": "place",
+   "question": "\"Delta\" is ? highest of 6 cities by population",
+   "answer": "2"
+  },
+  {
+   "id": "which",
+   "question": "only ? of 6 cities have population > 5000",
+   "answer": [
+    "Alfa",
+    "Delta"
+   ]
+  },
+  {
+   "id": "which.none",
+   "question": "only ? of 6 cities have population > 50_000",
+   "answer": []
+  },
+  {
+   "id": "yes",
+   "question": "all 6 cities have population > 100",
+   "answer": true
+  },
+  {
+   "id": "no",
+   "question": "all 6 cities have population > 1000",
+   "answer": false
+  },
+  {
+   "id": "open.count",
+   "question": "? of 6 cities have share > 50%",
+   "answer": null,
+   "verdict": "unproven"
+  },
+  {
+   "id": "open.who",
+   "question": "? is 1st highest of 6 cities by share",
+   "answer": null,
+   "verdict": "unproven"
+  },
+  {
+   "id": "no_such_place",
+   "question": "? is 2nd lowest of 5 cities_with_votes by share",
+   "answer": null,
+   "verdict": "false"
+  },
+  {
+   "id": "no_such_fall",
+   "question": "fall in points from enrolled of state \"X\", year 2019 to enrolled of state \"X\", year 2020 is ?",
+   "answer": null,
+   "verdict": "false"
+  }
+ ]
+}

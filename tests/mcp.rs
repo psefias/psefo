@@ -267,7 +267,7 @@ claim missing_ties
     ]);
 
     let tools = replies[0]["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 11);
+    assert_eq!(tools.len(), 12);
     let prompts = replies[1]["result"]["prompts"].as_array().unwrap();
     assert_eq!(prompts.len(), 3);
     assert!(replies[2]["result"]["messages"][0]["content"]["text"].as_str().unwrap().contains("Beta had 62.0%"));

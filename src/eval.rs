@@ -366,6 +366,11 @@ fn value_of(m: &Measure, rows: &[&Row]) -> Found {
     }
 }
 
+/// An entity: its key and its name.
+pub(crate) type Named = (String, String);
+/// A range, the value and decimals it was stored with, and its unit.
+type Seen = (Interval, Option<(Rat, u32)>, String);
+
 /// Evaluates the claims of one text. It keeps the rows grouped by entity, so many claims share the work.
 pub struct Evaluator<'a> {
     v: &'a Vocabulary,
@@ -374,10 +379,20 @@ pub struct Evaluator<'a> {
     tables: RefCell<JoinedCache<'a>>,
     groups: RefCell<Groups<'a>>,
     syms: RefCell<HashMap<(String, usize), u64>>,
+    /// The number that the last claim was compared with: what a question asks for.
+    seen: RefCell<Option<Seen>>,
 }
 impl<'a> Evaluator<'a> {
     pub fn new(v: &'a Vocabulary, entries: &'a IndexMap<String, Entry>, rows: &'a dyn Rows) -> Self {
-        Self { v, entries, rows, tables: RefCell::default(), groups: RefCell::default(), syms: RefCell::default() }
+        Self {
+            v,
+            entries,
+            rows,
+            tables: RefCell::default(),
+            groups: RefCell::default(),
+            syms: RefCell::default(),
+            seen: RefCell::default(),
+        }
     }
     fn cell_sym(&self, col: &str, row: &Row) -> u64 {
         let key = (col.to_owned(), (row as *const Row) as usize);
@@ -409,6 +424,60 @@ impl<'a> Evaluator<'a> {
             );
         }
         value_of(m, &own)
+    }
+
+    // ---- what a question reads (`ask`)
+    pub(crate) fn vocabulary(&self) -> &'a Vocabulary {
+        self.v
+    }
+    pub(crate) fn rows(&self) -> &'a dyn Rows {
+        self.rows
+    }
+    /// A claim without its number, and the number that the data give in its place.
+    pub(crate) fn measured_answer(&self, entry: &Entry, claim: &Claim) -> (Evaluation, Option<Seen>) {
+        *self.seen.borrow_mut() = None;
+        let e = self.run(entry, claim);
+        (e, self.seen.take())
+    }
+    pub(crate) fn names_of(&self, q: &Quantity) -> Result<Vec<String>, String> {
+        match self.quantity(q) {
+            Found::Names(names) => Ok(names),
+            Found::Nothing(why) => Err(why),
+            _ => Err("no name".into()),
+        }
+    }
+    pub(crate) fn day_of(&self, q: &Quantity) -> Result<String, String> {
+        match self.quantity(q) {
+            Found::Day(day) => Ok(day),
+            Found::Nothing(why) => Err(why),
+            _ => Err("no day".into()),
+        }
+    }
+    /// The entities of a set, key and name, and the names of the ones the data lack.
+    pub(crate) fn entities_of(&self, set: &Set) -> Result<(Vec<Named>, Vec<String>), String> {
+        let mut x = self.members(&set.over, set.scope.as_ref());
+        if let Some(p) = x.problem {
+            return Err(p);
+        }
+        self.apply_qualifiers(&mut x, &set.over, &set.except, &set.subset)?;
+        let lacking = x.lacking_names();
+        Ok((x.list.into_iter().map(|m| (m.key, m.name)).collect(), lacking))
+    }
+    pub(crate) fn ranked_by(&self, by: &By, over: &str, key: &str, decimals: Option<u32>) -> Option<Interval> {
+        match by {
+            By::Change { from, to } => self.change(from, to, over, key, decimals),
+            By::Value(s) => self.at(s, over, key).printed(decimals),
+        }
+    }
+    pub(crate) fn meets(&self, conditions: &[Condition], over: &str, key: &str) -> Tri {
+        all(conditions.iter().map(|c| self.condition(c, over, key)))
+    }
+    /// A key as the data write it: a number stays a number.
+    pub(crate) fn key_value(&self, over: &str, key: &str) -> Json {
+        let u = self.universe(over);
+        let table = self.table(&u.data, &u.joins).ok();
+        let own = table.as_ref().and_then(|t| t.iter().filter_map(|r| r.get(&u.key)).find(|v| text(v) == key).cloned());
+        own.unwrap_or_else(|| key.into())
     }
 
     /// A claim the rules refuse is false: it is not evaluated.
@@ -1577,6 +1646,7 @@ impl<'a> Evaluator<'a> {
         stored: Option<Stored>,
         evidence: Vec<String>,
     ) -> Evaluation {
+        *self.seen.borrow_mut() = Some((x.clone(), stored.as_ref().map(|s| (s.value.clone(), s.decimals)), unit.to_owned()));
         let shown = stored
             .as_ref()
             .filter(|s| entry.decimals.is_some_and(|d| d == s.decimals))

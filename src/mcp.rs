@@ -252,6 +252,11 @@ fn tool_definitions() -> Value {
             "inputSchema": { "type": "object", "properties": file_and_data }
         },
         {
+            "name": "psefo_ask",
+            "description": "Answer questions over frozen data. A question is a block `ask NAME` with a claim that has one \"?\" in the place of what is not known: `population of \"Alfa\" in cities is ?`, `? is 1st highest of 6 cities by population`, `\"Alfa\" is ? highest of …`, `? of 6 cities have …`, `only ? of 6 cities have …`; without a \"?\" it is a yes-or-no question. Every answer comes with the claim that states it, already proved; without a proof there is no answer, and the reasons say why.",
+            "inputSchema": { "type": "object", "properties": file_and_data }
+        },
+        {
             "name": "psefo_check_multi_source",
             "description": "Adjudicate .psefo claims across multiple authoritative or conflicting data sources under Belnap four-valued logic (true, false, unproven, both).",
             "inputSchema": {
@@ -565,6 +570,24 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                 "warnings": warnings,
                 "not_checked": book::not_checked(&b)
             }))
+        }
+        "psefo_ask" => {
+            let texts = read_inputs(args)?;
+            let answers = match (args.get("data_dir").and_then(Value::as_str), args.get("datasets")) {
+                (Some(dir), None) => {
+                    let folder = Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?;
+                    let answers = book::ask(&book::book(texts, Some(&folder), false)?, &folder)?;
+                    folder.whole()?;
+                    answers
+                }
+                (None, Some(ds)) => {
+                    let inline = InlineData::from_value(ds)?;
+                    book::ask(&book::book(texts, Some(&inline), false)?, &inline)?
+                }
+                (Some(_), Some(_)) => return Err("provide either \"data_dir\" or \"datasets\", not both".into()),
+                (None, None) => return Err("psefo_ask requires either \"datasets\" or \"data_dir\"".into()),
+            };
+            Ok(json!({ "ok": !answers.is_empty() && answers.values().all(|a| a.answer.is_some()), "answers": answers }))
         }
         "psefo_check_multi_source" => {
             use psefo::multi::{Verdict4, evaluate_multi_source};

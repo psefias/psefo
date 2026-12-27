@@ -3,6 +3,7 @@
 //!
 //! Three parts are optional, and on by default: `source` brings rows from where they are kept, `ledger` signs what was checked,
 //! and `neural` works around the verifier. Without them (`default-features = false`) the language and the verifier remain.
+pub mod ask;
 pub mod book;
 pub mod codes;
 pub mod day;

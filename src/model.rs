@@ -1893,6 +1893,8 @@ pub enum Body {
     /// Names with a number in them, which is part of the name.
     Named(Vec<String>),
     Entry(Entry),
+    /// A claim with a place left open: see `ask::open`.
+    Ask(Entry),
     Database(Database),
     Source(Source),
     Dataset(Dataset),
@@ -1977,6 +1979,9 @@ impl Document {
         let own = self.blocks.iter().filter_map(|b| Some((b.id.as_str(), b.written.as_deref()?)));
         let inside = self.blocks.iter().flat_map(|b| &b.inside).map(|(id, (w, _))| (id.as_str(), w.as_str()));
         own.chain(inside).collect()
+    }
+    pub fn questions(&self) -> IndexMap<&str, &Entry> {
+        self.blocks.iter().filter_map(|b| if let Body::Ask(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }
     pub fn records(&self) -> IndexMap<&str, &Record> {
         self.blocks.iter().filter_map(|b| if let Body::Record(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()

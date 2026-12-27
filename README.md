@@ -40,6 +40,7 @@ claim beta.first
 cd examples/library
 psefo check    book.psefo chapter.psefo --data data
 psefo check    book.psefo chapter.psefo --source official=data --source audit=data_alt --json
+psefo ask      book.psefo questions.psefo --data data
 psefo tables   book.psefo chapter.psefo --data data
 psefo figures  book.psefo chapter.psefo --data data
 psefo dossiers book.psefo chapter.psefo --data data
@@ -72,7 +73,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 
 | Command | In Rust | Role |
 |---|---|---|
-| `psefo check`, `record`, `recheck`, `tree`, `fmt`, … | `psefo` | Level-3 compiler, exact-rational + `AffineRat` kernel, `join` projection, Belnap $\mathcal{FOUR}$ `--source` |
+| `psefo check`, `ask`, `record`, `recheck`, `tree`, `fmt`, … | `psefo` | Level-3 compiler, exact-rational + `AffineRat` kernel, `join` projection, Belnap $\mathcal{FOUR}$ `--source` |
 | `psefo draft`, `compare`, `fetch`, `check --host` | `psefo::source` | Rows from BigQuery, PostgreSQL and CSV or JSON files of the web, only from the hosts you name ([docs/source.md](docs/source.md)) |
 | `psefo ledger` | `psefo::ledger` | RFC 6962 Merkle + Ed25519 + hybrid PQC ledger, offline receipts, PROV-DM/C2PA/Sigstore export ([docs/ledger.md](docs/ledger.md)) |
 | `psefo neural` | `psefo::neural` | Claim detector (L1), RLVR reward (L2), alignment (L3) ([docs/neural.md](docs/neural.md)) |

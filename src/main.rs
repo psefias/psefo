@@ -28,6 +28,7 @@ Check
   psefo check FILE... --data DIR [--json]           the verdict of every claim; DIR holds one <name>.jsonl a dataset
   psefo check FILE... --host NAME [--json]          the same, over rows read now from the `source` each dataset declares
   psefo check FILE... --source NAME=DIR... [--json] each claim over rival folders: true, false, unproven, or both
+  psefo ask FILE... --data DIR [--json]             the answer of every `ask`, each as a claim proved over the rows
   psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
   psefo recheck FILE... --data DIR [--json]         compares the recorded answers with the ones of now, and says what changed
 
@@ -286,8 +287,10 @@ fn run(args: &[String]) -> Result<bool, String> {
         return Ok(true);
     }
     let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
-    if !["check", "recheck", "fmt", "tree", "tables", "figures", "dossiers", "record", "sql", "sources", "compare", "fetch"]
-        .contains(&command)
+    if ![
+        "check", "ask", "recheck", "fmt", "tree", "tables", "figures", "dossiers", "record", "sql", "sources", "compare", "fetch",
+    ]
+    .contains(&command)
         || files.is_empty()
     {
         return Err(HELP.into());
@@ -363,6 +366,28 @@ fn run(args: &[String]) -> Result<bool, String> {
         "sql" => println!("{}", book::sql(&b, &name, flag("--setup"), &set)?),
         "sources" => println!("{:#}", book::sources(&b)?),
         "tree" => println!("{:#}", if flag("--published") { book::published(book::tree(&b)?) } else { book::tree(&b)? }),
+        "ask" => {
+            let folder = folder.as_ref().ok_or("ask needs --data")?;
+            let answers = book::ask(&b, folder)?;
+            folder.whole()?;
+            if answers.is_empty() {
+                return Err(
+                    "no question in the files: a question is a block `ask NAME` with a \"?\" in the place of what is asked"
+                        .into(),
+                );
+            }
+            if flag("--json") {
+                println!("{:#}", json!(answers))
+            } else {
+                for (id, a) in &answers {
+                    println!("{id}: {}", a.said());
+                    if let Some(claim) = &a.claim {
+                        println!("{}", claim.trim_end().lines().map(|l| format!("  {l}")).collect::<Vec<_>>().join("\n"))
+                    }
+                }
+            }
+            return Ok(answers.values().all(|a| a.answer.is_some()));
+        }
         "tables" => {
             let read = book::tables(&b, folder.as_ref().ok_or("tables needs --data")?)?;
             println!("{}", serde_json::to_string_pretty(&read).map_err(|e| e.to_string())?)

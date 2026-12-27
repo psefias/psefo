@@ -81,6 +81,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         for b in &p.document.blocks {
             let kind = match b.body {
                 Body::Entry(_) => "claim",
+                Body::Ask(_) => "ask",
                 Body::Record(_) => "record",
                 Body::Dataset(_) => "dataset",
                 Body::Database(_) => "database",
@@ -1149,6 +1150,11 @@ fn every_step(e: &Entry) -> bool {
 }
 
 /// The verdict of every claim, in the order of the files.
+/// The answers of the questions (`ask`), each a claim proved over the frozen rows.
+pub fn ask(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::ask::Answer>, String> {
+    verify_datasets(b, rows)?;
+    Ok(crate::ask::answers(&b.all, &b.vocabulary, rows))
+}
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
     verify_datasets(b, rows)?;
     let mut warnings = rounding(b, rows)?;

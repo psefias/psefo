@@ -15,6 +15,8 @@ pub struct Parsed {
 type Read<X> = Result<X, Problem>;
 
 struct Printed {
+    /// A "?": the number is what is asked.
+    asked: bool,
     value: f64,
     exact: Option<String>,
     decimals: Option<u32>,
@@ -70,6 +72,8 @@ struct Parser<'a> {
     unread: bool,
     entities: IndexMap<String, Filter>,
     inside: IndexMap<String, (String, IndexMap<String, Filter>)>,
+    /// Inside a question, where a "?" may stand.
+    asking: bool,
 }
 
 /// `{table NAME 2}`: a table or a figure a text sends its reader to. Who prints the book numbers it.
@@ -541,7 +545,16 @@ impl<'a> Parser<'a> {
         }
         Ok((bounds, percent))
     }
+    /// The place of what is asked, in a question.
+    fn open(&mut self, mark: &str) -> bool {
+        self.asking && self.mark(mark)
+    }
     fn printed(&mut self) -> Read<Printed> {
+        if self.open("?") {
+            let percent = self.mark("%");
+            let decimals = if self.word("decimals") { Some(self.places()?) } else { None };
+            return Ok(Printed { asked: true, value: 1.0, exact: None, decimals, percent });
+        }
         let raw = self.token().text.clone();
         let clean = raw.replace('_', "");
         let (value, percent) = (self.number("the printed number")?, self.mark("%"));
@@ -553,7 +566,7 @@ impl<'a> Parser<'a> {
         } else {
             Some(raw.split_once('.').map_or(0, |(_, d)| d.chars().take_while(char::is_ascii_digit).count() as u32))
         };
-        Ok(Printed { value, exact, decimals, percent })
+        Ok(Printed { asked: false, value, exact, decimals, percent })
     }
     fn is_range(&self) -> bool {
         let mut n = 1;
@@ -572,12 +585,12 @@ impl<'a> Parser<'a> {
             let (b, percent) = self.bounds()?;
             return Ok(Stated { printed: None, bounds: Some(b), percent, at });
         }
-        if at.kind != T::Number {
+        if at.kind != T::Number && !(self.asking && self.is_mark(0, "?")) {
             return self.fail("E103", format!("expected a number or a limit, found {}", self.seen()));
         }
         let printed = self.printed()?;
         let percent = printed.percent;
-        if !self.word("and") {
+        if printed.asked || !self.word("and") {
             return Ok(Stated { printed: Some(printed), bounds: None, percent, at });
         }
         let (b, p) = self.bounds()?;
@@ -830,6 +843,7 @@ impl<'a> Parser<'a> {
     }
     fn entry(claim: Claim, printed: Option<Printed>) -> Entry {
         match printed {
+            Some(p) if p.asked => Entry { decimals: p.decimals, claim: Some(claim), ..Entry::default() },
             Some(p) => Entry {
                 value: Some(Num(p.value).json()),
                 exact: p.exact,
@@ -842,15 +856,19 @@ impl<'a> Parser<'a> {
     }
     fn rank(&mut self) -> Read<Entry> {
         let back = self.at;
-        let first = self.next();
-        if (first.text == "key" && first.kind == T::Name) || (matches!(first.kind, T::Name | T::Quoted) && self.is_cell(0)) {
+        let asked_who = self.open("?");
+        let first = if asked_who { self.ahead(0).clone() } else { self.next() };
+        if !asked_who
+            && ((first.text == "key" && first.kind == T::Name) || (matches!(first.kind, T::Name | T::Quoted) && self.is_cell(0)))
+        {
             self.next();
         }
         self.need("is")?;
-        if self.token().kind != T::Ordinal {
+        let asked_place = self.open("?");
+        if !asked_place && self.token().kind != T::Ordinal {
             return self.fail("E002", format!("expected a position (\"1st\", \"9th\"), found {}", self.seen()));
         }
-        let position = self.next().text.trim_end_matches(char::is_alphabetic).parse().unwrap_or(0);
+        let position = if asked_place { 0 } else { self.next().text.trim_end_matches(char::is_alphabetic).parse().unwrap_or(0) };
         let order = if self.word("lowest") {
             Order::Lowest
         } else if self.word("highest") {
@@ -860,7 +878,7 @@ impl<'a> Parser<'a> {
         };
         let set = self.of_set()?;
         let after = std::mem::replace(&mut self.at, back);
-        let who = self.entity(&set.over, set.scope.as_ref())?;
+        let who = if asked_who { Value::Null } else { self.entity(&set.over, set.scope.as_ref())? };
         self.at = after;
         self.need_or("by", "E103", "By which measure?")?;
         let by = if self.word("change") {
@@ -872,7 +890,13 @@ impl<'a> Parser<'a> {
             By::Value(self.scalar()?)
         };
         let decimals = self.decimals()?;
-        let ties = if self.word("without_ties") {
+        let asked = asked_who || asked_place;
+        let ties = if asked {
+            if self.is_word(0, "without_ties") || self.is_word(0, "tied_with") {
+                return self.fail("E002", "a question about a place does not say the tie: the answer does");
+            }
+            vec![]
+        } else if self.word("without_ties") {
             vec![]
         } else if self.word("tied_with") {
             self.list(|p| p.entity(&set.over, set.scope.as_ref()))?
@@ -880,12 +904,16 @@ impl<'a> Parser<'a> {
             return self
                 .fail("E102", format!("a position says \"without_ties\" or \"tied_with\" and who; found {}", self.seen()));
         };
-        if position == 0 {
+        if position == 0 && !asked_place {
             return Self::fail_at("E003", "a position starts at 1st", &self.list[back]);
         }
         Ok(Self::entry(Claim::Rank { set, by, order, who, position, ties, decimals }, None))
     }
     fn only(&mut self) -> Read<Entry> {
+        if self.open("?") {
+            let set = self.of_set()?;
+            return Ok(Self::entry(Claim::Only { set, conditions: self.have()?, who: vec![] }, None));
+        }
         let back = self.at;
         loop {
             if !self.word("key") && matches!(self.token().kind, T::Name | T::Quoted) && self.is_cell(1) {
@@ -1071,7 +1099,11 @@ impl<'a> Parser<'a> {
     }
     fn statement(&mut self) -> Read<Entry> {
         let kind = self.token().kind;
-        if kind == T::Number || self.is_word(0, "number") || self.is_word(0, "percent") {
+        let asked = self.asking && self.is_mark(0, "?");
+        if asked && self.is_word(1, "is") {
+            return self.rank();
+        }
+        if asked || kind == T::Number || self.is_word(0, "number") || self.is_word(0, "percent") {
             return self.count();
         }
         for w in ["all", "some", "no", "most"] {
@@ -1107,7 +1139,7 @@ impl<'a> Parser<'a> {
             || (matches!(kind, T::Name | T::Quoted)
                 && self.is_cell(1)
                 && self.is_word(2, "is")
-                && self.ahead(3).kind == T::Ordinal)
+                && (self.ahead(3).kind == T::Ordinal || self.asking && self.is_mark(3, "?")))
         {
             return self.rank();
         }
@@ -2599,6 +2631,7 @@ impl<'a> Parser<'a> {
                     width: 0,
                 });
                 let mut sub = Parser {
+                    asking: false,
                     list: sub_tokens,
                     at: 0,
                     vocabulary: self.vocabulary,
@@ -2660,6 +2693,7 @@ impl<'a> Parser<'a> {
                 width: 0,
             });
             let mut sub = Parser {
+                asking: false,
                 list: sub_list,
                 at: 0,
                 vocabulary: self.vocabulary,
@@ -3253,6 +3287,7 @@ impl<'a> Parser<'a> {
                 });
                 self.at = end;
                 let mut sub = Parser {
+                    asking: false,
                     list: sub_list,
                     at: 0,
                     vocabulary: self.vocabulary,
@@ -3941,6 +3976,20 @@ impl<'a> Parser<'a> {
                 written = Some(Self::written(&self.list[from..end]));
                 block(id, Body::Entry(e))
             }
+            "ask" => {
+                let id = self.name("an id")?;
+                let places = self.list.iter().filter(|t| t.kind == T::Mark && t.text == "?").count();
+                if places > 1 {
+                    return self.fail("E002", "a question has one \"?\": ask twice");
+                }
+                self.asking = true;
+                if self.token().kind == T::End {
+                    return self.fail("E103", "the question asks nothing");
+                }
+                let e = self.statement()?;
+                self.asking = false;
+                block(id, Body::Ask(e))
+            }
             "cited" | "unchecked" => {
                 let id = self.name("an id")?;
                 // what is cited may be a day, or the words of the source ("12.527", "art. 5"), for the text to print;
@@ -4114,6 +4163,7 @@ impl<'a> Parser<'a> {
                     &head.text,
                     [
                         "claim",
+                        "ask",
                         "cited",
                         "unchecked",
                         "gap",
@@ -4234,6 +4284,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
                         unread,
                         entities: IndexMap::new(),
                         inside: IndexMap::new(),
+                        asking: false,
                     })
                     .block()
                     {
@@ -4277,8 +4328,17 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let last = g.last().unwrap();
             let mut list = g.clone();
             list.push(Token { kind: T::End, text: String::new(), line: last.line, column: last.column + last.width, width: 0 });
-            match (Parser { list, at: 0, vocabulary: &reading, rows, unread, entities: IndexMap::new(), inside: IndexMap::new() })
-                .block()
+            match (Parser {
+                list,
+                at: 0,
+                vocabulary: &reading,
+                rows,
+                unread,
+                entities: IndexMap::new(),
+                inside: IndexMap::new(),
+                asking: false,
+            })
+            .block()
             {
                 Ok(b) => blocks[i] = Some(b),
                 Err(p) => problems.push(p),
@@ -4297,6 +4357,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
         let kind = match b.body {
             Body::Defaults { .. } | Body::Import { .. } | Body::Named(_) => continue,
             Body::Entry(_) => "claim",
+            Body::Ask(_) => "ask",
             _ => g[0].text.as_str(),
         };
         let key = format!("{kind} {}", b.id);
