@@ -2095,7 +2095,8 @@ fn rules_invalid_and_diagnose_comprehensive() {
             query: None,
             controls: vec![],
             public: vec![],
-            notes: vec![]
+            notes: vec![],
+            written: None
         }))
         .is_some()
     );

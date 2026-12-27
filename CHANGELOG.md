@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-27
+
+### Added
+- **Inline dataset rows & Apache Parquet datasets**: a `dataset` block may embed its frozen rows directly inside `.psefo` (`columns c1 c2 ...` followed by `row ...` lines, with `empty` for null cells), verified against `rows_sha256` (`E402`). Commands (`check`, `ask`, `tables`, `figures`, `dossiers`, `record`, `recheck`, `fmt`) and MCP (`psefo_check`, `psefo_ask`) run without `--data` when datasets are inline. Native builds also read and write Zstd-compressed Apache Parquet files (`<name>.parquet` in `--data DIR`, with `psefo:*` footer metadata and column-pruned reads via `psefo::parquet::read_file`, zero impact on `wasm32`), pinned by the same `rows_sha256`. `psefo inline FILE... --data DIR [--max-rows N] [--parquet] [--write]` embeds smaller `.jsonl` extracts inline and converts larger ones to `.parquet`.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

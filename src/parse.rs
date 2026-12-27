@@ -1536,8 +1536,47 @@ impl<'a> Parser<'a> {
         }
         let (mut notes, mut controls, mut public) = (vec![], Vec::<Control>::new(), vec![]);
         let (mut sql, mut collection, mut rule, mut query) = (None, None, None, None);
+        let mut written: Option<WrittenRows> = None;
         loop {
-            if self.word("sql") {
+            if self.is_word(0, "columns") {
+                let at = self.token().clone();
+                self.next();
+                if written.is_some() {
+                    return Self::fail_at("E204", "columns written twice in a dataset", &at);
+                }
+                let mut columns: Vec<String> = vec![];
+                while self.token().line == at.line && matches!(self.token().kind, T::Name | T::Quoted) {
+                    let c = self.token().clone();
+                    let name = self.name("a column")?;
+                    if columns.contains(&name) {
+                        return Self::fail_at("E204", format!("the column {name} is written twice"), &c);
+                    }
+                    columns.push(name)
+                }
+                if columns.is_empty() {
+                    return Self::fail_at(
+                        "E103",
+                        "columns names the columns of the rows, on its line: columns uf name total",
+                        &at,
+                    );
+                }
+                let mut rows = vec![];
+                while self.is_word(0, "row") && self.list.get(self.at + 1).is_some_and(|t| t.kind == T::Row) {
+                    self.next();
+                    let t = self.token().clone();
+                    self.next();
+                    let cells = cells(&t.text).or_else(|why| Self::fail_at("E003", why, &t))?;
+                    if cells.len() != columns.len() {
+                        return Self::fail_at(
+                            "E003",
+                            format!("this row has {} cells and the columns are {}", cells.len(), columns.len()),
+                            &t,
+                        );
+                    }
+                    rows.push(columns.iter().cloned().zip(cells).collect())
+                }
+                written = Some(WrittenRows { columns, rows })
+            } else if self.word("sql") {
                 if sql.is_some() {
                     return self.fail("E204", "sql written twice in a dataset");
                 }
@@ -1582,7 +1621,35 @@ impl<'a> Parser<'a> {
                 "a dataset of the database shows how it was extracted: \"sql\", \"query\", \"collection\", or \"rule\"",
             );
         }
-        Ok(Dataset { origin, database, from, rows, sha256, rows_sha256, controls, public, notes, sql, collection, rule, query })
+        if let Some(w) = &written {
+            if from.is_some() {
+                return self.fail("E103", "the rows of a dataset are written in it or kept in a source, not both");
+            }
+            if sha256.is_some() || rows_sha256.is_none() {
+                return self
+                    .fail("E103", "rows written in the text have no file: give rows_sha256, the print of the rows, not sha256");
+            }
+            if w.rows.len() as u64 != rows {
+                return self.fail("E402", format!("the dataset says rows {rows} and {} are written", w.rows.len()));
+            }
+        }
+        let written = written.map(std::sync::Arc::new);
+        Ok(Dataset {
+            origin,
+            database,
+            from,
+            rows,
+            sha256,
+            rows_sha256,
+            controls,
+            public,
+            notes,
+            sql,
+            collection,
+            rule,
+            query,
+            written,
+        })
     }
     /// Who published the data, in every language of the book.
     fn public_source(&mut self) -> Read<PublicSource> {
@@ -4432,7 +4499,77 @@ impl<'a> Parser<'a> {
     }
 }
 
-const VOCABULARY: [&str; 5] = ["period", "universe", "measure", "term", "named"];
+const VOCABULARY: [&str; 6] = ["period", "universe", "measure", "term", "named", "dataset"];
+
+/// Overlays inline rows written inside `dataset` blocks on top of an outer `Rows` store.
+struct InlineOverlay<'a> {
+    written: &'a std::collections::HashMap<String, std::sync::Arc<WrittenRows>>,
+    outer: Option<&'a dyn Rows>,
+}
+impl Rows for InlineOverlay<'_> {
+    fn rows(&self, data: &str) -> &[crate::Row] {
+        self.written.get(data).map_or_else(|| self.outer.map_or(&[][..], |o| o.rows(data)), |w| w.rows.as_slice())
+    }
+    fn document(&self, id: &str) -> Option<&str> {
+        self.outer.and_then(|o| o.document(id))
+    }
+}
+
+/// The cells of a row of a dataset, as written: a text between quotes, a number as JSON writes it, true, false, `empty`
+/// for a cell without a value, or a list or an object in JSON.
+pub(crate) fn cells(raw: &str) -> Result<Vec<Value>, String> {
+    let (b, mut at, mut out) = (raw.as_bytes(), 0, vec![]);
+    loop {
+        while at < b.len() && b[at].is_ascii_whitespace() {
+            at += 1
+        }
+        if at == b.len() {
+            return Ok(out);
+        }
+        let (value, n) = match b[at] {
+            b'"' => {
+                let mut n = at + 1;
+                while n < b.len() && b[n] != b'"' {
+                    n += if b[n] == b'\\' { 2 } else { 1 }
+                }
+                if n >= b.len() {
+                    return Err("a text between quotes does not close on its line".into());
+                }
+                let text: String = serde_json::from_str(&raw[at..=n])
+                    .map_err(|_| "bad escape in a text: use \\\" for a quote and \\\\ for a backslash".to_owned())?;
+                (Value::String(text), n + 1)
+            }
+            b'[' | b'{' => {
+                let mut read = serde_json::Deserializer::from_str(&raw[at..]).into_iter::<Value>();
+                let v = read.next().ok_or("a list does not close on its line")?.map_err(|e| format!("a list in JSON: {e}"))?;
+                (v, at + read.byte_offset())
+            }
+            _ => {
+                let n = at + b[at..].iter().take_while(|c| !c.is_ascii_whitespace()).count();
+                let word = &raw[at..n];
+                let v = match word {
+                    "empty" => Value::Null,
+                    "true" => Value::Bool(true),
+                    "false" => Value::Bool(false),
+                    _ => match serde_json::from_str::<Value>(word) {
+                        Ok(v @ Value::Number(_)) => v,
+                        _ => {
+                            return Err(format!(
+                                "\"{word}\" is not a cell: a text between quotes, a number as 12.5 or -3, true, false, or empty"
+                            ));
+                        }
+                    },
+                };
+                (v, n)
+            }
+        };
+        if n < b.len() && !b[n].is_ascii_whitespace() {
+            return Err("two cells of a row are apart by a space".into());
+        }
+        out.push(value);
+        at = n
+    }
+}
 
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document
 /// holds the blocks without problems; a caller that finds problems does not use it.
@@ -4457,6 +4594,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     }
     let mut blocks: Vec<Option<Block>> = groups.iter().map(|_| None).collect();
     let (mut problems, mut vocabulary) = (vec![], outer.clone());
+    let mut inline_written: std::collections::HashMap<String, std::sync::Arc<WrittenRows>> = std::collections::HashMap::new();
     for step in 0..5 {
         if step == 2 {
             // Derived measures may depend on earlier derived measures in the same file; resolve to a fixed point.
@@ -4520,11 +4658,13 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             continue;
         }
         let reading = vocabulary.clone();
+        let overlay = InlineOverlay { written: &inline_written, outer: rows };
+        let step_rows = if step == 4 && !inline_written.is_empty() { Some(&overlay as &dyn Rows) } else { rows };
         for (i, g) in groups.iter().enumerate() {
             let kind = g[0].text.as_str();
             let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
             let mine = match step {
-                0 => ["period", "universe", "named"].contains(&kind),
+                0 => ["period", "universe", "named", "dataset"].contains(&kind),
                 1 => kind == "measure" && !is_derived,
                 3 => kind == "term",
                 _ => !VOCABULARY.contains(&kind),
@@ -4539,7 +4679,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
                 list,
                 at: 0,
                 vocabulary: &reading,
-                rows,
+                rows: step_rows,
                 unread,
                 entities: IndexMap::new(),
                 inside: IndexMap::new(),
@@ -4549,6 +4689,15 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             {
                 Ok(b) => blocks[i] = Some(b),
                 Err(p) => problems.push(p),
+            }
+        }
+        if step == 0 {
+            for b in blocks.iter().flatten() {
+                if let Body::Dataset(d) = &b.body
+                    && let Some(w) = &d.written
+                {
+                    inline_written.insert(b.id.clone(), w.clone());
+                }
             }
         }
         vocabulary.extend(&Document { blocks: blocks.iter().flatten().cloned().collect(), trailing: vec![] }.vocabulary());

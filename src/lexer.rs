@@ -22,6 +22,8 @@ pub enum Kind {
     Date,
     Moment,
     Mark,
+    /// The cells of a row written in a dataset, as written: the rest of a line that begins `row` at column 3.
+    Row,
     End,
 }
 #[derive(Clone, Debug)]
@@ -170,8 +172,17 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
             && ((matches!(text.as_str(), "sql" | "query" | "rows") && column == 3) || (is_lang && (column == 3 || column == 5)))
             && rest[n..].iter().take_while(|c| **c != '\n').all(|c| c.is_whitespace());
         let opener: String = text.clone();
+        let row = kind == Kind::Name && column == 3 && text == "row";
         out.push(Token { kind, text, line, column, width: n });
         at += n;
+        // a row of a dataset is read whole, and its cells later: a book may write many thousands of them
+        if row {
+            let n = s[at..].iter().take_while(|c| **c != '\n').count();
+            let text: String = s[at..at + n].iter().collect();
+            out.push(Token { kind: Kind::Row, text: text.trim().to_owned(), line, column: column + 4, width: n });
+            at += n;
+            continue;
+        }
         if opens {
             let pad = if column == 5 { "      " } else { "    " };
             let body_col = if column == 5 { 7 } else { 5 };

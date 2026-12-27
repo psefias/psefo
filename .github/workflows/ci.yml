@@ -29,7 +29,7 @@ jobs:
       - name: Clippy without the optional parts, and with each one alone
         run: |
           cargo clippy --all-targets --no-default-features -- -D warnings
-          for part in source ledger neural; do
+          for part in source ledger neural parquet; do
             cargo clippy --all-targets --no-default-features --features "${part}" -- -D warnings
           done
       - name: Doc

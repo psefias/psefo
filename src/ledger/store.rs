@@ -58,23 +58,32 @@ impl DirData {
         let rd = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         for entry in rd.flatten() {
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
-                continue;
-            }
+            let ext = path.extension().and_then(|e| e.to_str());
             let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else { continue };
-            let raw = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let sha = prints::sha256(&raw);
-            let text = String::from_utf8(raw).map_err(|e| format!("{}: {e}", path.display()))?;
-            let mut list = Vec::new();
-            for (idx, line) in text.lines().enumerate() {
-                if line.trim().is_empty() {
-                    continue;
+            if ext == Some("jsonl") {
+                let raw = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                let sha = prints::sha256(&raw);
+                let text = String::from_utf8(raw).map_err(|e| format!("{}: {e}", path.display()))?;
+                let mut list = Vec::new();
+                for (idx, line) in text.lines().enumerate() {
+                    if line.trim().is_empty() {
+                        continue;
+                    }
+                    let row: Row = serde_json::from_str(line).map_err(|e| format!("{}:{}: {e}", path.display(), idx + 1))?;
+                    list.push(row);
                 }
-                let row: Row = serde_json::from_str(line).map_err(|e| format!("{}:{}: {e}", path.display(), idx + 1))?;
-                list.push(row);
+                tables.insert(stem.to_owned(), list);
+                shas.insert(stem.to_owned(), sha);
+            } else if ext == Some("parquet") && !tables.contains_key(stem) {
+                #[cfg(all(feature = "parquet", not(target_arch = "wasm32")))]
+                {
+                    let raw = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                    let sha = prints::sha256(&raw);
+                    let list = crate::parquet::read_file(&path, None)?;
+                    tables.insert(stem.to_owned(), list);
+                    shas.insert(stem.to_owned(), sha);
+                }
             }
-            tables.insert(stem.to_owned(), list);
-            shas.insert(stem.to_owned(), sha);
         }
         Ok(Self { rows: MemoryRows(tables), shas })
     }

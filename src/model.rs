@@ -819,12 +819,22 @@ pub struct Dataset {
     pub rule: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
+    /// The rows themselves, written in the text: `columns` once, then a `row` a line. No file keeps them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written: Option<std::sync::Arc<WrittenRows>>,
 }
 impl Dataset {
     /// The declared print of the rows, or that of their file.
     pub fn print(&self) -> Option<String> {
         self.rows_sha256.clone().or_else(|| self.sha256.clone())
     }
+}
+/// Rows written in the text of a dataset. A cell written `empty` is `null`: it has no value, and is never zero.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WrittenRows {
+    pub columns: Vec<String>,
+    pub rows: Vec<crate::Row>,
 }
 /// Who published the data, in the words of each language: institution, survey, what it covers and its table.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

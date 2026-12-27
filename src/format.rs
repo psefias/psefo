@@ -38,6 +38,13 @@ fn column(s: &str) -> String {
 fn cell(v: &Value) -> String {
     if let Some(x) = v.as_f64() { Num(x).to_string() } else { v.to_string() }
 }
+/// A cell of a row written in a dataset, read back as the same value: JSON, with `empty` for one without a value.
+fn written_cell(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => "empty".into(),
+        Some(v) => v.to_string(),
+    }
+}
 /// Digits in threes, from five digits on: 157_646_356.
 fn digits(s: &str) -> String {
     let (sign, rest) = s.strip_prefix('-').map_or(("", s), |r| ("-", r));
@@ -968,6 +975,13 @@ impl Writer<'_> {
                     }
                 }
                 out.extend(raw(&d.sql));
+                if let Some(w) = &d.written {
+                    out.push(format!("columns {}", w.columns.iter().map(|c| column(c)).collect::<Vec<_>>().join(" ")));
+                    out.extend(w.rows.iter().map(|r| {
+                        let cells: Vec<String> = w.columns.iter().map(|c| written_cell(r.get(c))).collect();
+                        format!("row {}", cells.join(" "))
+                    }));
+                }
                 out
             }
             Body::Record(r) => {
@@ -1479,9 +1493,25 @@ fn comments(list: &[String]) -> impl Iterator<Item = String> {
 
 /// The canonical text of a document. `outer`: definitions from other texts, for the totals and the units.
 pub fn format(doc: &Document, outer: &Vocabulary, rows: Option<&dyn Rows>) -> String {
+    struct DocOverlay<'a> {
+        written: std::collections::HashMap<&'a str, &'a [crate::Row]>,
+        outer: Option<&'a dyn Rows>,
+    }
+    impl Rows for DocOverlay<'_> {
+        fn rows(&self, data: &str) -> &[crate::Row] {
+            self.written.get(data).copied().unwrap_or_else(|| self.outer.map_or(&[][..], |o| o.rows(data)))
+        }
+        fn document(&self, id: &str) -> Option<&str> {
+            self.outer.and_then(|o| o.document(id))
+        }
+    }
+    let written: std::collections::HashMap<&str, &[crate::Row]> =
+        doc.datasets().into_iter().filter_map(|(id, d)| d.written.as_ref().map(|w| (id, w.rows.as_slice()))).collect();
+    let ov = DocOverlay { written, outer: rows };
+    let effective = if ov.written.is_empty() { rows } else { Some(&ov as &dyn Rows) };
     let mut v = outer.clone();
     v.extend(&doc.vocabulary());
-    let w = Writer { v, rows };
+    let w = Writer { v, rows: effective };
     let mut out: Vec<String> = doc.blocks.iter().map(|b| w.block(b)).collect();
     if !doc.trailing.is_empty() {
         out.push(comments(&doc.trailing).collect::<Vec<_>>().join("\n"))

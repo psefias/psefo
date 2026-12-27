@@ -18,6 +18,9 @@ pub mod multi;
 /// What finds claims in prose and scores what a model writes. It never gives a verdict.
 #[cfg(feature = "neural")]
 pub mod neural;
+/// Columnar frozen datasets in Apache Parquet (Zstd compression, `psefo:*` footer metadata, and column pruning).
+#[cfg(all(feature = "parquet", not(target_arch = "wasm32")))]
+pub mod parquet;
 pub mod parse;
 pub mod prints;
 pub mod recheck;
