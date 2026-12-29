@@ -15,6 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - **Psefo/1 inline rows are migration input only**: `check`, `tree`, `fmt`, `ask`, `record`, `recheck`, `tables`, `figures` and `dossiers` refuse inline rows with `E103` and point to `pack`. The legacy parser is used only by `pack` and `inline`.
 
+### Removed
+- **Python package and PyPI workflow**: the project is Rust-only. Python bindings, their tests, package metadata and registry entries were removed. CI uses Rust, WebAssembly and Node directly.
+
 ## [0.10.0] - 2026-12-27
 
 ### Added
