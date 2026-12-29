@@ -42,9 +42,9 @@ A **time series** is a measure declared `during each year` (where `year` is a da
 
 ---
 
-## 3. Complete Static Diagnostic Table (`E001`–`E501`)
+## 3. Complete Static Diagnostic Table (`E001`–`E613`)
 
-All static rules (`E001`–`E401`) execute **before reading any data row** (`E402` validates frozen dataset/document SHA-256 digests). Every refusal carries its stable code in `reasons` and follows `file:line CODE: what is wrong — what to write`:
+All static rules (`E001`–`E401`, `E601`–`E602`, `E610`, `E612`–`E613`) execute **before reading any data row** (`E402`–`E404`, `E604`–`E607`, and `E611` validate frozen digests, dataset controls, chart invariants, map keys, editorial verdicts, and video scene semantics). Every refusal carries its stable code in `reasons` and follows `file:line CODE: what is wrong — what to write`:
 
 ```text
 north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "North"
@@ -54,35 +54,45 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 |---|---|---|
 | `E001` | Lexical / Syntax | Invalid token, stray character, unclosed string, or off-side indentation violation |
 | `E002` | Lexical / Syntax | Invalid or unresolved `import` path or unsupported top-level block structure |
-| `E003` | Lexical / Syntax | Non-existent Gregorian calendar date literal (e.g. `2026-02-30`) |
+| `E003` | Lexical / Syntax | Non-existent Gregorian calendar date literal (e.g. `2026-02-30`), invalid sha256, or impossible literal value |
 | `E101` | Completeness | Missing comparison universe on a count, superlative, or ranking claim |
 | `E102` | Completeness | Ranking omits explicit tie policy (`without_ties` or `tied_with`) |
-| `E103` | Completeness | Claim omits a verifiable assertion (bound, value, or relation) |
-| `E104` | Completeness | Change/movement claim omits unit basis (`points`, `percent`, or `units`) |
+| `E103` | Completeness | Claim omits a verifiable assertion (bound, value, source, reason, or query) |
+| `E104` | Completeness | Change claim omits unit basis (`points`, `percent`, or `times`) |
 | `E105` | Completeness | Mean omits weighting (`simple mean` or `mean weighted_by w`) |
-| `E201` | Type & Domain | Incompatible measure units or bases across a comparison, or `top n` covering all entities |
-| `E202` | Type & Domain | Incompatible time periods across a comparison (outside changes and movements) |
+| `E201` | Type & Domain | Incompatible measure units or bases across a comparison, or `%` applied to a non-percentage unit |
+| `E202` | Type & Domain | Incompatible time periods across a comparison, or change/movement not moving forward in time |
 | `E203` | Type & Domain | Reference to an undefined measure, universe, period, or term (suggests nearest match) |
-| `E204` | Type & Domain | Duplicate identifier definition within the same namespace |
+| `E204` | Type & Domain | Duplicate identifier, property, or limit definition |
 | `E205` | Type & Domain | Vacuous or impossible bound for the declared unit domain |
-| `E206` | Type & Domain | `share_of` part is not contained within the whole |
-| `E207` | Type & Domain | `percent` applied to a change between two percentages without declaring `points` |
-| `E208` | Type & Domain | Measure grain mismatch relative to the target universe or aggregation scope |
-| `E209` | Type & Domain | A name, a date or an amount used as another of them (`is "…"` and `is different_from` need a measure whose unit is `"text"`), arithmetic across incompatible tables/entities, constant zero divisor, or direct/indirect derived-measure cycle |
-| `E210` | Type & Domain | Measure formula exceeds the decidable single-column or ratio-of-sums subset |
-| `E211` | Type & Domain | Invalid scope, missing series point, or malformed entity selector |
-| `E212` | Type & Domain | Invalid tie entity list (self-tie or duplicate tie partner) |
-| `E213` | Type & Domain | Pre-rounded source column compared without declaring `rounded` on the measure/claim |
-| `E301` | Passage Integrity | Passage slot references an unknown claim identifier |
-| `E302` | Passage Integrity | Duplicate claim identifier or conflicting slot binding inside a `psefo` passage |
-| `E303` | Passage Integrity | Claim declared inside a `psefo` block is never referenced by a language branch |
-| `E304` | Passage Integrity | Paragraph count mismatch across language branches of the same `psefo` passage |
-| `E305` | Passage Integrity | Unbacked literal number appearing in prose outside a verified `{slot}` binding |
-| `E401` | Bounds | Numeric literal or decimal exponent exceeds supported safe rational bounds |
+| `E206` | Type & Domain | `share_of` requires compatible non-ratio quantities of the same measure |
+| `E207` | Type & Domain | `percent` applied to a change/movement between two percentages without declaring `points` |
+| `E208` | Type & Domain | Measure grain mismatch, missing scope size, or missing series point |
+| `E209` | Type & Domain | A name, a date or an amount used as another of them (`is "…"` and `is different_from` need `unit "text"`), invalid row composition, or direct/indirect derived-measure cycle |
+| `E210` | Type & Domain | Claim entry shape mismatch or undecided `{slot}` precision/scale modifier |
+| `E211` | Type & Domain | No entity with that name, or ambiguous entity name requiring explicit key |
+| `E212` | Type & Domain | Declared set size disagrees with universe vocabulary size |
+| `E213` | Type & Domain | Pre-rounded source column compared without declaring `rounded` on the measure |
+| `E301` | Passage Integrity | A language in a passage or book front matter is missing a translation, span, or cross-reference present in another language |
+| `E302` | Passage Integrity | Paragraph count mismatch across language branches of the same `psefo` passage or `scene` caption |
+| `E303` | Passage Integrity | Passage slot, modifier, panel, verdict, or `{table}`/`{figure}` reference names an unknown identifier |
+| `E304` | Passage Integrity | Claim declared inside a `psefo` or `scene` block is never referenced by any text, table, panel, or verdict |
+| `E305` | Passage Integrity | Unbacked literal number appearing in prose outside a verified `{slot}` binding or `named` declaration |
+| `E306` | Passage Integrity | A `{table}` or `{figure}` reference points to a passage outside chapters, which has no chapter number |
+| `E401` | Bounds | Numeric literal, percentile, window, fps, or decimal exponent exceeds supported safe bounds |
 | `E402` | Snapshot Integrity | Frozen dataset or documentary artifact SHA-256 mismatch (`check`, `recheck`, `record`, `recheck_diff`) |
-| `E403` | Tables | A `table` of a `psefo` cannot be read from the frozen rows: a column that is not there, a cut on a tie, a value that is not whole and says no `decimals` |
-| `E404` | Control Totals | The rows of a `dataset` are not what a `control` of it says, a total or a limit of every row, or it cannot be read (`check`, `tables`, `recheck`, `record`, `recheck_diff`); no claim of the book is answered |
+| `E403` | Tables & Figures | A `table`, `figure`, or `dossier` cannot be read from the frozen rows (missing column, cut on a tie, missing `decimals`) |
+| `E404` | Control Totals | Frozen rows violate a `control total` or `control every` guard on their dataset; no claim of the book is answered |
 | `E501` | Provenance Drift | Level-3 engine drift: all recorded prints and engine version match, yet the fresh verdict diverges |
+| `E601` | Book Compilation | Book compilation metadata is invalid or incomplete (`format`, `kind`, `outputs`, or chapterless section outside a part) |
+| `E602` | Book Compilation | Two compiled identifiers collide after normalizing underscores (`_`) to hyphens (`-`) |
+| `E604` | Visual Invariants | A `figure` violates a visual invariant of its drawing form (negative value in non-negative chart, non-numeric axis, or empty distribution) |
+| `E606` | Geographic Keys | A geographic map key does not match the declared map (`br-uf` 2-letter UF, `br-municipality` 7-digit IBGE) |
+| `E607` | Verdict Parity | An editorial `verdict` state contradicts the evaluated verdict of its backing statement |
+| `E610` | Video Compilation | `video` or `scene` block is missing a required property for its format, narration, or scene kind |
+| `E611` | Video Semantics | Video scene semantic invariant failed (verdict state mismatch, `method` `part > whole`, or unknown `city` entity) |
+| `E612` | Video Cues | A callout or limit `cue` phrase does not appear in the scene `caption` for that language |
+| `E613` | Video Sources | A data-bearing video scene lacks a `public` dataset source or declares an invalid Brazilian UF |
 
 ---
 
@@ -111,7 +121,6 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `… have m is equal_to m2`, `… have m is different_from m2` | The same, of the two texts of each entity |
 | `q is 2026-11-18` | Cell matches ISO 8601 date exactly |
 | `rise in / fall in / change in m …` | Movement between two series points (or `from the previous col`, including `%`) matches |
-| `chart "x" shows m of all N …` | Every printed cell equals the datum at printed decimals and no entity is omitted |
 
 ### Comparing Two Texts
 
@@ -181,7 +190,7 @@ Universes accept `except` exclusions, `where` filters, `top n`, and `bottom n`. 
 
 ## 5. Days & Locale Formatting
 
-Dates are written `YYYY-MM-DD` in `.psefo` and frozen JSONL cells. Invalid calendar dates fail statically (`E003`); ambiguous cell strings (`04/10/2026`) evaluate to `unproven`. Locale formatting is performed by `psefo::day::print` (and `day()` in `psefo-wasm`):
+Dates are written `YYYY-MM-DD` in `.psefo` and frozen Parquet/JSONL cells. Invalid calendar dates fail statically (`E003`); ambiguous cell strings (`04/10/2026`) evaluate to `unproven`. Locale formatting is performed by `psefo::day::print` (and `day()` in `psefo-wasm`):
 
 | Language | Formatted `2026-11-13` |
 |---|---|
@@ -196,12 +205,12 @@ Dates are written `YYYY-MM-DD` in `.psefo` and frozen JSONL cells. Invalid calen
 - One `database` block may be read twice, from two files that import it, when both say the same; two that differ are refused.
 - `from a to b` in a `figure` keeps those points of its `over` column, or of its `by` column when it has no other. A figure may show a measure made of others.
 - `database` and `dataset` pin frozen snapshot metadata, SQL extraction queries (`psefo sql NAME`), row counts, and SHA-256 digests without executing live SQL.
-- **Parquet dataset storage**: a `dataset` declares `storage "parquet"` (the default) and its rows live in `<name>.parquet` in `--data DIR`, Zstd-compressed, with `psefo:*` footer metadata and column pruning on native targets. `sha256` identifies the file and `rows_sha256` identifies the rows independently of storage. Psefo/1 inline rows (`columns` followed by `row` lines) are accepted only by the `pack` migration: `psefo pack FILE... --data DIR --write` moves every dataset to Parquet and removes inline rows. Other commands refuse them with `E103` and point to `pack`. The storage adapter resolves the declared format, so another adapter can be added without changing claims or book prose.
+- **Parquet dataset storage**: a `dataset` declares `storage "parquet"` (the default) and its rows live in `<name>.parquet` in `--data DIR`, Zstd-compressed, with `psefo:*` footer metadata and column pruning on native targets. `sha256` identifies the file and `rows_sha256` identifies the rows independently of storage. `psefo pack FILE... --data DIR --write` converts file-backed JSONL datasets to Parquet and removes old JSONL files. The storage adapter resolves the declared format, so another adapter can be added without changing claims or book prose.
 - `source lake kind bigquery address "project.data.table"` says where rows are kept outside the files, and `from lake` in a `dataset` that its rows are there. Its query names the address as `{{lake}}`. The dataset gives `rows_sha256`, the print of the rows in any order and format: rows that changed in the source are refused (`E402`). The kind is a label: `psefo sources FILE...` says what to bring. `psefo` brings the kinds `bigquery`, `postgres` and `web` (a CSV or JSON file at an https address) with `--host` or `--allow`; for any other kind another program does, and `psefo check FILE... --rows -` checks what it brought. A dataset may have `sha256` too, and then a file and the source answer the same.
 - `psefo figures FILE... --data DIR` gives the points of every `figure`, `psefo tables FILE... --data DIR` gives the rows of every `table`, and `psefo dossiers FILE... --data DIR` instantiates every parametric entity profile of a `dossier` (with per-entity fields and filtered figures). Every value is computed directly from the frozen rows as a claim is.
 - A `figure` says everything in the words of its reader: the measure by its `name`, the unit by `unit "R$/hab." pt "reais por habitante" en "reais per person"`, its columns by `words uf pt "Estado" en "State"`, highlighted entities by `highlight "Norte", "Sudeste"`, the words of the data by `says "LARGE" pt "Grande" en "Large"`, and a `note`. `check` warns of each one that would reach the reader raw. Words change no print: a record stays as it is.
 - `title pt "…" en "…"` in a `psefo` is the heading over its text. `{table place}` and `{figure place 2}` in a text send the reader to a table or a figure of a `psefo`: the number is never typed, because who prints the book counts them. One that is not there is refused (`E303`), one pointing to a `psefo` outside chapters (no chapter number) is refused (`E306`), and one a language leaves out too (`E301`).
-- A `figure` of one measure `by` a column is bars; `as line` joins its points along the column; `figure shows a and b by year as area` or `as stacked_bars [normalized]` draws measures of one unit one on another as parts of a whole; `as diverging` draws signed bars (positive and negative); `by col over period from a to b as slope` compares two endpoints; `as box` computes exact rational quartiles (`min`, `q1`, `median`, `q3`, `max`, `count`) per group; `as waffle [columns N]` and `as treemap` show parts of a whole; and `as map "NAME"` / `as symbol_map "NAME"` bind geographic keys (after `as map` or `as choropleth`, `classes 10, 20, 50` says where the colours turn: under 10, 10 to under 20, 20 to under 50, and 50 on) (`br-uf` enforces 2-letter UF codes, `br-municipality` enforces 7-digit IBGE codes, `E606`). Visual invariants (non-negative charts with values `< 0`, non-numeric line/area/slope axes, empty box distributions) are refused by `check` (`E604`).
+- A `figure` of one measure `by` a column is bars; `as line` joins its points along the column (and accepts multiple measures of one unit, `figure shows a and b by year as line`, for multi-series lines); `figure shows a and b by year as area` or `as stacked_bars [normalized]` draws measures of one unit one on another as parts of a whole; `as diverging` draws signed bars (positive and negative); `by col over period from a to b as slope` compares two endpoints; `as box` computes exact rational quartiles (`min`, `q1`, `median`, `q3`, `max`, `count`) per group; `as waffle [columns N]` and `as treemap` show parts of a whole; and `as map "NAME"` / `as symbol_map "NAME"` bind geographic keys (after `as map` or `as choropleth`, `classes 10, 20, 50` says where the colours turn: under 10, 10 to under 20, 20 to under 50, and 50 on) (`br-uf` enforces 2-letter UF codes, `br-municipality` enforces 7-digit IBGE codes, `E606`). Visual invariants (non-negative charts with values `< 0`, non-numeric line/area/slope axes, empty box distributions) are refused by `check` (`E604`).
 - `table of all cities [order by <scalar> [asc | desc]] [as lookup [first "Alfa", "Beta"] | as ranking]` supports explicit sorting, interactive one-row-at-a-time lookups, inline ranking bars (`as ranking`), highlighted entities (`highlight ...`), and computed aggregate summary rows (`with total pt "Total" en "Total"`). A lookup has no number in a book, so `{table NAME}` cannot name it (`E303`).
 - `with total of all <set> pt "…"` in a table is the total of another set of the same universe, read from its rows: a subtotal, or the whole beside a part. A set with nobody in it is refused (`E403`).
 - `table of claims` and `table of words` have rows that are written, after `columns pt "…" pt "…"`, where a language said again begins the next column. In a table of claims `row pt "…" shows a b` names a statement of the same `psefo` for each column. In a table of words `row pt "…" says pt "…" pt "…"` gives the words of each cell, and a number there has to be a slot (`E305`). Every row has a cell for each column (`E103`); `labels` is the head over the titles of the rows. They count among the tables of the `psefo`.
@@ -210,7 +219,7 @@ Dates are written `YYYY-MM-DD` in `.psefo` and frozen JSONL cells. Invalid calen
   - `verdict` (`statement`, `of <id>`, `state proved | refuted | pending | not_disclosed`, optional `detail`, `rule`, `delta <id>`) binds an editorial verdict box to a real claim or `absence` statement; `psefo check` refuses any `state` that contradicts the evaluated verdict (`E607`).
   - `limits [as steps]` (`badge`, `item <said> because <said> [cue <said>]`) declares what the data cannot establish, guarded against loose numbers (`E305`).
 - `dossier of (all | top/bottom N) <set> [order by <scalar> [asc | desc]]` declares a parametric profile template instantiated for every entity of a universe (such as municipality atlases or legislator profiles), with `first`, `field <scalar> [decimals N]`, `words <column>`, per-entity `figure` blocks filtered automatically by entity key, `says`, and `note`.
-- A `panel` puts numbers side by side: `shows <id> pt "…" en "…"` for statements of the same `psefo`. No number is typed in it, and it is credited as a table is.
+- A `panel` puts numbers side by side: `shows <id> pt "…" en "…"` for statements of the same `psefo`, with an optional `note pt "…" en "…"` (guarded by `E301`/`E303`/`E305` and credited automatically). No number is typed in it, and it is credited as a table is.
 - `{law.day}` prints a day in the short form of each language and `{law.day in_full}` in its long form: 1º de janeiro de 2026, January 1, 2026, 1 de enero de 2026, 1er janvier 2026, 1. Januar 2026. Other slots take modifiers, each once, in any order (`{delta in_millions 2 signed}`); an unknown one is refused (`E303`), and one the claim does not decide too (`E210`). `psefo::slot::print` (`print_slot` in WASM, `printSlot` in TypeScript) prints them, and `{id}` alone, so that every reader prints the same digits:
   - **Scale**: `in_thousands`, `in_millions`, `in_billions`, `in_trillions` print the number and the word of the scale; `compact` picks the scale. The word is the one of the language, long or short scale, singular or plural: 1 200 000 000 `in_billions` is "1,2 bilhão", "1.2 billion", "1.2 mil millones", "1,2 milliard", "1,2 Milliarden". `as_percent` prints a fraction as a percentage, 0.0086 as "0,86"; the text writes the sign.
   - **Decimals**: a digit, `{revenue in_billions 2}`. A scale prints one by default; without a scale the claim decides, and the zeros it proves are printed: 73.80 is "73,80".

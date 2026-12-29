@@ -715,7 +715,7 @@ td { color: var(--ty-ink-2); }
         <img src="logo-mark.svg" alt="Psefo" width="26" height="26">
         <span>psefo</span>
       </a>
-      <span class="ver-pill">v0.10.0</span>
+      <span class="ver-pill">v0.11.0</span>
     </div>
 
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
@@ -825,7 +825,7 @@ td { color: var(--ty-ink-2); }
         <div class="card-grid">
           <a class="doc-card" href="#quickstart">
             <div class="doc-card-title">Quickstart Tutorial <span>→</span></div>
-            <div class="doc-card-desc">Build and verify your first <code>.psefo</code> claim against frozen JSONL rows in 2 minutes.</div>
+            <div class="doc-card-desc">Build and verify your first <code>.psefo</code> claim against frozen Parquet/JSONL snapshots in 2 minutes.</div>
           </a>
           <a class="doc-card" href="#books">
             <div class="doc-card-title">Books &amp; Videos Authoring <span>→</span></div>
@@ -848,7 +848,7 @@ td { color: var(--ty-ink-2); }
         <h2 id="overview-guarantees">Five Structural Guarantees</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.10.0</code></th></tr></thead>
+            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.11.0</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
               <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>41 stable diagnostic codes (<code>E001</code>–<code>E613</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
@@ -890,7 +890,7 @@ td { color: var(--ty-ink-2); }
         <p>That is the whole of Psefo: one program with the compiler, the readers of outside sources, the signed ledger, the neural layers, and the MCP and LSP servers. Until 0.6 these were four programs; <code>psefo-ledger</code> and <code>psefo-neural</code> are still published and do the same as <code>psefo ledger</code> and <code>psefo neural</code>.</p>
 
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
-        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.10.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.11.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
@@ -908,7 +908,7 @@ td { color: var(--ty-ink-2); }
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
-psefo = { version = "0.10.0", default-features = false }   # the language and the verifier alone</code></pre>
+psefo = { version = "0.11.0", default-features = false }   # the language and the verifier alone</code></pre>
         </div>
         <p>Three parts are optional, and on by default:</p>
         <div class="table-wrap">
@@ -939,14 +939,14 @@ cargo install --path .</code></pre>
         <p class="lead">Create a frozen tabular snapshot, write declarative claims, check them deterministically, record SHA-256 provenance prints, and run causal incremental <code>recheck</code>.</p>
 
         <h2 id="quickstart-layout">1. Project Layout</h2>
-        <p>Psefo separates declarative <code>.psefo</code> files from frozen <code>*.jsonl</code> snapshots:</p>
+        <p>Psefo separates declarative <code>.psefo</code> files from frozen <code>*.parquet</code> snapshots (default; <code>psefo pack</code> migrates JSONL folders to Zstd Parquet):</p>
         <div class="code-block">
           <div class="code-hd"><span>directory tree</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>my-report/
 ├── book.psefo        # shared vocabulary: periods, universes, measures
 ├── chapter.psefo     # claims, multilingual passages, and archived records
 └── data/
-    └── city.jsonl    # frozen table snapshot (1 JSON object per line)</code></pre>
+    └── city.parquet  # frozen table snapshot (Zstd Parquet, or city.jsonl)</code></pre>
         </div>
 
         <h2 id="quickstart-data">2. Freeze a JSONL Snapshot</h2>
@@ -1282,7 +1282,7 @@ psefo p1
         <ol>
           <li>A conforming evaluator <strong>MUST NOT</strong> open network connections, execute SQL, read the system clock during evaluation, or invoke randomness.</li>
           <li>Every valid finite input <strong>MUST</strong> terminate (no loops, recursion, or user functions; cyclic derived measures are rejected statically with <code>E209</code>).</li>
-          <li>Identical <code>.psefo</code> source and frozen JSONL rows <strong>MUST</strong> yield bit-identical verdicts, results, and SHA-256 prints across operating systems and CPU architectures.</li>
+          <li>Identical <code>.psefo</code> source and frozen Parquet/JSONL rows <strong>MUST</strong> yield bit-identical verdicts, results, and SHA-256 prints across operating systems and CPU architectures.</li>
         </ol>
 
         <h2 id="rfc-conformance">3. Conformance Levels</h2>
@@ -1723,18 +1723,18 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
     ['E203', 'Type', 'Reference to an undefined measure, universe, period, or term (suggests nearest match).'],
     ['E204', 'Type', 'Duplicate identifier definition within the same namespace.'],
     ['E205', 'Type', 'Vacuous or impossible bound for the declared unit domain.'],
-    ['E206', 'Type', 'share_of part is not contained within the whole.'],
-    ['E207', 'Type', 'percent applied to a change between two percentages without declaring points.'],
-    ['E208', 'Type', 'Measure grain mismatch relative to the target universe or aggregation scope.'],
+    ['E206', 'Type', 'share_of requires compatible non-ratio quantities of the same measure.'],
+    ['E207', 'Type', 'percent applied to a change/movement between two percentages without declaring points.'],
+    ['E208', 'Type', 'Measure grain mismatch, missing scope size, or missing series point.'],
     ['E209', 'Type', 'A name, a date or an amount used as another of them (is "…" needs unit "text"), arithmetic across incompatible tables, constant zero divisor, or direct/indirect derived-measure cycle.'],
-    ['E210', 'Type', 'Measure formula exceeds the decidable subset, or a {slot} modifier asks for digits/scales not decided by its claim.'],
-    ['E211', 'Type', 'Invalid scope, missing series point, or malformed entity selector.'],
-    ['E212', 'Type', 'Invalid tie entity list (self-tie or duplicate tie partner).'],
+    ['E210', 'Type', 'Claim entry shape mismatch or a {slot} modifier asking for digits/scales not decided by its claim.'],
+    ['E211', 'Type', 'No entity with that name, or ambiguous entity name requiring an explicit key.'],
+    ['E212', 'Type', 'Declared set size disagrees with universe vocabulary size.'],
     ['E213', 'Type', 'Pre-rounded source column compared without declaring rounded on the measure/claim.'],
-    ['E301', 'Passage', 'Passage slot references an unknown claim identifier.'],
-    ['E302', 'Passage', 'Duplicate claim identifier or conflicting slot binding inside a psefo passage.'],
-    ['E303', 'Passage', 'Claim declared inside a psefo block is never referenced by a language branch.'],
-    ['E304', 'Passage', 'Paragraph count mismatch across language branches of the same psefo passage.'],
+    ['E301', 'Passage', 'A language in a passage or book front matter is missing a translation, span, or cross-reference present in another language.'],
+    ['E302', 'Passage', 'Paragraph count mismatch across language branches of the same psefo passage or scene caption.'],
+    ['E303', 'Passage', 'Passage slot, modifier, panel, verdict, or {table}/{figure} reference names an unknown identifier.'],
+    ['E304', 'Passage', 'Claim declared inside a psefo or scene block is never referenced by any text, table, panel, or verdict.'],
     ['E305', 'Passage', 'Unbacked literal number appearing in prose outside a verified {slot} binding.'],
     ['E306', 'Passage', 'A table or figure reference points to a passage outside chapters, which has no chapter number.'],
     ['E401', 'Runtime', 'Numeric literal or decimal exponent exceeds supported safe rational bounds.'],
@@ -1777,7 +1777,7 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
 
   // Syntax highlighters
   function highlightPsefo(src) {
-    const kw = /\b(import|book|video|scene|caption|fps|narration|written_in|part|section|question|presentation|method|appendix|kind|cover_art|cover_alt|fact|audience|named|classes|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|ask|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|choropleth|symbol_map|table|order|asc|desc|lookup|ranking|first|with|column|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|less_than|share_of|higher_than|lower_than|equal_to|different_from|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|en|pt|es|fr|de|ja|zh)\b/g;
+    const kw = /\b(import|book|video|scene|caption|fps|narration|written_in|part|section|question|presentation|method|appendix|kind|cover_art|cover_alt|fact|audience|named|classes|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|ask|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|choropleth|symbol_map|bubble_map|spike_map|cartogram|race|beeswarm|histogram|dot_plot|donut|pie|marimekko|sankey|horizon|calendar_heatmap|scatter|difference|ridgeline|pyramid|pack|partition|parallel_sets|hexbin|table|order|asc|desc|lookup|ranking|first|with|column|columns|labels|row|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|less_than|share_of|higher_than|lower_than|equal_to|different_from|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|database|frozen_on|snapshot|dataset|storage|rows|sha256|rows_sha256|sql|query|source|address|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|quote|text_sha256|normalize|offset|absence|not_informed|searched|url|reason|reference|doi|snapshot_sha256|adjudication|coders|verdicts|decision|agreed|min_agreement|en|pt|es|fr|de)\b/g;
     return src.split('\n').map(function (line) {
       if (/^\s*#/.test(line)) return '<span class="tok-cmt">' + escHtml(line) + '</span>';
       return escHtml(line)
