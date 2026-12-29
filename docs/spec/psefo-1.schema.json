@@ -225,6 +225,13 @@
             "null"
           ]
         },
+        "storage": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How the frozen rows are kept. Parquet is the default; other formats use the same `rows_sha256`."
+        },
         "database": {
           "type": [
             "string",
