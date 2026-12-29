@@ -32,7 +32,7 @@ jobs:
             exit 0
           fi
 
-          VERSION="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import sys,json; pkgs={p["name"]:p["version"] for p in json.load(sys.stdin)["packages"]}; print(pkgs["psefo"])')"
+          VERSION="$(cargo metadata --format-version 1 --no-deps | node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => console.log(JSON.parse(s).packages.find(p => p.name === "psefo").version))')"
 
           is_published() {
             local crate="$1"

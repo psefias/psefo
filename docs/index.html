@@ -2404,7 +2404,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
           <div class="cli-tabs">
             <div class="cli-tab-group" role="tablist">
               <button type="button" class="wb-tab" role="tab" aria-selected="true" data-cli="cli">CLI</button>
-              <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="python">Python</button>
+              <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="rust">Rust</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="ts">TypeScript</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="mcp">MCP</button>
               <button type="button" class="wb-tab" role="tab" aria-selected="false" data-cli="lsp">LSP</button>
@@ -2569,7 +2569,7 @@ psefo neural align  --claim c.psefo --id beta.first</pre>
     lsp: '# Start the built-in multi-file UTF-16 LSP server for IDEs\npsefo lsp\n\n# Workspace import resolution, live E001-E613 diagnostics, quick-fix codeAction,\n# hover, cross-file go-to-definition, documentSymbol, semanticTokens & formatting',
     neural: 'cargo install psefo\n\npsefo neural detect prose.txt\npsefo neural reward candidate.psefo --vocab book.psefo --data data/\npsefo neural align  --sentence "Beta ranked 1st." --claim c.psefo --id beta.first',
     ledger: 'cargo install psefo\n\npsefo ledger keygen  --out publisher.key.json\npsefo ledger init    --dir ledger/ --origin "psefo.psefia.com/log"\npsefo ledger commit  book.psefo chapter.psefo --data data/ --ledger ledger/ --key publisher.key.json\npsefo ledger prove   --ledger ledger/ --claim beta.first --out receipt.json\npsefo ledger verify  receipt.json --pubkey <HEX>',
-    python: 'pip install psefo  # native Rust (PyO3) wheel, zero Python deps\n\npython3 - <<\'PY\'\nimport psefo\nres = psefo.check(claim, {"loans": rows}, vocab=vocab)\nfour = psefo.check_multi_source(claim, {"a": {"loans": rows}, "b": {"loans": rows}}, vocab=vocab)\nprint(res["ok"], four["summary"], res["prints"])\nscores = psefo.score_rlvr_batch(candidates, vocab, {"loans": rows})\nPY',
+    rust: 'cargo install psefo\n\npsefo check book.psefo --data data/\npsefo pack book.psefo --data data/ --write\npsefo record book.psefo --data data/\npsefo recheck book.psefo --data data/',
     ts: 'npm install psefo  # exact-rational WASM kernel for Node 18+, Browser & Edge\n\nimport { check, checkMultiSource, diagnose, verifyReceipt } from "psefo";\nconst res = await check(claim, { loans: rows }, { vocab });\nconst four = await checkMultiSource(claim, { a: { loans: rows }, b: { loans: rows } }, { vocab });\nconsole.log(res.ok, four.summary, res.prints);'
   };
 

@@ -58,20 +58,18 @@ jobs:
           node --check docs/psefo-architecture.js
           cmp -s docs/wasm/psefo_wasm.js ts/wasm/psefo_wasm.js
           cmp -s docs/wasm/psefo_wasm_bg.wasm ts/wasm/psefo_wasm_bg.wasm
-          python3 - <<'PY'
-          import re, subprocess, tempfile, sys
-          for fn in ("docs/index.html", "docs/docs.html", "docs/architecture.html", "docs/schema-check.html"):
-              html = open(fn, encoding="utf-8").read()
-              for idx, s in enumerate(re.findall(r"<script>(.*?)</script>", html, re.S)):
-                  with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
-                      f.write(s)
-                      p = f.name
-                  r = subprocess.run(["node", "--check", p], capture_output=True, text=True)
-                  if r.returncode != 0:
-                      print(f"{fn} script {idx} failed:\n{r.stderr}", file=sys.stderr)
-                      sys.exit(r.returncode)
-          print("All site inline scripts passed node --check")
-          PY
+          node <<'JS'
+          const fs = require('fs');
+          const vm = require('vm');
+          for (const fn of ["docs/index.html", "docs/docs.html", "docs/architecture.html", "docs/schema-check.html"]) {
+            const html = fs.readFileSync(fn, 'utf8');
+            const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+            for (const [idx, script] of scripts.entries()) {
+              new vm.Script(script[1], { filename: `${fn}#${idx}.js` });
+            }
+          }
+          console.log('All site inline scripts passed node --check');
+          JS
 
   msrv:
     name: MSRV 1.88 check
@@ -94,29 +92,6 @@ jobs:
         run: |
           cargo check --locked -p psefo-wasm --target wasm32-unknown-unknown
           cargo check --locked -p psefo --lib --no-default-features --features ledger,neural --target wasm32-unknown-unknown
-
-  python:
-    name: Python (PyO3 maturin build & test)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Format & clippy python crate
-        run: |
-          cargo fmt --manifest-path python/Cargo.toml -- --check
-          cargo clippy --manifest-path python/Cargo.toml -- -D warnings
-      - name: Build native wheel & run Python test suite
-        run: |
-          python -m pip install --upgrade pip maturin
-          cd python
-          maturin build --release --out dist
-          python -m pip install --force-reinstall dist/*.whl
-          python -m unittest discover -s tests -v
 
   typescript:
     name: TypeScript / npm (WASM Node test)

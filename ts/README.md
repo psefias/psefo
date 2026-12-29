@@ -61,5 +61,5 @@ console.log(four.verdicts['beta.first'].verdict4);
 
 - Live WASM playground & docs: https://psefo.psefia.com
 - Rust crates: https://crates.io/crates/psefo
-- Python bindings (`pip install psefo`): https://github.com/psefias/psefo/tree/main/python
+- Rust CLI and crates: https://github.com/psefias/psefo
 - License: Apache-2.0
