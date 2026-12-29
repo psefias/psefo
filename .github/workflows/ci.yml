@@ -29,7 +29,7 @@ jobs:
       - name: Clippy without the optional parts, and with each one alone
         run: |
           cargo clippy --all-targets --no-default-features -- -D warnings
-          for part in source ledger neural parquet; do
+          for part in source parquet; do
             cargo clippy --all-targets --no-default-features --features "${part}" -- -D warnings
           done
       - name: Doc
@@ -39,8 +39,6 @@ jobs:
       - name: Verify crate packages
         run: |
           cargo package --locked
-          cargo package --locked --list -p psefo-neural
-          cargo package --locked --list -p psefo-ledger
       - name: Verify spec, paper, and site integrity
         run: |
           for f in grammar.ebnf psefo-1.schema.json psefo-check-1.schema.json; do
@@ -88,10 +86,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-      - name: Check psefo-wasm and the ledger on wasm32
+      - name: Check psefo-wasm and core library on wasm32
         run: |
           cargo check --locked -p psefo-wasm --target wasm32-unknown-unknown
-          cargo check --locked -p psefo --lib --no-default-features --features ledger,neural --target wasm32-unknown-unknown
+          cargo check --locked -p psefo --lib --no-default-features --target wasm32-unknown-unknown
 
   typescript:
     name: TypeScript / npm (WASM Node test)

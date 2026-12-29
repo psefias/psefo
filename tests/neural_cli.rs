@@ -1,5 +1,4 @@
 //! End-to-end CLI tests covering all 6 subcommands of `psefo-neural`.
-#![cfg(feature = "neural")]
 use serde_json::Value;
 use std::{
     fs,

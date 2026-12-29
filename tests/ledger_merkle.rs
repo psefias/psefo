@@ -1,5 +1,4 @@
 //! Deterministic property & fuzzing tests for `psefo-ledger` (RFC 6962 Merkle proofs, hex codec, Ed25519 receipts).
-#![cfg(feature = "ledger")]
 use psefo::ledger::{
     encoding::{decode_hex, encode_hex},
     merkle::{consistency_proof, empty_root, hash_leaf, inclusion_proof, merkle_root, verify_consistency, verify_inclusion},

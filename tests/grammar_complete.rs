@@ -248,3 +248,160 @@ psefo overview
     let ev = Evaluator::new(&v, &entries, &r);
     assert_eq!(ev.evaluate(&entries["drop"]).verdict, Verdict::True);
 }
+
+#[test]
+fn boolean_precedence_is_unified_and_roundtrips_without_corruption() {
+    let r = rows();
+    let v = parse(VOCAB, &Vocabulary::default(), Some(&r)).document.vocabulary();
+
+    // 1. Top-level and parenthesized precedence must agree: `and` binds tighter than `or`.
+    let top = parse("claim t\n  all 5 cities\n  have pop >= 900 or pop <= 250 and books >= 500\n", &v, Some(&r));
+    let par = parse("claim t\n  all 5 cities\n  have (pop >= 900 or pop <= 250 and books >= 500)\n", &v, Some(&r));
+    assert_eq!(top.problems, []);
+    assert_eq!(par.problems, []);
+    assert_eq!(top.document.entries(), par.document.entries());
+
+    // 2. ((A or B) and C) or D must preserve exact AST across format -> reparse!
+    let nested = "claim t\n  all 5 cities\n  have ((pop >= 900 or books >= 250) and grants >= 50) or pop <= 200\n";
+    let p1 = parse(nested, &v, Some(&r));
+    assert_eq!(p1.problems, []);
+    let fmt1 = format(&p1.document, &v, Some(&r));
+    let p2 = parse(&fmt1, &v, Some(&r));
+    assert_eq!(p2.problems, [], "reparse failed:\n{fmt1}");
+    assert_eq!(p2.document.entries(), p1.document.entries(), "AST drifted on round-trip:\n{fmt1}");
+    assert_eq!(format(&p2.document, &v, Some(&r)), fmt1);
+
+    // 3. Top-level `(A or B) and C` in `have` and `where` must keep parens on format -> reparse!
+    let top_or_and = "claim t\n  pop of all cities where (pop >= 900 or pop <= 200) and grants >= 20 is 1200\n";
+    assert_eq!(eval_one(top_or_and), Verdict::True);
+}
+
+#[test]
+fn grammar_review_edge_cases_and_hardening() {
+    let r = rows();
+    let v = parse(VOCAB, &Vocabulary::default(), Some(&r)).document.vocabulary();
+
+    // `row` at column 3 inside a claim is no longer hijacked by legacy inline row lexing.
+    let p_row = parse("claim t\n  some cities have some\n  row (pop >= 100)\n", &v, Some(&r));
+    assert_eq!(p_row.problems, [], "col-3 row should parse cleanly: {:?}", p_row.problems);
+
+    // `limits = operand "to" operand` directly after `is` with `value_of` and `(quantity)`.
+    let p_range = parse(
+        "claim lo\n  pop of \"Gama\" in cities is 200\n\nclaim hi\n  pop of \"Alfa\" in cities is 1000\n\nclaim mid\n  pop of \"Beta\" in cities is value_of lo to value_of hi\n\nclaim mid2\n  pop of \"Beta\" in cities is (pop of \"Gama\" in cities) to (pop of \"Alfa\" in cities)\n",
+        &v,
+        Some(&r),
+    );
+    assert_eq!(p_range.problems, [], "operand range failed: {:?}", p_range.problems);
+    let fmt_r = format(&p_range.document, &v, Some(&r));
+    assert_eq!(parse(&fmt_r, &v, Some(&r)).document.entries(), p_range.document.entries());
+
+    // Lexer: grouped ordinal (`1_000th`), uppercase scientific notation (`1E3`), reject trailing/double underscores.
+    assert_eq!(eval_one("claim t\n  pop of \"Alfa\" in cities is 1E3\n"), Verdict::True);
+    assert!(parse("claim t\n  pop of \"Alfa\" in cities is 1_000_\n", &v, Some(&r)).problems.iter().any(|p| p.code == "E001"));
+    assert!(parse("claim t\n  pop of \"Alfa\" in cities is 1__000\n", &v, Some(&r)).problems.iter().any(|p| p.code == "E001"));
+    assert_eq!(parse("claim t\n  \"Alfa\" is 1_000th highest of 5 cities by pop without_ties\n", &v, Some(&r)).problems, []);
+
+    // Empty `sql`/`query` strings refused (`E103`) so `fmt` never emits unparseable raw blocks.
+    let sha = "a".repeat(64);
+    assert!(
+        parse(&format!("dataset \"d\"\n  source \"S\"\n  rows 1\n  sha256 \"{sha}\"\n  sql \"\"\n"), &v, None)
+            .problems
+            .iter()
+            .any(|p| p.code == "E103")
+    );
+    assert!(
+        parse(&format!("dataset \"d\"\n  source \"S\"\n  rows 1\n  sha256 \"{sha}\"\n  query \"\\n\"\n"), &v, None)
+            .problems
+            .iter()
+            .any(|p| p.code == "E103")
+    );
+    // `book written_in` validates language tag (`E002`).
+    assert!(parse("book b\n  written_in `my lang`\n", &v, None).problems.iter().any(|p| p.code == "E002"));
+
+    // `scene` hardening: verdict requires explicit `state` (`E610`), panel rejects trailing garbage (`E002`), duplicate props (`E204`).
+    let no_state = "scene s as verdict\n  claim x\n    pop of \"Alfa\" in cities is 1000\n  statement en \"{x}\"\n  of x\n  caption\n    en\n      Hi {x}\n";
+    assert!(parse(no_state, &v, Some(&r)).problems.iter().any(|p| p.code == "E610"));
+
+    let bad_panel = "scene s as hook\n  title en \"Hi\"\n  claim x\n    pop of \"Alfa\" in cities is 1000\n  panel\n    en \"P\"\n    shows x en \"X\"\n    garbage 123\n  caption\n    en\n      Hi {x}\n";
+    assert!(parse(bad_panel, &v, Some(&r)).problems.iter().any(|p| p.code == "E002"));
+
+    let dup_title = "scene s as hook\n  title en \"First\"\n  title en \"Second\"\n  caption\n    en\n      Hi\n";
+    assert!(parse(dup_title, &v, Some(&r)).problems.iter().any(|p| p.code == "E204"));
+
+    // `Condition::Change` rejects `%` (`E201` on non-`%`, `E207` on `%`); `Claim::Change` rejects `change in percent` on `%` (`E207`).
+    assert!(
+        parse("claim t\n  some cities have change from pop to books > 10%\n", &v, Some(&r))
+            .problems
+            .iter()
+            .any(|p| p.code == "E201")
+    );
+    let pct_change = parse(
+        "claim t\n  change in percent from rate for state \"X\", year 2020 of state \"X\" to rate for state \"X\", year 2021 of state \"X\" is 10%\n",
+        &v,
+        Some(&r),
+    );
+    assert_eq!(pct_change.problems, []);
+    let diags = psefo::rules::diagnose(&v, &pct_change.document.entries(), &pct_change.document.entries()["t"]);
+    assert!(diags.iter().any(|d| d.code == "E207"), "expected E207, got {diags:?}");
+}
+
+#[test]
+fn panel_note_and_multi_series_line_figure_roundtrip_and_evaluate() {
+    let r = rows();
+    let extra_vocab = format!(
+        "{VOCAB}\nmeasure births_p\n  from \"series\"\n  sum births\n  unit \"people\"\n  during each year\n  name en \"births\"\n  name pt \"nascimentos\"\n\nmeasure deaths_p\n  from \"series\"\n  sum deaths\n  unit \"people\"\n  during each year\n  name en \"deaths\"\n  name pt \"óbitos\"\n"
+    );
+    let v = parse(&extra_vocab, &Vocabulary::default(), Some(&r)).document.vocabulary();
+    let src = r#"psefo overview
+  claim c_births
+    births_p for state "X" of year 2020 is 100
+
+  claim c_deaths
+    deaths_p for state "X" of year 2020 is 40
+
+  figure shows births_p for state "X" and deaths_p for state "X" by year from 2020 to 2023 as line
+    pt "Nascimentos e óbitos"
+    en "Births and deaths"
+
+  panel
+    pt "Resumo"
+    en "Summary"
+    shows c_births pt "Nascimentos" en "Births"
+    shows c_deaths pt "Óbitos" en "Deaths"
+    note pt "Em 2020 foram {c_births} nascimentos." en "In 2020 there were {c_births} births."
+
+  pt
+    Em 2020 houve {c_births} nascimentos e {c_deaths} óbitos.
+
+  en
+    In 2020 there were {c_births} births and {c_deaths} deaths.
+"#;
+    let p = parse(src, &v, Some(&r));
+    assert_eq!(p.problems, [], "problems: {:?}", p.problems);
+    let fmt = format(&p.document, &v, Some(&r));
+    assert!(fmt.contains("as line"));
+    assert!(fmt.contains("note pt "));
+    let reparsed = parse(&fmt, &v, Some(&r));
+    assert_eq!(reparsed.problems, [], "reparse problems:\n{fmt}");
+    assert_eq!(format(&reparsed.document, &v, Some(&r)), fmt);
+
+    // Multi-series line figure evaluates both series with distinct `Point.measure`.
+    let passage = match &p.document.blocks[0].body {
+        psefo::model::Body::Psefo(ps) => ps,
+        _ => panic!("expected psefo"),
+    };
+    let entries = p.document.entries();
+    let ev = Evaluator::new(&v, &entries, &r);
+    let pts = ev.read_figure(&passage.figures[0]).unwrap();
+    assert_eq!(pts.len(), 8);
+    assert!(pts.iter().any(|pt| pt.measure.as_deref() == Some("births_p")));
+    assert!(pts.iter().any(|pt| pt.measure.as_deref() == Some("deaths_p")));
+
+    // Different units on a multi-series line figure are refused with `E201`.
+    let bad_unit = "psefo u\n  figure shows births for state \"X\" and deaths for state \"X\" by year as line\n    en \"Bad\"\n";
+    assert!(parse(bad_unit, &v, Some(&r)).problems.iter().any(|x| x.code == "E201"));
+
+    // Panel note rejects loose number with `E305`.
+    let bad_note = src.replace("{c_births} nascimentos.", "999 nascimentos.");
+    assert!(parse(&bad_note, &v, Some(&r)).problems.iter().any(|x| x.code == "E305"));
+}

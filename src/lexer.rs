@@ -22,8 +22,6 @@ pub enum Kind {
     Date,
     Moment,
     Mark,
-    /// The cells of a row written in a dataset, as written: the rest of a line that begins `row` at column 3.
-    Row,
     End,
 }
 #[derive(Clone, Debug)]
@@ -66,6 +64,23 @@ pub fn is_plain_name(s: &str) -> bool {
 fn digits(s: &[char]) -> usize {
     s.iter().take_while(|c| c.is_ascii_digit()).count()
 }
+/// Digits optionally grouped by single underscores (`157_646_356`); forbids leading, trailing, or double `_`.
+fn grouped_digits(s: &[char]) -> usize {
+    if !s.first().is_some_and(char::is_ascii_digit) {
+        return 0;
+    }
+    let mut n = 1;
+    while n < s.len() {
+        if s[n].is_ascii_digit() {
+            n += 1;
+        } else if s[n] == '_' && s.get(n + 1).is_some_and(char::is_ascii_digit) {
+            n += 2;
+        } else {
+            break;
+        }
+    }
+    n
+}
 fn date_length(s: &[char]) -> usize {
     if digits(s) != 4 || s.get(4) != Some(&'-') || digits(&s[5..]) != 2 {
         return 0;
@@ -87,20 +102,21 @@ fn moment_length(s: &[char]) -> usize {
     if s.get(n) == Some(&'Z') && !s.get(n + 1).is_some_and(|c| name_part(*c)) { n + 1 } else { 0 }
 }
 fn ordinal_length(s: &[char]) -> usize {
-    let n = digits(s);
+    let n = grouped_digits(s);
     let end: String = s.iter().skip(n).take_while(|c| name_part(**c)).collect();
     if n > 0 && ["st", "nd", "rd", "th"].contains(&end.as_str()) { n + 2 } else { 0 }
 }
 fn number_length(s: &[char]) -> usize {
     let mut n = usize::from(s.first() == Some(&'-'));
-    if !s.get(n).is_some_and(char::is_ascii_digit) {
+    let whole = grouped_digits(&s[n..]);
+    if whole == 0 {
         return 0;
     }
-    n += s[n..].iter().take_while(|c| c.is_ascii_digit() || **c == '_').count();
+    n += whole;
     if s.get(n) == Some(&'.') && digits(&s[n + 1..]) > 0 {
         n += 1 + digits(&s[n + 1..])
     }
-    if matches!(s.get(n), Some('e')) {
+    if matches!(s.get(n), Some('e' | 'E')) {
         let k = n + 1 + usize::from(matches!(s.get(n + 1), Some('+' | '-')));
         if s.len() > k && digits(&s[k..]) > 0 {
             n = k + digits(&s[k..])
@@ -133,7 +149,7 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
         let (kind, n, text) = if c == '"' {
             let mut n = 1;
             while n < rest.len() && rest[n] != '"' && rest[n] != '\n' {
-                n += if rest[n] == '\\' { 2 } else { 1 }
+                n += if rest[n] == '\\' && rest.get(n + 1).is_some_and(|c| *c != '\n') { 2 } else { 1 }
             }
             if rest.get(n) != Some(&'"') {
                 return Err(fail("a text between quotes does not close on its line".into()));
@@ -172,17 +188,8 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
             && ((matches!(text.as_str(), "sql" | "query" | "rows") && column == 3) || (is_lang && (column == 3 || column == 5)))
             && rest[n..].iter().take_while(|c| **c != '\n').all(|c| c.is_whitespace());
         let opener: String = text.clone();
-        let row = kind == Kind::Name && column == 3 && text == "row";
         out.push(Token { kind, text, line, column, width: n });
         at += n;
-        // a row of a dataset is read whole, and its cells later: a book may write many thousands of them
-        if row {
-            let n = s[at..].iter().take_while(|c| **c != '\n').count();
-            let text: String = s[at..at + n].iter().collect();
-            out.push(Token { kind: Kind::Row, text: text.trim().to_owned(), line, column: column + 4, width: n });
-            at += n;
-            continue;
-        }
         if opens {
             let pad = if column == 5 { "      " } else { "    " };
             let body_col = if column == 5 { 7 } else { 5 };

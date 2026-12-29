@@ -866,6 +866,9 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             k.quantity(from, "change");
             k.quantity(to, "change");
             k.forward(Site::of(from), Site::of(to), "change");
+            if *unit == ChangeAs::Percent && k.measure(&from.scalar).unit == "%" {
+                k.bad("E207", format!("change: {} is in \"%\": use \"points\"", from.scalar.measure));
+            }
             if let Some(b) = is {
                 k.bounds(b, None, "change")
             }

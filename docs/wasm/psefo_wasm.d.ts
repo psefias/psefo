@@ -30,7 +30,7 @@ export function codes(): string;
  */
 export function fmt(texts: string): string;
 /**
- * Parse and statically type-check `{"file": "text"}` without row data, returning structured E001-E501 diagnostics.
+ * Parse and statically type-check `{"file": "text"}` without row data, returning structured E001-E613 diagnostics.
  */
 export function diagnose(texts: string): string;
 /**

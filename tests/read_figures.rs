@@ -81,10 +81,13 @@ fn the_parts_of_a_whole_are_one_figure() {
     let points = read("figure shows loans for city \"Alfa\" and loans for city \"Beta\" by year as area").unwrap();
     assert_eq!(points[0], json!({"measure": "loans", "by": "2020", "value": {"number": "10"}}));
     assert_eq!(points.as_array().unwrap().len(), 5);
+    let line_pts = read("figure shows loans for city \"Alfa\" and loans for city \"Beta\" by year as line").unwrap();
+    assert_eq!(line_pts.as_array().unwrap().len(), 5);
     let e = |figure: &str| read(figure).unwrap_err();
     assert!(e("figure shows loans and share by year as area").contains("E201"), "two units");
+    assert!(e("figure shows loans and share by year as line").contains("E201"), "two units in multi-series line");
     assert!(e("figure shows loans and loans by year as area").contains("E204"), "one part twice");
-    assert!(e("figure shows loans and share by year as line").contains("E002"), "parts drawn as a line");
+    assert!(e("figure shows loans and share by year as waffle").contains("E002"), "parts drawn in single-measure form");
     assert!(e("figure shows loans by year as area").contains("E002"), "one part is no whole");
 }
 

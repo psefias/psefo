@@ -11,9 +11,9 @@ fuzz_target!(|data: &[u8]| {
         let vocab = parsed.document.vocabulary();
         let fmt1 = format(&parsed.document, &vocab, None);
         let reparsed = parse_without_rows(&fmt1, &Vocabulary::default());
-        if reparsed.problems.is_empty() {
-            let fmt2 = format(&reparsed.document, &reparsed.document.vocabulary(), None);
-            assert_eq!(fmt1, fmt2);
-        }
+        assert!(reparsed.problems.is_empty(), "format produced unparseable text:\n{fmt1}\n{:?}", reparsed.problems);
+        assert_eq!(reparsed.document.entries(), parsed.document.entries(), "round-trip AST drift:\n{fmt1}");
+        let fmt2 = format(&reparsed.document, &reparsed.document.vocabulary(), None);
+        assert_eq!(fmt1, fmt2);
     }
 });

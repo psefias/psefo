@@ -5,9 +5,9 @@ use crate::{
     model::{
         Block, Body, Claim, Condition, Control, Document, Dossier, Drawn, EditorialVerdict, Entry, Figure, Filter, Front, Kind,
         Limits, Names, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Scene, Sign, Table, VerdictState,
-        WrittenCell, WrittenRows,
+        WrittenCell,
     },
-    parse, parse_legacy, parse_without_rows, prints,
+    parse, parse_without_rows, prints,
     rows::{exact, matches},
     rules::Use,
     value::Rat,
@@ -27,7 +27,7 @@ pub trait Frozen: Rows {
     }
 }
 
-/// Empty store for books whose datasets are written inline in their `.psefo` files.
+/// Empty store for books evaluated without external tabular files.
 #[derive(Default)]
 pub struct NoRows;
 impl Rows for NoRows {
@@ -41,47 +41,6 @@ impl Frozen for NoRows {
     }
 }
 
-/// Overlays inline rows written inside `dataset` blocks of a book on top of an outer `Rows`/`Frozen` store.
-struct OwnedOverlay<'a> {
-    written: &'a HashMap<String, std::sync::Arc<WrittenRows>>,
-    outer: Option<&'a dyn Rows>,
-}
-impl Rows for OwnedOverlay<'_> {
-    fn rows(&self, data: &str) -> &[Row] {
-        self.written.get(data).map_or_else(|| self.outer.map_or(&[][..], |o| o.rows(data)), |w| w.rows.as_slice())
-    }
-    fn document(&self, id: &str) -> Option<&str> {
-        self.outer.and_then(|o| o.document(id))
-    }
-}
-
-struct WithWritten<'a> {
-    written: HashMap<&'a str, &'a [Row]>,
-    outer: &'a dyn Frozen,
-}
-impl Rows for WithWritten<'_> {
-    fn rows(&self, data: &str) -> &[Row] {
-        self.written.get(data).copied().unwrap_or_else(|| self.outer.rows(data))
-    }
-    fn document(&self, id: &str) -> Option<&str> {
-        self.outer.document(id)
-    }
-}
-impl Frozen for WithWritten<'_> {
-    fn sha(&self, data: &str) -> Option<String> {
-        if self.written.contains_key(data) { None } else { self.outer.sha(data) }
-    }
-    fn doc_sha(&self, id: &str) -> Option<String> {
-        self.outer.doc_sha(id)
-    }
-}
-
-fn overlay<'a>(b: &'a Book, outer: &'a dyn Frozen) -> WithWritten<'a> {
-    let written =
-        b.all.datasets().into_iter().filter_map(|(id, d)| d.written.as_ref().map(|w| (id, w.rows.as_slice()))).collect();
-    WithWritten { written, outer }
-}
-
 /// The texts of a book, read together.
 pub struct Book {
     pub files: Vec<(String, String)>,
@@ -89,59 +48,12 @@ pub struct Book {
     pub all: Document,
     pub vocabulary: Vocabulary,
 }
-impl Book {
-    /// Whether at least one dataset in this book carries its rows inline.
-    pub fn has_inline_rows(&self) -> bool {
-        self.all.datasets().values().any(|d| d.written.is_some())
-    }
-    /// A `Rows` view over this book's inline datasets, falling back to `outer`.
-    pub fn rows_with<'a>(&'a self, outer: Option<&'a dyn Rows>) -> impl Rows + 'a {
-        struct View<'a> {
-            written: HashMap<&'a str, &'a [Row]>,
-            outer: Option<&'a dyn Rows>,
-        }
-        impl Rows for View<'_> {
-            fn rows(&self, data: &str) -> &[Row] {
-                self.written.get(data).copied().unwrap_or_else(|| self.outer.map_or(&[][..], |o| o.rows(data)))
-            }
-            fn document(&self, id: &str) -> Option<&str> {
-                self.outer.and_then(|o| o.document(id))
-            }
-        }
-        let written =
-            self.all.datasets().into_iter().filter_map(|(id, d)| d.written.as_ref().map(|w| (id, w.rows.as_slice()))).collect();
-        View { written, outer }
-    }
-}
 /// The files of a book: the definitions of every file, then each file with the definitions of the others.
 pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool) -> Result<Book, String> {
-    book_impl(files, rows, unread, false)
-}
-/// Psefo/1 compatibility, used only to migrate old inline datasets.
-pub fn book_with_legacy_inline(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool) -> Result<Book, String> {
-    book_impl(files, rows, unread, true)
-}
-fn book_impl(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool, legacy_inline: bool) -> Result<Book, String> {
     let one = |t: &str, outer: &Vocabulary, r: Option<&dyn Rows>| {
-        if unread {
-            parse_without_rows(t, outer)
-        } else if legacy_inline {
-            parse_legacy(t, outer, r)
-        } else {
-            parse(t, outer, r)
-        }
+        if unread { parse_without_rows(t, outer) } else { parse(t, outer, r) }
     };
     let mut read: Vec<Parsed> = files.iter().map(|(_, t)| one(t, &Vocabulary::default(), rows)).collect();
-    let inline_written: HashMap<String, std::sync::Arc<WrittenRows>> = read
-        .iter()
-        .flat_map(|p| p.document.blocks.iter())
-        .filter_map(|b| match &b.body {
-            Body::Dataset(d) => d.written.as_ref().map(|w| (b.id.clone(), w.clone())),
-            _ => None,
-        })
-        .collect();
-    let inline_overlay = OwnedOverlay { written: &inline_written, outer: rows };
-    let effective = if inline_written.is_empty() { rows } else { Some(&inline_overlay as &dyn Rows) };
     for _ in 0..if files.len() > 1 { 2 } else { 0 } {
         let own: Vec<Vocabulary> = read.iter().map(|p| p.document.vocabulary()).collect();
         read = files
@@ -154,12 +66,12 @@ fn book_impl(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool
                         outer.extend(v)
                     }
                 }
-                one(t, &outer, effective)
+                one(t, &outer, rows)
             })
             .collect();
     }
     // a name of the data cannot be read before its rows come: say what is missing, not every name
-    if let Some(rows) = effective {
+    if let Some(rows) = rows {
         for ((f, _), p) in files.iter().zip(&read) {
             for b in &p.document.blocks {
                 if let Body::Dataset(d) = &b.body
@@ -675,9 +587,20 @@ fn credit<'a>(b: &'a Book, read: Use, languages: impl Iterator<Item = &'a String
         .filter_map(|l| Some((l.clone(), sources.iter().map(|s| s.said(l)).collect::<Option<Vec<_>>>()?.join("; "))))
         .collect())
 }
-/// What the claims a panel shows read.
+/// What the claims a panel shows (or cites in its note) read.
 fn of_panel(b: &Book, p: &Passage, panel: &Panel) -> Use {
-    of_claims(b, p, panel.shows.keys())
+    let note_ids: Vec<String> = panel.note.values().flat_map(|t| parse::statements(t)).collect();
+    let all_ids = panel.shows.keys().map(String::as_str).chain(note_ids.iter().map(String::as_str));
+    let mut out = Use::default();
+    let entries = b.all.entries();
+    for id in all_ids {
+        let Some(c) = p.entries.get(id).or_else(|| entries.get(id)).and_then(|e| e.claim.as_ref()) else { continue };
+        let u = Use::of(c, &b.vocabulary.terms);
+        out.measures.extend(u.measures);
+        out.universes.extend(u.universes);
+        out.terms.extend(u.terms);
+    }
+    out
 }
 /// What a table reads: its rows, or the claims of its written rows.
 fn of_table(b: &Book, p: &Passage, t: &Table) -> Use {
@@ -901,15 +824,11 @@ pub fn published(mut tree: Value) -> Value {
             s.shift_remove("by");
         }
     }
-    for d in tree["datasets"].as_object_mut().into_iter().flat_map(|m| m.values_mut()).filter_map(Value::as_object_mut) {
-        d.shift_remove("written");
-    }
     tree
 }
 
 /// What was rounded before it was frozen and is not declared: refused where a claim compares it, else only said.
 pub fn rounding(b: &Book, folder: &dyn Frozen) -> Result<Vec<String>, String> {
-    let folder = &overlay(b, folder);
     let (refused, said): (Vec<_>, Vec<_>) =
         crate::rounding::undeclared(&b.vocabulary, &b.all.entries(), &b.all.datasets(), folder)
             .into_iter()
@@ -923,7 +842,6 @@ pub fn rounding(b: &Book, folder: &dyn Frozen) -> Result<Vec<String>, String> {
 
 /// The print of a table: of its rows when the dataset gives it, so a file and a source answer the same; else of its file.
 pub fn table_sha(b: &Book, rows: &dyn Frozen, table: &str) -> Option<String> {
-    let rows = &overlay(b, rows);
     match b.all.datasets().get(table) {
         Some(d) if d.rows_sha256.is_some() => Some(prints::rows(rows.rows(table))),
         _ => rows.sha(table),
@@ -944,7 +862,6 @@ pub fn sources(b: &Book) -> Result<Value, String> {
 /// else published for it (`E404`). A wrong total refuses the whole book: what is counted wrong in one table may have been
 /// divided into another.
 pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
-    let rows = &overlay(b, rows);
     for (id, d) in b.all.datasets() {
         if let (Some(actual), Some(declared)) = (rows.sha(id), &d.sha256)
             && actual != *declared
@@ -1059,7 +976,6 @@ fn controlled(id: &str, c: &Control, rows: &[Row]) -> Result<Option<String>, Str
 
 /// The rows of the tables of each psefo, in the order they are written, read from the frozen rows.
 pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<TableRow>>>, String> {
-    let rows = &overlay(b, rows);
     verify_datasets(b, rows)?;
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
@@ -1078,7 +994,6 @@ pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Ta
 
 /// The points of the figures of each psefo, in the order they are written, read from the frozen rows.
 pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Point>>>, String> {
-    let rows = &overlay(b, rows);
     verify_datasets(b, rows)?;
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
@@ -1106,7 +1021,6 @@ pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<P
 
 /// The entity profiles of the dossiers of each psefo, in the order they are written, read from the frozen rows.
 pub fn dossiers(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<DossierItem>>>, String> {
-    let rows = &overlay(b, rows);
     verify_datasets(b, rows)?;
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
@@ -1275,12 +1189,10 @@ fn every_step(e: &Entry) -> bool {
 /// The verdict of every claim, in the order of the files.
 /// The answers of the questions (`ask`), each a claim proved over the frozen rows.
 pub fn ask(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::ask::Answer>, String> {
-    let rows = &overlay(b, rows);
     verify_datasets(b, rows)?;
     Ok(crate::ask::answers(&b.all, &b.vocabulary, rows))
 }
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
-    let rows = &overlay(b, rows);
     verify_datasets(b, rows)?;
     let mut warnings = rounding(b, rows)?;
     warnings.extend(controls(b, rows).filter_map(Result::ok).flatten());
@@ -1444,7 +1356,6 @@ fn snapshots(b: &Book, rows: &dyn Frozen) -> IndexMap<String, crate::recheck::Sn
 
 /// Level-3 causal recheck comparing archived `record` blocks against fresh verdicts (enforcing strict `E402` dataset sha256).
 pub fn recheck(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::recheck::RecheckResult>, String> {
-    let rows = &overlay(b, rows);
     verify_datasets(b, rows)?;
     let records = b.all.records();
     let fresh = snapshots(b, rows);
@@ -1471,15 +1382,11 @@ pub fn recheck_diff(
     new_book: &Book,
     new_rows: &dyn Frozen,
 ) -> Result<IndexMap<String, crate::recheck::RecheckResult>, String> {
-    let old_ov = old_rows.map(|r| overlay(old_book, r));
-    let old_ref = old_ov.as_ref().map(|r| r as &dyn Frozen);
-    let new_ov = overlay(new_book, new_rows);
-    let new_rows = &new_ov as &dyn Frozen;
-    if let Some(r) = old_ref {
+    if let Some(r) = old_rows {
         verify_datasets(old_book, r)?;
     }
     verify_datasets(new_book, new_rows)?;
-    let old_snaps: IndexMap<String, crate::recheck::Snapshot> = match old_ref {
+    let old_snaps: IndexMap<String, crate::recheck::Snapshot> = match old_rows {
         Some(r) => snapshots(old_book, r),
         None => {
             old_book.all.records().into_iter().map(|(id, r)| (id.to_owned(), crate::recheck::Snapshot::from_record(r))).collect()
@@ -1535,7 +1442,6 @@ pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, Strin
     if let Some(why) = crate::day::moment_problem(at) {
         return Err(why);
     }
-    let folder = &overlay(b, folder);
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, folder);
     verify_datasets(b, folder)?;
@@ -1927,97 +1833,6 @@ pub fn parquet_columns(b: &Book, dataset: &str) -> Option<Vec<String>> {
     Some(cols.into_iter().collect())
 }
 
-/// Result of embedding external dataset rows inline into `.psefo` files (and optionally marking large ones for Parquet).
-pub struct Inlined {
-    pub changed: Vec<(String, String)>,
-    /// Datasets larger than `max_rows` converted to `.parquet` (file sha256 filled in after Parquet write).
-    pub parquet_datasets: Vec<String>,
-    pub inlined_datasets: usize,
-    pub inlined_rows: usize,
-    pub parquet_rows: usize,
-    pub skipped_large: usize,
-    pub skipped_empty: usize,
-}
-
-/// Embed frozen rows from `folder` directly into each `dataset` block (replacing `sha256` with `rows_sha256` and
-/// writing `columns` + `row` lines). Datasets from external `source`s or already inline are left untouched. When
-/// `max_rows` is set, datasets with more rows than `max_rows` are left external; if `parquet_shas` provides the
-/// SHA-256 of the newly written `.parquet` file for each large dataset, its `dataset` block is updated to pin that
-/// file `sha256` (allowing fast tamper checks and Parquet column pruning without hashing every row on each run).
-pub fn inline_datasets(
-    b: &Book,
-    folder: &dyn Frozen,
-    max_rows: Option<u64>,
-    parquet_shas: &HashMap<String, String>,
-) -> Result<Inlined, String> {
-    verify_datasets(b, folder)?;
-    let ov = overlay(b, folder);
-    let mut changed = vec![];
-    let mut parquet_datasets = vec![];
-    let (mut inlined_datasets, mut inlined_rows, mut parquet_rows, mut skipped_large, mut skipped_empty) = (0, 0, 0, 0, 0);
-    for ((f, orig), p) in b.files.iter().zip(&b.read) {
-        let mut doc = p.document.clone();
-        let mut touched = false;
-        for blk in &mut doc.blocks {
-            let Body::Dataset(d) = &mut blk.body else { continue };
-            if d.written.is_some() || d.from.is_some() {
-                continue;
-            }
-            let rows = folder.rows(&blk.id);
-            if rows.is_empty() {
-                skipped_empty += 1;
-                continue;
-            }
-            if max_rows.is_some_and(|limit| rows.len() as u64 > limit) {
-                if let Some(pq_sha) = parquet_shas.get(&blk.id) {
-                    d.sha256 = Some(pq_sha.clone());
-                    d.rows_sha256 = None;
-                    d.rows = rows.len() as u64;
-                    parquet_datasets.push(blk.id.clone());
-                    parquet_rows += rows.len();
-                    touched = true;
-                } else {
-                    skipped_large += 1;
-                }
-                continue;
-            }
-            let print = prints::rows(rows);
-            if let Some(declared) = &d.rows_sha256
-                && *declared != print
-            {
-                return Err(format!(
-                    "E402: the rows of \"{}\" are not the frozen ones: rows_sha256 mismatch (declared {declared}, got {print})",
-                    blk.id
-                ));
-            }
-            let mut cols: indexmap::IndexSet<String> = indexmap::IndexSet::new();
-            for r in rows {
-                for k in r.keys() {
-                    cols.insert(k.clone());
-                }
-            }
-            if cols.is_empty() {
-                skipped_empty += 1;
-                continue;
-            }
-            d.sha256 = None;
-            d.rows_sha256 = Some(print);
-            d.rows = rows.len() as u64;
-            d.written = Some(std::sync::Arc::new(WrittenRows { columns: cols.into_iter().collect(), rows: rows.to_vec() }));
-            inlined_datasets += 1;
-            inlined_rows += rows.len();
-            touched = true;
-        }
-        if touched {
-            let out = crate::format(&doc, &b.vocabulary, Some(&ov));
-            if out != *orig {
-                changed.push((f.clone(), out));
-            }
-        }
-    }
-    Ok(Inlined { changed, parquet_datasets, inlined_datasets, inlined_rows, parquet_rows, skipped_large, skipped_empty })
-}
-
 /// Result of moving every frozen dataset to Parquet.
 pub struct Packed {
     pub changed: Vec<(String, String)>,
@@ -2025,13 +1840,12 @@ pub struct Packed {
     pub rows: usize,
 }
 
-/// Convert inline and file-backed datasets to Parquet, preserving their values and declaring the new file hash.
+/// Convert file-backed datasets to Parquet, preserving their values and declaring the new file hash.
 #[cfg(all(feature = "parquet", not(target_arch = "wasm32")))]
 pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write: bool) -> Result<Packed, String> {
-    let ov = overlay(b, folder);
     for (id, d) in b.all.datasets() {
         if let Some(declared) = &d.rows_sha256 {
-            let actual = prints::rows(ov.rows(id));
+            let actual = prints::rows(folder.rows(id));
             if actual != *declared {
                 return Err(format!(
                     "E402: the rows of \"{id}\" are not the frozen ones: rows_sha256 mismatch (declared {declared}, got {actual})"
@@ -2039,7 +1853,7 @@ pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write
             }
         }
     }
-    let wrong: Vec<String> = controls(b, &ov).filter_map(Result::err).collect();
+    let wrong: Vec<String> = controls(b, folder).filter_map(Result::err).collect();
     if !wrong.is_empty() {
         return Err(wrong.join("\n"));
     }
@@ -2050,7 +1864,7 @@ pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write
         let mut touched = false;
         for blk in &mut doc.blocks {
             let Body::Dataset(d) = &mut blk.body else { continue };
-            let rows = ov.rows(&blk.id);
+            let rows = folder.rows(&blk.id);
             if rows.is_empty() {
                 continue;
             }
@@ -2074,14 +1888,13 @@ pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write
             if d.from.is_none() {
                 d.rows_sha256 = None;
             }
-            d.written = None;
             d.rows = rows.len() as u64;
             datasets += 1;
             packed_rows += rows.len();
             touched = true;
         }
         if touched {
-            let text = crate::format(&doc, &b.vocabulary, Some(&ov));
+            let text = crate::format(&doc, &b.vocabulary, Some(folder));
             if text != *orig {
                 changed.push((f.clone(), text));
             }

@@ -83,7 +83,7 @@ pub fn fmt(texts: &str) -> Result<String, String> {
     serde_json::to_string(&Value::Object(out)).map_err(|e| e.to_string())
 }
 
-/// Parse and statically type-check `{"file": "text"}` without row data, returning structured E001-E501 diagnostics.
+/// Parse and statically type-check `{"file": "text"}` without row data, returning structured E001-E613 diagnostics.
 #[wasm_bindgen]
 pub fn diagnose(texts: &str) -> Result<String, String> {
     let files = read::<Texts>("texts", texts)?;

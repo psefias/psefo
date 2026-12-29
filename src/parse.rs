@@ -74,7 +74,6 @@ struct Parser<'a> {
     inside: IndexMap<String, (String, IndexMap<String, Filter>)>,
     /// Inside a question, where a "?" may stand.
     asking: bool,
-    allow_inline: bool,
 }
 
 /// `{table NAME 2}`: a table or a figure a text sends its reader to. Who prints the book numbers it.
@@ -428,7 +427,7 @@ impl<'a> Parser<'a> {
     }
     fn except_and_where(&mut self, over: &str, scope: Option<&Filter>) -> Read<(Vec<Value>, Vec<Condition>)> {
         let except = if self.word("except") { self.list(|p| p.entity(over, scope))? } else { vec![] };
-        let subset = if self.word("where") { self.conditions(Self::condition_or)? } else { vec![] };
+        let subset = if self.word("where") { self.condition_top()? } else { vec![] };
         Ok((except, subset))
     }
     fn quantity(&mut self) -> Read<Quantity> {
@@ -570,19 +569,42 @@ impl<'a> Parser<'a> {
         Ok(Printed { asked: false, value, exact, decimals, percent })
     }
     fn is_range(&self) -> bool {
-        let mut n = 1;
-        if self.is_mark(n, "/") {
-            n += 2
-        }
-        if self.is_mark(n, "%") {
-            n += 1
+        let mut n = 0;
+        if self.is_mark(0, "(") {
+            let mut depth = 0usize;
+            loop {
+                if self.is_mark(n, "(") {
+                    depth += 1;
+                } else if self.is_mark(n, ")") {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        n += 1;
+                        break;
+                    }
+                } else if self.ahead(n).kind == T::End {
+                    return false;
+                }
+                n += 1;
+            }
+        } else if self.is_word(0, "value_of") {
+            n = 2;
+        } else if self.ahead(0).kind == T::Number {
+            n = 1;
+            if self.is_mark(n, "/") {
+                n += 2
+            }
+            if self.is_mark(n, "%") {
+                n += 1
+            }
+        } else {
+            return false;
         }
         self.is_word(n, "to")
     }
     /// After "is": a printed number, limits, or both.
     fn stated(&mut self) -> Read<Stated> {
         let at = self.token().clone();
-        if self.sign(0).is_some() || (at.kind == T::Number && self.is_range()) {
+        if self.sign(0).is_some() || self.is_range() {
             let (b, percent) = self.bounds()?;
             return Ok(Stated { printed: None, bounds: Some(b), percent, at });
         }
@@ -611,7 +633,7 @@ impl<'a> Parser<'a> {
         if self.word("decimals") { self.places().map(Some) } else { Ok(None) }
     }
 
-    // ---- conditions
+    // ---- conditions (`and` binds tighter than `or` both at top level and inside parentheses)
     fn condition_and_group(&mut self) -> Read<Condition> {
         let first = self.condition()?;
         if !self.is_word(0, "and") {
@@ -623,17 +645,6 @@ impl<'a> Parser<'a> {
         }
         Ok(Condition::And { and: items })
     }
-    fn condition_or(&mut self) -> Read<Condition> {
-        let first = self.condition()?;
-        if !self.is_word(0, "or") {
-            return Ok(first);
-        }
-        let mut branches = vec![first];
-        while self.word("or") {
-            branches.push(self.condition()?);
-        }
-        Ok(Condition::Or { or: branches })
-    }
     fn condition_group(&mut self) -> Read<Condition> {
         let first = self.condition_and_group()?;
         if !self.is_word(0, "or") {
@@ -644,6 +655,12 @@ impl<'a> Parser<'a> {
             branches.push(self.condition_and_group()?);
         }
         Ok(Condition::Or { or: branches })
+    }
+    fn condition_top(&mut self) -> Read<Vec<Condition>> {
+        match self.condition_group()? {
+            Condition::And { and } => Ok(and),
+            other => Ok(vec![other]),
+        }
     }
     fn direction(&mut self) -> Option<Direction> {
         if self.word("rise") {
@@ -698,11 +715,24 @@ impl<'a> Parser<'a> {
             return Ok(Condition::Previous { direction, scalar, previous, bounds, percent, decimals: self.decimals()? });
         }
         if self.word("change") {
+            let at = self.token().clone();
             self.need("from")?;
             let from = self.scalar()?;
             self.need("to")?;
             let to = self.scalar()?;
-            return Ok(Condition::Change { from, to, bounds: self.bounds()?.0, decimals: self.decimals()? });
+            let (bounds, percent) = self.bounds()?;
+            if percent {
+                let unit = self.unit(&from.measure);
+                if unit == "%" {
+                    return Self::fail_at(
+                        "E207",
+                        format!("{} is in \"%\": a change between two percentages says \"points\", not \"%\"", from.measure),
+                        &at,
+                    );
+                }
+                return Self::fail_at("E201", format!("\"%\" in change of {}, whose unit is \"{unit}\"", from.measure), &at);
+            }
+            return Ok(Condition::Change { from, to, bounds, decimals: self.decimals()? });
         }
         Ok(Condition::Measured(self.measured()?))
     }
@@ -759,7 +789,7 @@ impl<'a> Parser<'a> {
     }
     fn have(&mut self) -> Read<Vec<Condition>> {
         self.need_or("have", "E103", "Say what they have: \"have <measure> < 50%\"")?;
-        self.conditions(Self::condition_or)
+        self.condition_top()
     }
 
     // ---- claims
@@ -937,7 +967,7 @@ impl<'a> Parser<'a> {
         if self.token().kind != T::Ordinal {
             return self.fail("E002", format!("expected a position (\"1st\", \"9th\"), found {}", self.seen()));
         }
-        Ok(self.next().text.trim_end_matches(char::is_alphabetic).parse().unwrap_or(0))
+        Ok(self.next().text.trim_end_matches(char::is_alphabetic).replace('_', "").parse().unwrap_or(0))
     }
     fn order(&mut self) -> Read<Order> {
         if self.word("lowest") {
@@ -1502,7 +1532,12 @@ impl<'a> Parser<'a> {
             self.need("snapshot")?;
             l.tables.insert(t, self.string("the snapshot")?);
         }
-        l.sql = self.string_after("sql", "the preparation")?;
+        if let Some(sql) = self.string_after("sql", "the preparation")? {
+            if sql.trim().is_empty() {
+                return self.fail("E103", "sql cannot be empty");
+            }
+            l.sql = Some(sql);
+        }
         Ok(l)
     }
     fn external(&mut self) -> Read<Source> {
@@ -1543,57 +1578,16 @@ impl<'a> Parser<'a> {
         }
         let (mut notes, mut controls, mut public) = (vec![], Vec::<Control>::new(), vec![]);
         let (mut sql, mut collection, mut rule, mut query) = (None, None, None, None);
-        let mut written: Option<WrittenRows> = None;
         loop {
-            if self.is_word(0, "columns") {
-                if !self.allow_inline {
-                    return self.fail(
-                        "E103",
-                        "inline rows belong to Psefo/1; run `psefo pack FILE... --data DIR --write` to store them as Parquet",
-                    );
-                }
-                let at = self.token().clone();
-                self.next();
-                if written.is_some() {
-                    return Self::fail_at("E204", "columns written twice in a dataset", &at);
-                }
-                let mut columns: Vec<String> = vec![];
-                while self.token().line == at.line && matches!(self.token().kind, T::Name | T::Quoted) {
-                    let c = self.token().clone();
-                    let name = self.name("a column")?;
-                    if columns.contains(&name) {
-                        return Self::fail_at("E204", format!("the column {name} is written twice"), &c);
-                    }
-                    columns.push(name)
-                }
-                if columns.is_empty() {
-                    return Self::fail_at(
-                        "E103",
-                        "columns names the columns of the rows, on its line: columns uf name total",
-                        &at,
-                    );
-                }
-                let mut rows = vec![];
-                while self.is_word(0, "row") && self.list.get(self.at + 1).is_some_and(|t| t.kind == T::Row) {
-                    self.next();
-                    let t = self.token().clone();
-                    self.next();
-                    let cells = cells(&t.text).or_else(|why| Self::fail_at("E003", why, &t))?;
-                    if cells.len() != columns.len() {
-                        return Self::fail_at(
-                            "E003",
-                            format!("this row has {} cells and the columns are {}", cells.len(), columns.len()),
-                            &t,
-                        );
-                    }
-                    rows.push(columns.iter().cloned().zip(cells).collect())
-                }
-                written = Some(WrittenRows { columns, rows })
-            } else if self.word("sql") {
+            if self.word("sql") {
                 if sql.is_some() {
                     return self.fail("E204", "sql written twice in a dataset");
                 }
-                sql = Some(self.string("the query")?);
+                let text = self.string("the query")?;
+                if text.trim().is_empty() {
+                    return self.fail("E103", "sql cannot be empty");
+                }
+                sql = Some(text);
             } else if self.word("collection") {
                 if collection.is_some() {
                     return self.fail("E204", "collection written twice in a dataset");
@@ -1608,7 +1602,11 @@ impl<'a> Parser<'a> {
                 if query.is_some() {
                     return self.fail("E204", "query written twice in a dataset");
                 }
-                query = Some(self.string("the query")?);
+                let text = self.string("the query")?;
+                if text.trim().is_empty() {
+                    return self.fail("E103", "query cannot be empty");
+                }
+                query = Some(text);
             } else if self.word("note") {
                 notes.push(self.string("the note")?);
             } else if self.is_word(0, "control") {
@@ -1634,19 +1632,6 @@ impl<'a> Parser<'a> {
                 "a dataset of the database shows how it was extracted: \"sql\", \"query\", \"collection\", or \"rule\"",
             );
         }
-        if let Some(w) = &written {
-            if from.is_some() {
-                return self.fail("E103", "the rows of a dataset are written in it or kept in a source, not both");
-            }
-            if sha256.is_some() || rows_sha256.is_none() {
-                return self
-                    .fail("E103", "rows written in the text have no file: give rows_sha256, the print of the rows, not sha256");
-            }
-            if w.rows.len() as u64 != rows {
-                return self.fail("E402", format!("the dataset says rows {rows} and {} are written", w.rows.len()));
-            }
-        }
-        let written = written.map(std::sync::Arc::new);
         Ok(Dataset {
             origin,
             storage,
@@ -1662,7 +1647,6 @@ impl<'a> Parser<'a> {
             collection,
             rule,
             query,
-            written,
         })
     }
     /// Who published the data, in every language of the book.
@@ -2032,12 +2016,7 @@ impl<'a> Parser<'a> {
     }
     fn term(&mut self) -> Read<Term> {
         self.need("means")?;
-        let mut t = Term {
-            conditions: self.conditions(Self::condition_or)?,
-            name: self.labels()?,
-            wording: IndexMap::new(),
-            computed_in: None,
-        };
+        let mut t = Term { conditions: self.condition_top()?, name: self.labels()?, wording: IndexMap::new(), computed_in: None };
         fn term_ok(c: &Condition) -> bool {
             match c {
                 Condition::Measured(_) | Condition::Row { .. } => true,
@@ -2387,10 +2366,18 @@ impl<'a> Parser<'a> {
                 &at,
             );
         }
-        let multi = drawn.as_ref().is_some_and(Drawn::multi_measure);
-        if others.is_empty() == multi {
-            let why = "the parts of a whole are drawn one on another: figure shows a and b by year as area (or as stacked_bars)";
+        let requires_multi = drawn.as_ref().is_some_and(Drawn::multi_measure);
+        let allows_multi = drawn.as_ref().is_some_and(Drawn::allows_multi_measure);
+        if requires_multi && others.is_empty() {
+            let why = "this figure form compares multiple measures: write `figure shows a and b by <col> as <form>`";
             return Self::fail_at("E002", why, &at_first);
+        }
+        if !others.is_empty() && !allows_multi {
+            let why = "multiple measures (`a and b`) require `as line`, `as area`, `as stacked_bars`, `as marimekko`, `as difference`, `as pyramid` or `as scatter`";
+            return Self::fail_at("E002", why, &at_first);
+        }
+        if !others.is_empty() && over.is_some() {
+            return Self::fail_at("E002", "a figure with multiple measures (`a and b`) cannot also declare `over`", &at_first);
         }
         for (i, other) in others.iter().enumerate() {
             if *other == scalar || others[..i].contains(other) {
@@ -2444,17 +2431,28 @@ impl<'a> Parser<'a> {
     fn panel(&mut self) -> Read<Panel> {
         let titles = self.in_languages("the title of the panel")?;
         let mut shows = IndexMap::new();
-        while self.word("shows") {
+        let mut note = Names::new();
+        while self.token().kind != T::End {
             let at = self.token().clone();
-            let id = self.name("the id of a statement")?;
-            if shows.insert(id.clone(), self.in_languages("what the number is")?).is_some() {
-                return Self::fail_at("E204", format!("{id} is shown twice"), &at);
+            if self.word("shows") {
+                let id_at = self.token().clone();
+                let id = self.name("the id of a statement")?;
+                if shows.insert(id.clone(), self.in_languages("what the number is")?).is_some() {
+                    return Self::fail_at("E204", format!("{id} is shown twice"), &id_at);
+                }
+            } else if self.word("note") {
+                if !note.is_empty() {
+                    return Self::fail_at("E204", "a panel has one note", &at);
+                }
+                note = self.in_languages("the note of the panel")?;
+            } else {
+                return self.fail("E002", format!("inside a panel, expected shows or note, found {}", self.seen()));
             }
         }
         if shows.is_empty() {
             return self.fail("E103", "a panel shows no number: write \"shows <id of a statement>\" and its words");
         }
-        Ok(Panel { titles, shows })
+        Ok(Panel { titles, shows, note })
     }
     fn promise(&mut self) -> Read<Promise> {
         let mut p = Promise::default();
@@ -2899,7 +2897,6 @@ impl<'a> Parser<'a> {
                     unread: self.unread,
                     entities: IndexMap::new(),
                     inside: IndexMap::new(),
-                    allow_inline: self.allow_inline,
                 };
                 let fig = sub.figure()?;
                 if sub.token().kind != T::End {
@@ -2962,7 +2959,6 @@ impl<'a> Parser<'a> {
                 unread: self.unread,
                 entities: IndexMap::new(),
                 inside: IndexMap::new(),
-                allow_inline: self.allow_inline,
             };
             match kind {
                 "pt" | "en" | "es" | "fr" | "de" => {
@@ -3003,9 +2999,11 @@ impl<'a> Parser<'a> {
                     sub.next();
                     let panel = sub.panel()?;
                     if sub.token().kind != T::End {
-                        return sub.fail("E002", format!("inside a panel, expected shows, found {}", sub.seen()));
+                        return sub.fail("E002", format!("inside a panel, expected shows or note, found {}", sub.seen()));
                     }
-                    for lang in std::iter::once(&panel.titles).chain(panel.shows.values()).flat_map(|n| n.keys()) {
+                    for lang in
+                        std::iter::once(&panel.titles).chain(panel.shows.values()).chain([&panel.note]).flat_map(|n| n.keys())
+                    {
                         table_languages.entry(lang.clone()).or_insert_with(|| head.clone());
                     }
                     passage.panels.push(panel);
@@ -3173,6 +3171,7 @@ impl<'a> Parser<'a> {
         let panels = passage.panels.iter().flat_map(|p| {
             std::iter::once(("the title of a panel", &p.titles, true))
                 .chain(p.shows.values().map(|w| ("a number of a panel", w, false)))
+                .chain((!p.note.is_empty()).then_some(("the note of a panel", &p.note, true)))
         });
         // the head of a column and a word of the data say what a thing is ("per 100 000 people"): they state no number
         let tables = passage.tables.iter().flat_map(|t| {
@@ -3400,6 +3399,7 @@ impl<'a> Parser<'a> {
         let mut v = Video { fps: 30, ..Video::default() };
         let mut seen_format = false;
         let mut seen_written_in = false;
+        let mut seen_fps = false;
         while self.token().kind != T::End {
             let at = self.token().clone();
             let kw = self.name("a video property")?;
@@ -3427,11 +3427,15 @@ impl<'a> Parser<'a> {
                     seen_format = true;
                 }
                 "fps" => {
+                    if seen_fps {
+                        return Self::fail_at("E204", "fps of the video is given twice", &at);
+                    }
                     let n = self.integer("frames per second")?;
                     if !(1..=120).contains(&n) {
                         return Self::fail_at("E401", "video fps must be between 1 and 120", &at);
                     }
                     v.fps = n as u32;
+                    seen_fps = true;
                 }
                 "title" => {
                     if !v.title.is_empty() {
@@ -3536,6 +3540,8 @@ impl<'a> Parser<'a> {
         let mut s = Scene::new(kind);
         let mut text_toks: IndexMap<String, Token> = IndexMap::new();
         let mut said_fields: Vec<(String, Names, Token)> = vec![];
+        let mut seen_props: HashSet<&'static str> = HashSet::new();
+        let mut seen_verdict_state = false;
 
         while self.token().kind != T::End {
             let at = self.token().clone();
@@ -3585,18 +3591,26 @@ impl<'a> Parser<'a> {
                     unread: self.unread,
                     entities: IndexMap::new(),
                     inside: IndexMap::new(),
-                    allow_inline: self.allow_inline,
                 };
                 match kw.as_str() {
                     "figure" => {
                         sub.next();
                         let fig = sub.figure()?;
+                        if sub.token().kind != T::End {
+                            return sub.fail("E002", format!("unexpected {}", sub.seen()));
+                        }
                         self.entities.extend(sub.entities);
                         s.figures.push(fig);
                     }
                     "panel" => {
                         sub.next();
                         let pnl = sub.panel()?;
+                        if sub.token().kind != T::End {
+                            return sub.fail("E002", format!("inside a panel, expected shows or note, found {}", sub.seen()));
+                        }
+                        if !pnl.note.is_empty() {
+                            said_fields.push(("the note of a panel".into(), pnl.note.clone(), at.clone()));
+                        }
                         self.entities.extend(sub.entities);
                         s.panels.push(pnl);
                     }
@@ -3617,6 +3631,64 @@ impl<'a> Parser<'a> {
             }
 
             let word = self.name("a scene property")?;
+            let unique_key: Option<&'static str> = match word.as_str() {
+                "duration" => Some("duration"),
+                "kicker" => Some("kicker"),
+                "title" => Some("title"),
+                "lead" => Some("lead"),
+                "note" => Some("note"),
+                "norm" => Some("norm"),
+                "promise" | "quote" => Some("promise"),
+                "scope" => Some("scope"),
+                "urn" => Some("urn"),
+                "statement" => Some("statement"),
+                "of" => Some("of"),
+                "state" => Some("state"),
+                "detail" => Some("detail"),
+                "rule" => Some("rule"),
+                "delta" => Some("delta"),
+                "badge" => Some("badge"),
+                "value" => Some("value"),
+                "highlight" => Some("highlight"),
+                "label" => Some("label"),
+                "comparison_label" => Some("comparison_label"),
+                "uf" => Some("uf"),
+                "threshold" => Some("threshold"),
+                "zoom" => Some("zoom"),
+                "marks" => Some("marks"),
+                "map_style" => Some("map_style"),
+                "entity" => Some("entity"),
+                "example" => Some("example"),
+                "before" => Some("before"),
+                "before_label" => Some("before_label"),
+                "after" => Some("after"),
+                "after_label" => Some("after_label"),
+                "change" => Some("change"),
+                "count" => Some("count"),
+                "part" => Some("part"),
+                "whole" => Some("whole"),
+                "names" => Some("names"),
+                "form" => Some("form"),
+                "header" => Some("header"),
+                "question" => Some("question"),
+                "from_book" => Some("from_book"),
+                "book_title" => Some("book_title"),
+                "book_subtitle" => Some("book_subtitle"),
+                "cover" => Some("cover"),
+                "ratio" => Some("ratio"),
+                "offer" => Some("offer"),
+                "button" => Some("button"),
+                "hint" => Some("hint"),
+                "cta" => Some("cta"),
+                "prompt" => Some("prompt"),
+                "signature" => Some("signature"),
+                _ => None,
+            };
+            if let Some(key) = unique_key
+                && !seen_props.insert(key)
+            {
+                return Self::fail_at("E204", format!("{word} of the scene is given twice"), &at);
+            }
             match word.as_str() {
                 "duration" => {
                     let n = self.number("the scene duration in seconds")?;
@@ -3709,6 +3781,7 @@ impl<'a> Parser<'a> {
                         delta: None,
                     });
                     v.state = st;
+                    seen_verdict_state = true;
                 }
                 "detail" => {
                     let n = self.in_languages("the verdict detail")?;
@@ -3781,10 +3854,16 @@ impl<'a> Parser<'a> {
                 }
                 "comparison" => {
                     if self.is_language() {
+                        if !seen_props.insert("comparison_text") {
+                            return Self::fail_at("E204", "comparison text of the scene is given twice", &at);
+                        }
                         let n = self.in_languages("the comparison text")?;
                         said_fields.push(("comparison".into(), n.clone(), at));
                         s.comparison_text = n;
                     } else {
+                        if !seen_props.insert("comparison_id") {
+                            return Self::fail_at("E204", "comparison of the scene is given twice", &at);
+                        }
                         s.comparison = Some(self.name("the comparison claim id")?);
                     }
                 }
@@ -4033,6 +4112,9 @@ impl<'a> Parser<'a> {
                 used_ids.insert(id.clone());
             }
         }
+        for id in s.panels.iter().flat_map(|p| p.shows.keys()) {
+            used_ids.insert(id.clone());
+        }
         for (what, names, tok) in &said_fields {
             for (lang, text) in names {
                 Self::check_slots(self.vocabulary, &s.entries, text, lang, tok)?;
@@ -4167,7 +4249,7 @@ impl<'a> Parser<'a> {
                 "method scene requires `part`, `whole`, `names part ... rest ...`, and `label`",
             )?,
             SceneKind::Verdict => {
-                let ok = s.verdict.as_ref().is_some_and(|v| !v.statement.is_empty() && !v.of.is_empty());
+                let ok = seen_verdict_state && s.verdict.as_ref().is_some_and(|v| !v.statement.is_empty() && !v.of.is_empty());
                 need_prop(ok, "verdict scene requires `statement`, `of <claim>`, and `state`")?;
             }
             SceneKind::Limits => {
@@ -4355,15 +4437,16 @@ impl<'a> Parser<'a> {
             "queried" => {
                 let id = self.name("an id")?;
                 // what the query answers: a number, or a name between quotes
-                let (kind, value, decimals) = if self.token().kind == T::String {
-                    (Kind::Label, self.string("the name")?.into(), None)
+                let (kind, value, exact, decimals) = if self.token().kind == T::String {
+                    (Kind::Label, self.string("the name")?.into(), None, None)
                 } else {
                     let p = self.printed()?;
-                    (Kind::Number, Num(p.value).json(), p.decimals)
+                    (Kind::Number, Num(p.value).json(), p.exact, p.decimals)
                 };
                 let mut e = Entry {
                     kind,
                     value: Some(value),
+                    exact,
                     decimals,
                     printed: self.string_after("as", "what the text shows")?,
                     label: self.string_after("label", "what the number is")?,
@@ -4384,7 +4467,7 @@ impl<'a> Parser<'a> {
                 }
                 e.prelude = self.string_after("after", "what runs before the query")?;
                 e.query = self.string_after("sql", "the query")?;
-                if e.query.is_none() {
+                if e.query.as_deref().is_none_or(|s| s.trim().is_empty()) {
                     return self.fail("E103", "a queried answer shows its query: \"sql\" and the text below it");
                 }
                 if self.word("rows") {
@@ -4404,6 +4487,7 @@ impl<'a> Parser<'a> {
                 let p = self.printed()?;
                 let e = Entry {
                     value: Some(Num(p.value).json()),
+                    exact: p.exact,
                     decimals: p.decimals,
                     printed: self.string_after("as", "what the text shows")?,
                     label: self.string_after("label", "what the number is")?,
@@ -4421,7 +4505,7 @@ impl<'a> Parser<'a> {
             "book" => {
                 let id = self.name("its name")?;
                 self.need("written_in")?;
-                let original = self.name("a language")?;
+                let original = self.lang_name()?;
                 let contains = if self.word("contains") { self.list(|p| p.name("a part or a section"))? } else { vec![] };
                 let front = Box::new(self.front()?);
                 block(id, Body::Book { original, front, contains })
@@ -4429,8 +4513,8 @@ impl<'a> Parser<'a> {
             "prelude" => {
                 let id = self.string("its name")?;
                 match self.string_after("sql", "what runs")? {
-                    Some(sql) => block(id, Body::Prelude { sql }),
-                    None => return self.fail("E103", "a prelude shows what runs: \"sql\" and the text below it"),
+                    Some(sql) if !sql.trim().is_empty() => block(id, Body::Prelude { sql }),
+                    _ => return self.fail("E103", "a prelude shows what runs: \"sql\" and the text below it"),
                 }
             }
             "database" => {
@@ -4464,6 +4548,8 @@ impl<'a> Parser<'a> {
                         "section",
                         "part",
                         "psefo",
+                        "video",
+                        "scene",
                         "period",
                         "universe",
                         "measure",
@@ -4481,7 +4567,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, cited, unchecked, gap, defaults, named, import, part, section, psefo, period, universe, measure, term, prelude, database, source, dataset, record, queried, editorial or book, not {}{}",
+                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, prelude, database, source, dataset, record, queried, editorial or book, not {}{}",
                         Self::describe(&head),
                         hint(near)
                     ),
@@ -4518,90 +4604,16 @@ impl<'a> Parser<'a> {
 
 const VOCABULARY: [&str; 6] = ["period", "universe", "measure", "term", "named", "dataset"];
 
-/// Overlays inline rows written inside `dataset` blocks on top of an outer `Rows` store.
-struct InlineOverlay<'a> {
-    written: &'a std::collections::HashMap<String, std::sync::Arc<WrittenRows>>,
-    outer: Option<&'a dyn Rows>,
-}
-impl Rows for InlineOverlay<'_> {
-    fn rows(&self, data: &str) -> &[crate::Row] {
-        self.written.get(data).map_or_else(|| self.outer.map_or(&[][..], |o| o.rows(data)), |w| w.rows.as_slice())
-    }
-    fn document(&self, id: &str) -> Option<&str> {
-        self.outer.and_then(|o| o.document(id))
-    }
-}
-
-/// The cells of a row of a dataset, as written: a text between quotes, a number as JSON writes it, true, false, `empty`
-/// for a cell without a value, or a list or an object in JSON.
-pub(crate) fn cells(raw: &str) -> Result<Vec<Value>, String> {
-    let (b, mut at, mut out) = (raw.as_bytes(), 0, vec![]);
-    loop {
-        while at < b.len() && b[at].is_ascii_whitespace() {
-            at += 1
-        }
-        if at == b.len() {
-            return Ok(out);
-        }
-        let (value, n) = match b[at] {
-            b'"' => {
-                let mut n = at + 1;
-                while n < b.len() && b[n] != b'"' {
-                    n += if b[n] == b'\\' { 2 } else { 1 }
-                }
-                if n >= b.len() {
-                    return Err("a text between quotes does not close on its line".into());
-                }
-                let text: String = serde_json::from_str(&raw[at..=n])
-                    .map_err(|_| "bad escape in a text: use \\\" for a quote and \\\\ for a backslash".to_owned())?;
-                (Value::String(text), n + 1)
-            }
-            b'[' | b'{' => {
-                let mut read = serde_json::Deserializer::from_str(&raw[at..]).into_iter::<Value>();
-                let v = read.next().ok_or("a list does not close on its line")?.map_err(|e| format!("a list in JSON: {e}"))?;
-                (v, at + read.byte_offset())
-            }
-            _ => {
-                let n = at + b[at..].iter().take_while(|c| !c.is_ascii_whitespace()).count();
-                let word = &raw[at..n];
-                let v = match word {
-                    "empty" => Value::Null,
-                    "true" => Value::Bool(true),
-                    "false" => Value::Bool(false),
-                    _ => match serde_json::from_str::<Value>(word) {
-                        Ok(v @ Value::Number(_)) => v,
-                        _ => {
-                            return Err(format!(
-                                "\"{word}\" is not a cell: a text between quotes, a number as 12.5 or -3, true, false, or empty"
-                            ));
-                        }
-                    },
-                };
-                (v, n)
-            }
-        };
-        if n < b.len() && !b[n].is_ascii_whitespace() {
-            return Err("two cells of a row are apart by a space".into());
-        }
-        out.push(value);
-        at = n
-    }
-}
-
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document
 /// holds the blocks without problems; a caller that finds problems does not use it.
 pub fn parse(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>) -> Parsed {
-    read(source, outer, rows, false, false)
-}
-/// Psefo/1 compatibility, used only by `psefo pack` and the legacy `inline` command.
-pub fn parse_legacy(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>) -> Parsed {
-    read(source, outer, rows, false, true)
+    read(source, outer, rows, false)
 }
 /// For a reader without the data: an entity stays as the name written, { "name": "…" }. Such a tree is not evaluated.
 pub fn parse_without_rows(source: &str, outer: &Vocabulary) -> Parsed {
-    read(source, outer, None, true, false)
+    read(source, outer, None, true)
 }
-fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool, allow_inline: bool) -> Parsed {
+fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool) -> Parsed {
     let (list, comments) = match tokens(source) {
         Ok(x) => x,
         Err(p) => return Parsed { document: Document::default(), problems: vec![p] },
@@ -4615,7 +4627,6 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool,
     }
     let mut blocks: Vec<Option<Block>> = groups.iter().map(|_| None).collect();
     let (mut problems, mut vocabulary) = (vec![], outer.clone());
-    let mut inline_written: std::collections::HashMap<String, std::sync::Arc<WrittenRows>> = std::collections::HashMap::new();
     for step in 0..5 {
         if step == 2 {
             // Derived measures may depend on earlier derived measures in the same file; resolve to a fixed point.
@@ -4651,7 +4662,6 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool,
                         entities: IndexMap::new(),
                         inside: IndexMap::new(),
                         asking: false,
-                        allow_inline,
                     })
                     .block()
                     {
@@ -4680,8 +4690,6 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool,
             continue;
         }
         let reading = vocabulary.clone();
-        let overlay = InlineOverlay { written: &inline_written, outer: rows };
-        let step_rows = if step == 4 && !inline_written.is_empty() { Some(&overlay as &dyn Rows) } else { rows };
         for (i, g) in groups.iter().enumerate() {
             let kind = g[0].text.as_str();
             let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
@@ -4701,26 +4709,16 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool,
                 list,
                 at: 0,
                 vocabulary: &reading,
-                rows: step_rows,
+                rows,
                 unread,
                 entities: IndexMap::new(),
                 inside: IndexMap::new(),
                 asking: false,
-                allow_inline,
             })
             .block()
             {
                 Ok(b) => blocks[i] = Some(b),
                 Err(p) => problems.push(p),
-            }
-        }
-        if step == 0 {
-            for b in blocks.iter().flatten() {
-                if let Body::Dataset(d) = &b.body
-                    && let Some(w) = &d.written
-                {
-                    inline_written.insert(b.id.clone(), w.clone());
-                }
             }
         }
         vocabulary.extend(&Document { blocks: blocks.iter().flatten().cloned().collect(), trailing: vec![] }.vocabulary());

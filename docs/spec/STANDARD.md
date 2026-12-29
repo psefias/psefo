@@ -81,7 +81,7 @@ Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 2. Four independent provenance prints track exactly what changed:
    - `claim`: canonical AST of the statement (excluding identifier and source layout).
    - `measures`: transitive closure of referenced definitions (excluding display labels).
-   - `data`: SHA-256 digests of the frozen tables read by the claim: `rows_sha256` of a dataset that declares it, else the digest of its JSONL file.
+   - `data`: SHA-256 digests of the frozen tables read by the claim: `rows_sha256` of a dataset that declares it, else the digest of its frozen Parquet (or JSONL) file.
    - `written` (paired `text` print): language-specific prose sentence paired with its canonical reading.
 3. The composite **`proof` print** (`SHA-256` of `claim`, `measures`, `data`, and `engine`) uniquely identifies a reproducible evaluation.
 4. When any recorded print diverges from the current source or frozen table digest, the record MUST be classified as `stale` and its archived verdict MUST NOT be surfaced as current.

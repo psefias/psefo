@@ -1,5 +1,5 @@
 //! One program: the ledger, the neural part and the sources are commands of `psefo`.
-#![cfg(all(feature = "source", feature = "ledger", feature = "neural"))]
+#![cfg(feature = "source")]
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command, Stdio};

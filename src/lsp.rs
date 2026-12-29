@@ -30,11 +30,20 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "duration",
     "kicker",
     "lead",
+    "in_full",
+    "in_thousands",
     "in_millions",
     "in_billions",
+    "in_trillions",
     "compact",
+    "as_percent",
     "signed",
     "abs",
+    "place",
+    "feminine",
+    "in_words",
+    "lower_limit",
+    "upper_limit",
     "race",
     "beeswarm",
     "histogram",
@@ -63,6 +72,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "cited",
     "unchecked",
     "gap",
+    "issue",
     "defaults",
     "named",
     "import",
@@ -135,6 +145,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "pending",
     "not_disclosed",
     "detail",
+    "rule",
     "delta",
     "limits",
     "steps",
@@ -145,12 +156,27 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "field",
     "first",
     "shows",
+    "over",
     "period",
     "universe",
     "measure",
     "term",
     "database",
+    "frozen_on",
+    "snapshot",
     "dataset",
+    "storage",
+    "rows",
+    "sha256",
+    "rows_sha256",
+    "sql",
+    "query",
+    "collection",
+    "source",
+    "address",
+    "link",
+    "accessed",
+    "note",
     "control",
     "every",
     "within",
@@ -159,17 +185,35 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "institution",
     "survey",
     "covers",
+    "data_as_of",
+    "name",
     "total",
     "record",
+    "at",
+    "engine",
+    "result",
+    "print",
+    "pair",
+    "unproven",
+    "true",
+    "false",
+    "entity",
     "queried",
+    "ran_at",
+    "fills",
+    "after",
     "editorial",
     "prelude",
+    "written_in",
+    "written_by",
     "from",
     "join",
     "on",
     "prefix",
     "only",
     "key",
+    "key_in",
+    "lacks",
     "label",
     "size",
     "sizes",
@@ -178,6 +222,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "sum",
     "count_rows",
     "leader_of",
+    "by",
     "unit",
     "base",
     "during",
@@ -185,7 +230,16 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "rounded",
     "absent",
     "partial",
+    "top_by",
     "means",
+    "wording",
+    "computed_in",
+    "of",
+    "in",
+    "for",
+    "is",
+    "to",
+    "as",
     "have",
     "where",
     "except",
@@ -205,6 +259,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "rise",
     "fall",
     "change",
+    "number",
     "points",
     "percent",
     "times",
@@ -217,11 +272,38 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "different_from",
     "without_ties",
     "tied_with",
+    "tied",
+    "among",
+    "one_of",
+    "decimals",
+    "exact",
+    "printed",
+    "prints",
+    "value_of",
+    "the",
     "and",
     "or",
     "not",
     "meets",
     "previous",
+    "quote",
+    "text_sha256",
+    "normalize",
+    "offset",
+    "absence",
+    "not_informed",
+    "searched",
+    "url",
+    "reason",
+    "reference",
+    "doi",
+    "snapshot_sha256",
+    "adjudication",
+    "coders",
+    "verdicts",
+    "decision",
+    "agreed",
+    "min_agreement",
 ];
 
 // Semantic token types legend:
@@ -570,7 +652,20 @@ fn semantic_tokens_for(text: &str) -> Vec<u32> {
         prev_start = start;
     };
 
+    let mut raw_indent: Option<usize> = None;
     for (line_idx, line) in text.lines().enumerate() {
+        if let Some(pad) = raw_indent {
+            if !line.trim().is_empty() && !line.starts_with(&" ".repeat(pad)) {
+                raw_indent = None;
+            } else {
+                continue;
+            }
+        }
+        let trimmed = line.trim();
+        let leading_spaces = line.len() - line.trim_start_matches(' ').len();
+        let is_raw_opener = (leading_spaces == 2
+            && matches!(trimmed, "sql" | "query" | "rows" | "pt" | "en" | "es" | "fr" | "de"))
+            || (leading_spaces == 4 && matches!(trimmed, "pt" | "en" | "es" | "fr" | "de"));
         let chars: Vec<char> = line.chars().collect();
         let mut i = 0usize;
         let mut u16_pos = 0u32;
@@ -589,6 +684,11 @@ fn semantic_tokens_for(text: &str) -> Vec<u32> {
                     let ch = chars[i];
                     len_u16 += ch.len_utf16() as u32;
                     i += 1;
+                    if ch == '\\' && i < chars.len() {
+                        len_u16 += chars[i].len_utf16() as u32;
+                        i += 1;
+                        continue;
+                    }
                     if ch == '"' {
                         break;
                     }
@@ -612,7 +712,7 @@ fn semantic_tokens_for(text: &str) -> Vec<u32> {
                 let start_u16 = u16_pos;
                 let start_i = i;
                 let mut len_u16 = 0u32;
-                while i < chars.len() && (chars[i].is_alphanumeric() || matches!(chars[i], '_' | '.')) {
+                while i < chars.len() && (chars[i].is_alphanumeric() || matches!(chars[i], '_' | '-' | '.')) {
                     len_u16 += chars[i].len_utf16() as u32;
                     i += 1;
                 }
@@ -625,6 +725,9 @@ fn semantic_tokens_for(text: &str) -> Vec<u32> {
             }
             u16_pos += c.len_utf16() as u32;
             i += 1;
+        }
+        if is_raw_opener {
+            raw_indent = Some(leading_spaces + 2);
         }
     }
     data

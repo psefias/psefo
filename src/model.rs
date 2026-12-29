@@ -822,22 +822,12 @@ pub struct Dataset {
     pub rule: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
-    /// The rows themselves, written in the text: `columns` once, then a `row` a line. No file keeps them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub written: Option<std::sync::Arc<WrittenRows>>,
 }
 impl Dataset {
     /// The declared print of the rows, or that of their file.
     pub fn print(&self) -> Option<String> {
         self.rows_sha256.clone().or_else(|| self.sha256.clone())
     }
-}
-/// Rows written in the text of a dataset. A cell written `empty` is `null`: it has no value, and is never zero.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct WrittenRows {
-    pub columns: Vec<String>,
-    pub rows: Vec<crate::Row>,
 }
 /// Who published the data, in the words of each language: institution, survey, what it covers and its table.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1119,9 +1109,13 @@ pub enum Drawn {
     Choropleth(String),
 }
 impl Drawn {
-    /// Whether this form combines multiple measures (`a and b`) as parts of one whole.
+    /// Whether this form requires multiple measures (`a and b`) as parts of one whole or paired series.
     pub fn multi_measure(&self) -> bool {
         matches!(self, Self::Area | Self::StackedBars { .. } | Self::Marimekko | Self::Difference | Self::Pyramid | Self::Scatter)
+    }
+    /// Whether this form accepts multiple measures (`a and b`), including multi-series line charts.
+    pub fn allows_multi_measure(&self) -> bool {
+        self.multi_measure() || matches!(self, Self::Line)
     }
     /// Whether this form represents non-negative parts/counts (cannot draw values below zero).
     pub fn non_negative(&self) -> bool {
@@ -1302,6 +1296,8 @@ impl Front {
 pub struct Panel {
     pub titles: Names,
     pub shows: IndexMap<String, Names>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub note: Names,
 }
 /// A legal or institutional promise cited verbatim (`PromiseText` in books, `promise` in videos).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

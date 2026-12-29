@@ -1,5 +1,4 @@
 //! Someone with the folder of the ledger, or with a receipt, alters what was signed and does it carefully.
-#![cfg(feature = "ledger")]
 use psefo::ledger::{
     schema::{ClaimReceipt, LedgerEntry},
     signing::{KeyPair, Pins, PqAlgorithm, verify_receipt, verify_receipt_with},

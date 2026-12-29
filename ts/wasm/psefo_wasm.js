@@ -258,7 +258,7 @@ export function fmt(texts) {
 }
 
 /**
- * Parse and statically type-check `{"file": "text"}` without row data, returning structured E001-E501 diagnostics.
+ * Parse and statically type-check `{"file": "text"}` without row data, returning structured E001-E613 diagnostics.
  * @param {string} texts
  * @returns {string}
  */

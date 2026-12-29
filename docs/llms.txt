@@ -14,7 +14,6 @@
 
 - **Rust CLI / MCP / LSP (`crates.io`):** `cargo install psefo`
 - **All in one program:** `psefo ledger` (RFC 6962 Merkle + Ed25519 + FIPS 204/205 receipts, PROV-DM/C2PA/Sigstore export), `psefo neural` (claim detection, RLVR reward, alignment), `psefo draft | compare | fetch` and `psefo check --host NAME` (rows from BigQuery, PostgreSQL and files of the web). In Rust these are the features `ledger`, `neural` and `source`, on by default
-- **Python (`PyO3`, `abi3-py39`, zero runtime deps):** `pip install psefo` (source in `python/`)
 - **TypeScript / JavaScript (`WASM`, Node 18+ / Browser / Edge):** `npm install psefo` (source in `ts/`)
 
 ## Normative Machine-Readable Specifications

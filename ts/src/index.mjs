@@ -162,7 +162,7 @@ export async function checkMultiSource(source, sources = {}, options = {}) {
 }
 
 /**
- * Parse and statically type-check `.psefo` source without row data, returning structured E001-E501 diagnostics.
+ * Parse and statically type-check `.psefo` source without row data, returning structured E001-E613 diagnostics.
  */
 export async function diagnose(source, options = {}) {
   await init();
