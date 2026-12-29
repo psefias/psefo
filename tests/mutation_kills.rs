@@ -316,6 +316,7 @@ fn kill_rounding_sql_looks_rounded_and_undeclared_mutants() {
 
     let ds = Dataset {
         origin: Origin { source: Some("s".into()), link: None, accessed: None },
+        storage: None,
         database: None,
         rows: 22,
         from: None,

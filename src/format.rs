@@ -932,6 +932,7 @@ impl Writer<'_> {
             }
             Body::Dataset(d) => {
                 let mut out = origin(&d.origin);
+                out.extend(given("storage", &d.storage));
                 out.extend(given("database", &d.database));
                 out.extend(d.from.iter().map(|s| format!("from {}", word(s))));
                 out.push(format!("rows {}", d.rows));

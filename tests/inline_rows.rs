@@ -2,7 +2,7 @@
 use psefo::{
     Row, Verdict,
     book::{self, NoRows},
-    format, parse, prints,
+    format, parse_legacy, prints,
 };
 use serde_json::json;
 use std::process::Command;
@@ -72,15 +72,15 @@ fn inline_dataset_roundtrips_and_evaluates_without_external_data() {
     let src = format!("{}\n{VOCAB_AND_CLAIMS}", sample_dataset(&print));
 
     // Single-file parse + lossless format roundtrip
-    let p1 = parse(&src, &Default::default(), None);
+    let p1 = parse_legacy(&src, &Default::default(), None);
     assert!(p1.problems.is_empty(), "problems: {:?}", p1.problems);
     let formatted = format(&p1.document, &p1.document.vocabulary(), None);
-    let p2 = parse(&formatted, &Default::default(), None);
+    let p2 = parse_legacy(&formatted, &Default::default(), None);
     assert!(p2.problems.is_empty(), "roundtrip problems: {:?}", p2.problems);
     assert_eq!(p1.document, p2.document);
 
     // Book evaluation, ask, record, recheck, and tree without external data
-    let b = book::book(
+    let b = book::book_with_legacy_inline(
         vec![("dados.psefo".into(), sample_dataset(&print)), ("cap01.psefo".into(), VOCAB_AND_CLAIMS.into())],
         None,
         false,
@@ -114,34 +114,38 @@ fn inline_dataset_rejects_tampered_rows_and_bad_syntax() {
     let print = prints::rows(&sample_rows());
     // Tamper one cell: 300 -> 301 without updating rows_sha256
     let tampered = sample_dataset(&print).replace("300", "301");
-    let b =
-        book::book(vec![("dados.psefo".into(), tampered), ("cap01.psefo".into(), VOCAB_AND_CLAIMS.into())], None, false).unwrap();
+    let b = book::book_with_legacy_inline(
+        vec![("dados.psefo".into(), tampered), ("cap01.psefo".into(), VOCAB_AND_CLAIMS.into())],
+        None,
+        false,
+    )
+    .unwrap();
     let err = book::check(&b, &NoRows).unwrap_err();
     assert!(err.contains("E402"), "expected E402, got: {err}");
 
     // Wrong row count -> E402 at parse time
     let bad_count = sample_dataset(&print).replace("rows 3", "rows 2");
-    let p = parse(&bad_count, &Default::default(), None);
+    let p = parse_legacy(&bad_count, &Default::default(), None);
     assert!(p.problems.iter().any(|x| x.code == "E402"), "{:?}", p.problems);
 
     // Wrong cell count on a row -> E003
     let bad_cells = sample_dataset(&print).replace("300 -3.25 false", "300 -3.25");
-    let p = parse(&bad_cells, &Default::default(), None);
+    let p = parse_legacy(&bad_cells, &Default::default(), None);
     assert!(p.problems.iter().any(|x| x.code == "E003"), "{:?}", p.problems);
 
     // sha256 instead of rows_sha256 -> E103
     let bad_sha = sample_dataset(&print).replace("rows_sha256", "sha256");
-    let p = parse(&bad_sha, &Default::default(), None);
+    let p = parse_legacy(&bad_sha, &Default::default(), None);
     assert!(p.problems.iter().any(|x| x.code == "E103"), "{:?}", p.problems);
 
     // Duplicate column -> E204
     let dup_col = sample_dataset(&print).replace("columns code name loans rate ok note", "columns code code loans rate ok note");
-    let p = parse(&dup_col, &Default::default(), None);
+    let p = parse_legacy(&dup_col, &Default::default(), None);
     assert!(p.problems.iter().any(|x| x.code == "E204"), "{:?}", p.problems);
 }
 
 #[test]
-fn cli_inline_embeds_jsonl_and_check_runs_without_data_dir() {
+fn cli_pack_moves_inline_to_parquet_and_check_runs_offline() {
     let tmp = std::env::temp_dir().join(format!("psefo-inline-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     let data_dir = tmp.join("data");
@@ -167,20 +171,40 @@ fn cli_inline_embeds_jsonl_and_check_runs_without_data_dir() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("inlined 1 dataset(s) (3 rows)"), "stdout={stdout}");
 
-    // 2. Delete the data/ folder completely!
-    std::fs::remove_dir_all(&data_dir).unwrap();
+    // 2. Keep the folder for the Parquet migration; the old JSONL is removed by `pack`.
 
-    // 3. `psefo check` and `psefo ask` work with NO --data!
-    let chk = Command::new(bin).args(["check", dados.to_str().unwrap(), cap.to_str().unwrap()]).output().unwrap();
+    // 3. Psefo 0.11 refuses legacy inline rows and `pack` migrates them to Parquet.
+    let legacy = Command::new(bin).args(["check", dados.to_str().unwrap(), cap.to_str().unwrap()]).output().unwrap();
+    assert!(!legacy.status.success());
+    assert!(String::from_utf8_lossy(&legacy.stderr).contains("inline rows belong to Psefo/1"));
+
+    let pack = Command::new(bin)
+        .args(["pack", dados.to_str().unwrap(), cap.to_str().unwrap(), "--data", data_dir.to_str().unwrap(), "--write"])
+        .output()
+        .unwrap();
+    assert!(pack.status.success(), "pack failed: {}", String::from_utf8_lossy(&pack.stderr));
+    assert!(String::from_utf8_lossy(&pack.stdout).contains("packed 1 dataset(s) (3 rows) as Parquet"));
+    assert!(!std::fs::read_to_string(&dados).unwrap().contains("  row "));
+
+    let chk = Command::new(bin)
+        .args(["check", dados.to_str().unwrap(), cap.to_str().unwrap(), "--data", data_dir.to_str().unwrap()])
+        .output()
+        .unwrap();
     assert!(chk.status.success(), "check failed: {}", String::from_utf8_lossy(&chk.stderr));
     assert!(String::from_utf8_lossy(&chk.stdout).contains("2 true, 0 false, 0 unproven"));
 
-    let ask = Command::new(bin).args(["ask", dados.to_str().unwrap(), cap.to_str().unwrap()]).output().unwrap();
+    let ask = Command::new(bin)
+        .args(["ask", dados.to_str().unwrap(), cap.to_str().unwrap(), "--data", data_dir.to_str().unwrap()])
+        .output()
+        .unwrap();
     assert!(ask.status.success(), "ask failed: {}", String::from_utf8_lossy(&ask.stderr));
     assert!(String::from_utf8_lossy(&ask.stdout).contains("Beta"));
 
-    // 4. `psefo fmt --write` preserves inline rows cleanly
-    let fmt = Command::new(bin).args(["fmt", dados.to_str().unwrap(), cap.to_str().unwrap(), "--write"]).output().unwrap();
+    // 4. `psefo fmt --write` preserves the Parquet declaration cleanly
+    let fmt = Command::new(bin)
+        .args(["fmt", dados.to_str().unwrap(), cap.to_str().unwrap(), "--data", data_dir.to_str().unwrap(), "--write"])
+        .output()
+        .unwrap();
     assert!(fmt.status.success(), "fmt failed: {}", String::from_utf8_lossy(&fmt.stderr));
 
     let _ = std::fs::remove_dir_all(&tmp);
@@ -262,9 +286,16 @@ fn parquet_roundtrip_column_pruning_and_hybrid_cli() {
     assert!(data_dir.join("cities.parquet").exists());
     assert!(!data_dir.join("regions.parquet").exists());
 
-    // Delete ALL .jsonl files: only inline `regions` + Parquet `cities.parquet` remain!
-    std::fs::remove_file(data_dir.join("regions.jsonl")).unwrap();
-    std::fs::remove_file(data_dir.join("cities.jsonl")).unwrap();
+    // Migrate the small inline dataset too: the whole book is Parquet-backed after this step.
+    let pack = Command::new(bin)
+        .args(["pack", dados.to_str().unwrap(), cap.to_str().unwrap(), "--data", data_dir.to_str().unwrap(), "--write"])
+        .output()
+        .unwrap();
+    assert!(pack.status.success(), "pack failed: {}", String::from_utf8_lossy(&pack.stderr));
+
+    // No JSONL files remain: only Parquet datasets and their declarations.
+    assert!(!data_dir.join("regions.jsonl").exists());
+    assert!(!data_dir.join("cities.jsonl").exists());
 
     let chk = Command::new(bin)
         .args(["check", dados.to_str().unwrap(), cap.to_str().unwrap(), "--data", data_dir.to_str().unwrap()])

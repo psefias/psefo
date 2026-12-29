@@ -2084,6 +2084,7 @@ fn rules_invalid_and_diagnose_comprehensive() {
     assert!(
         rules::invalid(&Body::Dataset(Dataset {
             origin: Origin { source: Some("s".into()), link: None, accessed: None },
+            storage: None,
             rows: 0,
             from: None,
             sha256: Some("a".repeat(64)),

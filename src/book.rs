@@ -7,7 +7,7 @@ use crate::{
         Limits, Names, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Scene, Sign, Table, VerdictState,
         WrittenCell, WrittenRows,
     },
-    parse, parse_without_rows, prints,
+    parse, parse_legacy, parse_without_rows, prints,
     rows::{exact, matches},
     rules::Use,
     value::Rat,
@@ -115,8 +115,21 @@ impl Book {
 }
 /// The files of a book: the definitions of every file, then each file with the definitions of the others.
 pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool) -> Result<Book, String> {
+    book_impl(files, rows, unread, false)
+}
+/// Psefo/1 compatibility, used only to migrate old inline datasets.
+pub fn book_with_legacy_inline(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool) -> Result<Book, String> {
+    book_impl(files, rows, unread, true)
+}
+fn book_impl(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool, legacy_inline: bool) -> Result<Book, String> {
     let one = |t: &str, outer: &Vocabulary, r: Option<&dyn Rows>| {
-        if unread { parse_without_rows(t, outer) } else { parse(t, outer, r) }
+        if unread {
+            parse_without_rows(t, outer)
+        } else if legacy_inline {
+            parse_legacy(t, outer, r)
+        } else {
+            parse(t, outer, r)
+        }
     };
     let mut read: Vec<Parsed> = files.iter().map(|(_, t)| one(t, &Vocabulary::default(), rows)).collect();
     let inline_written: HashMap<String, std::sync::Arc<WrittenRows>> = read
@@ -188,7 +201,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
             };
             // the same version, told again by a file that is imported, says nothing new; told differently, one is wrong
             if let Body::Database(own) = &b.body
-                && all.blocks.iter().all(|x| x.id != b.id || !matches!(&x.body, Body::Database(d) if d != own))
+                && all.blocks.iter().all(|x| x.id != b.id || !matches!(&x.body, Body::Database(d) if *d != *own))
             {
                 continue;
             }
@@ -2003,6 +2016,78 @@ pub fn inline_datasets(
         }
     }
     Ok(Inlined { changed, parquet_datasets, inlined_datasets, inlined_rows, parquet_rows, skipped_large, skipped_empty })
+}
+
+/// Result of moving every frozen dataset to Parquet.
+pub struct Packed {
+    pub changed: Vec<(String, String)>,
+    pub datasets: usize,
+    pub rows: usize,
+}
+
+/// Convert inline and file-backed datasets to Parquet, preserving their values and declaring the new file hash.
+#[cfg(all(feature = "parquet", not(target_arch = "wasm32")))]
+pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write: bool) -> Result<Packed, String> {
+    let ov = overlay(b, folder);
+    for (id, d) in b.all.datasets() {
+        if let Some(declared) = &d.rows_sha256 {
+            let actual = prints::rows(ov.rows(id));
+            if actual != *declared {
+                return Err(format!(
+                    "E402: the rows of \"{id}\" are not the frozen ones: rows_sha256 mismatch (declared {declared}, got {actual})"
+                ));
+            }
+        }
+    }
+    let wrong: Vec<String> = controls(b, &ov).filter_map(Result::err).collect();
+    if !wrong.is_empty() {
+        return Err(wrong.join("\n"));
+    }
+    let mut changed = vec![];
+    let (mut datasets, mut packed_rows) = (0, 0);
+    for ((f, orig), p) in b.files.iter().zip(&b.read) {
+        let mut doc = p.document.clone();
+        let mut touched = false;
+        for blk in &mut doc.blocks {
+            let Body::Dataset(d) = &mut blk.body else { continue };
+            let rows = ov.rows(&blk.id);
+            if rows.is_empty() {
+                continue;
+            }
+            let out_path = out.join(format!("{}.parquet", blk.id));
+            if write {
+                crate::parquet::write_file(&out_path, &blk.id, rows)?;
+            }
+            let sha = if write {
+                let bytes = std::fs::read(&out_path).map_err(|e| format!("{}: {e}", out_path.display()))?;
+                let digest = prints::sha256(&bytes);
+                let old_jsonl = out.join(format!("{}.jsonl", blk.id));
+                if old_jsonl.exists() {
+                    std::fs::remove_file(&old_jsonl).map_err(|e| format!("{}: {e}", old_jsonl.display()))?;
+                }
+                digest
+            } else {
+                "0".repeat(64)
+            };
+            d.storage = Some("parquet".into());
+            d.sha256 = Some(sha);
+            if d.from.is_none() {
+                d.rows_sha256 = None;
+            }
+            d.written = None;
+            d.rows = rows.len() as u64;
+            datasets += 1;
+            packed_rows += rows.len();
+            touched = true;
+        }
+        if touched {
+            let text = crate::format(&doc, &b.vocabulary, Some(&ov));
+            if text != *orig {
+                changed.push((f.clone(), text));
+            }
+        }
+    }
+    Ok(Packed { changed, datasets, rows: packed_rows })
 }
 
 /// A query with its parameters filled. The first line says where it is written, so an error of the database has an address.
