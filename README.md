@@ -88,8 +88,8 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | `psefo neural` | `psefo::neural` | Claim detector (L1), RLVR reward (L2), alignment (L3) ([docs/neural.md](docs/neural.md)) |
 | `psefo mcp`, `psefo lsp` | | For agents and for editors |
 
-`source`, `ledger` and `neural` are features, on by default: `default-features = false` leaves the language and the verifier.
-`wasm/` is the same compiler for the browser. The crates `psefo-ledger` and `psefo-neural` moved into this one, and still work.
+`ledger` and `neural` are built directly into `psefo` (no separate crates). `source` and `parquet` are native-only features enabled by default: `default-features = false` leaves the offline compiler, ledger, and neural layers portable to `wasm32`.
+`wasm/` compiles the same crate for the browser and Node.js.
 
 ## Development
 

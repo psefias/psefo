@@ -12,7 +12,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-psefo = { path = "..", default-features = false, features = ["ledger"] }
+psefo = { path = "..", default-features = false }
 indexmap = "2"
 serde = "1"
 serde_json = "1"

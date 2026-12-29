@@ -1,6 +1,5 @@
 //! Comprehensive coverage tests for `psefo-ledger`: hex decoding errors, Merkle boundary rejections,
 //! Ed25519 checkpoint/receipt schema & weak-key rejections, store edge cases, and `psefo-ledger` CLI.
-#![cfg(feature = "ledger")]
 use psefo::Verdict;
 use psefo::ledger::{
     encoding::{decode_hex, encode_hex},

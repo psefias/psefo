@@ -1,6 +1,5 @@
 //! End-to-end integration tests for all 3 pure-Rust neuro-symbolic layers in `psefo-neural`.
 //! Uses self-contained inline fixtures so `cargo package -p psefo-neural` verifies cleanly standalone.
-#![cfg(feature = "neural")]
 use psefo::Verdict;
 use psefo::neural::{
     alignment::{AlignmentChecker, canonical_reading, generate_hard_negatives},

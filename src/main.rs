@@ -588,14 +588,11 @@ fn main() -> ExitCode {
 /// A command of a part that has its own.
 fn within(part: &str, args: &[String]) -> ExitCode {
     type Run = fn(&[String]) -> Result<bool, String>;
-    let found: Option<(&str, Run)> = match part {
-        #[cfg(feature = "ledger")]
-        "ledger" => Some((psefo::ledger::cli::HELP, psefo::ledger::cli::run)),
-        #[cfg(feature = "neural")]
-        "neural" => Some((psefo::neural::cli::HELP, psefo::neural::cli::run)),
-        _ => None,
+    let (help, run): (&str, Run) = match part {
+        "ledger" => (psefo::ledger::cli::HELP, psefo::ledger::cli::run),
+        "neural" => (psefo::neural::cli::HELP, psefo::neural::cli::run),
+        _ => return exit(Err(format!("unknown subcommand `{part}`"))),
     };
-    let Some((help, run)) = found else { return exit(Err(left_out(part))) };
     if args.is_empty() || args.iter().any(|a| ["--help", "-h", "help"].contains(&a.as_str())) {
         println!("{help}");
         return ExitCode::SUCCESS;

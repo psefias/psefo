@@ -10,12 +10,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - **Parquet as the default dataset storage**: `dataset` accepts `storage "parquet"`, and every frozen dataset can be packaged as a Zstd-compressed Parquet file with its SHA-256 and `rows_sha256` preserved. Storage is resolved by an adapter, allowing additional formats without changing claims or prose.
-- **`psefo pack`**: `psefo pack FILE... --data DIR [--write]` migrates inline and file-backed datasets to Parquet, removes inline rows and obsolete JSONL files, and leaves an offline-checkable book.
+- **`psefo pack`**: `psefo pack FILE... --data DIR [--write]` converts file-backed JSONL datasets to Zstd Parquet, removes obsolete JSONL files, and leaves an offline-checkable book.
+- **Multilingual `panel note` and multi-series `as line` figures**: `panel` blocks (in `psefo` and `scene`) accept multilingual `note` clauses with full slot validation (`E301`/`E003`/`E303`/`E210`/`E305`); `figure shows a and b by col as line` supports multi-series line charts over measures sharing unit and base (`E201` on mismatched units).
 
 ### Changed
-- **Psefo/1 inline rows are migration input only**: `check`, `tree`, `fmt`, `ask`, `record`, `recheck`, `tables`, `figures` and `dossiers` refuse inline rows with `E103` and point to `pack`. The legacy parser is used only by `pack` and `inline`.
+- **Single unified `psefo` crate**: `psefo::ledger` and `psefo::neural` are built directly into `psefo` unconditionally (no separate `psefo-ledger` or `psefo-neural` compatibility crates). Native-only `source` and `parquet` remain default-on features so `default-features = false` stays portable to `wasm32`.
+- **Hardened Psefo/1 grammar, lexer, formatter, and LSP**: unified Boolean precedence (`not > and > or`) across top-level `have`/`where`/`means` and parenthesized conditions with explicit formatter parenthesization for lossless round-trip; strict grouped digits/ordinals and uppercase `E` scientific notation in the lexer; `limits` ranges after `is` for `value_of` and parenthesized operands; `E207` enforced on percent-of-percent `Claim::Change` and `Condition::Change`; empty `sql`/`query` blocks refused with `E103`; hardened `video`/`scene` validation; synchronized EBNF (`spec/grammar.ebnf`), JSON Schema (`spec/psefo-1.schema.json`), and raw-block-aware LSP semantic tokens/completions.
 
 ### Removed
+- **Legacy inline dataset rows**: removed `Kind::Row`, `parse_legacy`, `WrittenRows`, `Dataset.written`, and `psefo inline` in favor of pure Parquet/JSONL frozen datasets.
+- **Separate compatibility crates (`compat/ledger`, `compat/neural`)**: merged completely into the single `psefo` crate.
 - **Python package and PyPI workflow**: the project is Rust-only. Python bindings, their tests, package metadata and registry entries were removed. CI uses Rust, WebAssembly and Node directly.
 
 ## [0.10.0] - 2026-12-27

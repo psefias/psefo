@@ -1,6 +1,5 @@
 //! Exhaustive RFC 6962 Merkle proofs, Ed25519 signing, offline receipt verification,
 //! tamper rejection, and end-to-end `psefo-ledger` CLI tests.
-#![cfg(feature = "ledger")]
 use psefo::ledger::{
     merkle::{consistency_proof, hash_leaf, inclusion_proof, merkle_root, verify_consistency, verify_inclusion},
     schema::ClaimReceipt,

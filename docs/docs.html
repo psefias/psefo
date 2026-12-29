@@ -887,7 +887,7 @@ td { color: var(--ty-ink-2); }
           <pre><code data-lang="cli">cargo install psefo</code></pre>
         </div>
 
-        <p>That is the whole of Psefo: one program with the compiler, the readers of outside sources, the signed ledger, the neural layers, and the MCP and LSP servers. Until 0.6 these were four programs; <code>psefo-ledger</code> and <code>psefo-neural</code> are still published and do the same as <code>psefo ledger</code> and <code>psefo neural</code>.</p>
+        <p>That is the whole of Psefo: one crate and one program with the compiler, the readers of outside sources, the signed ledger (<code>psefo::ledger</code>), the neural layers (<code>psefo::neural</code>), and the MCP and LSP servers built directly into <code>psefo</code>.</p>
 
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
         <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.11.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>

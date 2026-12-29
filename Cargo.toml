@@ -18,23 +18,19 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
-default = ["source", "ledger", "neural", "parquet"]
+default = ["source", "parquet"]
 # rows from BigQuery, PostgreSQL and files of the web: the only part that opens a connection
 source = ["dep:csv", "dep:postgres", "dep:rustls", "dep:tokio-postgres-rustls", "dep:ureq", "dep:webpki-roots", "dep:zip"]
-# a signed record of what was checked, and its receipts
-ledger = ["dep:ed25519-dalek", "dep:fips204", "dep:fips205", "dep:getrandom", "dep:rand_core"]
-# what finds claims in prose and scores what a model writes
-neural = []
 # columnar frozen datasets in Apache Parquet (Zstd + column pruning), native targets only
 parquet = ["dep:parquet"]
 # makes spec/psefo-1.schema.json again: cargo test --features schema
 schema = ["dep:schemars"]
 
 [dependencies]
-ed25519-dalek = { version = "2", default-features = false, features = ["fast"], optional = true }
-fips204 = { version = "0.5", default-features = false, features = ["ml-dsa-65"], optional = true }
-fips205 = { version = "0.5", default-features = false, features = ["slh-dsa-sha2-128s"], optional = true }
-rand_core = { version = "0.6", default-features = false, optional = true }
+ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
+fips204 = { version = "0.5", default-features = false, features = ["ml-dsa-65"] }
+fips205 = { version = "0.5", default-features = false, features = ["slh-dsa-sha2-128s"] }
+rand_core = { version = "0.6", default-features = false }
 indexmap = { version = "2", features = ["serde"] }
 schemars = { version = "1", features = ["indexmap2"], optional = true }
 serde = { version = "1", features = ["derive", "rc"] }
@@ -44,7 +40,7 @@ unicode-normalization = "0.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 csv = { version = "1", optional = true }
-getrandom = { version = "0.2", optional = true }
+getrandom = "0.2"
 parquet = { version = "59", default-features = false, features = ["snap", "flate2-rust_backend", "zstd", "lz4"], optional = true }
 postgres = { version = "0.19", optional = true }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"], optional = true }
@@ -55,13 +51,12 @@ zip = { version = "9.7.3", default-features = false, features = ["deflate"], opt
 
 [[example]]
 name = "neural_bench"
-required-features = ["neural"]
 
 [dev-dependencies]
 jsonschema = { version = "0.33", default-features = false }
 
 [workspace]
-members = ["wasm", "compat/ledger", "compat/neural"]
+members = ["wasm"]
 exclude = ["fuzz"]
 
 [profile.release]

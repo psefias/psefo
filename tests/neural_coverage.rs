@@ -1,7 +1,6 @@
 //! Comprehensive coverage tests for `psefo-neural`: canonical reading across all claim AST shapes,
 //! hard-negative mutations, alignment checking (numeric formats, dates, polarity, neural scoring),
 //! RLVR reward oracle edge cases, MLP validation, detector categories, formalizer exhaustion, and CLI.
-#![cfg(feature = "neural")]
 use psefo::neural::{
     alignment::{AlignmentChecker, canonical_reading, generate_hard_negatives},
     dataset::export_corpus,

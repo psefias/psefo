@@ -1,8 +1,10 @@
 //! Psefo: a claim is what a sentence states, as data, checked against frozen rows. Text → tree → rules → verdict.
 //! The language is defined by spec and conformance (grammar, spec, cases.json); what checks reads no file and no network.
 //!
-//! Three parts are optional, and on by default: `source` brings rows from where they are kept, `ledger` signs what was checked,
-//! and `neural` works around the verifier. Without them (`default-features = false`) the language and the verifier remain.
+//! The signed transparency ledger (`ledger`) and neuro-symbolic RLVR layers (`neural`) are built directly into the crate.
+//! Native-only features `source` (BigQuery/PostgreSQL/HTTP allowlist readers) and `parquet` (Zstd Parquet storage with
+//! column pruning) are enabled by default; `default-features = false` leaves the pure offline compiler, ledger, and neural
+//! layers portable to `wasm32`.
 pub mod ask;
 pub mod book;
 pub mod codes;
@@ -10,13 +12,11 @@ pub mod day;
 pub mod eval;
 pub mod format;
 /// An append-only record of what was checked, signed, with receipts that a reader verifies alone.
-#[cfg(feature = "ledger")]
 pub mod ledger;
 pub mod lexer;
 pub mod model;
 pub mod multi;
 /// What finds claims in prose and scores what a model writes. It never gives a verdict.
-#[cfg(feature = "neural")]
 pub mod neural;
 /// Columnar frozen datasets in Apache Parquet (Zstd compression, `psefo:*` footer metadata, and column pruning).
 #[cfg(all(feature = "parquet", not(target_arch = "wasm32")))]
