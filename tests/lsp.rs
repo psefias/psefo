@@ -332,3 +332,98 @@ claim c.fix
     assert!(child.wait().unwrap().success());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn lsp_semantic_tokens_raw_blocks_escapes_and_full_completions() {
+    let mut child =
+        Command::new(env!("CARGO_BIN_EXE_psefo")).arg("lsp").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+
+    send(&mut stdin, &json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }));
+    let _ = recv(&mut stdout);
+    send(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }));
+
+    let uri = "file:///rich.psefo";
+    let rich_doc = r#"dataset "city-stats"
+  storage "parquet"
+  sql
+    select id, count(*) as n -- claim keyword inside raw sql must not be highlighted
+    from city_table
+  note "escaped \"quote\" inside string"
+
+period y2026
+  covers 2026
+  name pt-BR "2026"
+"#;
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": uri, "languageId": "psefo", "version": 1, "text": rich_doc } }
+        }),
+    );
+    let _ = recv(&mut stdout);
+
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/semanticTokens/full",
+            "params": { "textDocument": { "uri": uri } }
+        }),
+    );
+    let toks = recv(&mut stdout);
+    let data: Vec<u32> = toks["result"]["data"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as u32).collect();
+    // Decode (line, start, len, token_type)
+    let mut line = 0u32;
+    let mut col = 0u32;
+    let mut decoded = Vec::new();
+    for i in (0..data.len()).step_by(5) {
+        let chunk = &data[i..i + 5];
+        if chunk[0] > 0 {
+            line += chunk[0];
+            col = chunk[1];
+        } else {
+            col += chunk[1];
+        }
+        decoded.push((line, col, chunk[2], chunk[3]));
+    }
+    // Raw SQL lines (lines 3 and 4, 0-based) must not emit any keyword/number/comment tokens.
+    assert!(
+        decoded.iter().all(|(l, _, _, _)| *l != 3 && *l != 4),
+        "raw sql lines should not be lexed as psefo tokens: {decoded:?}"
+    );
+    // Line 5 (`  note "escaped \"quote\" inside string"`): single string token (type 1) covering full escaped literal.
+    let line5_strings: Vec<_> = decoded.iter().filter(|(l, _, _, t)| *l == 5 && *t == 1).collect();
+    assert_eq!(line5_strings.len(), 1, "escaped string must stay a single token: {decoded:?}");
+    assert_eq!(line5_strings[0].2, 33, "escaped string length mismatch: {line5_strings:?}");
+    // Line 9 (`  name pt-BR "2026"`): hyphenated BCP-47 tag `pt-BR` must stay one identifier, not split a keyword `pt`.
+    assert!(
+        decoded.iter().all(|(l, c, _, _)| !(*l == 9 && *c == 7)),
+        "hyphenated identifier pt-BR should not emit a bogus keyword token for `pt`: {decoded:?}"
+    );
+
+    // Completions include storage, video, scene, ask, quote, absence, reference, note.
+    send(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "textDocument/completion",
+            "params": { "textDocument": { "uri": uri }, "position": { "line": 1, "character": 2 } }
+        }),
+    );
+    let comp = recv(&mut stdout);
+    let labels: Vec<&str> = comp["result"].as_array().unwrap().iter().filter_map(|x| x["label"].as_str()).collect();
+    for kw in ["storage", "video", "scene", "ask", "quote", "absence", "reference", "note"] {
+        assert!(labels.contains(&kw), "missing completion keyword `{kw}`");
+    }
+
+    send(&mut stdin, &json!({ "jsonrpc": "2.0", "id": 4, "method": "shutdown", "params": null }));
+    let _ = recv(&mut stdout);
+    send(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }));
+    assert!(child.wait().unwrap().success());
+}

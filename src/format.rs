@@ -6,7 +6,7 @@ use crate::rows::{Rows, keys_of, name_of};
 use indexmap::IndexMap;
 use serde_json::Value;
 
-const KEYWORDS: &str = " defaults import section contains psefo figure shows over period universe measure each term less_than claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and or not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change rise fall previous the lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top bottom except where ";
+const KEYWORDS: &str = " defaults import section contains psefo figure shows over period universe measure each term less_than claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and or not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change rise fall previous the lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql storage record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top bottom except where ";
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
@@ -37,13 +37,6 @@ fn column(s: &str) -> String {
 }
 fn cell(v: &Value) -> String {
     if let Some(x) = v.as_f64() { Num(x).to_string() } else { v.to_string() }
-}
-/// A cell of a row written in a dataset, read back as the same value: JSON, with `empty` for one without a value.
-fn written_cell(v: Option<&Value>) -> String {
-    match v {
-        None | Some(Value::Null) => "empty".into(),
-        Some(v) => v.to_string(),
-    }
 }
 /// Digits in threes, from five digits on: 157_646_356.
 fn digits(s: &str) -> String {
@@ -203,7 +196,18 @@ impl Writer<'_> {
             out += &format!(" except {}", self.entities(&tmp, except));
         }
         if !subset.is_empty() {
-            out += &format!(" where {}", subset.iter().map(|c| self.condition(c)).collect::<Vec<_>>().join(" and "));
+            let wrap = subset.len() > 1;
+            out += &format!(
+                " where {}",
+                subset
+                    .iter()
+                    .map(|c| match c {
+                        Condition::Or { .. } if wrap => format!("({})", self.condition(c)),
+                        _ => self.condition(c),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" and ")
+            );
         }
         out
     }
@@ -476,7 +480,16 @@ impl Writer<'_> {
                 _ => format!("not {}", self.condition(not)),
             },
             Condition::And { and } => {
-                format!("({})", and.iter().map(|c| self.condition(c)).collect::<Vec<_>>().join(" and "))
+                format!(
+                    "({})",
+                    and.iter()
+                        .map(|c| match c {
+                            Condition::Or { .. } => format!("({})", self.condition(c)),
+                            _ => self.condition(c),
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" and ")
+                )
             }
             Condition::Or { or } => or.iter().map(|c| self.condition(c)).collect::<Vec<_>>().join(" or "),
             Condition::Term { term } => format!("meets {}", word(term)),
@@ -500,10 +513,17 @@ impl Writer<'_> {
         }
     }
     fn lines_of(&self, first: &str, conditions: &[Condition]) -> Vec<String> {
+        let wrap = conditions.len() > 1;
         conditions
             .iter()
             .enumerate()
-            .map(|(i, c)| format!("{} {}", if i == 0 { first } else { "  and" }, self.condition(c)))
+            .map(|(i, c)| {
+                let body = match c {
+                    Condition::Or { .. } if wrap => format!("({})", self.condition(c)),
+                    _ => self.condition(c),
+                };
+                format!("{} {body}", if i == 0 { first } else { "  and" })
+            })
             .collect()
     }
 
@@ -969,20 +989,17 @@ impl Writer<'_> {
                 out.extend(given("collection", &d.collection));
                 out.extend(given("rule", &d.rule));
                 if let Some(q) = &d.query {
-                    if q.contains('\n') {
+                    if q.contains('\n')
+                        && !q.trim().is_empty()
+                        && !q.ends_with('\n')
+                        && !q.lines().last().is_some_and(|l| l.trim().is_empty())
+                    {
                         out.extend(raw_named("query", &d.query));
                     } else {
                         out.push(format!("query {}", quote(q)));
                     }
                 }
                 out.extend(raw(&d.sql));
-                if let Some(w) = &d.written {
-                    out.push(format!("columns {}", w.columns.iter().map(|c| column(c)).collect::<Vec<_>>().join(" ")));
-                    out.extend(w.rows.iter().map(|r| {
-                        let cells: Vec<String> = w.columns.iter().map(|c| written_cell(r.get(c))).collect();
-                        format!("row {}", cells.join(" "))
-                    }));
-                }
                 out
             }
             Body::Record(r) => {
@@ -1007,7 +1024,7 @@ impl Writer<'_> {
                 out
             }
             Body::Book { original, front, contains: list } => {
-                let mut out = vec![format!("written_in {original}")];
+                let mut out = vec![format!("written_in {}", word(original))];
                 out.extend((!list.is_empty()).then(|| contains(list)));
                 out.extend(front_lines(front));
                 out
@@ -1117,7 +1134,8 @@ impl Writer<'_> {
             for p in &p.panels {
                 let titles = p.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t)));
                 let shows = p.shows.iter().map(|(id, n)| format!("\n    shows {}{}", word(id), said(n)));
-                parts.push(format!("  panel{}", titles.chain(shows).collect::<String>()));
+                let note = (!p.note.is_empty()).then(|| format!("\n    note{}", said(&p.note)));
+                parts.push(format!("  panel{}", titles.chain(shows).chain(note).collect::<String>()));
             }
             for pr in &p.promises {
                 let mut lines = vec![
@@ -1218,7 +1236,8 @@ impl Writer<'_> {
             for p in &s.panels {
                 let titles = p.titles.iter().map(|(lang, t)| format!("\n    {lang} {}", quote(t)));
                 let shows = p.shows.iter().map(|(id, n)| format!("\n    shows {}{}", word(id), said(n)));
-                lines.push(format!("  panel{}", titles.chain(shows).collect::<String>()));
+                let note = (!p.note.is_empty()).then(|| format!("\n    note{}", said(&p.note)));
+                lines.push(format!("  panel{}", titles.chain(shows).chain(note).collect::<String>()));
             }
             if let Some(pr) = &s.promise {
                 if !pr.norm.is_empty() {
@@ -1494,25 +1513,9 @@ fn comments(list: &[String]) -> impl Iterator<Item = String> {
 
 /// The canonical text of a document. `outer`: definitions from other texts, for the totals and the units.
 pub fn format(doc: &Document, outer: &Vocabulary, rows: Option<&dyn Rows>) -> String {
-    struct DocOverlay<'a> {
-        written: std::collections::HashMap<&'a str, &'a [crate::Row]>,
-        outer: Option<&'a dyn Rows>,
-    }
-    impl Rows for DocOverlay<'_> {
-        fn rows(&self, data: &str) -> &[crate::Row] {
-            self.written.get(data).copied().unwrap_or_else(|| self.outer.map_or(&[][..], |o| o.rows(data)))
-        }
-        fn document(&self, id: &str) -> Option<&str> {
-            self.outer.and_then(|o| o.document(id))
-        }
-    }
-    let written: std::collections::HashMap<&str, &[crate::Row]> =
-        doc.datasets().into_iter().filter_map(|(id, d)| d.written.as_ref().map(|w| (id, w.rows.as_slice()))).collect();
-    let ov = DocOverlay { written, outer: rows };
-    let effective = if ov.written.is_empty() { rows } else { Some(&ov as &dyn Rows) };
     let mut v = outer.clone();
     v.extend(&doc.vocabulary());
-    let w = Writer { v, rows: effective };
+    let w = Writer { v, rows };
     let mut out: Vec<String> = doc.blocks.iter().map(|b| w.block(b)).collect();
     if !doc.trailing.is_empty() {
         out.push(comments(&doc.trailing).collect::<Vec<_>>().join("\n"))

@@ -276,7 +276,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "psefo_diagnose",
-            "description": "Parse and statically type-check .psefo files without requiring row data, returning structured E001-E501 diagnostics with line/column positions and mechanical suggested fixes for agent self-repair.",
+            "description": "Parse and statically type-check .psefo files without requiring row data, returning structured E001-E613 diagnostics with line/column positions and mechanical suggested fixes for agent self-repair.",
             "inputSchema": { "type": "object", "properties": common_file_props() }
         },
         {
@@ -386,7 +386,7 @@ fn prompt_definitions() -> Value {
         },
         {
             "name": "repair_diagnostics",
-            "description": "Repair Psefo/1 static diagnostics (E001-E501) using structured diagnostics and mechanical fix hints.",
+            "description": "Repair Psefo/1 static diagnostics (E001-E613) using structured diagnostics and mechanical fix hints.",
             "arguments": [
                 { "name": "source", "description": "Original .psefo source text containing diagnostics.", "required": true },
                 { "name": "diagnostics", "description": "JSON output from psefo_diagnose.", "required": true }
@@ -421,7 +421,7 @@ fn get_prompt(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                         "text": format!(
                             "Formalize the following sentence as a canonical Psefo/1 `claim` block. \
                              Always declare explicit universes (`of N <universe>`), tie policies (`without_ties` or `tied_with`), \
-                             and exact units/periods. Then call `psefo_diagnose` to ensure zero E001-E501 errors and `psefo_fmt` to canonicalize.\n\nSentence:\n\"{sentence}\"{vocab_sec}"
+                             and exact units/periods. Then call `psefo_diagnose` to ensure zero E001-E613 errors and `psefo_fmt` to canonicalize.\n\nSentence:\n\"{sentence}\"{vocab_sec}"
                         )
                     }
                 }]
@@ -552,14 +552,7 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                     (b, answers, warnings)
                 }
                 (Some(_), Some(_)) => return Err("provide either \"data_dir\" or \"datasets\", not both".into()),
-                (None, None) => {
-                    let b = book::book(texts, None, false)?;
-                    if !b.has_inline_rows() {
-                        return Err("psefo_check requires either \"datasets\" or \"data_dir\"".into());
-                    }
-                    let (answers, warnings) = book::check(&b, &book::NoRows)?;
-                    (b, answers, warnings)
-                }
+                (None, None) => return Err("psefo_check requires either \"datasets\" or \"data_dir\"".into()),
             };
             let count = |v| answers.values().filter(|a| a.verdict == v).count();
             let n_true = count(Verdict::True);
@@ -592,13 +585,7 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                     book::ask(&book::book(texts, Some(&inline), false)?, &inline)?
                 }
                 (Some(_), Some(_)) => return Err("provide either \"data_dir\" or \"datasets\", not both".into()),
-                (None, None) => {
-                    let b = book::book(texts, None, false)?;
-                    if !b.has_inline_rows() {
-                        return Err("psefo_ask requires either \"datasets\" or \"data_dir\"".into());
-                    }
-                    book::ask(&b, &book::NoRows)?
-                }
+                (None, None) => return Err("psefo_ask requires either \"datasets\" or \"data_dir\"".into()),
             };
             Ok(json!({ "ok": !answers.is_empty() && answers.values().all(|a| a.whole()), "answers": answers }))
         }

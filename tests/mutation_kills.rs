@@ -329,7 +329,6 @@ fn kill_rounding_sql_looks_rounded_and_undeclared_mutants() {
         collection: None,
         rule: None,
         query: None,
-        written: None,
     };
     let mut dsets = IndexMap::new();
     dsets.insert("t", &ds);
