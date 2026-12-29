@@ -35,7 +35,8 @@ Check
 Write
   psefo draft ADDRESS --host NAME            a .psefo drafted from a CSV or JSON file of the web, with a ? where a person writes
   psefo inline FILE... --data DIR [--max-rows N] [--parquet] [--write]
-                                             writes small datasets inline in .psefo (and large ones to Zstd .parquet with --parquet)
+                                             legacy: writes small datasets inline in .psefo (and large ones to Zstd .parquet with --parquet)
+  psefo pack FILE... --data DIR [--write]    moves every dataset to Zstd Parquet and removes inline rows and old JSONL files
   psefo fmt FILE... [--data DIR] [--write]   the canonical text
   psefo lsp                                  the language in an editor (LSP, over the standard input and output)
 
@@ -325,7 +326,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     }
     let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
     if ![
-        "check", "ask", "recheck", "fmt", "inline", "tree", "tables", "figures", "dossiers", "record", "sql", "sources",
+        "check", "ask", "recheck", "fmt", "inline", "pack", "tree", "tables", "figures", "dossiers", "record", "sql", "sources",
         "compare", "fetch",
     ]
     .contains(&command)
@@ -393,13 +394,18 @@ fn run(args: &[String]) -> Result<bool, String> {
         folder.get_or_insert_with(|| Folder::empty("the rows that were read")).brought.extend(rows)
     }
     let parse_rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
-    let b = book::book(texts, parse_rows, parse_rows.is_none() && ["tree", "sql", "sources"].contains(&command))?;
+    let unread = parse_rows.is_none() && ["tree", "sql", "sources"].contains(&command);
+    let b = if ["inline", "pack"].contains(&command) {
+        book::book_with_legacy_inline(texts, parse_rows, unread)?
+    } else {
+        book::book(texts, parse_rows, unread)?
+    };
     if let Some(f) = &mut folder {
         let datasets = b.all.datasets();
         if let Some(d) = f.brought.keys().find(|d| datasets.get(d.as_str()).is_none_or(|x| x.rows_sha256.is_none())) {
             return Err(format!("E402: rows were brought for \"{d}\", and no dataset of that name gives their rows_sha256"));
         }
-        if command != "inline" {
+        if !["inline", "pack"].contains(&command) {
             f.prune_for(&b);
         }
     }
@@ -409,6 +415,26 @@ fn run(args: &[String]) -> Result<bool, String> {
         "sql" => println!("{}", book::sql(&b, &name, flag("--setup"), &set)?),
         "sources" => println!("{:#}", book::sources(&b)?),
         "tree" => println!("{:#}", if flag("--published") { book::published(book::tree(&b)?) } else { book::tree(&b)? }),
+        "pack" => {
+            #[cfg(not(feature = "parquet"))]
+            return Err(left_out("parquet"));
+            #[cfg(feature = "parquet")]
+            {
+                let folder = folder.as_ref().ok_or("pack needs --data")?;
+                let r = book::pack_datasets(&b, folder, &folder.dir, flag("--write"))?;
+                folder.whole()?;
+                if flag("--write") {
+                    for (f, text) in &r.changed {
+                        fs::write(f, text).map_err(|e| format!("{f}: {e}"))?
+                    }
+                    println!("packed {} dataset(s) ({} rows) as Parquet in {} file(s)", r.datasets, r.rows, r.changed.len());
+                } else {
+                    for (_, text) in &r.changed {
+                        print!("{text}");
+                    }
+                }
+            }
+        }
         "inline" => {
             let folder = folder.as_ref().ok_or("inline needs --data")?;
             let want_parquet = flag("--parquet");

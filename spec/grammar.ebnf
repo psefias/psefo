@@ -17,7 +17,7 @@
      top_by, means, wording, computed_in, source, written_by, of, in, for, have, and, or, not, is, to, all, some, no, most,
      number, percent, points, times, more_than, less_than, share_of, higher_than, lower_than, equal_to, change, rise, fall, previous,
      the, lowest, highest, without_ties, tied_with, tied, among, one_of, row, meets, decimals, exact, printed, prints,
-     value_of, as, true, false, link, accessed, note, database, frozen_on, table, snapshot, dataset, rows, sha256, sql,
+     value_of, as, true, false, link, accessed, note, database, frozen_on, table, snapshot, dataset, rows, sha256, sql, storage,
      record, at, engine, result, print, signed, pair, unproven, queried, editorial, book, written_in, after, entity, simple,
      mean, median, percentile, weighted_by, total, top, bottom, except, where.
    - Contextual identifiers: in `COLUMN` positions, any plain name (including keywords) is accepted without backquotes.
@@ -103,11 +103,10 @@ database    = "database" STRING "frozen_on" DAY { "table" NAME "snapshot" STRING
    brings the rows. A query names the address as {{lake}}. The words kind, address and rows_sha256 are not reserved. *)
 source      = "source" NAME "kind" NAME "address" STRING ;
 (* "sha256" is the print of the file, byte by byte; "rows_sha256" is the print of the rows, the same in any order and format.
-   A dataset has one or both, and "rows_sha256" when it says "from" or writes its rows inline with "columns" and "row". *)
-dataset     = "dataset" STRING origin [ "database" STRING ] [ "from" NAME ] "rows" INTEGER [ "sha256" PRINT ] [ "rows_sha256" PRINT ]
-              { control | public | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL | inline_rows } ;
-inline_rows = "columns" COLUMN { COLUMN } { "row" { inline_cell } } ;
-inline_cell = STRING | NUMBER | "true" | "false" | "empty" | JSON_ARRAY | JSON_OBJECT ;
+   A dataset has one or both, and "rows_sha256" when it says "from". "storage" is "parquet" by default; rows are read from
+   <name>.parquet in --data DIR. Psefo/1 inline rows are accepted only by the `pack` migration, never by new documents. *)
+dataset     = "dataset" STRING origin [ "storage" STRING ] [ "database" STRING ] [ "from" NAME ] "rows" INTEGER [ "sha256" PRINT ] [ "rows_sha256" PRINT ]
+              { control | public | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL } ;
 (* What somebody else published of a column: its total, or a limit of every row. Rows that are not so are refused, and with
    them the whole book. A total is exact unless it says how far it may be and why. A cell without a value says nothing.
    The words control, every and within are not reserved. *)

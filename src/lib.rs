@@ -40,7 +40,7 @@ pub use eval::{Evaluation, Evaluator, Verdict};
 pub use format::format;
 pub use lexer::Problem;
 pub use model::{Claim, Document, Entry, Vocabulary};
-pub use parse::{Parsed, parse, parse_without_rows};
+pub use parse::{Parsed, parse, parse_legacy, parse_without_rows};
 pub use rows::{MemoryRows, Row, Rows};
 
 /// The JSON Schema of the tree (`psefo tree`), made from the types of this crate.

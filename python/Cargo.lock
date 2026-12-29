@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "psefo"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "ed25519-dalek",
  "fips204",
@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-py"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "indexmap",
  "psefo",

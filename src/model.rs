@@ -791,6 +791,9 @@ pub struct Source {
 pub struct Dataset {
     #[serde(flatten)]
     pub origin: Origin,
+    /// How the frozen rows are kept. Parquet is the default; other formats use the same `rows_sha256`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub database: Option<String>,
     /// The `source` block that keeps the rows, when they are not only in a file.

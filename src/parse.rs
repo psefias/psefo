@@ -74,6 +74,7 @@ struct Parser<'a> {
     inside: IndexMap<String, (String, IndexMap<String, Filter>)>,
     /// Inside a question, where a "?" may stand.
     asking: bool,
+    allow_inline: bool,
 }
 
 /// `{table NAME 2}`: a table or a figure a text sends its reader to. Who prints the book numbers it.
@@ -1520,6 +1521,12 @@ impl<'a> Parser<'a> {
         if origin.source.is_none() {
             return self.fail("E103", "a dataset says its source: source \"National Statistics, …\"");
         }
+        let storage = self.string_after("storage", "the storage format")?;
+        if let Some(format) = &storage
+            && !["parquet", "jsonl"].contains(&format.as_str())
+        {
+            return self.fail("E103", format!("storage is \"parquet\" or \"jsonl\", not {format:?}"));
+        }
         let database = self.string_after("database", "the version of the database")?;
         let from = if self.word("from") { Some(self.name("a source")?) } else { None };
         self.need("rows")?;
@@ -1539,6 +1546,12 @@ impl<'a> Parser<'a> {
         let mut written: Option<WrittenRows> = None;
         loop {
             if self.is_word(0, "columns") {
+                if !self.allow_inline {
+                    return self.fail(
+                        "E103",
+                        "inline rows belong to Psefo/1; run `psefo pack FILE... --data DIR --write` to store them as Parquet",
+                    );
+                }
                 let at = self.token().clone();
                 self.next();
                 if written.is_some() {
@@ -1636,6 +1649,7 @@ impl<'a> Parser<'a> {
         let written = written.map(std::sync::Arc::new);
         Ok(Dataset {
             origin,
+            storage,
             database,
             from,
             rows,
@@ -2885,6 +2899,7 @@ impl<'a> Parser<'a> {
                     unread: self.unread,
                     entities: IndexMap::new(),
                     inside: IndexMap::new(),
+                    allow_inline: self.allow_inline,
                 };
                 let fig = sub.figure()?;
                 if sub.token().kind != T::End {
@@ -2947,6 +2962,7 @@ impl<'a> Parser<'a> {
                 unread: self.unread,
                 entities: IndexMap::new(),
                 inside: IndexMap::new(),
+                allow_inline: self.allow_inline,
             };
             match kind {
                 "pt" | "en" | "es" | "fr" | "de" => {
@@ -3569,6 +3585,7 @@ impl<'a> Parser<'a> {
                     unread: self.unread,
                     entities: IndexMap::new(),
                     inside: IndexMap::new(),
+                    allow_inline: self.allow_inline,
                 };
                 match kw.as_str() {
                     "figure" => {
@@ -4574,13 +4591,17 @@ pub(crate) fn cells(raw: &str) -> Result<Vec<Value>, String> {
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document
 /// holds the blocks without problems; a caller that finds problems does not use it.
 pub fn parse(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>) -> Parsed {
-    read(source, outer, rows, false)
+    read(source, outer, rows, false, false)
+}
+/// Psefo/1 compatibility, used only by `psefo pack` and the legacy `inline` command.
+pub fn parse_legacy(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>) -> Parsed {
+    read(source, outer, rows, false, true)
 }
 /// For a reader without the data: an entity stays as the name written, { "name": "…" }. Such a tree is not evaluated.
 pub fn parse_without_rows(source: &str, outer: &Vocabulary) -> Parsed {
-    read(source, outer, None, true)
+    read(source, outer, None, true, false)
 }
-fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool) -> Parsed {
+fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool, allow_inline: bool) -> Parsed {
     let (list, comments) = match tokens(source) {
         Ok(x) => x,
         Err(p) => return Parsed { document: Document::default(), problems: vec![p] },
@@ -4630,6 +4651,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
                         entities: IndexMap::new(),
                         inside: IndexMap::new(),
                         asking: false,
+                        allow_inline,
                     })
                     .block()
                     {
@@ -4684,6 +4706,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
                 entities: IndexMap::new(),
                 inside: IndexMap::new(),
                 asking: false,
+                allow_inline,
             })
             .block()
             {

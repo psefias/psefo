@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-29
+
+### Added
+- **Parquet as the default dataset storage**: `dataset` accepts `storage "parquet"`, and every frozen dataset can be packaged as a Zstd-compressed Parquet file with its SHA-256 and `rows_sha256` preserved. Storage is resolved by an adapter, allowing additional formats without changing claims or prose.
+- **`psefo pack`**: `psefo pack FILE... --data DIR [--write]` migrates inline and file-backed datasets to Parquet, removes inline rows and obsolete JSONL files, and leaves an offline-checkable book.
+
+### Changed
+- **Psefo/1 inline rows are migration input only**: `check`, `tree`, `fmt`, `ask`, `record`, `recheck`, `tables`, `figures` and `dossiers` refuse inline rows with `E103` and point to `pack`. The legacy parser is used only by `pack` and `inline`.
+
 ## [0.10.0] - 2026-12-27
 
 ### Added

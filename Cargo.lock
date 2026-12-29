@@ -1333,7 +1333,7 @@ dependencies = [
 
 [[package]]
 name = "psefo"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "csv",
  "ed25519-dalek",
@@ -1359,21 +1359,21 @@ dependencies = [
 
 [[package]]
 name = "psefo-ledger"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "psefo",
 ]
 
 [[package]]
 name = "psefo-neural"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "psefo",
 ]
 
 [[package]]
 name = "psefo-wasm"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "indexmap",
  "psefo",
