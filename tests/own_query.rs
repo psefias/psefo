@@ -44,6 +44,8 @@ fn a_query_of_something_else_is_not() {
     for sql in [
         "select * from loans",
         "select * from lake.yearly",
+        "select * from yearly, loans",
+        "select * from yearly as y, loans l where y.city = l.city",
         "select * from yearly join loans using (city)",
         "select * from read_csv('yearly.csv')",
         "select 1 as city, 6 as loans",

@@ -1163,19 +1163,24 @@ fn reads(sql: &str) -> Option<Vec<String>> {
     let name = |i: usize| words.get(i).map(|w| w.trim_start_matches('"'));
     let with: Vec<_> = (0..words.len()).filter(|i| is(i + 1, "as") && is(i + 2, "(")).filter_map(name).collect();
     let mut out = vec![];
-    for i in (0..words.len()).filter(|i| is(*i, "from") || is(*i, "join")) {
-        if is(i + 1, "(") || is(i + 1, "lateral") || is(i + 1, "unnest") {
+    let mut next: Vec<usize> = (0..words.len()).filter(|i| is(*i, "from") || is(*i, "join")).map(|i| i + 1).collect();
+    while let Some(i) = next.pop() {
+        if is(i, "(") || is(i, "lateral") || is(i, "unnest") {
             continue;
         }
-        let read = name(i + 1)?;
-        if is(i + 2, "(") || is(i + 1, "'") {
+        let read = name(i)?;
+        if is(i + 1, "(") || is(i, "'") {
             return None;
         }
-        if is(i + 2, ".") {
+        if is(i + 1, ".") {
             out.push(format!("{read}."));
         } else if !with.contains(&read) {
             out.push(read.to_owned());
         }
+        // `from a, b`, `from a x, b`, `from a as x, b`
+        let after = (i + 1..=i + 3)
+            .find(|k| !words.get(*k).is_some_and(|w| w.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '"')));
+        next.extend(after.filter(|k| is(*k, ",")).map(|k| k + 1));
     }
     Some(out)
 }
