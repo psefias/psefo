@@ -147,6 +147,26 @@
       "additionalProperties": {
         "$ref": "#/$defs/SceneNode"
       }
+    },
+    "desk": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "description": "What the people who make the book keep of it, by kind and by name. It is not in a published tree."
     }
   },
   "required": [
@@ -264,6 +284,30 @@
           ],
           "description": "The print of the rows themselves, the same in any order and in any format."
         },
+        "madeBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The `script` block that made it, when no query did."
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReadFrom"
+          },
+          "description": "The datasets and files it was computed from."
+        },
+        "reach": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reach"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "controls": {
           "type": "array",
           "items": {
@@ -335,6 +379,55 @@
           }
         }
       ]
+    },
+    "ReadFrom": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "print": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "description": "What a computed dataset was made from, and the print it had then."
+    },
+    "Reach": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "latest": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "latest"
+          ],
+          "additionalProperties": false,
+          "description": "The newest there is of this column: older rows are old."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "fixed": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "fixed"
+          ],
+          "additionalProperties": false,
+          "description": "It ends where it ends, for this reason."
+        }
+      ],
+      "description": "Whether rows that are published later belong to the dataset."
     },
     "Control": {
       "type": "object",
@@ -3166,16 +3259,7 @@
         }
       },
       "required": [
-        "titles",
         "claims",
-        "gaps",
-        "figures",
-        "tables",
-        "panels",
-        "promises",
-        "verdicts",
-        "limits",
-        "dossiers",
         "texts"
       ],
       "description": "A psefo in the tree: its texts as written, the figures/tables/panels/editorial blocks/dossiers it shows, and the names of its claims, which are in `numbers`."

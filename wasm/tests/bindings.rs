@@ -163,7 +163,7 @@ fn wasm_all_thirteen_bindings_work() {
 
     // 10. schema & 11. codes
     assert!(serde_json::from_str::<Value>(&psefo_wasm::schema()).unwrap().get("$schema").is_some());
-    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 41);
+    assert_eq!(serde_json::from_str::<Value>(&psefo_wasm::codes()).unwrap().as_object().unwrap().len(), 43);
 
     // print_slot
     let entry = r#"{"kind":"number","value":1200000000,"decimals":0}"#;

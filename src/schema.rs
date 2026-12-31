@@ -44,6 +44,9 @@ pub struct Tree {
     videos: Option<IndexMap<String, Video>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     scenes: Option<IndexMap<String, crate::book::SceneNode>>,
+    /// What the people who make the book keep of it, by kind and by name. It is not in a published tree.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    desk: Option<IndexMap<String, IndexMap<String, crate::desk::Lines>>>,
 }
 /// An entry, with what the engine recorded of it. A stale record has no check, evaluation nor signatures.
 #[derive(Serialize, JsonSchema)]

@@ -6,7 +6,7 @@
    - Inside a block, line breaks are insignificant whitespace except after raw-text openers.
    - Raw-text openers standing alone on a line capture all subsequent lines indented at least two spaces deeper verbatim
      until the next non-blank line at or shallower than the opener's indent (DEDENT), trimming trailing blank lines:
-     * At column 3 (2-space indent): `sql`, `query`, `rows`, and passage language tags `pt`, `en`, `es`, `fr`, `de`
+     * At column 3 (2-space indent): `sql`, `query`, `rows`, `code`, and passage language tags `pt`, `en`, `es`, `fr`, `de`
        capture lines indented by >= 4 ASCII spaces (column 5).
      * At column 5 (4-space indent, inside `scene` `caption`): language tags `pt`, `en`, `es`, `fr`, `de`
        capture lines indented by >= 6 ASCII spaces (column 7).
@@ -28,10 +28,11 @@
    - Digit grouping: integers may group digits with single underscores (`157_646_356`, never leading, trailing, or doubled);
      canonical form groups integers with 5+ digits. *)
 
-file        = { block } ;
+text        = { block } ;
 block       = import | part | period | universe | measure | derived | term | defaults | named | claim | ask | cited
             | unchecked | section | psefo | video | scene | database | source | dataset | record | book | queried
-            | editorial | gap | prelude ;
+            | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
+            | listing | collection | house | script | file | asset ;
 import      = "import" STRING ;
 
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements, figures, tables, panels,
@@ -145,7 +146,11 @@ source      = "source" NAME "kind" NAME "address" STRING ;
    <name>.parquet in --data DIR. *)
 dataset     = "dataset" STRING origin [ "storage" ( '"parquet"' | '"jsonl"' ) ] [ "database" STRING ] [ "from" NAME ]
               "rows" INTEGER [ "sha256" PRINT ] [ "rows_sha256" PRINT ]
-              { control | public | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL } ;
+              { control | public | "made_by" NAME | "reads" STRING [ "print" PRINT ]
+              | "latest" COLUMN | "fixed" "because" STRING | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL } ;
+(* "made_by" names the script that made it. "reads" names a dataset or a file it was computed from, with the print that had:
+   when the print is another one now, the computed rows are old and the book is refused (`E405`). "latest" says that rows
+   published later belong to it, by that column; "fixed" says why they do not. *)
 (* What somebody else published of a column: its total, or a limit of every row. Rows that are not so are refused (`E404`). *)
 control     = "control" ( "total" COLUMN [ "for" filter ] "is" NUMBER [ "within" NUMBER [ "%" ] "because" STRING ]
                         | "every" COLUMN [ "/" COLUMN ] [ "for" filter ] sign NUMBER { "and" sign NUMBER } ) origin ;
@@ -178,9 +183,44 @@ queried     = "queried" ID ( printed | STRING ) [ "as" STRING ] [ "label" STRING
               SQL [ "rows" ( STRING | RAW ) ] ;
 prelude     = "prelude" STRING SQL ;
 editorial   = "editorial" ID printed [ "as" STRING ] [ "label" STRING ] [ "during" STRING ] origin { "note" STRING } ;
-cited       = "cited" ID [ DAY | STRING ] origin { "note" STRING } ;
+(* a cited number is printed by each language its own way; its "%" is in the text *)
+cited       = "cited" ID [ DAY | STRING | NUMBER [ "exact" | decimals ] ] origin { "note" STRING } ;
 unchecked   = "unchecked" ID [ origin ] "because" STRING { "note" STRING } ;
 claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] credit ;
+
+(* The desk: what the people who make the book keep of it. No reader sees it, and a published tree does not have it. The
+   lines of a block are in any order, and "psefo fmt" writes them in this one. *)
+glossary    = "glossary" NAME { "entry" forms [ "gloss" ] [ "because" STRING ] | "keep" texts | "note" STRING } ;
+              (* the approved form of a term in each language, and the names no language changes: another word is told.
+                 "gloss": where it is first said, who prints the book writes the term of the first language beside it *)
+translation = "translation" NAME "into" LANGUAGE "from" PRINT [ "written_by" STRING ] [ "reviewed_by" STRING ] [ "at" DAY ]
+              { "into" LANGUAGE "from" PRINT [ "written_by" STRING ] [ "reviewed_by" STRING ] [ "at" DAY ] } ;
+              (* NAME: a psefo, a section, a part or the book. PRINT: of its words in the first language when it was translated *)
+review      = "review" NAME "of" NAME "as" NAME "written_by" STRING "at" DAY
+              { "finding" STRING [ "in" NAME ] [ "severity" ( "blocking" | "serious" | "minor" ) ]
+                "state" ( "open" | "fixed" | "dismissed" ) [ "because" STRING ] }
+              [ "verdict" ( "ready" | "not_ready" ) ] { "note" STRING } ;     (* with an open finding it is not ready *)
+correction  = "correction" NAME "of" NAME "was" STRING "now" STRING "because" STRING [ "written_by" STRING [ "at" DAY ] ] ;
+question    = "question" NAME "of" NAME "asks" STRING { "option" STRING }
+              [ "answer" STRING "written_by" STRING "at" DAY ] { "note" STRING } ;   (* no answer is never a yes *)
+pitch       = "pitch" NAME "central" STRING { "summary" STRING } { "audience" STRING } [ "territory" STRING ]
+              [ "period" STRING ] [ "unit" STRING ] { "outside" STRING }
+              { "question" STRING [ "data" texts ] "state" ( "exists" | "partial" | "missing" ) }
+              { "source" STRING [ "link" STRING ] } { "risk" STRING } [ "words" INTEGER ]
+              [ "approved_by" STRING "at" DAY ] { "note" STRING } ;
+plan        = "plan" NAME [ "words" INTEGER ] { "says" STRING } { "data" texts } { "note" STRING } ;     (* of a section *)
+listing     = "listing" NAME [ "imprint" STRING ] [ "stage" NAME ] [ "short" said ] [ "long" said ] { "keyword" said }
+              { "subject" STRING "scheme" STRING }
+              { "product" STRING [ "isbn" STRING ] [ "pages" INTEGER ] [ "trim" STRING ] [ "published" DAY ] }
+              { "note" STRING } ;
+collection  = "collection" NAME "title" said { "book" NAME [ "volume" INTEGER ] } { "note" STRING } ;
+house       = "house" NAME { "never" texts [ "in" LANGUAGE ] "because" STRING } { "note" STRING } ;
+              (* words no text of the book prints (`E701`) *)
+script      = "script" NAME "language" NAME { "reads" texts } { "note" STRING } "code" ( STRING | RAW ) ;   (* never run here *)
+file        = "file" STRING "source" STRING [ "link" STRING ] [ "accessed" DAY ] "sha256" PRINT { "note" STRING } ;
+asset       = "asset" STRING "sha256" PRINT [ "alt" said ] [ "license" STRING ] [ "credit" STRING ] { "note" STRING } ;
+forms       = LANGUAGE texts { LANGUAGE texts } ;            (* more than one form of the same term *)
+texts       = STRING { "," STRING } ;
 
 (* A question: a statement with one "?" in the place of what is not known, or a yes-or-no question without it.
    An answer is the statement with its place filled, and it is one only when the verifier finds it true. *)

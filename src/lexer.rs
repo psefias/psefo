@@ -185,7 +185,8 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
         };
         let is_lang = matches!(text.as_str(), "pt" | "en" | "es" | "fr" | "de");
         let opens = kind == Kind::Name
-            && ((matches!(text.as_str(), "sql" | "query" | "rows") && column == 3) || (is_lang && (column == 3 || column == 5)))
+            && ((matches!(text.as_str(), "sql" | "query" | "rows" | "code") && column == 3)
+                || (is_lang && (column == 3 || column == 5)))
             && rest[n..].iter().take_while(|c| **c != '\n').all(|c| c.is_whitespace());
         let opener: String = text.clone();
         out.push(Token { kind, text, line, column, width: n });

@@ -1,5 +1,5 @@
 //! The codes of the problems of a text. A code keeps its meaning for ever: programs may rely on it, never on the message.
-pub const CODES: [(&str, &str); 41] = [
+pub const CODES: [(&str, &str); 43] = [
     ("E001", "the text cannot be split into words: a stray character, an open string, wrong indentation"),
     ("E002", "something else was expected here"),
     ("E003", "the word is right and its value is not possible: a position 0, a sha256 of another length"),
@@ -31,6 +31,7 @@ pub const CODES: [(&str, &str); 41] = [
     ("E402", "dataset or document sha256 mismatch: frozen bytes do not match declared sha256"),
     ("E403", "a table, figure or dossier cannot be read from the frozen rows"),
     ("E404", "the frozen rows are not what a control of their dataset says: a total, or a limit of every row"),
+    ("E405", "a computed dataset read other rows than those its base has now: compute it again"),
     ("E501", "engine drift: identical inputs and prints produced a different verdict"),
     ("E601", "book compilation metadata is invalid or incomplete (format, kind, outputs, or chapterless section)"),
     ("E602", "two compiled identifiers collide after normalizing underscores to hyphens"),
@@ -47,4 +48,5 @@ pub const CODES: [(&str, &str); 41] = [
     ("E611", "video scene semantic invariant failed (verdict state mismatch, method part > whole, or unknown city entity)"),
     ("E612", "a callout or limit cue phrase does not appear in the scene caption for that language"),
     ("E613", "a data-bearing video scene lacks a public dataset source or declares an invalid Brazilian UF"),
+    ("E701", "a text prints a word its house never prints"),
 ];

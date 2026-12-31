@@ -616,6 +616,7 @@ fn document_symbols_for(doc: &Document, text: &str) -> Vec<Value> {
                 Body::Prelude { .. } => (12, "prelude"),
                 Body::Defaults { .. } => (13, "defaults"),
                 Body::Named(_) => (13, "named"),
+                Body::Desk(d) => (13, d.kind),
             };
             let line0 = b.line.saturating_sub(1);
             let end_u16 = lines.get(line0).map_or(0, |l| utf16_len(l));
@@ -636,7 +637,7 @@ fn document_symbols_for(doc: &Document, text: &str) -> Vec<Value> {
 }
 
 fn semantic_tokens_for(text: &str) -> Vec<u32> {
-    let kw_set: HashSet<&str> = COMPLETION_KEYWORDS.iter().copied().collect();
+    let kw_set: HashSet<&str> = COMPLETION_KEYWORDS.iter().copied().chain(psefo::desk::words()).collect();
     let mut data: Vec<u32> = Vec::new();
     let mut prev_line = 0u32;
     let mut prev_start = 0u32;
@@ -807,7 +808,9 @@ fn completions_for(docs: &[&Document]) -> Vec<Value> {
             items.push(json!({ "label": b.id, "kind": kind, "detail": detail }));
         }
     }
-    for kw in COMPLETION_KEYWORDS {
+    let own: Vec<&str> = COMPLETION_KEYWORDS.to_vec();
+    let desk: std::collections::BTreeSet<&str> = psefo::desk::words().filter(|w| !own.contains(w)).collect();
+    for kw in own.into_iter().chain(desk) {
         items.push(json!({ "label": kw, "kind": 14, "detail": "keyword" }));
     }
     items
