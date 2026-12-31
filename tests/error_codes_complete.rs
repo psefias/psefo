@@ -458,6 +458,21 @@ claim c_round
         let err = psefo::book::book(vec![("v613".into(), e613)], Some(&frozen_v), false).err().unwrap();
         assert!(err.contains("E613"), "expected E613, got {err}");
         hit("E613", "E613");
+
+        // E405: a computed dataset read other rows than those its base has now
+        let (one, two) = ("a".repeat(64), "b".repeat(64));
+        let e405 = format!(
+            "dataset \"base\"\n  source \"x\"\n  rows 1\n  rows_sha256 \"{one}\"\n\ndataset \"made\"\n  source \"x\"\n  rows 1\n  rows_sha256 \"{two}\"\n  reads \"base\" print \"{two}\"\n"
+        );
+        let err = psefo::book::book(vec![("v405".into(), e405)], None, true).err().unwrap();
+        assert!(err.contains("E405"), "expected E405, got {err}");
+        hit("E405", "E405");
+
+        // E701: a text prints a word its house never prints
+        let e701 = "psefo p\n  en \"We delve.\"\n\nhouse h\n  never \"delve\" because \"Nobody says it.\"\n";
+        let err = psefo::book::book(vec![("v701".into(), e701.into())], None, true).err().unwrap();
+        assert!(err.contains("E701"), "expected E701, got {err}");
+        hit("E701", "E701");
     }
 
     let all_codes: HashSet<&'static str> = CODES.iter().map(|(c, _)| *c).collect();

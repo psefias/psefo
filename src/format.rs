@@ -166,6 +166,40 @@ fn raw(sql: &Option<String>) -> Option<String> {
     raw_named("sql", sql)
 }
 
+/// The lines of a block of the desk, in the order of its table.
+fn desk(d: &crate::desk::Desk) -> Vec<String> {
+    use crate::desk::Takes;
+    let value = |v: &Value, takes: Takes| match (takes, v) {
+        (Takes::Text | Takes::Print, v) => format!(" {v}"),
+        (Takes::Name, Value::String(s)) => format!(" {}", word(s)),
+        (Takes::Day | Takes::OneOf(_), Value::String(s)) => format!(" {s}"),
+        (Takes::Integer, v) => format!(" {}", digits(&v.to_string())),
+        (Takes::Texts, Value::Array(a)) => format!(" {}", a.iter().map(Value::to_string).collect::<Vec<_>>().join(", ")),
+        (Takes::Said, Value::Object(o)) => o.iter().map(|(l, w)| format!(" {l} {w}")).collect(),
+        (Takes::Forms, Value::Object(o)) => o
+            .iter()
+            .map(|(l, w)| {
+                let all: Vec<_> = w.as_array().into_iter().flatten().map(Value::to_string).collect();
+                format!(" {l} {}", all.join(", "))
+            })
+            .collect(),
+        _ => String::new(),
+    };
+    let mut out = vec![];
+    for line in crate::desk::sheet(d.kind).map_or(&[][..], |s| s.lines) {
+        for x in d.all(line.word) {
+            let own = x.get("value").unwrap_or(&Value::Null);
+            if line.takes == Takes::Code {
+                out.extend(raw_named(line.word, &own.as_str().map(str::to_owned)));
+                continue;
+            }
+            let then = line.then.iter().filter_map(|t| Some(format!(" {}{}", t.word, value(x.get(t.word)?, t.takes))));
+            out.push(format!("{}{}{}", line.word, value(own, line.takes), then.collect::<String>()))
+        }
+    }
+    out
+}
+
 struct Writer<'a> {
     v: Vocabulary,
     rows: Option<&'a dyn Rows>,
@@ -958,6 +992,18 @@ impl Writer<'_> {
                 out.push(format!("rows {}", d.rows));
                 out.extend(given("sha256", &d.sha256));
                 out.extend(given("rows_sha256", &d.rows_sha256));
+                out.extend(d.made_by.iter().map(|s| format!("made_by {}", word(s))));
+                out.extend(d.reads.iter().map(|r| {
+                    format!(
+                        "reads {}{}",
+                        quote(&r.name),
+                        r.print.as_ref().map(|p| format!(" print {}", quote(p))).unwrap_or_default()
+                    )
+                }));
+                out.extend(d.reach.iter().map(|r| match r {
+                    Reach::Latest(c) => format!("latest {}", column(c)),
+                    Reach::Fixed(why) => format!("fixed because {}", quote(why)),
+                }));
                 out.extend(d.controls.iter().map(|c| {
                     let only = c.only.as_ref().map(|f| format!(" for {}", filter(f))).unwrap_or_default();
                     let (kind, states) = match &c.states {
@@ -1002,6 +1048,7 @@ impl Writer<'_> {
                 out.extend(raw(&d.sql));
                 out
             }
+            Body::Desk(d) => desk(d),
             Body::Record(r) => {
                 let verdict = match r.verdict {
                     Verdict::True => "true",
@@ -1475,10 +1522,13 @@ impl Writer<'_> {
             Body::Record(_) => "record",
             Body::Book { .. } => "book",
             Body::Prelude { .. } => "prelude",
+            Body::Desk(d) => d.kind,
         };
         let head = if b.id.is_empty() {
             kind.to_owned()
-        } else if matches!(b.body, Body::Database(_) | Body::Dataset(_) | Body::Prelude { .. } | Body::Import { .. }) {
+        } else if matches!(b.body, Body::Database(_) | Body::Dataset(_) | Body::Prelude { .. } | Body::Import { .. })
+            || matches!(&b.body, Body::Desk(d) if crate::desk::sheet(d.kind).is_some_and(|s| s.quoted))
+        {
             format!("{kind} {}", quote(&b.id))
         } else {
             match &b.body {
@@ -1494,6 +1544,7 @@ impl Writer<'_> {
                 Body::Entry(e) if e.kind == Kind::Cited => {
                     let cited =
                         day(e).map(|d| if crate::day::problem(d).is_none() { format!(" {d}") } else { format!(" {}", quote(d)) });
+                    let cited = cited.or_else(|| Self::printed(e, "").map(|n| format!(" {n}")));
                     format!("{kind} {}{}", word(&b.id), cited.unwrap_or_default())
                 }
                 Body::Section(Section { role: Some(role), .. }) => format!("{kind} {} as {}", word(&b.id), role.word()),

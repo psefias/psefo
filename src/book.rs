@@ -96,7 +96,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
     let mut seen = HashMap::new();
     for ((f, _), p) in files.iter().zip(&read) {
         for b in &p.document.blocks {
-            let kind = match b.body {
+            let kind = match &b.body {
                 Body::Entry(_) => "claim",
                 Body::Ask(_) => "ask",
                 Body::Record(_) => "record",
@@ -109,6 +109,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                 Body::Psefo(_) => "psefo",
                 Body::Video(_) => "video",
                 Body::Scene(_) => "scene",
+                Body::Desk(d) => d.kind,
                 _ => continue,
             };
             // the same version, told again by a file that is imported, says nothing new; told differently, one is wrong
@@ -203,6 +204,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         }
     }
     drop(datasets);
+    crate::desk::names(&b)?;
     Ok(b)
 }
 
@@ -535,24 +537,24 @@ impl SceneNode {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Prose {
-    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub titles: Names,
     pub claims: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gaps: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub figures: Vec<Credited<Figure>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<Credited<Table>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub panels: Vec<Credited<Panel>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub promises: Vec<Promise>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub verdicts: Vec<EditorialVerdict>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub limits: Vec<Limits>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dossiers: Vec<Credited<Dossier>>,
     pub texts: IndexMap<String, String>,
 }
@@ -793,6 +795,9 @@ pub fn tree(b: &Book) -> Result<Value, String> {
         tree["psefos"] =
             psefos.iter().map(|(id, p)| (id.to_string(), json!(Prose::of(b, p)))).collect::<serde_json::Map<_, _>>().into()
     }
+    for (id, d) in b.all.desk() {
+        tree["desk"][d.kind][id] = json!(d.lines)
+    }
     let (videos, scenes) = (b.all.videos(), b.all.scenes());
     if !videos.is_empty() {
         tree["videos"] = json!(videos);
@@ -804,8 +809,11 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     Ok(tree)
 }
 
-/// Who wrote a claim and who checked it are for the people who make the book, not for its readers.
+/// Who wrote a claim, who checked it and what the desk keeps are for the people who make the book, not for its readers.
 pub fn published(mut tree: Value) -> Value {
+    if let Some(t) = tree.as_object_mut() {
+        t.shift_remove("desk");
+    }
     for e in tree["numbers"].as_object_mut().into_iter().flat_map(|n| n.values_mut()).filter_map(Value::as_object_mut) {
         e.shift_remove("by");
         e.shift_remove("issue");
@@ -1272,6 +1280,7 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
     warnings.extend(controls(b, rows).filter_map(Result::ok).flatten());
     warnings.extend(strong_words(b));
     warnings.extend(own_queries(b));
+    warnings.extend(crate::desk::warnings(b));
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {
             let why = raw(b, f, &languages(p), rows);

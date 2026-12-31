@@ -28,8 +28,10 @@ Check
   psefo check FILE... --data DIR [--json]           the verdict of every claim; DIR holds one <name>.parquet a dataset
   psefo check FILE... --host NAME [--json]          the same, over rows read now from the `source` each dataset declares
   psefo check FILE... --source NAME=DIR... [--json] each claim over rival folders: true, false, unproven, or both
+  psefo check FILE... --data DIR --files DIR        also the pictures and source files the book names, by their print
   psefo ask FILE... --data DIR [--json]             the answer of every `ask`, each as a claim proved over the rows
   psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
+  psefo translated FILE... --data DIR [--by NAME] [--again TEXT]...   writes what each translation was made from
   psefo recheck FILE... --data DIR [--json]         compares the recorded answers with the ones of now, and says what changed
 
 Write
@@ -252,6 +254,7 @@ fn now() -> String {
 fn run(args: &[String]) -> Result<bool, String> {
     let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
         (vec![], None, None, vec![], None, vec![], vec![]);
+    let (mut kept, mut by, mut again) = (None, None, vec![]);
     let command = args.first().map(String::as_str).unwrap_or_default();
     let mut access = Access::default();
     let mut rest = args.iter().skip(1);
@@ -263,6 +266,9 @@ fn run(args: &[String]) -> Result<bool, String> {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--source needs NAME=DIR")?;
                 sources.push((k.to_owned(), v.to_owned()));
             }
+            "--files" => kept = Some(rest.next().ok_or("--files needs a folder")?),
+            "--by" => by = Some(rest.next().ok_or("--by needs who translated")?.clone()),
+            "--again" => again.push(rest.next().ok_or("--again needs the name of a text")?.clone()),
             "--at" => at = Some(rest.next().ok_or("--at needs a moment")?.clone()),
             "--set" => {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--set needs NAME=value")?;
@@ -320,7 +326,20 @@ fn run(args: &[String]) -> Result<bool, String> {
     }
     let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
     if ![
-        "check", "ask", "recheck", "fmt", "pack", "tree", "tables", "figures", "dossiers", "record", "sql", "sources", "compare",
+        "check",
+        "ask",
+        "recheck",
+        "fmt",
+        "pack",
+        "tree",
+        "tables",
+        "figures",
+        "dossiers",
+        "record",
+        "translated",
+        "sql",
+        "sources",
+        "compare",
         "fetch",
     ]
     .contains(&command)
@@ -398,6 +417,13 @@ fn run(args: &[String]) -> Result<bool, String> {
         if command != "pack" {
             f.prune_for(&b);
         }
+    }
+    if let Some(dir) = kept {
+        if command != "check" {
+            return Err("--files is only for `psefo check`".into());
+        }
+        let print = |path: &str| fs::read(Path::new(dir).join(path)).map(|b| prints::sha256(&b)).map_err(|e| e.to_string());
+        eprintln!("{} file(s) and picture(s) are the ones the book names", psefo::desk::files(&b, print)?);
     }
     let data_folder = folder.as_ref();
     match command {
@@ -478,6 +504,16 @@ fn run(args: &[String]) -> Result<bool, String> {
             if let Some(rest) = book::not_checked(&b) {
                 println!("{rest}")
             }
+        }
+        "translated" => {
+            let folder = data_folder.ok_or("translated needs --data")?;
+            let at = at.unwrap_or_else(now);
+            let day = at.get(..10).filter(|d| psefo::day::problem(d).is_none()).ok_or("--at needs a day")?;
+            let r = psefo::desk::translated(&b, folder, by.as_deref(), day, &again)?;
+            for (f, text) in &r.changed {
+                fs::write(f, text).map_err(|e| format!("{f}: {e}"))?
+            }
+            println!("{} translation(s) told in {} file(s)", r.told, r.changed.len());
         }
         "recheck" => {
             let folder = data_folder.ok_or("recheck needs --data")?;

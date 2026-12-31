@@ -780,6 +780,24 @@ pub struct Source {
     pub kind: String,
     pub address: String,
 }
+/// What a computed dataset was made from, and the print it had then.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct ReadFrom {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub print: Option<String>,
+}
+/// Whether rows that are published later belong to the dataset.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum Reach {
+    /// The newest there is of this column: older rows are old.
+    Latest(String),
+    /// It ends where it ends, for this reason.
+    Fixed(String),
+}
 /// A frozen table: where it comes from, the query/collection/rule that made it, and the sha256 of its rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -806,6 +824,14 @@ pub struct Dataset {
     /// The print of the rows themselves, the same in any order and in any format.
     #[serde(default, rename = "rowsSha256", skip_serializing_if = "Option::is_none")]
     pub rows_sha256: Option<String>,
+    /// The `script` block that made it, when no query did.
+    #[serde(default, rename = "madeBy", skip_serializing_if = "Option::is_none")]
+    pub made_by: Option<String>,
+    /// The datasets and files it was computed from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reads: Vec<ReadFrom>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Reach>,
     /// The totals somebody else published: rows that do not add up to them are refused.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub controls: Vec<Control>,
@@ -1988,6 +2014,8 @@ pub enum Body {
     Prelude {
         sql: String,
     },
+    /// What the people who make the book keep of it.
+    Desk(crate::desk::Desk),
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Block {
@@ -2046,6 +2074,9 @@ impl Document {
     }
     pub fn databases(&self) -> IndexMap<&str, &Database> {
         self.blocks.iter().filter_map(|b| if let Body::Database(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
+    }
+    pub fn desk(&self) -> Vec<(&str, &crate::desk::Desk)> {
+        self.blocks.iter().filter_map(|b| if let Body::Desk(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()
     }
     pub fn sources(&self) -> IndexMap<&str, &Source> {
         self.blocks.iter().filter_map(|b| if let Body::Source(x) = &b.body { Some((b.id.as_str(), x)) } else { None }).collect()

@@ -1523,6 +1523,77 @@ impl<'a> Parser<'a> {
         }
     }
 
+    // ---- what the people who make the book keep
+    fn desk(&mut self, sheet: &'static crate::desk::Sheet) -> Read<crate::desk::Desk> {
+        let mut lines = crate::desk::Lines::new();
+        while self.token().kind != T::End {
+            let Some(line) = sheet.lines.iter().find(|l| self.is_word(0, l.word)) else {
+                let words: Vec<_> = sheet.lines.iter().map(|l| l.word).collect();
+                return self.fail("E002", format!("inside a {}: {}, not {}", sheet.kind, words.join(", "), self.seen()));
+            };
+            if !line.many && lines.contains_key(line.word) {
+                return self.fail("E204", format!("{} written twice in a {}", line.word, sheet.kind));
+            }
+            self.next();
+            let mut one = IndexMap::from([("value".to_owned(), self.taken(line.word, line.takes)?)]);
+            for t in line.then {
+                if self.word(t.word) {
+                    one.insert(t.word.into(), self.taken(t.word, t.takes)?);
+                } else if t.needed {
+                    return self
+                        .fail("E103", format!("{} of a {} says {}, found {}", line.word, sheet.kind, t.word, self.seen()));
+                }
+            }
+            lines.entry(line.word.to_owned()).or_default().push(one);
+        }
+        if let Some(l) = sheet.lines.iter().find(|l| l.needed && !lines.contains_key(l.word)) {
+            return self.fail("E103", format!("a {} says {}", sheet.kind, l.word));
+        }
+        // told in the order of the table, whatever the order it was written in
+        lines.sort_by_cached_key(|k, _| sheet.lines.iter().position(|l| l.word == k));
+        Ok(crate::desk::Desk { kind: sheet.kind, lines })
+    }
+    fn taken(&mut self, word: &str, takes: crate::desk::Takes) -> Read<Value> {
+        use crate::desk::Takes;
+        let full = |p: &mut Self| {
+            let at = p.token().clone();
+            let s = p.string(&format!("the text of {word}"))?;
+            if s.trim().is_empty() { Self::fail_at("E103", format!("{word} is empty"), &at) } else { Ok(Value::from(s)) }
+        };
+        Ok(match takes {
+            Takes::Nothing => true.into(),
+            Takes::Text | Takes::Code => full(self)?,
+            Takes::Texts => self.list(full)?.into(),
+            Takes::Said => serde_json::json!(self.in_languages(word)?),
+            Takes::Forms => {
+                let mut out = serde_json::Map::new();
+                while self.is_language() {
+                    let language = self.next().text;
+                    if out.contains_key(&language) {
+                        return self.fail("E204", format!("{language} is said twice: separate its forms with commas"));
+                    }
+                    out.insert(language, self.list(full)?.into());
+                }
+                if out.is_empty() {
+                    return self.fail("E002", format!("expected a language and a text after {word}, found {}", self.seen()));
+                }
+                out.into()
+            }
+            Takes::Name => self.name(word)?.into(),
+            Takes::Day => self.day()?.into(),
+            Takes::Print => self.print("the print")?.into(),
+            Takes::Integer => self.integer(word)?.into(),
+            Takes::OneOf(list) => {
+                let at = self.token().clone();
+                let s = self.name(word)?;
+                if !list.contains(&s.as_str()) {
+                    return Self::fail_at("E002", format!("{word} is {}, not {s}", list.join(", ")), &at);
+                }
+                s.into()
+            }
+        })
+    }
+
     // ---- what the data are and what was recorded
     fn database(&mut self) -> Read<Database> {
         self.need("frozen_on")?;
@@ -1577,6 +1648,7 @@ impl<'a> Parser<'a> {
             }
         }
         let (mut notes, mut controls, mut public) = (vec![], Vec::<Control>::new(), vec![]);
+        let (mut made_by, mut reads, mut reach) = (None, Vec::<ReadFrom>::new(), None);
         let (mut sql, mut collection, mut rule, mut query) = (None, None, None, None);
         loop {
             if self.word("sql") {
@@ -1588,6 +1660,29 @@ impl<'a> Parser<'a> {
                     return self.fail("E103", "sql cannot be empty");
                 }
                 sql = Some(text);
+            } else if self.word("made_by") {
+                if made_by.is_some() {
+                    return self.fail("E204", "made_by written twice in a dataset");
+                }
+                made_by = Some(self.name("a script")?);
+            } else if self.word("reads") {
+                let name = self.string("the dataset or the file it was computed from")?;
+                if reads.iter().any(|r| r.name == name) {
+                    return self.fail("E204", format!("\"{name}\" is read twice"));
+                }
+                let print = if self.word("print") { Some(self.print("the print of what was read")?) } else { None };
+                reads.push(ReadFrom { name, print });
+            } else if self.is_word(0, "latest") || self.is_word(0, "fixed") {
+                if reach.is_some() {
+                    return self.fail("E204", "a dataset is latest or fixed, once");
+                }
+                reach = Some(if self.word("latest") {
+                    Reach::Latest(self.name("the column of the period")?)
+                } else {
+                    self.next();
+                    self.need("because")?;
+                    Reach::Fixed(self.string("the reason")?)
+                });
             } else if self.word("collection") {
                 if collection.is_some() {
                     return self.fail("E204", "collection written twice in a dataset");
@@ -1626,10 +1721,10 @@ impl<'a> Parser<'a> {
                 break;
             }
         }
-        if database.is_some() && sql.is_none() && collection.is_none() && rule.is_none() && query.is_none() {
+        if database.is_some() && sql.is_none() && collection.is_none() && rule.is_none() && query.is_none() && made_by.is_none() {
             return self.fail(
                 "E103",
-                "a dataset of the database shows how it was extracted: \"sql\", \"query\", \"collection\", or \"rule\"",
+                "a dataset of the database shows how it was extracted: \"sql\", \"query\", \"collection\", \"rule\", or \"made_by\"",
             );
         }
         Ok(Dataset {
@@ -1640,6 +1735,9 @@ impl<'a> Parser<'a> {
             rows,
             sha256,
             rows_sha256,
+            made_by,
+            reads,
+            reach,
             controls,
             public,
             notes,
@@ -4367,6 +4465,7 @@ impl<'a> Parser<'a> {
                 let id = self.name("an id")?;
                 // what is cited may be a day, or the words of the source ("12.527", "art. 5"), for the text to print;
                 // nothing here checks them
+                let mut number = None;
                 let value = if kind != "cited" || self.token().kind == T::End || self.is_word(0, "source") {
                     None
                 } else if self.token().kind == T::String {
@@ -4384,6 +4483,10 @@ impl<'a> Parser<'a> {
                         return self.fail("E002", "what is cited is empty: write the words of the source, or none");
                     }
                     Some(words.into())
+                } else if self.token().kind == T::Number {
+                    // a number, for each language to print its own way: 40.5 is 40,5 to a reader of Portuguese
+                    number = Some(self.printed()?);
+                    None
                 } else {
                     Some(self.day()?.into())
                 };
@@ -4394,6 +4497,16 @@ impl<'a> Parser<'a> {
                 if kind == "unchecked" && reason.is_none() {
                     return self.fail("E103", "an unchecked sentence needs its reason: because \"…\"");
                 }
+                if number.as_ref().is_some_and(|n| n.percent) {
+                    return self.fail("E201", "\"%\" in a cited number: the text prints it, after the number");
+                }
+                let cited = number.map_or_else(Entry::default, |n| Entry {
+                    exact: n.exact,
+                    decimals: n.decimals,
+                    value: Some(serde_json::json!(n.value)),
+                    ..Entry::default()
+                });
+                let value = value.or_else(|| cited.value.clone());
                 block(
                     id,
                     Body::Entry(Entry {
@@ -4402,7 +4515,7 @@ impl<'a> Parser<'a> {
                         origin,
                         reason,
                         notes,
-                        ..Entry::default()
+                        ..cited
                     }),
                 )
             }
@@ -4533,7 +4646,17 @@ impl<'a> Parser<'a> {
                 let id = self.name("the id of a claim")?;
                 block(id, Body::Record(self.record()?))
             }
+            _ if crate::desk::sheet(kind).is_some() => {
+                let sheet = crate::desk::sheet(kind).unwrap();
+                let id = if sheet.quoted { self.string("its path")? } else { self.name("its name")? };
+                let desk = self.desk(sheet)?;
+                if let Some(why) = crate::desk::invalid(&desk) {
+                    return Self::fail_at("E003", why, &head);
+                }
+                block(id, Body::Desk(desk))
+            }
             _ => {
+                let desk = crate::desk::SHEETS.iter().map(|s| s.kind);
                 let near = nearest(
                     &head.text,
                     [
@@ -4562,12 +4685,15 @@ impl<'a> Parser<'a> {
                         "queried",
                         "editorial",
                         "book",
-                    ],
+                    ]
+                    .into_iter()
+                    .chain(desk.clone()),
                 );
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, prelude, database, source, dataset, record, queried, editorial or book, not {}{}",
+                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, prelude, database, source, dataset, record, queried, editorial, book, {}, not {}{}",
+                        desk.collect::<Vec<_>>().join(", "),
                         Self::describe(&head),
                         hint(near)
                     ),

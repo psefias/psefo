@@ -46,11 +46,11 @@ A conforming evaluator:
 
 ---
 
-## 4. Type Checking and Diagnostic Codes (`E001`–`E613`)
+## 4. Type Checking and Diagnostic Codes (`E001`–`E701`)
 
 1. Static validation MUST run before any data row is read.
 2. A conforming checker MUST reject any claim that omits required context (comparison universe, ranking tie policy, change unit basis, mean weighting, or series point).
-3. The 41 diagnostic codes (`E001`–`E613`) are stable identifiers whose meanings MUST NOT change within `psefo/1`:
+3. The 43 diagnostic codes (`E001`–`E701`) are stable identifiers whose meanings MUST NOT change within `psefo/1`:
    - **Lexical & Syntax (`E001`–`E003`):** off-side indentation, malformed literals, missing/invalid imports, invalid Gregorian calendar dates (`E003`).
    - **Statement Completeness (`E101`–`E105`):** missing universe (`E101`), undeclared tie policy (`E102`), missing claim assertion (`E103`), missing change unit basis (`E104`), unweighted/ambiguous mean (`E105`).
    - **Static Type, Domain & Rounding (`E201`–`E213`):** unit/base mismatch (`E201`), period mismatch (`E202`), undefined identifier (`E203`), duplicate definition (`E204`), vacuous bound (`E205`), invalid `share_of` containment (`E206`), percent-on-percentage change (`E207`), grain mismatch (`E208`), a name, a date or an amount used as another of them, invalid arithmetic/zero divisor/derived-measure cycle (`E209`), unsupported formula shape or undecided `{slot}` precision/scale (`E210`), invalid scope/selector (`E211`), duplicate/self tie entity (`E212`), undeclared pre-rounded comparison (`E213`).

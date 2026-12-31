@@ -9,6 +9,8 @@ pub mod ask;
 pub mod book;
 pub mod codes;
 pub mod day;
+/// What the people who make a book keep of it, and no reader sees.
+pub mod desk;
 pub mod eval;
 pub mod format;
 /// An append-only record of what was checked, signed, with receipts that a reader verifies alone.
