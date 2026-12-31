@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Warning for a query that reads only its own dataset**: `check` says which datasets declare `select … from <itself>` as their query. Their claims are proved over the frozen rows, but nothing says where the rows came from and the query cannot be run again.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added
