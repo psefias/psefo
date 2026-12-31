@@ -1126,6 +1126,80 @@ fn open_figures(b: &Book, rows: &dyn Frozen) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// What a query reads: the names after `from`, `join` and the commas of a `from`, without its own `with` names. None
+/// when a source is not a plain name, as a function that reads a file.
+fn reads(sql: &str) -> Option<Vec<String>> {
+    let mut words: Vec<String> = vec![];
+    let mut chars = sql.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '-' if chars.peek() == Some(&'-') => while chars.next().is_some_and(|c| c != '\n') {},
+            '/' if chars.peek() == Some(&'*') => {
+                let mut last = ' ';
+                for c in chars.by_ref().skip(1) {
+                    if last == '*' && c == '/' {
+                        break;
+                    }
+                    last = c;
+                }
+            }
+            '\'' => {
+                while chars.next().is_some_and(|c| c != '\'') {}
+                words.push("'".into());
+            }
+            '"' | '`' => words.push(format!("\"{}", chars.by_ref().take_while(|x| *x != c).collect::<String>())),
+            c if c.is_alphanumeric() || c == '_' => {
+                let mut word = c.to_string();
+                while let Some(c) = chars.next_if(|c| c.is_alphanumeric() || *c == '_') {
+                    word.push(c);
+                }
+                words.push(word);
+            }
+            c if c.is_whitespace() => {}
+            c => words.push(c.into()),
+        }
+    }
+    let is = |i: usize, word: &str| words.get(i).is_some_and(|w| w.eq_ignore_ascii_case(word));
+    let name = |i: usize| words.get(i).map(|w| w.trim_start_matches('"'));
+    let with: Vec<_> = (0..words.len()).filter(|i| is(i + 1, "as") && is(i + 2, "(")).filter_map(name).collect();
+    let mut out = vec![];
+    let mut next: Vec<usize> = (0..words.len()).filter(|i| is(*i, "from") || is(*i, "join")).map(|i| i + 1).collect();
+    while let Some(i) = next.pop() {
+        if is(i, "(") || is(i, "lateral") || is(i, "unnest") {
+            continue;
+        }
+        let read = name(i)?;
+        if is(i + 1, "(") || is(i, "'") {
+            return None;
+        }
+        if is(i + 1, ".") {
+            out.push(format!("{read}."));
+        } else if !with.contains(&read) {
+            out.push(read.to_owned());
+        }
+        // `from a, b`, `from a x, b`, `from a as x, b`
+        let after = (i + 1..=i + 3)
+            .find(|k| !words.get(*k).is_some_and(|w| w.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '"')));
+        next.extend(after.filter(|k| is(*k, ",")).map(|k| k + 1));
+    }
+    Some(out)
+}
+/// The datasets whose query reads only themselves: `select * from loans` as the query of `loans` says nothing of where
+/// the rows came from, and nobody can run it again.
+fn own_queries(b: &Book) -> Option<String> {
+    let own = |id: &str, sql: &str| reads(sql).is_some_and(|r| !r.is_empty() && r.iter().all(|x| x == id));
+    let found: Vec<_> = b.all.datasets().into_iter().filter(|(id, d)| d.sql.as_deref().is_some_and(|s| own(id, s))).collect();
+    let names: Vec<_> = found.iter().take(5).map(|(id, _)| format!("\"{id}\"")).collect();
+    let more = if found.len() > names.len() { ", …" } else { "" };
+    (!found.is_empty()).then(|| {
+        format!(
+            "{} dataset(s) whose query reads only the dataset itself, so nothing says where the rows came from: {}{more}",
+            found.len(),
+            names.join(", ")
+        )
+    })
+}
+
 /// The strong words of the texts and the titles that no statement of their sentence is behind.
 fn strong_words(b: &Book) -> Vec<String> {
     let mut out = vec![];
@@ -1197,6 +1271,7 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
     let mut warnings = rounding(b, rows)?;
     warnings.extend(controls(b, rows).filter_map(Result::ok).flatten());
     warnings.extend(strong_words(b));
+    warnings.extend(own_queries(b));
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {
             let why = raw(b, f, &languages(p), rows);
