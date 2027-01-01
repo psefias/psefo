@@ -25,6 +25,8 @@ psefo ledger inspect --ledger ledger/
 - **The post-quantum signature cannot be taken out** of a `psefo-checkpoint/2`: both signatures cover it. One of version 1 is still read, with a warning. Against someone who can forge Ed25519, pin the second key too: `--pq-pubkey`.
 - **The holder of the key can write another history**, and an older copy of the whole folder is still a signed ledger. Only a checkpoint kept by someone else shows it: publish each `checkpoint.json` where you cannot change it.
 - **The origin of the data is not proved**: a claim was checked over those rows, and nothing says that the rows are right.
+- **A quote is signed with the print of the archived text** it was read in. Who said it is as good as that text.
+- **A conclusion gets no receipt**: it is not a verdict, and the claims it is drawn from have theirs.
 
 It was not reviewed by an independent security auditor.
 

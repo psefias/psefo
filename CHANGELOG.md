@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.15.0] - 2027-01-01
+
 ### Added
 - **Words bound to a claim**: `{growth: almost tripled}` prints the words, and the book is refused (`E308`) when the claim does not prove them: a size, a rise or a fall, every step of a series, a place, more or less than, all, none or most, in the five languages.
 - **`psefo build DIR`**: whether the folder of a book compiles, with every error at once. It writes nothing.
@@ -25,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`psefo neural` knows the new forms**: a sentence with words bound to a claim counts as covered, a speech and a conclusion are found, a quote has a reading of its own, and a true claim does not pay for a conclusion drawn from what does not hold.
 - **A table or a dossier that loses a value says so** (#142): a cell that prints empty although the data have its value, a text under `column` or more decimals than were frozen, has a warning of its own, `lost`, one for each column. `psefo build` refuses the book. A cell that the data leave empty keeps the `table` warning.
 - **A number cited as words** (#142): `cited x "49,13"` prints the comma in every language. `check` says so (`cited`): `cited x 49.13` prints as each language writes it.
+- **The commands on the documentation site** had pieces of markup in them (`"tok-cmd">psefo`).
 
 ### Changed
 - `psefo::book::pack_datasets` takes a function that keeps the rows, and no longer a folder: no check or book of the library writes a file.
