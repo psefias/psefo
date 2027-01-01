@@ -715,7 +715,7 @@ td { color: var(--ty-ink-2); }
         <img src="logo-mark.svg" alt="Psefo" width="26" height="26">
         <span>psefo</span>
       </a>
-      <span class="ver-pill">v0.13.0</span>
+      <span class="ver-pill">v0.13.1</span>
     </div>
 
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
@@ -848,7 +848,7 @@ td { color: var(--ty-ink-2); }
         <h2 id="overview-guarantees">Five Structural Guarantees</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.13.0</code></th></tr></thead>
+            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.13.1</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
               <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>43 stable diagnostic codes (<code>E001</code>–<code>E701</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
@@ -890,7 +890,7 @@ td { color: var(--ty-ink-2); }
         <p>That is the whole of Psefo: one crate and one program with the compiler, the readers of outside sources, the signed ledger (<code>psefo::ledger</code>), the neural layers (<code>psefo::neural</code>), and the MCP and LSP servers built directly into <code>psefo</code>.</p>
 
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
-        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.13.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.13.1" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
@@ -908,7 +908,7 @@ td { color: var(--ty-ink-2); }
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
-psefo = { version = "0.13.0", default-features = false }   # the language and the verifier alone</code></pre>
+psefo = { version = "0.13.1", default-features = false }   # the language and the verifier alone</code></pre>
         </div>
         <p>Three parts are optional, and on by default:</p>
         <div class="table-wrap">
