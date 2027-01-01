@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- **A slot prints the name its claim says**: `{first}` of a claim `is "Roraima"` gives "Roraima". `psefo check` accepted the slot, and the engine that prints the book refused it with `E210`.
 - **`psefo refresh` sees what a BigQuery query reads when a text in it has `\'`**, as `format('%\'.2f', x)`. The datasets computed by such a query kept their old rows, and nothing said so. The same for the warnings about queries in `psefo check`.
 
 ## [0.13.0] - 2026-12-31

@@ -1,7 +1,7 @@
 //! What a slot of the text prints: `{revenue in_billions 1}` in each language, from the claim it names. Exact arithmetic, and
 //! a refusal where the claim does not decide the digits.
 use crate::day;
-use crate::model::{Bounds, Claim, Entry, Kind, Operand, Sign, Vocabulary};
+use crate::model::{Bounds, Claim, Entry, Kind, OneOrMore, Operand, Sign, Vocabulary};
 use crate::value::Rat;
 use serde_json::Value;
 
@@ -152,7 +152,11 @@ pub fn print(entry: &Entry, modifiers: &str, language: &str) -> Result<String, R
         None => return refuse(format!("\"{language}\" is not a language of the text: {}", day::LANGUAGES.join(", "))),
     };
     let a = asked(modifiers)?;
-    let words = entry.value.as_ref().and_then(Value::as_str);
+    // a claim that says one name (`is "Roraima"`) prints that name: it is what the claim proves
+    let words = entry.value.as_ref().and_then(Value::as_str).or(match &entry.claim {
+        Some(Claim::Value { text: Some(OneOrMore::One(name)), .. }) => Some(name),
+        _ => None,
+    });
     let date = words.filter(|d| entry.kind != Kind::Label && day::problem(d).is_none());
     let known = match a.what {
         What::Day => {

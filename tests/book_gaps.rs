@@ -421,3 +421,20 @@ fn a_limit_prints_its_threshold() {
     assert_eq!(all(&e, "lower_limit in_billions")[0], "1,2 bilhão");
     assert_eq!(all(&e, "upper_limit in_billions")[2], "1.3 mil millones");
 }
+
+#[test]
+fn a_claim_that_says_a_name_prints_it() {
+    let fact = |text: &str| -> Entry {
+        serde_json::from_str(&format!(
+            r#"{{"kind":"fact","claim":{{"op":"value","of":{{"measure":"name","at":{{"id":"first"}}}}{text}}}}}"#
+        ))
+        .unwrap()
+    };
+    let name = fact(r#","text":"Roraima""#);
+    assert!(["pt", "en", "es", "fr", "de"].iter().all(|l| slot::print(&name, "", l).unwrap() == "Roraima"));
+    assert!(why(&name, "signed").contains("only apply to numeric claims"));
+    // several names, or none: nothing says which one the text prints
+    for other in [r#","text":["Roraima","Acre"]"#, ""] {
+        assert!(why(&fact(other), "").contains("prints no value"), "{other}");
+    }
+}
