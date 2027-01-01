@@ -1408,7 +1408,16 @@ pub struct TableColumn {
     pub shows: Shown,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decimals: Option<u32>,
+    /// `beside median`: the median of the entities of the dossier is shown with each value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beside: Option<Beside>,
     pub titles: Names,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum Beside {
+    Median,
 }
 /// `with total of all cities in region "N" pt "Norte"`: the same columns, over another set of the universe of the table.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

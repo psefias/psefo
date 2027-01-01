@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.12.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.13.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -220,7 +220,7 @@ Dates are written `YYYY-MM-DD` in `.psefo` and frozen Parquet/JSONL cells. Inval
   - `promise` (`norm`, `text`, `scope`, optional `urn`) quotes a legal or institutional norm backed by `cited` / `quote`.
   - `verdict` (`statement`, `of <id>`, `state proved | refuted | pending | not_disclosed`, optional `detail`, `rule`, `delta <id>`) binds an editorial verdict box to a real claim or `absence` statement; `psefo check` refuses any `state` that contradicts the evaluated verdict (`E607`).
   - `limits [as steps]` (`badge`, `item <said> because <said> [cue <said>]`) declares what the data cannot establish, guarded against loose numbers (`E305`).
-- `dossier of (all | top/bottom N) <set> [order by <scalar> [asc | desc]]` declares a parametric profile template instantiated for every entity of a universe (such as municipality atlases or legislator profiles), with `first`, `field <scalar> [decimals N]`, `words <column>`, per-entity `figure` blocks filtered automatically by entity key, `says`, and `note`.
+- `dossier of (all | top/bottom N) <set> [order by <scalar> [asc | desc]]` declares a parametric profile template instantiated for every entity of a universe (such as municipality atlases or legislator profiles), with `first`, `field <scalar> [decimals N] [beside median]`, `words <column>`, per-entity `figure` blocks filtered automatically by entity key, `says`, and `note`.
 - A `panel` puts numbers side by side: `shows <id> pt "…" en "…"` for statements of the same `psefo`, with an optional `note pt "…" en "…"` (guarded by `E301`/`E303`/`E305` and credited automatically). No number is typed in it, and it is credited as a table is.
 - `{law.day}` prints a day in the short form of each language and `{law.day in_full}` in its long form: 1º de janeiro de 2026, January 1, 2026, 1 de enero de 2026, 1er janvier 2026, 1. Januar 2026. Other slots take modifiers, each once, in any order (`{delta in_millions 2 signed}`); an unknown one is refused (`E303`), and one the claim does not decide too (`E210`). `psefo::slot::print` (`print_slot` in WASM, `printSlot` in TypeScript) prints them, and `{id}` alone, so that every reader prints the same digits:
   - **Scale**: `in_thousands`, `in_millions`, `in_billions`, `in_trillions` print the number and the word of the scale; `compact` picks the scale. The word is the one of the language, long or short scale, singular or plural: 1 200 000 000 `in_billions` is "1,2 bilhão", "1.2 billion", "1.2 mil millones", "1,2 milliard", "1,2 Milliarden". `as_percent` prints a fraction as a percentage, 0.0086 as "0,86"; the text writes the sign.
@@ -268,8 +268,9 @@ A book is one text. What used to be in files beside it is a block of the book, a
 | `pitch`, `plan` | The book before it is written: its questions and their data, and the size of each section | A `plan` names a section, a part or the book |
 | `listing` | Imprint, stage, edition, descriptions, subjects, readers and each product with its ISBN and its accessibility | Refuses an ISBN whose last digit is wrong |
 | `jacket` | The lettering of the cover in each language, its colours and its pictures | |
-| `collection` | The books of a collection, in order | |
-| `house` | The words this publisher never prints, or never in a shop (`only listing`) or on a cover (`only jacket`) | Refuses the text (`E701`) |
+| `collection` | Its titles, authors and license, its books in order, the `volume`s that have no book here yet or the tomes of one, and its shops | |
+| `agenda` | The questions the books to come may `ask` of the data, with their theme, data and method | |
+| `house` | The words this publisher never prints, or never in a shop (`only listing`) or on a cover (`only jacket`); `exact` is with the same capital letters | Refuses the text (`E701`) |
 | `script`, `file` | The code that made a dataset, and a file it was taken from | Refuses a name that is not there; the code is never run |
 | `asset` | A picture: print, words for who does not see it, licence, credit | `--files DIR` compares the print of each file and picture |
 

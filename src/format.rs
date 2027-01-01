@@ -408,7 +408,13 @@ impl Writer<'_> {
             lines.push(format!("    first {}", self.entities(&set, &d.first)));
         }
         lines.extend(d.fields.iter().map(|c| match &c.shows {
-            Shown::Measure(s) => format!("    field {}{}{}", scalar(s), decimals(c.decimals), said(&c.titles)),
+            Shown::Measure(s) => format!(
+                "    field {}{}{}{}",
+                scalar(s),
+                decimals(c.decimals),
+                if c.beside.is_some() { " beside median" } else { "" },
+                said(&c.titles)
+            ),
             Shown::Words(w) => format!("    words {}{}", column(w), said(&c.titles)),
         }));
         lines.extend(d.figures.iter().map(|f| self.figure(f, "    ")));

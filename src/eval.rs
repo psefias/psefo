@@ -131,6 +131,9 @@ pub struct DossierItem {
     pub key: String,
     pub name: String,
     pub fields: Vec<Cell>,
+    /// The median of the entities of the dossier, for each field that has it beside; none for the others.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<Option<Cell>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub figures: Vec<Vec<Point>>,
 }
@@ -1191,6 +1194,17 @@ impl<'a> Evaluator<'a> {
                 return Err(format!("{} has no column \"{w}\"", u.data));
             }
         }
+        let median = |c: &TableColumn| match &c.shows {
+            Shown::Measure(s) if c.beside.is_some() => {
+                let found = self.summary(&Summary::Median, s, &d.over, &x);
+                self.format_table_value(&found, s, "the median", c.decimals.or(self.of(s).rounded)).map(Some)
+            }
+            _ => Ok(None),
+        };
+        let beside = match d.fields.iter().any(|c| c.beside.is_some()) && !x.list.is_empty() {
+            true => d.fields.iter().map(median).collect::<Result<Vec<_>, String>>()?,
+            false => vec![],
+        };
         let mut out = vec![];
         for m in &x.list {
             let rows: Vec<&Row> =
@@ -1205,7 +1219,7 @@ impl<'a> Evaluator<'a> {
                 }
                 figs.push(pts);
             }
-            out.push(DossierItem { key: m.key.clone(), name: m.name.clone(), fields, figures: figs });
+            out.push(DossierItem { key: m.key.clone(), name: m.name.clone(), fields, beside: beside.clone(), figures: figs });
         }
         for (key, name) in &x.lacking {
             let why = || u.lacks.iter().find(|l| text(&l.key) == *key).map(|l| l.because.clone()).unwrap_or_default();
@@ -1218,7 +1232,7 @@ impl<'a> Evaluator<'a> {
                     _ => Cell::Missing(why()),
                 })
                 .collect();
-            out.push(DossierItem { key: key.clone(), name: name.clone(), fields, figures: vec![] });
+            out.push(DossierItem { key: key.clone(), name: name.clone(), fields, beside: beside.clone(), figures: vec![] });
         }
         Ok(out)
     }

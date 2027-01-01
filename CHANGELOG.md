@@ -6,12 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-31
+
 ### Added
 - **`psefo missing` and `psefo merge`**: what a book does not say yet in another language, or said before its words changed, in segments with the value of each slot; and the translations put in their places. An answer with other slots or numbers is refused, and a new language enters only whole. Also `psefo_missing` and `psefo_merge` in MCP.
 - **`psefo refresh`**: new rows brought into a book. Says the cells that changed and the rows that came or went, computes again the datasets made from others in their order (`--run COMMAND`; without it they wait, and nothing is written), gives each plain number its new value with the sentences that say it, and lists the statements a person has to write again.
 - **`psefo check --brief`**: the verdicts, how many warnings there are of each kind, and a page of them (`--kind`, `--page`). Also `brief`, `kind` and `page` of `psefo_check`.
 - **Warning for a size in words**: "half", "a third", "double", "almost all" in a sentence with no statement that gives that size, in the five languages.
 - **Warning for a tie at a limit**: a table or a figure that stops at a row equal to the next one, when nothing else decides their order.
+- **`beside median`**: a `field` of a `dossier` shows the median of its entities with each value, counted from the rows. `psefo dossiers` gives it as `beside`.
+- **`agenda`**: the questions the books to come may ask of the data.
+- **`collection`** says its second title, authors, license, the volumes that have no book here yet or the tomes of one, and its shops.
+- **`never … exact`** in `house`: with the same capital letters, for an acronym.
 - **More words that say every step of a series**: "uninterrupted", "more and more" and their like in the five languages.
 
 ### Changed
