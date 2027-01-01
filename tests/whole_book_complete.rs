@@ -367,7 +367,7 @@ psefo profiles
     en "Municipality dossier"
     first "Sao Paulo", "Caatiba"
     words name pt "Município" en "Municipality"
-    field public_schools pt "Escolas públicas" en "Public schools"
+    field public_schools beside median pt "Escolas públicas" en "Public schools"
     field ratio_pub decimals 1 pt "% Pública" en "% Public"
     figure shows yearly_loans by year as line
       pt "Empréstimos anuais"
@@ -396,6 +396,8 @@ psefo profiles
         serde_json::to_value(&items[0].fields).unwrap(),
         json!([{"words": "Sao Paulo"}, {"number": "40"}, {"number": "80.0"}])
     );
+    // the median of the two, 40 and 10, beside the field that asks for it
+    assert_eq!(serde_json::to_value(&items[0].beside).unwrap(), json!([null, {"number": "25"}, null]));
     // Per-entity figure filtered automatically to Sao Paulo (500, 400, 300)
     assert_eq!(items[0].figures.len(), 1);
     assert_eq!(items[0].figures[0].len(), 3);

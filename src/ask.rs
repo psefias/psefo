@@ -163,7 +163,8 @@ pub(crate) fn to_check(v: &Vocabulary, q: &Question) -> Vec<Entry> {
     }
 }
 fn value_of(v: &Vocabulary, scalar: &Scalar, over: &str, key: Value) -> Claim {
-    let at = v.universes.get(over).map(|u| Filter::from_iter([(u.key.clone(), key)]));
+    let data = v.measures.get(&scalar.measure).map_or("", |m| &m.data);
+    let at = v.universes.get(over).map(|u| Filter::from_iter([(u.key_in(data).to_owned(), key)]));
     let of = Quantity {
         summary: None,
         scalar: scalar.clone(),

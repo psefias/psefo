@@ -11,6 +11,7 @@ use crate::{
     rows::{exact, matches},
     rules::Use,
     value::Rat,
+    warning::Warning,
 };
 use indexmap::IndexMap;
 use serde::Serialize;
@@ -860,7 +861,22 @@ pub fn sources(b: &Book) -> Result<Value, String> {
     let all = b.all.sources();
     let mut out = serde_json::Map::new();
     for (id, d) in b.all.datasets() {
-        let Some(name) = &d.from else { continue };
+        let Some(name) = &d.from else {
+            // no `source` block says where to read it again: what the text has of where it came from
+            let kept = d.storage.as_deref().unwrap_or("jsonl");
+            let mut said = json!({ "kept": kept, "rows": d.rows, "database": d.database, "sql": d.sql });
+            if let Some(script) = &d.made_by {
+                said["madeBy"] = json!(script)
+            }
+            if !d.reads.is_empty() {
+                said["reads"] = json!(d.reads)
+            }
+            if let Some(reach) = &d.reach {
+                said["reach"] = json!(reach)
+            }
+            out.insert(id.to_owned(), said);
+            continue;
+        };
         let query = if d.sql.is_some() { Some(sql(b, id, false, &[])?) } else { None };
         out.insert(id.to_owned(), json!({ "from": name, "source": all.get(name.as_str()), "rows": d.rows, "sql": query }));
     }
@@ -1136,7 +1152,35 @@ fn open_figures(b: &Book, rows: &dyn Frozen) -> Result<Vec<String>, String> {
 
 /// What a query reads: the names after `from`, `join` and the commas of a `from`, without its own `with` names. None
 /// when a source is not a plain name, as a function that reads a file.
-fn reads(sql: &str) -> Option<Vec<String>> {
+pub(crate) fn reads(sql: &str) -> Option<Vec<String>> {
+    let words = sql_words(sql);
+    let is = |i: usize, word: &str| words.get(i).is_some_and(|w| w.eq_ignore_ascii_case(word));
+    let name = |i: usize| words.get(i).map(|w| w.trim_start_matches('"'));
+    let with: Vec<_> = (0..words.len()).filter(|i| is(i + 1, "as") && is(i + 2, "(")).filter_map(name).collect();
+    let mut out = vec![];
+    let mut next: Vec<usize> = (0..words.len()).filter(|i| is(*i, "from") || is(*i, "join")).map(|i| i + 1).collect();
+    while let Some(i) = next.pop() {
+        if is(i, "(") || is(i, "lateral") || is(i, "unnest") {
+            continue;
+        }
+        let read = name(i)?;
+        if is(i + 1, "(") || is(i, "'") {
+            return None;
+        }
+        if is(i + 1, ".") {
+            out.push(format!("{read}."));
+        } else if !with.contains(&read) {
+            out.push(read.to_owned());
+        }
+        // `from a, b`, `from a x, b`, `from a as x, b`
+        let after = (i + 1..=i + 3)
+            .find(|k| !words.get(*k).is_some_and(|w| w.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '"')));
+        next.extend(after.filter(|k| is(*k, ",")).map(|k| k + 1));
+    }
+    Some(out)
+}
+/// The words and the marks of a query, without its comments. A quoted name begins with `"`; a text between `'` is only `'`.
+fn sql_words(sql: &str) -> Vec<String> {
     let mut words: Vec<String> = vec![];
     let mut chars = sql.chars().peekable();
     while let Some(c) = chars.next() {
@@ -1167,30 +1211,7 @@ fn reads(sql: &str) -> Option<Vec<String>> {
             c => words.push(c.into()),
         }
     }
-    let is = |i: usize, word: &str| words.get(i).is_some_and(|w| w.eq_ignore_ascii_case(word));
-    let name = |i: usize| words.get(i).map(|w| w.trim_start_matches('"'));
-    let with: Vec<_> = (0..words.len()).filter(|i| is(i + 1, "as") && is(i + 2, "(")).filter_map(name).collect();
-    let mut out = vec![];
-    let mut next: Vec<usize> = (0..words.len()).filter(|i| is(*i, "from") || is(*i, "join")).map(|i| i + 1).collect();
-    while let Some(i) = next.pop() {
-        if is(i, "(") || is(i, "lateral") || is(i, "unnest") {
-            continue;
-        }
-        let read = name(i)?;
-        if is(i + 1, "(") || is(i, "'") {
-            return None;
-        }
-        if is(i + 1, ".") {
-            out.push(format!("{read}."));
-        } else if !with.contains(&read) {
-            out.push(read.to_owned());
-        }
-        // `from a, b`, `from a x, b`, `from a as x, b`
-        let after = (i + 1..=i + 3)
-            .find(|k| !words.get(*k).is_some_and(|w| w.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '"')));
-        next.extend(after.filter(|k| is(*k, ",")).map(|k| k + 1));
-    }
-    Some(out)
+    words
 }
 /// The datasets whose query reads only themselves: `select * from loans` as the query of `loans` says nothing of where
 /// the rows came from, and nobody can run it again.
@@ -1208,15 +1229,110 @@ fn own_queries(b: &Book) -> Option<String> {
     })
 }
 
-/// The strong words of the texts and the titles that no statement of their sentence is behind.
-fn strong_words(b: &Book) -> Vec<String> {
+/// The datasets whose query keeps the first rows of an order that does not decide between two equal ones: another run may give
+/// other rows. A name decides, and so does a number that no measure reads, as a year, when no two rows have the same.
+fn ties(b: &Book, rows: &dyn Frozen) -> Vec<String> {
     let mut out = vec![];
+    for (id, d) in b.all.datasets() {
+        let Some((n, order)) = d.sql.as_deref().and_then(first_rows) else { continue };
+        let rows = rows.rows(id);
+        let Some(first) = rows.first().filter(|_| rows.len() as u64 >= n) else { continue };
+        let mut names = vec![];
+        let mut unknown = false;
+        for by in &order {
+            match by {
+                // without the print of the rows only the columns a claim needs may have been read, and a place says nothing
+                SortedBy::Place(i) => match first.keys().nth(i.saturating_sub(1)).filter(|_| d.rows_sha256.is_some()) {
+                    Some(k) => names.push(k),
+                    None => unknown = true,
+                },
+                SortedBy::Name(x) => match first.keys().find(|k| k.eq_ignore_ascii_case(x)) {
+                    Some(k) => names.push(k),
+                    None => unknown = true,
+                },
+                SortedBy::Computed => {}
+            }
+        }
+        let amount = |column: &str| {
+            b.vocabulary.measures.values().filter(|m| m.data == id).any(|m| {
+                let ratio = m.ratio.iter().flat_map(|(x, y)| x.list().iter().chain(y.list()));
+                m.column.iter().chain(&m.sum).chain(ratio).any(|c| c == column)
+            })
+        };
+        let decides = |k: &&String| rows.iter().all(|r| r.get(*k).is_none_or(|v| v.is_string() || v.is_null())) || !amount(k);
+        let keys: Vec<&String> = names.into_iter().filter(decides).collect();
+        let mut seen = std::collections::HashSet::new();
+        let apart = !keys.is_empty() && rows.iter().all(|r| seen.insert(keys.iter().map(|k| r.get(*k)).collect::<Vec<_>>()));
+        if !unknown && !apart {
+            let why = if order.is_empty() { "in no order" } else { "of an order that two rows may share" };
+            out.push(format!(
+                "dataset \"{id}\" keeps the first {n} rows {why}: another run may give others. End its `order by` with a key"
+            ))
+        }
+    }
+    out
+}
+enum SortedBy {
+    Name(String),
+    Place(usize),
+    Computed,
+}
+/// The `limit` of the whole query and what it is ordered by; none when it has no limit.
+fn first_rows(sql: &str) -> Option<(u64, Vec<SortedBy>)> {
+    let words = sql_words(sql);
+    let mut depth = 0;
+    // only what is outside every parenthesis is of the whole query
+    let outside: Vec<&str> = words
+        .iter()
+        .filter_map(|w| match w.as_str() {
+            "(" => {
+                depth += 1;
+                (depth == 1).then_some("(")
+            }
+            ")" => {
+                depth -= 1;
+                None
+            }
+            w => (depth == 0).then_some(w),
+        })
+        .collect();
+    let is = |i: usize, word: &str| outside.get(i).is_some_and(|w| w.eq_ignore_ascii_case(word));
+    let limit = (0..outside.len()).rev().find(|i| is(*i, "limit"))?;
+    let n = outside.get(limit + 1)?.parse().ok()?;
+    let Some(by) = (0..limit).rev().find(|i| is(*i, "order") && is(i + 1, "by")) else { return Some((n, vec![])) };
+    let order = outside[by + 2..limit].split(|w| *w == ",").map(|e| {
+        let direction = |w: &&&str| !["asc", "desc", "nulls", "first", "last"].iter().any(|x| w.eq_ignore_ascii_case(x));
+        match e.iter().filter(direction).copied().collect::<Vec<_>>()[..] {
+            [x] if x.parse::<usize>().is_ok() => SortedBy::Place(x.parse().unwrap_or_default()),
+            [x] | [_, ".", x] => SortedBy::Name(x.trim_start_matches('"').to_owned()),
+            _ => SortedBy::Computed,
+        }
+    });
+    Some((n, order.collect()))
+}
+
+/// The strong words of the texts and the titles that no statement of their sentence is behind.
+fn strong_words(b: &Book) -> Vec<Warning> {
+    let mut out = vec![];
+    let mut sizes: IndexMap<_, (Vec<String>, String, String)> = IndexMap::new();
     let mut read = |what: String, language: &str, words: &str, entries: &IndexMap<String, Entry>| {
-        for s in crate::strong::find(words, language) {
-            let spans = s.sentence.split('{').skip(1).filter_map(|x| x.split('}').next());
+        let behind = |sentence: &str| -> Vec<&Entry> {
+            let spans = sentence.split('{').skip(1).filter_map(|x| x.split('}').next());
             let ids = spans.flat_map(|x| x.trim_start_matches('=').split_whitespace());
-            let mut behind =
-                ids.filter_map(|id| entries.get(id)).filter(|e| !matches!(e.kind, Kind::Unchecked | Kind::Gap)).peekable();
+            ids.filter_map(|id| entries.get(id)).filter(|e| !matches!(e.kind, Kind::Unchecked | Kind::Gap)).collect()
+        };
+        let mut nth = HashMap::new();
+        for (size, sentence) in crate::strong::sizes(words, language) {
+            if crate::size::proved(&size, &behind(sentence), &b.vocabulary) {
+                continue;
+            }
+            let n = nth.entry((size.value, size.side)).and_modify(|n| *n += 1).or_insert(0);
+            // a translation says what its original says: one warning, with every language it is in
+            let at = (what.clone(), size.value, size.side, *n);
+            sizes.entry(at).or_insert_with(|| (vec![], size.said(), sentence.to_owned())).0.push(language.to_owned())
+        }
+        for s in crate::strong::find(words, language) {
+            let mut behind = behind(s.sentence).into_iter().peekable();
             let why = if behind.peek().is_none() {
                 "has no statement in its sentence"
             } else if s.every_step && !behind.any(every_step) {
@@ -1224,7 +1340,7 @@ fn strong_words(b: &Book) -> Vec<String> {
             } else {
                 continue;
             };
-            out.push(format!("strong word in {what}, in {language}: \"{}\" {why}: {}", s.word, s.sentence))
+            out.push(Warning::new("word", format!("strong word in {what}, in {language}: \"{}\" {why}: {}", s.word, s.sentence)))
         }
     };
     let none = IndexMap::new();
@@ -1252,6 +1368,11 @@ fn strong_words(b: &Book) -> Vec<String> {
         }
         p.texts.iter().for_each(|(l, w)| read(format!("psefo {id}"), l, w, &p.entries))
     }
+    out.extend(sizes.into_iter().map(|((what, ..), (languages, said, sentence))| {
+        let languages = languages.join(", ");
+        let why = format!("\"{said}\" is a size no statement of its sentence has: {sentence}");
+        Warning::new("size", format!("size in {what}, in {languages}: {why}"))
+    }));
     out
 }
 /// Whether a claim compares each point of a series with the one before it.
@@ -1275,35 +1396,46 @@ pub fn ask(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::ask::A
     Ok(crate::ask::answers(&b.all, &b.vocabulary, rows))
 }
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
+    checked(b, rows).map(|(answers, warnings)| (answers, warnings.into_iter().map(|w| w.text).collect()))
+}
+/// The same, with the kind of each warning.
+pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<Warning>), String> {
     verify_datasets(b, rows)?;
-    let mut warnings = rounding(b, rows)?;
-    warnings.extend(controls(b, rows).filter_map(Result::ok).flatten());
+    let of = |kind| move |text| Warning::new(kind, text);
+    let mut warnings: Vec<Warning> = rounding(b, rows)?.into_iter().map(of("rounded")).collect();
+    warnings.extend(controls(b, rows).filter_map(Result::ok).flatten().map(of("control")));
     warnings.extend(strong_words(b));
-    warnings.extend(own_queries(b));
-    warnings.extend(crate::desk::warnings(b));
+    warnings.extend(own_queries(b).map(of("query")));
+    warnings.extend(ties(b, rows).into_iter().map(of("tie")));
+    warnings.extend(crate::desk::warned(b));
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {
             let why = raw(b, f, &languages(p), rows);
-            warnings.extend(why.into_iter().map(|w| format!("figure {} of psefo {id} shows its reader a raw word: {w}", i + 1)))
+            let what = format!("figure {} of psefo {id}", i + 1);
+            warnings.extend(why.into_iter().map(|w| Warning::new("raw", format!("{what} shows its reader a raw word: {w}"))))
         }
         for (what, read) in shown(b, id, p) {
             if let Err(name) = credit(b, read, languages(p).into_iter()) {
-                warnings.push(format!("{what} has no source for its reader: dataset \"{name}\" has no public source"))
+                let why = format!("{what} has no source for its reader: dataset \"{name}\" has no public source");
+                warnings.push(Warning::new("source", why))
             }
         }
     }
-    warnings.extend(open_figures(b, rows)?);
+    warnings.extend(open_figures(b, rows)?.into_iter().map(of("figure")));
     for (id, list) in tables(b, rows)? {
         for (i, t) in list.iter().enumerate() {
             let open: Vec<_> = t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).collect();
             let mut open = open.into_iter().filter_map(|(r, c)| if let Cell::Missing(why) = c { Some((r, why)) } else { None });
             if let Some((r, why)) = open.next() {
                 let more = open.count();
-                warnings.push(format!(
-                    "table {} of psefo {id}: {} cell(s) without a value; the first is of {}: {why}",
-                    i + 1,
-                    more + 1,
-                    r.name
+                warnings.push(Warning::new(
+                    "table",
+                    format!(
+                        "table {} of psefo {id}: {} cell(s) without a value; the first is of {}: {why}",
+                        i + 1,
+                        more + 1,
+                        r.name
+                    ),
                 ))
             }
         }
@@ -1314,11 +1446,14 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
             let mut open = open.into_iter().filter_map(|(r, c)| if let Cell::Missing(why) = c { Some((r, why)) } else { None });
             if let Some((r, why)) = open.next() {
                 let more = open.count();
-                warnings.push(format!(
-                    "dossier {} of psefo {id}: {} field(s) without a value; the first is of {}: {why}",
-                    i + 1,
-                    more + 1,
-                    r.name
+                warnings.push(Warning::new(
+                    "table",
+                    format!(
+                        "dossier {} of psefo {id}: {} field(s) without a value; the first is of {}: {why}",
+                        i + 1,
+                        more + 1,
+                        r.name
+                    ),
                 ))
             }
         }

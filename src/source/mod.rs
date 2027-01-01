@@ -93,7 +93,11 @@ pub fn compare(readers: &Readers, b: &Book) -> Result<Value, String> {
     let rows = fetch(readers, b, &HashMap::new())?;
     let mut out = Map::new();
     for (id, d) in b.all.datasets() {
-        let Some(now) = rows.0.get(id) else { continue };
+        let Some(now) = rows.0.get(id) else {
+            let why = "no `source` block says where it is read: bring its rows with `psefo refresh --new`";
+            out.insert(id.to_owned(), json!({ "same": null, "why": why }));
+            continue;
+        };
         let print = prints::rows(now);
         out.insert(
             id.to_owned(),

@@ -92,11 +92,19 @@ jacket small
 
 collection laws
   title pt "Leis" en "Laws"
+  under pt "Medidas" en "Measured"
+  author "Autora"
+  license "All rights reserved"
   book small volume 1
+  volume "II" title "A escada" period "2003–2010" holds "AC; AP" pages 232 spine "23.7 mm" accent "#3f5f2a"
+  shop "amazon_kdp" formats "epub" because "No exclusive sale."
+
+agenda ideas
+  ask "Do rich cities vote otherwise?" volume "0" thread "Method" theme "Economy" law "EC 15/1996" crosses "GDP × vote" data "cities" stage "Wave A" method "regression"
 
 house rules
   never "datatech", "acme" because "It is another company."
-  never "PT", "PL" only listing because "A shop names no party."
+  never "PT", "PL" exact only listing because "A shop names no party."
   never "delve" in en because "Nobody says it."
 
 script freeze
@@ -212,6 +220,9 @@ fn what_cannot_be_is_refused() {
         )
     };
     assert_eq!(refused(&shop("Uma prefeitura")), "E701");
+    // an acronym is its capital letters: "A" is a party, and "a" is a word
+    let exact = |term: &str| format!("house h\n  never \"{term}\" exact in pt because \"x\"\n");
+    assert!(read(&exact("PAGA")).is_ok() && refused(&exact("paga")) == "E701");
     assert!(read(&shop("Curto")).is_ok());
     assert_eq!(refused("house h\n  never \"acme\" because \"x\"\n\njacket small\n  title pt \"Acme\" en \"Small\"\n"), "E701");
     assert!(read("house h\n  never \"city hall\" in pt because \"x\"\n").is_ok());

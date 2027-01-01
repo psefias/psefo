@@ -153,6 +153,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "item",
     "cue",
     "dossier",
+    "beside",
     "field",
     "first",
     "shows",

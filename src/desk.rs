@@ -6,6 +6,7 @@ use crate::{
     model::{Block, Body},
     prints,
     rows::Rows,
+    warning::Warning,
 };
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -217,7 +218,48 @@ pub const SHEETS: &[Sheet] = &[
     Sheet {
         kind: "collection",
         quoted: false,
-        lines: &[needed(line("title", Said, &[])), many("book", Name, &[may("volume", Integer)]), NOTE],
+        lines: &[
+            needed(line("title", Said, &[])),
+            line("under", Said, &[]),
+            many("author", Text, &[]),
+            line("license", Text, &[]),
+            many("book", Name, &[may("volume", Integer)]),
+            many(
+                "volume",
+                Text,
+                &[
+                    may("title", Text),
+                    may("period", Text),
+                    may("holds", Text),
+                    may("pages", Integer),
+                    may("spine", Text),
+                    may("accent", Text),
+                ],
+            ),
+            many("shop", Text, &[may("formats", Texts), may("because", Text)]),
+            NOTE,
+        ],
+    },
+    Sheet {
+        kind: "agenda",
+        quoted: false,
+        lines: &[
+            many(
+                "ask",
+                Text,
+                &[
+                    may("volume", Text),
+                    may("thread", Text),
+                    may("theme", Text),
+                    may("law", Text),
+                    may("crosses", Text),
+                    may("data", Texts),
+                    may("stage", Text),
+                    may("method", Text),
+                ],
+            ),
+            NOTE,
+        ],
     },
     Sheet {
         kind: "house",
@@ -226,7 +268,12 @@ pub const SHEETS: &[Sheet] = &[
             many(
                 "never",
                 Texts,
-                &[may("in", OneOf(LANGUAGES)), may("only", OneOf(&["listing", "jacket"])), must("because", Text)],
+                &[
+                    may("exact", Nothing),
+                    may("in", OneOf(LANGUAGES)),
+                    may("only", OneOf(&["listing", "jacket"])),
+                    must("because", Text),
+                ],
             ),
             NOTE,
         ],
@@ -411,11 +458,13 @@ pub struct Told {
 }
 /// Whether the words say a term. `whole`: not as the beginning of a longer word.
 fn says(words: &str, term: &str, whole: bool) -> bool {
-    let (words, term) = (words.to_lowercase(), term.to_lowercase());
+    found(&words.to_lowercase(), &term.to_lowercase(), whole)
+}
+fn found(words: &str, term: &str, whole: bool) -> bool {
     let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
     !term.is_empty()
         && words
-            .match_indices(&term)
+            .match_indices(term)
             .any(|(i, _)| !letter(words[..i].chars().next_back()) && !(whole && letter(words[i + term.len()..].chars().next())))
 }
 fn strings(l: &IndexMap<String, Value>) -> impl Iterator<Item = &str> {
@@ -489,7 +538,10 @@ pub fn names(b: &Book) -> Result<(), String> {
             for (id, v) in &printed {
                 let mut own = vec![];
                 texts(v, language, &mut own);
-                if let Some(x) = strings(rule).find(|x| own.iter().any(|t| says(t, x, true))) {
+                // an acronym is the letters it has: "PT" is not "pt"
+                let exact = rule.contains_key("exact");
+                let has = |t: &str, x: &str| if exact { found(t, x, true) } else { says(t, x, true) };
+                if let Some(x) = strings(rule).find(|x| own.iter().any(|t| has(t, x))) {
                     let why = rule.get("because").and_then(Value::as_str).unwrap_or_default();
                     return Err(format!("E701: \"{x}\" is printed in {id}, in {language}, and this house never does: {why}"));
                 }
@@ -519,6 +571,9 @@ pub fn files(b: &Book, print: impl Fn(&str) -> Result<String, String>) -> Result
 /// What is not wrong and somebody has to look at: a translation of an older text, a term with another word, a correction
 /// that was not made, a question with no answer.
 pub fn warnings(b: &Book) -> Vec<String> {
+    warned(b).into_iter().map(|w| w.text).collect()
+}
+pub(crate) fn warned(b: &Book) -> Vec<Warning> {
     let known = worded(b);
     let original = b.all.original().unwrap_or_default();
     let desk = b.all.desk();
@@ -535,23 +590,26 @@ pub fn warnings(b: &Book) -> Vec<String> {
                 let old = d.all("into").iter().filter(|l| l.get("from").and_then(Value::as_str) != now.as_deref());
                 let old: Vec<_> = old.filter_map(|l| l.get("value")?.as_str()).collect();
                 if !old.is_empty() {
-                    out.push(format!("{id} changed after it was translated: look again at {}", old.join(", ")))
+                    out.push(Warning::new(
+                        "translation",
+                        format!("{id} changed after it was translated: look again at {}", old.join(", ")),
+                    ))
                 }
             }
             "correction" => {
                 if let (Some(of), Some(was)) = (d.text("of").and_then(|o| known.get(o)), d.text("was"))
                     && words(of, original).contains(was)
                 {
-                    out.push(format!("correction {id} was not made: the text still says \"{was}\""))
+                    out.push(Warning::new("correction", format!("correction {id} was not made: the text still says \"{was}\"")))
                 }
             }
             "question" if d.all("answer").is_empty() => {
-                out.push(format!("question {id} has no answer: {}", d.text("asks").unwrap_or_default()))
+                out.push(Warning::new("question", format!("question {id} has no answer: {}", d.text("asks").unwrap_or_default())))
             }
             "review" => {
                 let open = d.all("finding").iter().filter(|f| f.get("state").and_then(Value::as_str) == Some("open")).count();
                 if open > 0 {
-                    out.push(format!("review {id} has {open} open finding(s)"))
+                    out.push(Warning::new("review", format!("review {id} has {open} open finding(s)")))
                 }
             }
             _ => {}
@@ -585,13 +643,14 @@ pub fn warnings(b: &Book) -> Vec<String> {
                     .map(|(id, _)| *id)
                     .collect();
                 if let Some(first) = missing.first() {
-                    out.push(format!(
+                    let why = format!(
                         "\"{}\" is \"{}\" in {language}, and {} text(s) say it otherwise: {first}{}",
                         from[0],
                         to.join("\" or \""),
                         missing.len(),
                         if missing.len() > 1 { ", …" } else { "" }
-                    ))
+                    );
+                    out.push(Warning::new("glossary", why))
                 }
             }
         }

@@ -495,7 +495,9 @@ impl<'a> Parser<'a> {
             .collect();
         let key = self.entity(&universe, Some(&within))?;
         self.at = after;
-        let mut at = Filter::from_iter([(u.key.clone(), key)]);
+        // the dataset of the measure may have the key under another name
+        let data = self.vocabulary.measures.get(&scalar.measure).map_or("", |m| &m.data);
+        let mut at = Filter::from_iter([(self.vocabulary.universes[&universe].key_in(data).to_owned(), key)]);
         at.extend(rest);
         Ok(Quantity { summary, scalar, at: Some(at), over: None, scope: None, except: vec![], subset: vec![], top: None })
     }
@@ -2739,10 +2741,20 @@ impl<'a> Parser<'a> {
             if self.word("column") {
                 let shows = Shown::Measure(self.scalar()?);
                 let decimals = self.decimals()?;
-                columns.push(TableColumn { shows, decimals, titles: self.in_languages("the title of the column")? });
+                columns.push(TableColumn {
+                    shows,
+                    decimals,
+                    beside: None,
+                    titles: self.in_languages("the title of the column")?,
+                });
             } else if self.word("words") {
                 let shows = Shown::Words(self.name("a column")?);
-                columns.push(TableColumn { shows, decimals: None, titles: self.in_languages("the title of the column")? });
+                columns.push(TableColumn {
+                    shows,
+                    decimals: None,
+                    beside: None,
+                    titles: self.in_languages("the title of the column")?,
+                });
             } else if self.word("highlight") {
                 if !highlight.is_empty() {
                     return Self::fail_at("E204", "a table has one highlight list", &at);
@@ -2968,10 +2980,21 @@ impl<'a> Parser<'a> {
             } else if self.word("field") {
                 let shows = Shown::Measure(self.scalar()?);
                 let decimals = self.decimals()?;
-                fields.push(TableColumn { shows, decimals, titles: self.in_languages("the title of the field")? });
+                let beside = if self.word("beside") {
+                    self.need_or("median", "E101", "Say what is beside each value: \"beside median\"")?;
+                    Some(Beside::Median)
+                } else {
+                    None
+                };
+                fields.push(TableColumn { shows, decimals, beside, titles: self.in_languages("the title of the field")? });
             } else if self.word("words") {
                 let shows = Shown::Words(self.name("a column")?);
-                fields.push(TableColumn { shows, decimals: None, titles: self.in_languages("the title of the field")? });
+                fields.push(TableColumn {
+                    shows,
+                    decimals: None,
+                    beside: None,
+                    titles: self.in_languages("the title of the field")?,
+                });
             } else if self.word("figure") {
                 // Collect tokens of this nested figure until the next dossier clause at column <= at.column.
                 let mut sub_tokens = vec![];

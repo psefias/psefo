@@ -3751,6 +3751,17 @@
           "format": "uint32",
           "minimum": 0
         },
+        "beside": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Beside"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`beside median`: the median of the entities of the dossier is shown with each value."
+        },
         "titles": {
           "type": "object",
           "additionalProperties": {
@@ -3791,6 +3802,12 @@
         }
       ],
       "description": "What a column of a table shows: a measure of each row, or a column of the data printed as it is written."
+    },
+    "Beside": {
+      "type": "string",
+      "enum": [
+        "median"
+      ]
     },
     "Written": {
       "type": "object",

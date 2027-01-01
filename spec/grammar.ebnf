@@ -80,7 +80,7 @@ table       = "table" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" ] 
 side_by_side = said { said } ;                               (* pt "a" en "b" pt "c" en "d": a language said again is the next *)
 dossier     = "dossier" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" ] ]
                              | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
-              { "first" entity { "," entity } | "field" scalar [ decimals ] said | "words" COLUMN said
+              { "first" entity { "," entity } | "field" scalar [ decimals ] [ "beside" "median" ] said | "words" COLUMN said
               | figure | "says" STRING said | "note" said } ;
 
 (* Videos and scenes: properties may appear in any order; non-repeatable properties are rejected on duplicate (`E204`). *)
@@ -218,9 +218,15 @@ listing     = "listing" NAME [ "imprint" STRING ] [ "stage" NAME ] [ "edition" I
               { "note" STRING } ;
 jacket      = "jacket" NAME [ "lead" said ] [ "title" said ] [ "under" said ] [ "accent" STRING ] [ "ink" STRING ]
               [ "revision" INTEGER ] { "art" STRING } { "note" STRING } ;      (* the lettering of a cover, and its pictures *)
-collection  = "collection" NAME "title" said { "book" NAME [ "volume" INTEGER ] } { "note" STRING } ;
-house       = "house" NAME { "never" texts [ "in" LANGUAGE ] [ "only" ( "listing" | "jacket" ) ] "because" STRING } { "note" STRING } ;
-              (* words no text of the book prints (`E701`), or only what a shop or a cover prints *)
+collection  = "collection" NAME "title" said [ "under" said ] { "author" STRING } [ "license" STRING ] { "book" NAME [ "volume" INTEGER ] }
+              { "volume" STRING [ "title" STRING ] [ "period" STRING ] [ "holds" STRING ] [ "pages" INTEGER ] [ "spine" STRING ] [ "accent" STRING ] }
+              { "shop" STRING [ "formats" texts ] [ "because" STRING ] } { "note" STRING } ;
+              (* "volume": one that has no book here yet, or a tome of a book *)
+agenda      = "agenda" NAME { "ask" STRING [ "volume" STRING ] [ "thread" STRING ] [ "theme" STRING ] [ "law" STRING ] [ "crosses" STRING ]
+              [ "data" texts ] [ "stage" STRING ] [ "method" STRING ] } { "note" STRING } ;
+              (* what the books to come may answer: a question to the data, not to the author *)
+house       = "house" NAME { "never" texts [ "exact" ] [ "in" LANGUAGE ] [ "only" ( "listing" | "jacket" ) ] "because" STRING } { "note" STRING } ;
+              (* words no text of the book prints (`E701`), or only what a shop or a cover prints. "exact": with the same capital letters *)
 script      = "script" NAME "language" NAME { "reads" texts } { "note" STRING } "code" ( STRING | RAW ) ;   (* never run here *)
 file        = "file" STRING "source" STRING [ "link" STRING ] [ "accessed" DAY ] "sha256" PRINT { "note" STRING } ;
 asset       = "asset" STRING "sha256" PRINT [ "alt" said ] [ "license" STRING ] [ "credit" STRING ] { "note" STRING } ;

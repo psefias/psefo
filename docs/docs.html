@@ -715,7 +715,7 @@ td { color: var(--ty-ink-2); }
         <img src="logo-mark.svg" alt="Psefo" width="26" height="26">
         <span>psefo</span>
       </a>
-      <span class="ver-pill">v0.12.0</span>
+      <span class="ver-pill">v0.13.0</span>
     </div>
 
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
@@ -848,7 +848,7 @@ td { color: var(--ty-ink-2); }
         <h2 id="overview-guarantees">Five Structural Guarantees</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.12.0</code></th></tr></thead>
+            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.13.0</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
               <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>43 stable diagnostic codes (<code>E001</code>–<code>E701</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
@@ -890,7 +890,7 @@ td { color: var(--ty-ink-2); }
         <p>That is the whole of Psefo: one crate and one program with the compiler, the readers of outside sources, the signed ledger (<code>psefo::ledger</code>), the neural layers (<code>psefo::neural</code>), and the MCP and LSP servers built directly into <code>psefo</code>.</p>
 
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
-        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.12.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.13.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
@@ -908,7 +908,7 @@ td { color: var(--ty-ink-2); }
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
-psefo = { version = "0.12.0", default-features = false }   # the language and the verifier alone</code></pre>
+psefo = { version = "0.13.0", default-features = false }   # the language and the verifier alone</code></pre>
         </div>
         <p>Three parts are optional, and on by default:</p>
         <div class="table-wrap">
@@ -1448,24 +1448,27 @@ psefo p1
           <table>
             <thead><tr><th>Command</th><th>Purpose &amp; Flags</th></tr></thead>
             <tbody>
-              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>Verify claims, dataset controls, figures, tables, dossiers, and editorial verdicts against <code>--data &lt;dir&gt;</code> or, with <code>--host</code> or <code>--allow</code>, over rows read now from their <a href="#source">source</a>, or adjudicate rival folders with <code>--source NAME=DIR</code> (Belnap <code>FOUR</code>); optional <code>--json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
+              <tr id="cli-check"><td><code>psefo check</code><a class="row-anchor" href="#cli-check">#</a></td><td>With <code>--brief</code>, the verdicts and one page of warnings by kind. Verify claims, dataset controls, figures, tables, dossiers, and editorial verdicts against <code>--data &lt;dir&gt;</code> or, with <code>--host</code> or <code>--allow</code>, over rows read now from their <a href="#source">source</a>, or adjudicate rival folders with <code>--source NAME=DIR</code> (Belnap <code>FOUR</code>); optional <code>--json</code> matching <code>psefo-check-1.schema.json</code>.</td></tr>
               <tr id="cli-ask"><td><code>psefo ask</code><a class="row-anchor" href="#cli-ask">#</a></td><td>Answer every <code>ask</code> of the files over <code>--data &lt;dir&gt;</code>: a claim with a <code>?</code> in the place of what is not known (how much, how many, who, in what place, which ones, the first five with their values, the value of each one), or a yes-or-no question. Each answer comes with the claim that states it, already proved; optional <code>--json</code>.</td></tr>
               <tr id="cli-record"><td><code>psefo record</code><a class="row-anchor" href="#cli-record">#</a></td><td>Write/update <code>record</code> blocks with verdicts, UTC timestamp, engine version, and 4 SHA-256 prints.</td></tr>
               <tr id="cli-recheck"><td><code>psefo recheck</code><a class="row-anchor" href="#cli-recheck">#</a></td><td>Compare archived records vs fresh evaluation across the 10-status lattice + multilingual revision plan (<code>--json</code>).</td></tr>
+              <tr id="cli-missing"><td><code>psefo missing</code><a class="row-anchor" href="#cli-missing">#</a></td><td>What a book does not say yet in another language, or said before its words changed, as JSON segments with the value of each slot (<code>--into</code>, <code>--like</code>, <code>--words</code>, <code>--page</code>).</td></tr>
+              <tr id="cli-merge"><td><code>psefo merge</code><a class="row-anchor" href="#cli-merge">#</a></td><td>Put the translations of <code>--answer</code> in their places. Refuses other slots or numbers; a new language enters whole or waits (<code>--by</code>, <code>--write</code>).</td></tr>
+              <tr id="cli-refresh"><td><code>psefo refresh</code><a class="row-anchor" href="#cli-refresh">#</a></td><td>New rows in a book (<code>--new</code>, <code>--database</code>): what changed, the datasets computed from them (<code>--run</code>), the statements with a new value and their sentences, and the ones that are not true any more. <code>--write</code> writes them.</td></tr>
               <tr id="cli-tree"><td><code>psefo tree</code><a class="row-anchor" href="#cli-tree">#</a></td><td>Emit canonical <code>psefo/1</code> JSON AST (works without <code>--data</code>; <code>--published</code> strips internal author/issue metadata; <code>--batch</code> processes many books).</td></tr>
               <tr id="cli-tables"><td><code>psefo tables</code><a class="row-anchor" href="#cli-tables">#</a></td><td>Read all rows (and computed <code>with total</code> summaries) of every <code>table</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-figures"><td><code>psefo figures</code><a class="row-anchor" href="#cli-figures">#</a></td><td>Compute all exact points (and 5-number <code>box</code> quartiles) of every <code>figure</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-dossiers"><td><code>psefo dossiers</code><a class="row-anchor" href="#cli-dossiers">#</a></td><td>Instantiate every entity profile (fields + per-entity filtered figures) of every <code>dossier</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-fmt"><td><code>psefo fmt</code><a class="row-anchor" href="#cli-fmt">#</a></td><td>Canonical 2-space formatter (<code>--write</code> changes the files).</td></tr>
               <tr id="cli-sql"><td><code>psefo sql</code><a class="row-anchor" href="#cli-sql">#</a></td><td>Print frozen dataset SQL query with <code>{{PARAMETERS}}</code> substituted.</td></tr>
-              <tr id="cli-sources"><td><code>psefo sources</code><a class="row-anchor" href="#cli-sources">#</a></td><td>List the datasets kept outside the files (<code>source</code> blocks) with their address and query, as JSON. Reads nothing outside.</td></tr>
+              <tr id="cli-sources"><td><code>psefo sources</code><a class="row-anchor" href="#cli-sources">#</a></td><td>List every dataset with where its rows come from (a <code>source</code> block and its address, or its freeze) and its query, as JSON. Reads nothing outside.</td></tr>
               <tr id="cli-compare"><td><code>psefo compare</code><a class="row-anchor" href="#cli-compare">#</a></td><td>The declared <code>rows_sha256</code> of each dataset beside the one its source gives now. Needs <a href="#source-access"><code>--host</code> or <code>--allow</code></a>.</td></tr>
               <tr id="cli-fetch"><td><code>psefo fetch</code><a class="row-anchor" href="#cli-fetch">#</a></td><td>The rows of each source, one JSON object a line, for <code>psefo check --rows -</code>.</td></tr>
               <tr id="cli-draft"><td><code>psefo draft</code><a class="row-anchor" href="#cli-draft">#</a></td><td>A <code>.psefo</code> drafted from a CSV or JSON address, with a <code>?</code> where a person writes. See <a href="#source-draft">Sources</a>.</td></tr>
               <tr id="cli-ledger"><td><code>psefo ledger</code><a class="row-anchor" href="#cli-ledger">#</a></td><td>The signed record of what was checked: <code>keygen</code>, <code>init</code>, <code>commit</code>, <code>prove</code>, <code>verify</code>, <code>inspect</code>, <code>export</code>. See <a href="#ledger">Claim Ledger</a>.</td></tr>
               <tr id="cli-neural"><td><code>psefo neural</code><a class="row-anchor" href="#cli-neural">#</a></td><td><code>detect</code>, <code>reward</code>, <code>align</code>, <code>train-detector</code>, <code>train-align</code>, <code>export</code>, <code>eval</code>. See <a href="#neural">Neuro-Symbolic RLVR</a>.</td></tr>
               <tr id="cli-schema"><td><code>psefo schema</code><a class="row-anchor" href="#cli-schema">#</a></td><td>Print Draft 2020-12 AST JSON Schema (or <code>--check</code> for evaluation output schema).</td></tr>
-              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (12 tools, 5 resources, 3 prompts; with <code>--host</code> or <code>--allow</code>, also <code>psefo_query</code>).</td></tr>
+              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (14 tools, 5 resources, 3 prompts; with <code>--host</code> or <code>--allow</code>, also <code>psefo_query</code>).</td></tr>
               <tr id="cli-lsp"><td><code>psefo lsp</code><a class="row-anchor" href="#cli-lsp">#</a></td><td>Start stdio multi-file UTF-16 Language Server Protocol server.</td></tr>
             </tbody>
           </table>
@@ -1509,6 +1512,8 @@ psefo p1
               <tr id="mcp-psefo_diagnose"><td><code>psefo_diagnose</code><a class="row-anchor" href="#mcp-psefo_diagnose">#</a></td><td>Return structured <code>E001</code>–<code>E701</code> diagnostics with mechanical <code>suggested_fix</code> repair hints.</td></tr>
               <tr id="mcp-psefo_recheck"><td><code>psefo_recheck</code><a class="row-anchor" href="#mcp-psefo_recheck">#</a></td><td>Run Level-3 10-status causal recheck and multilingual passage revision analysis.</td></tr>
               <tr id="mcp-psefo_record"><td><code>psefo_record</code><a class="row-anchor" href="#mcp-psefo_record">#</a></td><td>Generate/update canonical <code>record</code> blocks with 4 SHA-256 prints.</td></tr>
+              <tr id="mcp-psefo_missing"><td><code>psefo_missing</code><a class="row-anchor" href="#mcp-psefo_missing">#</a></td><td>What is not translated, or was before its words changed, in pages of segments.</td></tr>
+              <tr id="mcp-psefo_merge"><td><code>psefo_merge</code><a class="row-anchor" href="#mcp-psefo_merge">#</a></td><td>Put translations in their places, whole and with the slots and the numbers of their source.</td></tr>
               <tr id="mcp-psefo_tree"><td><code>psefo_tree</code><a class="row-anchor" href="#mcp-psefo_tree">#</a></td><td>Parse and emit canonical <code>psefo/1</code> JSON AST.</td></tr>
               <tr id="mcp-psefo_fmt"><td><code>psefo_fmt</code><a class="row-anchor" href="#mcp-psefo_fmt">#</a></td><td>Format <code>.psefo</code> source into lossless canonical form.</td></tr>
               <tr id="mcp-psefo_sql"><td><code>psefo_sql</code><a class="row-anchor" href="#mcp-psefo_sql">#</a></td><td>Render parameterized frozen dataset SQL query.</td></tr>

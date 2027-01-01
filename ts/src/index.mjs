@@ -29,7 +29,7 @@ import initWasm, {
   codes as wasmCodes,
 } from '../wasm/psefo_wasm.js';
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 
 export class PsefoError extends Error {
   constructor(message) {
