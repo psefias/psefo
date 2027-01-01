@@ -202,6 +202,7 @@ fn a_computed_dataset_says_what_it_read() {
     assert_eq!(parse(&again, &Vocabulary::default(), None).document.datasets(), p.datasets());
     assert!(read(&data(B)).err().unwrap().starts_with("E405"));
     assert!(read(&data(A).replace("reads \"base\"", "reads \"gone\"")).err().unwrap().starts_with("E203"));
+    assert!(read(&data(A).replace("reads \"base\"", "reads \"made\"")).err().unwrap().contains("reads itself"));
     assert!(read(&data(A).replace("made_by s", "made_by other")).err().unwrap().starts_with("E203"));
 }
 #[test]
@@ -221,6 +222,10 @@ fn the_files_a_book_names_are_the_ones_that_are_there() {
     assert_eq!(desk::files(&b, |_| Ok(A.into())), Ok(1));
     assert!(desk::files(&b, |_| Ok(B.into())).unwrap_err().starts_with("E402"));
     assert!(desk::files(&b, |_| Err("gone".into())).unwrap_err().contains("gone"));
+    for path in ["/etc/a.csv", "../a.csv", "data/../../a.csv"] {
+        let b = read(&format!("file \"{path}\"\n  source \"x\"\n  sha256 \"{A}\"\n")).unwrap();
+        assert!(desk::files(&b, |_| Ok(A.into())).unwrap_err().contains("outside the folder"), "{path}");
+    }
 }
 #[test]
 fn who_translates_says_from_what_and_a_stale_one_waits_to_be_read_again() {
