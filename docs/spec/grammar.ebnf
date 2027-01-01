@@ -192,7 +192,8 @@ claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] cre
    lines of a block are in any order, and "psefo fmt" writes them in this one. *)
 glossary    = "glossary" NAME { "entry" forms [ "gloss" ] [ "because" STRING ] | "keep" texts | "note" STRING } ;
               (* the approved form of a term in each language, and the names no language changes: another word is told.
-                 "gloss": where it is first said, who prints the book writes the term of the first language beside it *)
+                 "gloss": where it is first said, who prints the book writes the term of the first language beside it, or what it
+                 means when it is the same in every language *)
 translation = "translation" NAME "into" LANGUAGE "from" PRINT [ "written_by" STRING ] [ "reviewed_by" STRING ] [ "at" DAY ]
               { "into" LANGUAGE "from" PRINT [ "written_by" STRING ] [ "reviewed_by" STRING ] [ "at" DAY ] } ;
               (* NAME: a psefo, a section, a part or the book. PRINT: of its words in the first language when it was translated *)
@@ -203,19 +204,23 @@ review      = "review" NAME "of" NAME "as" NAME "written_by" STRING "at" DAY
 correction  = "correction" NAME "of" NAME "was" STRING "now" STRING "because" STRING [ "written_by" STRING [ "at" DAY ] ] ;
 question    = "question" NAME "of" NAME "asks" STRING { "option" STRING }
               [ "answer" STRING "written_by" STRING "at" DAY ] { "note" STRING } ;   (* no answer is never a yes *)
-pitch       = "pitch" NAME "central" STRING { "summary" STRING } { "audience" STRING } [ "territory" STRING ]
+pitch       = "pitch" NAME [ "shelf" STRING ] [ "shape" STRING ] "central" STRING { "summary" STRING } { "audience" STRING } [ "territory" STRING ]
               [ "period" STRING ] [ "unit" STRING ] { "outside" STRING }
               { "question" STRING [ "data" texts ] "state" ( "exists" | "partial" | "missing" ) }
-              { "source" STRING [ "link" STRING ] } { "risk" STRING } [ "words" INTEGER ]
+              { "source" STRING [ "link" STRING ] } { "part" STRING [ "chapters" texts ] } { "lacks" STRING } { "risk" STRING }
+              [ "drawing" STRING ] [ "trim" STRING ] [ "words" INTEGER ]
               [ "approved_by" STRING "at" DAY ] { "note" STRING } ;
-plan        = "plan" NAME [ "words" INTEGER ] { "says" STRING } { "data" texts } { "note" STRING } ;     (* of a section *)
-listing     = "listing" NAME [ "imprint" STRING ] [ "stage" NAME ] [ "short" said ] [ "long" said ] { "keyword" said }
-              { "subject" STRING "scheme" STRING }
-              { "product" STRING [ "isbn" STRING ] [ "pages" INTEGER ] [ "trim" STRING ] [ "published" DAY ] }
+plan        = "plan" NAME [ "words" INTEGER ] { "says" STRING } { "data" texts } { "note" STRING } ;     (* of a section, a part or the book *)
+listing     = "listing" NAME [ "imprint" STRING ] [ "stage" NAME ] [ "edition" INTEGER [ "revision" INTEGER ] ] [ "short" said ] [ "long" said ] { "keyword" said }
+              { "subject" STRING "scheme" STRING } { "readers" STRING "scheme" STRING } [ "cip" STRING ]
+              { "product" STRING [ "isbn" STRING ] [ "pages" INTEGER ] [ "trim" STRING ] [ "published" DAY ]
+                [ "accessible" texts ] [ "summary" STRING ] }
               { "note" STRING } ;
+jacket      = "jacket" NAME [ "lead" said ] [ "title" said ] [ "under" said ] [ "accent" STRING ] [ "ink" STRING ]
+              [ "revision" INTEGER ] { "art" STRING } { "note" STRING } ;      (* the lettering of a cover, and its pictures *)
 collection  = "collection" NAME "title" said { "book" NAME [ "volume" INTEGER ] } { "note" STRING } ;
-house       = "house" NAME { "never" texts [ "in" LANGUAGE ] "because" STRING } { "note" STRING } ;
-              (* words no text of the book prints (`E701`) *)
+house       = "house" NAME { "never" texts [ "in" LANGUAGE ] [ "only" ( "listing" | "jacket" ) ] "because" STRING } { "note" STRING } ;
+              (* words no text of the book prints (`E701`), or only what a shop or a cover prints *)
 script      = "script" NAME "language" NAME { "reads" texts } { "note" STRING } "code" ( STRING | RAW ) ;   (* never run here *)
 file        = "file" STRING "source" STRING [ "link" STRING ] [ "accessed" DAY ] "sha256" PRINT { "note" STRING } ;
 asset       = "asset" STRING "sha256" PRINT [ "alt" said ] [ "license" STRING ] [ "credit" STRING ] { "note" STRING } ;
