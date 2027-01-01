@@ -118,7 +118,11 @@ impl Book {
         self.write("new/yearly.jsonl", &lines.join("\n"))
     }
 }
-const REFRESH: &str = "refresh a.psefo --data data --new new --database lake@2026-12-31";
+/// "other" has no query, so nobody can read it again: it is left out on purpose.
+const REFRESH: &str = "refresh a.psefo --data data --new new --database lake@2026-12-31 --skip other";
+/// Answers "yearly", which reads the database, with the rows of `lake.jsonl`; any other, as `ADD`.
+const LAKE: &str =
+    r#"if [ "$PSEFO_DATASET" = yearly ]; then test -z "$PSEFO_READS" && grep -q lake.loans && cat "$LAKE"; else ADD; fi"#;
 
 #[test]
 fn the_same_rows_change_nothing() {
@@ -126,7 +130,7 @@ fn the_same_rows_change_nothing() {
     // in another order, and with a column the book does not have
     b.fresh(&[YEARLY[2], YEARLY[0], r#"{"loans":4799.0,"year":2020,"city":"a","new":1}"#]);
     let before = b.read("a.psefo");
-    let (code, out) = b.run(&format!("{REFRESH} --write"), &[]);
+    let (code, out) = b.run(&format!("{REFRESH} --write"), &["--run", ADD]);
     assert!(code == 0 && out.contains("0 dataset(s) with new rows"), "{out}");
     assert_eq!(b.read("a.psefo"), before);
 }
@@ -236,4 +240,55 @@ fn rows_are_compared_by_what_names_them() {
         d(json!([{"x":0.5},{"x":0.5},{"x":1.5}]), json!([{"x":1.5},{"x":0.5},{"x":2.5}])),
         ["row gone: 0.5", "row new: 2.5"]
     );
+}
+
+#[test]
+fn what_nobody_read_is_said_and_is_not_a_zero() {
+    let b = Book::new("unread");
+    let all = "refresh a.psefo --data data --new new --database lake@2026-12-31";
+    // no row was brought: only "total" can be computed again, and it is the same
+    let (code, out) = b.run(all, &["--run", ADD]);
+    assert!(code == 1 && out.contains("yearly was not read: its query did not run"), "{out}");
+    assert!(out.contains("other was not read: it has no query"), "{out}");
+    assert!(out.contains("2 dataset(s) NOT READ, which may have changed: yearly, other"), "{out}");
+    // without --run, what is computed is not known either
+    b.fresh(&YEARLY);
+    let (code, out) = b.run(all, &["--json"]);
+    let said: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        (code, said["unread"].as_object().unwrap().keys().collect::<Vec<_>>()),
+        (1, vec![&"total".to_owned(), &"other".to_owned()])
+    );
+    let (code, out) = b.run(REFRESH, &["--skip", "total"]);
+    assert!(code == 0 && !out.contains("NOT READ"), "{out}");
+}
+
+#[test]
+fn a_dataset_of_the_database_is_read_with_run() {
+    let b = Book::new("lake");
+    let lake = b.0.join("lake.jsonl").display().to_string();
+    let run = LAKE.replace("ADD", ADD).replace("$LAKE", &lake);
+    b.write("lake.jsonl", &YEARLY.join("\n"));
+    let (code, out) = b.run(REFRESH, &["--run", &run]);
+    assert!(code == 0 && out.contains("0 dataset(s) with new rows, 0 computed again"), "{out}");
+    b.write("lake.jsonl", &[YEARLY[0], r#"{"city":"a","year":2020,"loans":4899}"#, YEARLY[2]].join("\n"));
+    let (code, out) = b.run(&format!("{REFRESH} --write"), &["--run", &run]);
+    assert!(code == 0 && out.contains("a · 2020 · loans: 4799 → 4899") && out.contains("whole: 5000 → 5100"), "{out}");
+    assert!(out.contains("1 dataset(s) with new rows, 1 computed again"), "{out}");
+    assert_eq!(b.run("check a.psefo --data data", &[]).0, 0);
+}
+
+#[test]
+fn a_query_nobody_can_run_says_why() {
+    let b = Book::new("nobody");
+    let text = b.read("a.psefo");
+    for (from, why) in [
+        ("lake.loans join other using (x)", "its query reads the book and the database together"),
+        ("yearly", "its query reads the dataset itself"),
+        ("read_csv('loans.csv')", "its query reads a file or a function, not a table with a name"),
+    ] {
+        b.write("a.psefo", &text.replace("loans from lake.loans", &format!("loans from {from}")));
+        let (code, out) = b.run(REFRESH, &["--run", ADD]);
+        assert!(code == 1 && out.contains(&format!("yearly was not read: {why}")), "{out}");
+    }
 }

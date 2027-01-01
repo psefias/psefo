@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **`psefo refresh --run` also reads the database**: a dataset whose query names no dataset of the book, and that has no rows in `--new`, is run as the computed ones are, with `PSEFO_READS` empty.
+
+### Fixed
+- **`psefo refresh` says which datasets it did not read**, with the reason, in the answer and in `unread` of the JSON, and the exit code is then 1. It said "0 dataset(s) with new rows" about datasets it had never looked at. `--skip` leaves one out on purpose (#134).
+
 ## [0.13.1] - 2027-01-01
 
 ### Fixed

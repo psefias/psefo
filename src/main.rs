@@ -365,7 +365,7 @@ fn refreshed(
         let done = if write { "written" } else { "to write, with --write" };
         println!("{} dataset(s) and {} file(s) {done}", r.datasets.len(), r.files.len());
     }
-    Ok(r.open.is_empty())
+    Ok(r.open.is_empty() && r.all_read())
 }
 
 fn run(args: &[String]) -> Result<bool, String> {
