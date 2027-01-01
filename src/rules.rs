@@ -125,6 +125,13 @@ pub struct Use {
     pub numbers: IndexSet<String>,
 }
 impl Use {
+    /// What another claim reads too.
+    pub(crate) fn add(&mut self, other: Self) {
+        self.measures.extend(other.measures);
+        self.universes.extend(other.universes);
+        self.terms.extend(other.terms);
+        self.numbers.extend(other.numbers)
+    }
     pub fn of(claim: &Claim, terms: &IndexMap<String, Term>) -> Self {
         let mut u = Self::default();
         if let Some(s) = claim.set() {
@@ -923,10 +930,13 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
             let rs = Site::each(&right.scalar, None);
             k.pair(ls, rs, "movement", false);
         }
-        Claim::Quote { text, doc, text_sha256, .. } => {
+        Claim::Quote { text, doc, text_sha256, said_by, translated, .. } => {
             let valid_sha = |s: &str| s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
             if text.trim().is_empty() {
                 k.bad("E103", "quote: quoted text cannot be empty".into());
+            }
+            if said_by.iter().chain(translated.values()).any(|s| s.trim().is_empty()) {
+                k.bad("E103", "quote: who said it and its translations cannot be empty".into());
             }
             if doc.trim().is_empty() {
                 k.bad("E103", "quote: archived document id cannot be empty".into());

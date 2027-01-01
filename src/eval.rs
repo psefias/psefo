@@ -2010,8 +2010,9 @@ impl<'a> Evaluator<'a> {
             | Claim::None { set, conditions }
             | Claim::Most { set, conditions }
             | Claim::Only { set, conditions, .. } => self.over(entry, claim, set, conditions),
-            Claim::Quote { text, doc, text_sha256, normalize, offset } => {
-                self.eval_quote(text, doc, text_sha256, *normalize, *offset)
+            Claim::Quote { text, doc, text_sha256, normalize, offset, said_by, .. } => {
+                let found = self.eval_quote(text, doc, text_sha256, *normalize, *offset);
+                self.named(found, doc, said_by.as_deref())
             }
             Claim::Absence { target, searches, reason } => self.eval_absence(target, searches, reason.as_deref()),
             Claim::Reference { citation, doi, url, snapshot_sha256, accessed, doc } => self.eval_reference(
@@ -2098,6 +2099,15 @@ impl<'a> Evaluator<'a> {
                 vec!["quoted text does not appear in the archived document".into()],
             )
         }
+    }
+    /// A speech has who said it: the words are in the archived text, and so is the name.
+    fn named(&self, found: Evaluation, doc: &str, who: Option<&str>) -> Evaluation {
+        let (Some(who), Some(raw), Verdict::True) = (who, self.rows.document(doc), found.verdict) else { return found };
+        let low = |s: &str| Self::normalize_ws(s).to_lowercase();
+        if low(raw).contains(&low(who)) {
+            return found;
+        }
+        Evaluation::blocked(format!("the words are in \"{doc}\", which does not name {who}"))
     }
     fn eval_absence(&self, target: &str, searches: &[SearchLog], reason: Option<&str>) -> Evaluation {
         let needle = Self::normalize_ws(target).to_lowercase();

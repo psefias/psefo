@@ -312,6 +312,33 @@ pub fn find<'a>(text: &'a str, language: &str) -> Vec<Strong<'a>> {
     }
     out
 }
+/// Words that draw a conclusion, by language.
+const CONCLUDES: [(&str, &[&str]); 5] = [
+    ("pt", &["portanto", "logo |", "conclui-se", "conclusão", "isso prova", "isso mostra", "isso significa"]),
+    ("en", &["therefore", "hence", "it follows", "conclusion", "this proves", "this shows", "this means"]),
+    ("es", &["por lo tanto", "por tanto", "se concluye", "conclusión", "esto prueba", "esto demuestra", "esto significa"]),
+    ("fr", &["par conséquent", "on en conclut", "conclusion", "cela prouve", "cela montre", "cela signifie"]),
+    ("de", &["folglich", "daraus folgt", "schlussfolgerung", "das beweist", "das zeigt", "das bedeutet"]),
+];
+/// Whether the words of a sentence draw a conclusion: an idea, which stands on other statements.
+pub(crate) fn concludes(words: &str, language: &str) -> bool {
+    CONCLUDES.iter().filter(|(l, _)| *l == language).flat_map(|(_, w)| *w).any(|w| words.contains(&format!(" {w} ")))
+}
+/// Whether a sentence has the words of somebody between quotation marks: a title has fewer, or none that ends a sentence.
+pub(crate) fn speech(sentence: &str) -> bool {
+    let pairs = [('“', '”'), ('"', '"'), ('«', '»'), ('„', '“')];
+    pairs.iter().any(|(open, close)| {
+        let mut rest = sentence;
+        while let Some((_, after)) = rest.split_once(*open) {
+            let Some((inside, next)) = after.split_once(*close) else { return false };
+            if !inside.contains('{') && inside.split_whitespace().count() >= 6 {
+                return true;
+            }
+            rest = next
+        }
+        false
+    })
+}
 /// The words of a sentence in small letters, one blank around each. A claim in the middle separates what is around it;
 /// words bound to one are words of the sentence.
 pub(crate) fn words(sentence: &str) -> String {

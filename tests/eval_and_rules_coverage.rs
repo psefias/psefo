@@ -394,7 +394,19 @@ fn rows_and_prints_and_model_helpers() {
             "compare_movements",
             Claim::CompareMovements { left: mv.clone(), right: mv.clone(), is: Relation::Greater, decimals: None },
         ),
-        ("quote", Claim::Quote { text: "a".into(), doc: "d".into(), text_sha256: h.clone(), normalize: true, offset: None }),
+        (
+            "quote",
+            Claim::Quote {
+                text: "a".into(),
+                doc: "d".into(),
+                text_sha256: h.clone(),
+                normalize: true,
+                offset: None,
+                said_by: None,
+                on: None,
+                translated: Default::default(),
+            },
+        ),
         (
             "absence",
             Claim::Absence {
@@ -1735,7 +1747,16 @@ fn eval_documentary_claims_all_branches() {
         Kind::Fact,
         None,
         None,
-        Claim::Quote { text: "Alpha".into(), doc: "missing".into(), text_sha256: doc_sha.clone(), normalize: true, offset: None },
+        Claim::Quote {
+            text: "Alpha".into(),
+            doc: "missing".into(),
+            text_sha256: doc_sha.clone(),
+            normalize: true,
+            offset: None,
+            said_by: None,
+            on: None,
+            translated: Default::default(),
+        },
     );
     assert_eq!(ev.evaluate(&q_miss).verdict, Verdict::Unproven);
 
@@ -1743,7 +1764,16 @@ fn eval_documentary_claims_all_branches() {
         Kind::Fact,
         None,
         None,
-        Claim::Quote { text: "Alpha".into(), doc: "d1".into(), text_sha256: wrong_sha.clone(), normalize: true, offset: None },
+        Claim::Quote {
+            text: "Alpha".into(),
+            doc: "d1".into(),
+            text_sha256: wrong_sha.clone(),
+            normalize: true,
+            offset: None,
+            said_by: None,
+            on: None,
+            translated: Default::default(),
+        },
     );
     assert_eq!(ev.evaluate(&q_bad_sha).verdict, Verdict::False);
 
@@ -1757,6 +1787,9 @@ fn eval_documentary_claims_all_branches() {
             text_sha256: doc_sha.clone(),
             normalize: false,
             offset: Some(8),
+            said_by: None,
+            on: None,
+            translated: Default::default(),
         },
     );
     assert_eq!(ev.evaluate(&q_exact_off).verdict, Verdict::True);
@@ -1765,7 +1798,16 @@ fn eval_documentary_claims_all_branches() {
         Kind::Fact,
         None,
         None,
-        Claim::Quote { text: "beta".into(), doc: "d1".into(), text_sha256: doc_sha.clone(), normalize: false, offset: Some(0) },
+        Claim::Quote {
+            text: "beta".into(),
+            doc: "d1".into(),
+            text_sha256: doc_sha.clone(),
+            normalize: false,
+            offset: Some(0),
+            said_by: None,
+            on: None,
+            translated: Default::default(),
+        },
     );
     assert_eq!(ev.evaluate(&q_bad_off).verdict, Verdict::False);
 
@@ -1773,7 +1815,16 @@ fn eval_documentary_claims_all_branches() {
         Kind::Fact,
         None,
         None,
-        Claim::Quote { text: "omega".into(), doc: "d1".into(), text_sha256: doc_sha.clone(), normalize: true, offset: None },
+        Claim::Quote {
+            text: "omega".into(),
+            doc: "d1".into(),
+            text_sha256: doc_sha.clone(),
+            normalize: true,
+            offset: None,
+            said_by: None,
+            on: None,
+            translated: Default::default(),
+        },
     );
     assert_eq!(ev.evaluate(&q_not_found).verdict, Verdict::False);
 
@@ -2114,7 +2165,16 @@ fn rules_invalid_and_diagnose_comprehensive() {
         Kind::Fact,
         None,
         None,
-        Claim::Quote { text: " ".into(), doc: "".into(), text_sha256: "short".into(), normalize: true, offset: None },
+        Claim::Quote {
+            text: " ".into(),
+            doc: "".into(),
+            text_sha256: "short".into(),
+            normalize: true,
+            offset: None,
+            said_by: None,
+            on: None,
+            translated: Default::default(),
+        },
     );
     assert!(check_codes(&bad_q).contains(&"E103"));
     assert!(check_codes(&bad_q).contains(&"E003"));

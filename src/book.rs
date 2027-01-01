@@ -161,6 +161,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         }
     }
     whole(&all)?;
+    crate::reason::sound(&all)?;
     let preludes = all.preludes();
     for ((f, _), p) in files.iter().zip(&read) {
         for b in &p.document.blocks {
@@ -782,14 +783,17 @@ pub fn shelf(b: &Book, others: &[Document]) -> Vec<String> {
 
 /// Whether what a book cites from another one is still what the other proves: the claim is there, its recorded answer is true,
 /// and it says the same. `other`: a book of the shelf by its name.
-pub fn lent(b: &Book, mut other: impl FnMut(&str) -> Result<Option<Book>, String>) -> Result<Vec<String>, String> {
-    let (mut read, mut out): (HashMap<String, Option<Book>>, _) = (HashMap::new(), vec![]);
+pub fn lent<B: std::borrow::Borrow<Book>>(
+    b: &Book,
+    mut other: impl FnMut(&str) -> Result<Option<B>, String>,
+) -> Result<Vec<String>, String> {
+    let (mut read, mut out): (HashMap<String, Option<B>>, _) = (HashMap::new(), vec![]);
     for (id, e) in b.all.entries() {
         let Some(p) = &e.proved_in else { continue };
         if !read.contains_key(&p.book) {
             read.insert(p.book.clone(), other(&p.book)?);
         }
-        let Some(from) = &read[&p.book] else {
+        let Some(from) = read[&p.book].as_ref().map(|b| b.borrow()) else {
             out.push(format!("E203: {id} is proved in the book {}, and the shelf has no such book", p.book));
             continue;
         };
@@ -1641,6 +1645,7 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
     let answers: IndexMap<String, Evaluation> =
         entries.iter().filter(|(_, e)| e.claim.is_some()).map(|(id, e)| (id.clone(), evaluator.evaluate(e))).collect();
+    warnings.extend(crate::reason::fallen(&entries, &answers).into_iter().map(of("premise")));
     // Cross-check every editorial `verdict` block against the evaluated verdict of its backing statement (`E607`).
     for (pid, p) in b.all.psefos() {
         for (i, v) in p.verdicts.iter().enumerate() {
@@ -1816,6 +1821,7 @@ pub fn not_checked(b: &Book) -> Option<String> {
         (of(&|e| e.kind == Kind::Cited && !is_date(e)), "cited"),
         (dates, if dates == 1 { "cited date" } else { "cited dates" }),
         (of(&|e| e.kind == Kind::Unchecked), "unchecked"),
+        (of(&|e| e.kind == Kind::Concluded), "concluded"),
         (of(&|e| e.query.is_some()), "with a query of their own"),
         (of(&|e| e.editorial), "editorial"),
         (of(&|e| e.kind == Kind::Gap), "missing"),
@@ -2238,9 +2244,13 @@ pub struct Packed {
     pub rows: usize,
 }
 
-/// Convert file-backed datasets to Parquet, preserving their values and declaring the new file hash.
-#[cfg(all(feature = "parquet", not(target_arch = "wasm32")))]
-pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write: bool) -> Result<Packed, String> {
+/// The texts of a book whose datasets move to Parquet, with the same values. `keep` writes the rows of one where they are kept
+/// and gives the print of its file: this module reads and writes no file.
+pub fn pack_datasets(
+    b: &Book,
+    folder: &dyn Frozen,
+    mut keep: impl FnMut(&str, &[crate::rows::Row]) -> Result<String, String>,
+) -> Result<Packed, String> {
     for (id, d) in b.all.datasets() {
         if let Some(declared) = &d.rows_sha256 {
             let actual = prints::rows(folder.rows(id));
@@ -2266,21 +2276,7 @@ pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write
             if rows.is_empty() {
                 continue;
             }
-            let out_path = out.join(format!("{}.parquet", blk.id));
-            if write {
-                crate::parquet::write_file(&out_path, &blk.id, rows)?;
-            }
-            let sha = if write {
-                let bytes = std::fs::read(&out_path).map_err(|e| format!("{}: {e}", out_path.display()))?;
-                let digest = prints::sha256(&bytes);
-                let old_jsonl = out.join(format!("{}.jsonl", blk.id));
-                if old_jsonl.exists() {
-                    std::fs::remove_file(&old_jsonl).map_err(|e| format!("{}: {e}", old_jsonl.display()))?;
-                }
-                digest
-            } else {
-                "0".repeat(64)
-            };
+            let sha = keep(&blk.id, rows)?;
             d.storage = Some("parquet".into());
             d.sha256 = Some(sha);
             if d.from.is_none() {

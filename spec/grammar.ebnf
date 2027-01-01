@@ -31,7 +31,7 @@
 
 text        = { block } ;
 block       = import | part | period | universe | measure | derived | term | defaults | named | kind | relation | thing | claim | ask | cited
-            | unchecked | section | psefo | video | scene | database | source | dataset | record | book | queried
+            | unchecked | concluded | section | psefo | video | scene | database | source | dataset | record | book | queried
             | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
             | listing | jacket | collection | agenda | house | script | file | asset ;
 import      = "import" STRING ;
@@ -41,7 +41,7 @@ import      = "import" STRING ;
 section     = "section" NAME [ "as" ( "presentation" | "method" | "appendix" ) ] [ said [ "question" said ] ]
               "contains" NAME { "," NAME } ;   (* a chapter, unless it says "as"; its question opens it *)
 part        = "part" NAME said "contains" NAME { "," NAME } ;      (* sections, in order *)
-psefo       = "psefo" NAME { "title" said | claim | cited | unchecked | gap | figure | table | panel
+psefo       = "psefo" NAME { "title" said | claim | cited | unchecked | gap | concluded | figure | table | panel
                            | promise | verdict | limits | dossier | TEXT } ;
 (* In a TEXT, "{table NAME 2}" and "{figure NAME}" send the reader to the second table and the first figure of that psefo:
    who prints the book numbers them. *)
@@ -98,7 +98,7 @@ video_prop  = "written_in" LANGUAGE
             | "narration" ( "none" [ "wpm" INTEGER ] [ "min" NUMBER ]
                           | "voice" "provider" STRING "model" STRING "voice" STRING "pace" NUMBER [ "style" STRING ] )
             | "contains" NAME { "," NAME } ;
-scene       = "scene" NAME "as" scene_kind { claim | cited | unchecked | gap | figure | panel | scene_prop | "caption" TEXT { TEXT } } ;
+scene       = "scene" NAME "as" scene_kind { claim | cited | unchecked | gap | concluded | figure | panel | scene_prop | "caption" TEXT { TEXT } } ;
 scene_kind  = "hook" | "promise" | "headline" | "number" | "map" | "municipal_map" | "city" | "ranking" | "method"
             | "verdict" | "limits" | "chart" | "trace" | "windows" | "chat" | "terminal" | "cta" | "closing" ;
 (* What each kind needs: hook a title; promise a norm, promise and scope; headline a value and label; number a highlight and
@@ -207,6 +207,8 @@ editorial   = "editorial" ID printed [ "as" STRING ] [ "label" STRING ] [ "durin
 cited       = "cited" ID [ DAY | STRING | NUMBER [ "exact" | decimals ] ] origin
               [ "proved_in" NAME "claim" ID ] { "note" STRING } ;   (* the claim of another book that proves it: see --shelf *)
 unchecked   = "unchecked" ID [ origin ] "because" STRING { "note" STRING } ;
+(* what the writer concludes: it falls with any statement it is drawn from, and when one after "unless" holds *)
+concluded   = "concluded" ID "from" ID { "," ID } [ "unless" ID { "," ID } ] "because" STRING { "note" STRING } ;
 claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] credit ;
 
 (* The desk: what the people who make the book keep of it. No reader sees it, and a published tree does not have it. The
@@ -267,7 +269,8 @@ asked_each  = scalar "of" "each" NAME [ scope ] [ qualifiers ] "is" asked ;
 
 statement   = count | quantified | only | rank | change | moved | quote_claim | absence_claim | reference_claim
             | adjudication_claim | about ;
-quote_claim = "quote" STRING { "in" STRING | "text_sha256" PRINT | "normalize" | "offset" INTEGER } ;    (* in and text_sha256 are needed *)
+quote_claim = "quote" STRING { "in" STRING | "text_sha256" PRINT | "normalize" | "offset" INTEGER }
+              [ "said_by" STRING [ "on" DAY ] ] [ "translated" said ] ;    (* in and text_sha256 are needed *)
 absence_claim = ( "absence" | "not_informed" ) STRING
               "searched" STRING { "url" STRING | "sha256" PRINT | "at" DAY | "in" STRING }
               { "searched" STRING { "url" STRING | "sha256" PRINT | "at" DAY | "in" STRING } }

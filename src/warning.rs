@@ -6,8 +6,9 @@ use serde_json::{Value, json};
 use std::fmt;
 
 /// The kinds, in the order they are read: what may make a number wrong first, then the words, then what is left to do.
-pub const KINDS: [(&str, &str); 17] = [
+pub const KINDS: [(&str, &str); 18] = [
     ("lost", "a cell that prints empty although the data have its value"),
+    ("premise", "a conclusion drawn from what does not hold"),
     ("rounded", "a column that was rounded before it was frozen"),
     ("control", "a total that is not the published one, inside what was declared"),
     ("tie", "a query that keeps the first rows of an order with ties"),

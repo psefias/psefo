@@ -17,6 +17,8 @@ use std::fmt;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Behind {
+    /// What the writer concludes from statements that hold.
+    Concluded,
     /// A claim that the data prove.
     Proved,
     /// A claim that the data refute or do not decide.
@@ -31,8 +33,9 @@ pub enum Behind {
     Prose,
 }
 impl Behind {
-    pub const ALL: [(Self, &str); 6] = [
+    pub const ALL: [(Self, &str); 7] = [
         (Self::Proved, "proved"),
+        (Self::Concluded, "concluded from what holds"),
         (Self::Unproven, "unproven"),
         (Self::Cited, "cited"),
         (Self::Declared, "declared without proof"),
@@ -56,7 +59,7 @@ impl Coverage {
     /// The sentences that state something with a proof, a source or a declaration behind them, and all that state something.
     pub fn backed(&self) -> (usize, usize) {
         let n = |b: &Behind| self.counts.get(b).copied().unwrap_or_default();
-        let backed = n(&Behind::Proved) + n(&Behind::Cited) + n(&Behind::Declared);
+        let backed = n(&Behind::Proved) + n(&Behind::Concluded) + n(&Behind::Cited) + n(&Behind::Declared);
         (backed, backed + n(&Behind::Unproven) + n(&Behind::Bare))
     }
     /// What somebody has to look at.
@@ -92,6 +95,8 @@ fn states(sentence: &str, language: &str) -> bool {
     words.contains(|c: char| c.is_ascii_digit())
         || !strong::find(sentence, language).is_empty()
         || bound::states(&words, language)
+        || strong::speech(sentence)
+        || strong::concludes(&words, language)
 }
 /// What is behind each sentence of the texts. `answers`: the verdicts of `check`.
 pub fn coverage(b: &Book, answers: &IndexMap<String, Evaluation>) -> Coverage {
@@ -111,6 +116,9 @@ pub fn coverage(b: &Book, answers: &IndexMap<String, Evaluation>) -> Coverage {
                     Some(Verdict::True) => Some(Behind::Proved),
                     _ => Some(Behind::Unproven),
                 },
+                Some(e) if e.kind == Kind::Concluded => {
+                    Some(if crate::reason::holds(id, &entries, answers).is_ok() { Behind::Concluded } else { Behind::Unproven })
+                }
                 Some(e) if matches!(e.kind, Kind::Unchecked | Kind::Gap) || e.editorial => Some(Behind::Declared),
                 Some(_) => Some(Behind::Cited),
                 // a thing is only a name; how it relates to another is a fact with a source
@@ -118,7 +126,7 @@ pub fn coverage(b: &Book, answers: &IndexMap<String, Evaluation>) -> Coverage {
             };
             let found: Vec<Behind> = ids.iter().filter_map(of).collect();
             // one claim that is not proved is enough to look at the sentence again
-            let order = [Behind::Unproven, Behind::Proved, Behind::Cited, Behind::Declared];
+            let order = [Behind::Unproven, Behind::Concluded, Behind::Proved, Behind::Cited, Behind::Declared];
             let behind = order.into_iter().find(|b| found.contains(b)).unwrap_or(if states(text, language) {
                 Behind::Bare
             } else {
@@ -196,7 +204,20 @@ fn unproved(id: &str, e: &Entry) -> Option<String> {
     Some(match (&e.claim, e.kind) {
         (Some(Claim::Adjudication { .. }), _) => format!("{id}: people decided it, and the program counted how many agreed"),
         (Some(Claim::Reference { .. }), _) => format!("{id}: the source is the archived one; nobody computed what it says"),
+        (Some(Claim::Quote { said_by, translated, .. }), _) => {
+            let who = said_by.as_ref().map(|s| format!("that {s} said it, as the archived text has the words and the name"));
+            let other = (!translated.is_empty())
+                .then(|| format!("its translation ({})", translated.keys().cloned().collect::<Vec<_>>().join(", ")));
+            let all: Vec<String> = who.into_iter().chain(other).collect();
+            if all.is_empty() {
+                return None;
+            }
+            format!("{id}: {}", all.join("; "))
+        }
         (Some(_), _) => return None,
+        (None, Kind::Concluded) => {
+            format!("{id} follows from {}: the step is of who wrote it{}", e.premises.join(", "), of(&e.reason))
+        }
         (None, Kind::Unchecked) => format!("{id} is not checked{}", of(&e.reason)),
         (None, Kind::Gap) => format!("{id} is missing{}", of(&e.reason)),
         (None, _) if e.editorial => format!("{id} is a number of the editors{}", of(&e.reason)),
@@ -245,12 +266,21 @@ pub fn rests(b: &Book, id: &str, answers: &IndexMap<String, Evaluation>) -> Opti
     let entries = b.all.entries();
     let e = entries.get(id)?;
     let known = b.all.datasets();
-    let mut used = e.claim.as_ref().map(|c| Use::of(c, &b.vocabulary.terms)).unwrap_or_default();
+    // a conclusion rests on all that its premises rest on
+    let all = crate::reason::under(id, &entries);
+    let mut used = Use::default();
+    let (mut data, mut trusts): (IndexSet<String>, Vec<String>) = (IndexSet::new(), vec![]);
+    for (id, e) in all.iter().filter_map(|id| entries.get_key_value(id)) {
+        trusts.extend(unproved(id, e));
+        if let Some(c) = &e.claim {
+            used.add(Use::of(c, &b.vocabulary.terms));
+            data.extend(prints::tables(&b.vocabulary, c))
+        }
+    }
     used.expand_derived(&b.vocabulary.measures);
-    let data = e.claim.as_ref().map(|c| prints::tables(&b.vocabulary, c)).unwrap_or_default();
+    let data: Vec<String> = data.into_iter().collect();
     let print = |d: &String| known.get(d.as_str()).and_then(|d| d.print()).unwrap_or_else(|| "without a print".into());
     let recorded = || b.all.records().get(id).and_then(|r| r.result.clone()).map(|r| format!("{r} (recorded)"));
-    let mut trusts: Vec<String> = unproved(id, e).into_iter().collect();
     trusts.extend(taken(b, &used.measures, &data));
     Some(Rests {
         statement: statement(id, e, &b.vocabulary),

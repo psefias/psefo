@@ -716,6 +716,10 @@ pub(crate) fn problem<'e>(text: &str, code: &str, v: &Vocabulary, entry: impl Fn
                 why: format!("{{{id}: {words}}}: {id} is a thing, and only a claim proves words"),
             });
         };
+        if let Some(Claim::Quote { text, translated, .. }) = &e.claim {
+            let of = translated.get(code.split('-').next().unwrap_or(code)).unwrap_or(text);
+            return (!said(of, words)).then(|| refuse(format!("the quote does not have these words: \"{of}\""))).flatten();
+        }
         if e.claim.is_none() && e.exact_rat().is_none() && e.value.is_none() {
             return refuse(format!("{id} proves nothing: words are bound to a claim"));
         }
@@ -763,6 +767,26 @@ pub(crate) fn problem<'e>(text: &str, code: &str, v: &Vocabulary, entry: impl Fn
             refuse(format!("the claim does not prove \"{word}\""))
         })
     })
+}
+
+/// Whether words are a piece of what was said. What is left out is "[…]", and the pieces come in the order they were said.
+fn said(of: &str, words: &str) -> bool {
+    let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let (of, words) = (flat(of), flat(words).replace("[...]", "[…]"));
+    let mut rest = of.as_str();
+    let pieces: Vec<&str> = words.split("[…]").map(str::trim).filter(|p| !p.is_empty()).collect();
+    !pieces.is_empty()
+        && pieces.iter().all(|piece| {
+            // a piece of a word is another word: "not" is not said by "nothing"
+            let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+            let at = rest
+                .match_indices(piece)
+                .find(|(i, p)| edge(rest[..*i].chars().next_back()) && edge(rest[i + p.len()..].chars().next()));
+            if let Some((i, p)) = at {
+                rest = &rest[i + p.len()..]
+            }
+            at.is_some()
+        })
 }
 
 fn proves(e: &Entry, says: &Says, v: &Vocabulary) -> bool {

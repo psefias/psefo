@@ -15,12 +15,15 @@ import verify
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def both(psefo, text, data):
+def both(psefo, text, data, texts=None):
     """The answers of the two verifiers for one text; none when the text is refused."""
     with tempfile.TemporaryDirectory() as d:
         for name, rows in data.items():
             with open(os.path.join(d, name + ".jsonl"), "w", encoding="utf-8") as f:
                 f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+        for name, said in (texts or {}).items():
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(said)
         path = os.path.join(d, "a.psefo")
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
@@ -110,6 +113,27 @@ measure series
   unit "books"
   during each year
 """
+
+
+def speech(psefo):
+    """What was said, and who said it: one case for each way it can be wrong. The archived text is a file of its own."""
+    said, wrong = "Ana  Lima: We will open.\nNobody pays.\n", []
+    print_ = verify.hashlib.sha256(said.encode()).hexdigest()
+    cases = [
+        ('quote "open. Nobody pays."', " normalize", ' said_by "ana lima"', print_, "true"),
+        ('quote "open. Nobody pays."', "", "", print_, "false"),
+        ('quote "We will open."', " offset 11", "", print_, "true"),
+        ('quote "We will open."', " offset 10", "", print_, "false"),
+        ('quote "We will open."', "", ' said_by "Rui Costa"', print_, "unproven"),
+        ('quote "We will shut."', "", ' said_by "Ana Lima"', print_, "false"),
+        ('quote "We will open."', "", "", "0" * 64, "false"),
+    ]
+    for words, how, who, sha, verdict in cases:
+        text = f'claim x\n  {words} in "session" text_sha256 "{sha}"{how}{who}\n'
+        first, own = both(psefo, text, {}, {"session.txt": said})
+        if first is None or (first["x"], own["x"]) != (verdict, verdict):
+            wrong.append(f"{words}{how}{who}: {first} and {own}, and it is {verdict}")
+    return wrong
 
 
 def book(r):
@@ -213,12 +237,14 @@ def main():
     n, wrong, unknown = conformance(psefo)
     print(f"conformance: {n} claims, {len(wrong)} wrong, {len(unknown)} not known")
     print("\n".join(wrong + unknown))
+    spoken = speech(psefo)
+    print(f"speech: {len(spoken)} wrong", *spoken, sep="\n")
     seen, different, strange, refused = at_random(psefo, books, seed)
     print(f"at random: {seen}, {len(different)} different, not known {strange}, refused {len(refused)}")
     print("\n".join(different[:8]))
     for k, v in list(refused.items())[:12]:
         print("refused:", k, "|", v)
-    return 1 if wrong or different else 0
+    return 1 if wrong or spoken or different else 0
 
 
 if __name__ == "__main__":
