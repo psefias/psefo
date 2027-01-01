@@ -294,3 +294,12 @@ fn two_glossaries_with_one_term_accept_the_forms_of_both() {
     assert_eq!(warned(house).len(), 1);
     assert!(warned(&format!("{house}{own}")).is_empty());
 }
+
+#[test]
+fn a_book_of_a_collection_is_followed_by_a_volume() {
+    // `volume` is the number of the book when a number follows, and another volume when a text does
+    let text = "collection laws\n  title pt \"Leis\"\n  book small\n  volume \"II\" title \"A escada\"\n";
+    let read = psefo::parse(text, &psefo::Vocabulary::default(), None);
+    assert!(read.problems.is_empty(), "{:?}", read.problems);
+    assert_eq!(psefo::format(&read.document, &psefo::Vocabulary::default(), None), text);
+}

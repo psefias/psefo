@@ -1539,7 +1539,9 @@ impl<'a> Parser<'a> {
             self.next();
             let mut one = IndexMap::from([("value".to_owned(), self.taken(line.word, line.takes)?)]);
             for t in line.then {
-                if self.word(t.word) {
+                // the word may also begin a line of the block: `book b` and then `volume "II"`, or `book b volume 2`
+                let other = sheet.lines.iter().any(|l| l.word == t.word) && !self.takes(1, t.takes);
+                if !other && self.word(t.word) {
                     one.insert(t.word.into(), self.taken(t.word, t.takes)?);
                 } else if t.needed {
                     return self
@@ -1554,6 +1556,19 @@ impl<'a> Parser<'a> {
         // told in the order of the table, whatever the order it was written in
         lines.sort_by_cached_key(|k, _| sheet.lines.iter().position(|l| l.word == k));
         Ok(crate::desk::Desk { kind: sheet.kind, lines })
+    }
+    /// Whether the token `n` ahead can begin what a word takes.
+    fn takes(&self, n: usize, takes: crate::desk::Takes) -> bool {
+        use crate::desk::Takes;
+        let t = self.ahead(n);
+        match takes {
+            Takes::Nothing => true,
+            Takes::Text | Takes::Texts | Takes::Code | Takes::Print => t.kind == T::String,
+            Takes::Said | Takes::Forms => t.kind == T::Name && crate::desk::LANGUAGES.contains(&t.text.as_str()),
+            Takes::Name | Takes::OneOf(_) => matches!(t.kind, T::Name | T::Quoted),
+            Takes::Day => t.kind == T::Date,
+            Takes::Integer => t.kind == T::Number,
+        }
     }
     fn taken(&mut self, word: &str, takes: crate::desk::Takes) -> Read<Value> {
         use crate::desk::Takes;
