@@ -495,7 +495,9 @@ impl<'a> Parser<'a> {
             .collect();
         let key = self.entity(&universe, Some(&within))?;
         self.at = after;
-        let mut at = Filter::from_iter([(u.key.clone(), key)]);
+        // the dataset of the measure may have the key under another name
+        let data = self.vocabulary.measures.get(&scalar.measure).map_or("", |m| &m.data);
+        let mut at = Filter::from_iter([(self.vocabulary.universes[&universe].key_in(data).to_owned(), key)]);
         at.extend(rest);
         Ok(Quantity { summary, scalar, at: Some(at), over: None, scope: None, except: vec![], subset: vec![], top: None })
     }

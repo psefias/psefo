@@ -441,9 +441,10 @@ impl Writer<'_> {
         let mut universes: Vec<_> = self.v.universes.iter().collect();
         universes.sort_by_key(|(_, u)| !data.is_some_and(|d| u.data == d || u.key_in.contains_key(d)));
         for (id, u) in universes {
-            let Some(key) = at.get(&u.key).filter(|k| !k.is_array()) else { continue };
+            let column = u.key_in(data.unwrap_or_default());
+            let Some(key) = at.get(column).filter(|k| !k.is_array()) else { continue };
             let mut rest = at.clone();
-            rest.shift_remove(&u.key);
+            rest.shift_remove(column);
             let within: Filter = rest
                 .iter()
                 .filter(|(c, _)| self.rows.is_some_and(|r| r.rows(&u.data).first().is_some_and(|x| x.contains_key(*c))))
