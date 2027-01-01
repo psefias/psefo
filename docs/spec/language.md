@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.11.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.12.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -259,15 +259,16 @@ A book is one text. What used to be in files beside it is a block of the book, a
 
 | Block | Keeps | What `check` does with it |
 |---|---|---|
-| `glossary` | The approved form of a term in each language (`entry`), `gloss` when its first use shows the term of the first language, and the names no language changes (`keep`) | Warns when a translation has none of the approved forms |
+| `glossary` | The approved form of a term in each language (`entry`), `gloss` when its first use shows the term of the first language or the term stays in it, and the names no language changes (`keep`) | Warns when a translation has none of the approved forms |
 | `translation` | For each language, the print of the words it was made from, who wrote it and who reviewed it | Warns when the first language changed after the translation |
 | `review` | Who read what, and each `finding` with its `state` | Refuses `ready` with an open finding; warns while one is open |
 | `correction` | What the text said, what it says now and why | Warns while the old words are still in the text |
 | `question` | What only the author decides, and the answer | Warns while there is no answer: no answer is never a yes |
-| `pitch`, `plan` | The book before it is written: its questions and their data, and the size of each section | A `plan` names a section |
-| `listing` | Imprint, stage, descriptions, subjects and each product with its ISBN | Refuses an ISBN whose last digit is wrong |
+| `pitch`, `plan` | The book before it is written: its questions and their data, and the size of each section | A `plan` names a section, a part or the book |
+| `listing` | Imprint, stage, edition, descriptions, subjects, readers and each product with its ISBN and its accessibility | Refuses an ISBN whose last digit is wrong |
+| `jacket` | The lettering of the cover in each language, its colours and its pictures | |
 | `collection` | The books of a collection, in order | |
-| `house` | The words this publisher never prints | Refuses the text (`E701`) |
+| `house` | The words this publisher never prints, or never in a shop (`only listing`) or on a cover (`only jacket`) | Refuses the text (`E701`) |
 | `script`, `file` | The code that made a dataset, and a file it was taken from | Refuses a name that is not there; the code is never run |
 | `asset` | A picture: print, words for who does not see it, licence, credit | `--files DIR` compares the print of each file and picture |
 
@@ -275,7 +276,7 @@ A book is one text. What used to be in files beside it is a block of the book, a
 
 A `dataset` says `made_by` its script, `reads` each dataset or file it was computed from with the print that had, and whether rows published later belong to it: `latest COLUMN`, or `fixed because "…"`.
 
-Terms are compared without case and from the beginning of a word, so an ending (a plural, a case) is still the term. A language that inflects the inside of a word gives each form: `de "Haus", "Häuser"`.
+When two glossaries have one term, the one of the book and the one of the house, each form is a good one. Terms are compared without case and from the beginning of a word, so an ending (a plural, a case) is still the term. A language that inflects the inside of a word gives each form: `de "Haus", "Häuser"`.
 
 A `cited` number is written as a number, `cited rate 40.5`, and each language prints it its own way; its `%` is in the text.
 

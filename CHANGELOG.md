@@ -6,8 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-31
+
 ### Added
-- **The desk: Psefo is the only format of a book**: `glossary`, `translation`, `review`, `correction`, `question`, `pitch`, `plan`, `listing`, `collection`, `house`, `script`, `file` and `asset` keep in the text what was in files beside it. One table (`src/desk.rs`) defines their words for the parser, the formatter, the tree and the editor. `psefo tree` has them under `desk`; `--published` does not.
+- **The desk: Psefo is the only format of a book**: `glossary`, `translation`, `review`, `correction`, `question`, `pitch`, `plan`, `listing`, `jacket`, `collection`, `house`, `script`, `file` and `asset` keep in the text what was in files beside it. One table (`src/desk.rs`) defines their words for the parser, the formatter, the tree and the editor. `psefo tree` has them under `desk`; `--published` does not.
 - **Where computed rows came from**: `dataset` accepts `made_by`, `reads "…" print "…"` (`E405` when the base changed after), and `latest COLUMN` or `fixed because "…"`.
 - **`cited` numbers**: `cited rate 40.5` is a number, printed by each language its own way.
 - **`psefo translated`**: writes from which words each translation was made; `--again TEXT` for one that was read again after the first language changed.
@@ -17,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - **JSON Schema of a `psefo` node**: the lists the tree leaves out when they are empty were required by the schema.
+- **The desk of a long book**: the words of the book are read once, not once for each block.
+- **`file` and `asset` outside the folder of the book**, and a dataset that says it reads itself, are refused.
 
 ## [0.11.0] - 2026-12-29
 

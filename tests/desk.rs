@@ -18,7 +18,7 @@ psefo opening
   pt "A prefeitura paga o Bolsa Família."
   en "The city hall pays the Bolsa Família."
 "#;
-const DESK: &str = r#"glossary finance
+const DESK: &str = r##"glossary finance
   entry pt "prefeitura", "prefeituras" en "city hall" gloss because "The office, not the building."
   keep "Bolsa Família", "Comex Stat"
   note "Shared by every book of finance."
@@ -46,6 +46,8 @@ question title_1
   answer "Pequeno" written_by "Autora" at 2026-12-31
 
 pitch small
+  shelf "Estado e orçamento"
+  shape "essay"
   central "Who pays?"
   summary "A small book."
   audience "journalists"
@@ -55,7 +57,11 @@ pitch small
   outside "imports"
   question "Who pays the most?" data "loans", "cities" state exists
   source "Tesouro Nacional" link "https://example.org"
+  part "Loans" chapters "Who lends", "Who pays"
+  lacks "The loans of 1996."
   risk "Confusing who pays with who receives."
+  drawing "A safe with its door open."
+  trim "13x21"
   words 66_000
   approved_by "Autora" at 2026-12-31
 
@@ -67,10 +73,22 @@ plan first
 listing small
   imprint "Psefia"
   stage review
+  edition 1 revision 4
   short pt "Curto" en "Short"
   keyword pt "finanças" en "finance"
   subject "POL024000" scheme "BISAC"
-  product "epub" isbn "978-85-359-0277-8" pages 500 trim "13x21" published 2026-12-31
+  readers "01" scheme "ONIX 28"
+  cip "Pending"
+  product "epub" isbn "978-85-359-0277-8" pages 500 trim "13x21" published 2026-12-31 accessible "11", "22" summary "Tagged PDF."
+
+jacket small
+  lead pt "O livro" en "The book"
+  title pt "pequeno" en "small"
+  under pt "2026" en "2026"
+  accent "#3f5f2a"
+  ink "#12333f"
+  revision 4
+  art "cover/scene.jpg"
 
 collection laws
   title pt "Leis" en "Laws"
@@ -78,6 +96,7 @@ collection laws
 
 house rules
   never "datatech", "acme" because "It is another company."
+  never "PT", "PL" only listing because "A shop names no party."
   never "delve" in en because "Nobody says it."
 
 script freeze
@@ -97,7 +116,7 @@ asset "cover/scene.jpg"
   alt pt "Uma praça" en "A square"
   license "CC BY 4.0"
   credit "Natália"
-"#;
+"##;
 const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
@@ -179,12 +198,22 @@ fn what_cannot_be_is_refused() {
     assert_eq!(problem("question q\n  of small\n  asks \"a\"\n  answer \"b\"\n"), "E103");
     assert_eq!(problem("listing l\n  product \"epub\" isbn \"978-85-359-0277-9\"\n"), "E003");
     assert_eq!(problem("glossary g\n  entry pt \"só\"\n"), "E003");
+    assert!(read("glossary g\n  entry pt \"SINESP\" gloss because \"A name.\"\n\nplan small\n  note \"Order.\"\n").is_ok());
     assert_eq!(problem("glossary g\n  other \"só\"\n"), "E002");
     let refused = |t: &str| read(t).err().unwrap()[..4].to_owned();
     assert_eq!(refused("plan nowhere\n  words 10\n"), "E203");
     assert_eq!(refused("question q\n  of nowhere\n  asks \"a\"\n"), "E203");
     assert_eq!(refused(&format!("translation nowhere\n  into en from \"{A}\"\n")), "E203");
     assert_eq!(refused("house h\n  never \"city hall\" in en because \"x\"\n"), "E701");
+    // a word that only the shop may not print: the text says it, the description does not
+    let shop = |short: &str| {
+        format!(
+            "house h\n  never \"prefeitura\" only listing because \"x\"\n\nlisting small\n  short pt \"{short}\" en \"Short\"\n"
+        )
+    };
+    assert_eq!(refused(&shop("Uma prefeitura")), "E701");
+    assert!(read(&shop("Curto")).is_ok());
+    assert_eq!(refused("house h\n  never \"acme\" because \"x\"\n\njacket small\n  title pt \"Acme\" en \"Small\"\n"), "E701");
     assert!(read("house h\n  never \"city hall\" in pt because \"x\"\n").is_ok());
     assert!(read("house h\n  never \"prefeit\" because \"x\"\n").is_ok(), "part of a word is not the word");
 }
@@ -245,4 +274,12 @@ fn who_translates_says_from_what_and_a_stale_one_waits_to_be_read_again() {
     assert_eq!(told(changed.clone(), &[]).0, 0, "a stale one is not hidden");
     let (n, text) = told(changed, &["opening".into()]);
     assert_eq!((n, warned(&text.unwrap())), (1, vec![]));
+}
+
+#[test]
+fn two_glossaries_with_one_term_accept_the_forms_of_both() {
+    let house = "glossary house\n  entry pt \"prefeitura\" en \"municipal government\"\n";
+    let own = "\nglossary own\n  entry pt \"prefeitura\" en \"city hall\"\n";
+    assert_eq!(warned(house).len(), 1);
+    assert!(warned(&format!("{house}{own}")).is_empty());
 }

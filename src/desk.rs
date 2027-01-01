@@ -146,6 +146,8 @@ pub const SHEETS: &[Sheet] = &[
         kind: "pitch",
         quoted: false,
         lines: &[
+            line("shelf", Text, &[]),
+            line("shape", Text, &[]),
             needed(line("central", Text, &[])),
             many("summary", Text, &[]),
             many("audience", Text, &[]),
@@ -155,7 +157,11 @@ pub const SHEETS: &[Sheet] = &[
             many("outside", Text, &[]),
             many("question", Text, &[may("data", Texts), must("state", OneOf(&["exists", "partial", "missing"]))]),
             many("source", Text, &[may("link", Text)]),
+            many("part", Text, &[may("chapters", Texts)]),
+            many("lacks", Text, &[]),
             many("risk", Text, &[]),
+            line("drawing", Text, &[]),
+            line("trim", Text, &[]),
             line("words", Integer, &[]),
             line("approved_by", Text, &[must("at", Day)]),
             NOTE,
@@ -172,11 +178,39 @@ pub const SHEETS: &[Sheet] = &[
         lines: &[
             line("imprint", Text, &[]),
             line("stage", Name, &[]),
+            line("edition", Integer, &[may("revision", Integer)]),
             line("short", Said, &[]),
             line("long", Said, &[]),
             many("keyword", Said, &[]),
             many("subject", Text, &[must("scheme", Text)]),
-            many("product", Text, &[may("isbn", Text), may("pages", Integer), may("trim", Text), may("published", Day)]),
+            many("readers", Text, &[must("scheme", Text)]),
+            line("cip", Text, &[]),
+            many(
+                "product",
+                Text,
+                &[
+                    may("isbn", Text),
+                    may("pages", Integer),
+                    may("trim", Text),
+                    may("published", Day),
+                    may("accessible", Texts),
+                    may("summary", Text),
+                ],
+            ),
+            NOTE,
+        ],
+    },
+    Sheet {
+        kind: "jacket",
+        quoted: false,
+        lines: &[
+            line("lead", Said, &[]),
+            line("title", Said, &[]),
+            line("under", Said, &[]),
+            line("accent", Text, &[]),
+            line("ink", Text, &[]),
+            line("revision", Integer, &[]),
+            many("art", Text, &[]),
             NOTE,
         ],
     },
@@ -188,7 +222,14 @@ pub const SHEETS: &[Sheet] = &[
     Sheet {
         kind: "house",
         quoted: false,
-        lines: &[many("never", Texts, &[may("in", OneOf(LANGUAGES)), must("because", Text)]), NOTE],
+        lines: &[
+            many(
+                "never",
+                Texts,
+                &[may("in", OneOf(LANGUAGES)), may("only", OneOf(&["listing", "jacket"])), must("because", Text)],
+            ),
+            NOTE,
+        ],
     },
     Sheet {
         kind: "script",
@@ -236,8 +277,11 @@ fn isbn(s: &str) -> bool {
 pub fn invalid(d: &Desk) -> Option<String> {
     let of = |l: &IndexMap<String, Value>, w: &str| l.get(w).and_then(Value::as_str).map(str::to_owned);
     for e in d.all("entry") {
-        if e.get("value").and_then(Value::as_object).is_some_and(|o| o.len() < 2) {
-            return Some("an entry of a glossary has a term and what it is in another language".into());
+        if !e.contains_key("gloss") && e.get("value").and_then(Value::as_object).is_some_and(|o| o.len() < 2) {
+            return Some(
+                "an entry of a glossary has a term and what it is in another language, or it stays as it is and says \"gloss\""
+                    .into(),
+            );
         }
     }
     if let Some(x) = d.all("product").iter().filter_map(|p| of(p, "isbn")).find(|x| !isbn(x)) {
@@ -389,8 +433,8 @@ pub fn names(b: &Book) -> Result<(), String> {
         if d.kind == "translation" && !known.contains_key(id) {
             return Err(format!("E203: {at}: no psefo, section, part or book has that name"));
         }
-        if d.kind == "plan" && !b.all.sections().contains_key(id) {
-            return Err(format!("E203: {at}: no section has that name"));
+        if d.kind == "plan" && !known.contains_key(id) {
+            return Err(format!("E203: {at}: no psefo, section, part or book has that name"));
         }
         if let Some(of) = d.text("of").filter(|of| !known.contains_key(of)) {
             return Err(format!("E203: {at} is of \"{of}\", and no psefo, section, part or book has that name"));
@@ -429,10 +473,20 @@ pub fn names(b: &Book) -> Result<(), String> {
         }
     }
     let house = desk.iter().filter(|(_, d)| d.kind == "house").flat_map(|(_, d)| d.all("never"));
+    // what a shop and a cover print is said on the desk, and a reader sees it all the same
+    let shown: Vec<(&str, &str, Value)> = desk
+        .iter()
+        .filter(|(_, d)| ["listing", "jacket"].contains(&d.kind))
+        .filter_map(|(id, d)| Some((*id, d.kind, serde_json::to_value(&d.lines).ok()?)))
+        .collect();
     for rule in house {
         let only = rule.get("in").and_then(Value::as_str);
+        let place = rule.get("only").and_then(Value::as_str);
+        let book = known.iter().filter(|_| place.is_none()).map(|(id, v)| ((*id).to_owned(), v));
+        let shop = shown.iter().filter(|(_, kind, _)| place.is_none_or(|p| p == *kind));
+        let printed: Vec<_> = book.chain(shop.map(|(id, kind, v)| (format!("{kind} {id}"), v))).collect();
         for language in LANGUAGES.iter().filter(|l| only.is_none_or(|o| o == **l)) {
-            for (id, v) in &known {
+            for (id, v) in &printed {
                 let mut own = vec![];
                 texts(v, language, &mut own);
                 if let Some(x) = strings(rule).find(|x| own.iter().any(|t| says(t, x, true))) {
@@ -503,14 +557,22 @@ pub fn warnings(b: &Book) -> Vec<String> {
             _ => {}
         }
     }
-    for (_, d) in desk.iter().filter(|(_, d)| d.kind == "glossary") {
-        let forms = |e: &IndexMap<String, Value>, l: &str| -> Vec<String> {
-            let of = e.get("value").and_then(|v| v.get(l)).and_then(Value::as_array);
-            of.into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
-        };
+    let forms = |e: &IndexMap<String, Value>, l: &str| -> Vec<String> {
+        let of = e.get("value").and_then(|v| v.get(l)).and_then(Value::as_array);
+        of.into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+    };
+    let glossaries: Vec<_> = desk.iter().filter(|(_, d)| d.kind == "glossary").collect();
+    for (name, d) in &glossaries {
         for language in LANGUAGES.iter().filter(|l| **l != original) {
             let kept = d.all("keep").iter().flat_map(strings).map(|k| (vec![k.to_owned()], vec![k.to_owned()]));
-            let terms = d.all("entry").iter().map(|e| (forms(e, original), forms(e, language)));
+            // a term that another glossary has too, the one of the book beside the one of the house: each form is a good one
+            let others: Vec<_> = glossaries.iter().filter(|(n, _)| n != name).flat_map(|(_, g)| g.all("entry")).collect();
+            let terms = d.all("entry").iter().map(|e| {
+                let from = forms(e, original);
+                let same = others.iter().filter(|o| forms(o, original).iter().any(|f| from.contains(f)));
+                let to = forms(e, language).into_iter().chain(same.flat_map(|o| forms(o, language))).collect();
+                (from, to)
+            });
             for (from, to) in terms.chain(kept).filter(|(from, to)| !from.is_empty() && !to.is_empty()) {
                 let missing: Vec<_> = known
                     .iter()
