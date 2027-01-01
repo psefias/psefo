@@ -197,3 +197,52 @@ fn the_books_of_a_folder_are_one_context() {
     fs::write(&path, text.replace("book b written_in", "book a written_in")).unwrap();
     assert!(world().1.contains("E204: two books are named a"));
 }
+
+/// The signed record reads the archived text of a quote, and its leaf has the print of that text.
+#[test]
+fn a_speech_is_in_the_ledger_as_it_was_checked() {
+    let s = Shelf::new("ledger");
+    let more = format!("{}{IDEA}", quote(WHO)).replace("closer", "idea");
+    s.book("a", &more, "Lima said “{vow: nobody will pay}”. So the north reads more.{=idea}");
+    let data = psefo::ledger::store::DirData::from_dir(&s.0.join("a/data")).unwrap();
+    let key = psefo::ledger::signing::KeyPair::from_seed([7; 32]);
+    let store = psefo::ledger::store::LedgerStore::open(s.0.join("log"));
+    store.init("books.test").unwrap();
+    let text = fs::read_to_string(s.0.join("a/psefo/book.psefo")).unwrap();
+    store.commit_book(vec![("book.psefo".into(), text)], &data, &key, "2027-01-01T00:00:00Z").unwrap();
+    let all = store.load_entries().unwrap();
+    let vow = all.iter().find(|e| e.claim_id == "vow").unwrap();
+    assert_eq!(vow.verdict, psefo::Verdict::True);
+    assert_ne!(vow.prints.data, sha256(b"{}"));
+    // a conclusion is not a verdict, so nobody signs one
+    assert!(all.iter().all(|e| e.claim_id != "idea") && all.len() == 3);
+}
+
+#[test]
+fn what_scores_a_model_knows_speech_bound_words_and_conclusions() {
+    use psefo::neural::{alignment::canonical_reading, detector::*, reward::*};
+    let text = "Lima said “{vow: nobody will pay}” and loans {north: almost tripled}.";
+    assert_eq!(extract_linked_ids(text), ["vow", "north"]);
+    let audit = ClaimDetector::baseline().audit(text, None);
+    assert_eq!((audit.covered_sentences, audit.uncovered.len()), (1, 0));
+    let found = |t: &str| ClaimDetector::baseline().detect(t).into_iter().flat_map(|s| s.categories).collect::<Vec<_>>();
+    assert!(found("Portanto, o plano falhou.").contains(&"conclusion".to_owned()));
+    assert!(found("Lima said “we will open every library on Sunday”.").contains(&"speech".to_owned()));
+    let quoted = serde_json::json!({"claim": {"op": "quote", "text": "We will open.", "said_by": "Ana Lima"}});
+    assert_eq!(canonical_reading(&quoted), "Ana Lima said: \"We will open.\".");
+
+    let s = Shelf::new("reward");
+    s.book("a", "", "");
+    let book = fs::read_to_string(s.0.join("a/psefo/book.psefo")).unwrap();
+    let vocabulary = book.split_once("psefo a_a").unwrap().0;
+    let data = FrozenData::from_dir(&s.0.join("a/data")).unwrap();
+    let claim = "claim north\n  loans of \"North\" in cities\n  is 60\n";
+    let idea = |from: &str| {
+        format!("{claim}\nunchecked mood\n  because \"nobody asked\"\n\nconcluded more\n  from {from}\n  because \"so\"\n")
+    };
+    let score = |c: &str| PsefoOracle.score(c, vocabulary, Some(&data), psefo::Verdict::True);
+    assert_eq!(score(&idea("north")).eval_reward, 0.5, "{:?}", score(&idea("north")).diagnostics);
+    assert!(score(&idea("mood")).eval_reward < 0.0);
+    let vow = quote(WHO).lines().map(|l| l.strip_prefix("  ").unwrap_or(l)).collect::<Vec<_>>().join("\n");
+    assert_eq!(score(&vow).eval_reward, 0.5, "{:?}", score(&vow).diagnostics);
+}

@@ -238,6 +238,13 @@ pub fn canonical_reading(entry: &Value) -> String {
             let conds = claim.get("where").map(Value::to_string).unwrap_or_else(|| "[]".into());
             format!("Only {} of {set} satisfy {conds}.", who.join(", "))
         }
+        "quote" => {
+            let text = claim.get("text").and_then(Value::as_str).unwrap_or_default();
+            match claim.get("said_by").and_then(Value::as_str) {
+                Some(who) => format!("{who} said: \"{text}\"."),
+                None => format!("The text says: \"{text}\"."),
+            }
+        }
         _ => format!("claim ({op}): {claim}"),
     }
 }

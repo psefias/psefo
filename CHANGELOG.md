@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The proof in the editor**: over a slot, `psefo lsp` shows its claim and the recorded answer, also of a claim inside a psefo, and beside each slot what it prints (inlay hints).
 
 ### Fixed
+- **The ledger reads the archived text of a quote**: it signed every quote as `unproven`, and its leaf had no print of the text. A conclusion is not a verdict, and no receipt is given for one.
+- **`psefo neural` knows the new forms**: a sentence with words bound to a claim counts as covered, a speech and a conclusion are found, a quote has a reading of its own, and a true claim does not pay for a conclusion drawn from what does not hold.
 - **A table or a dossier that loses a value says so** (#142): a cell that prints empty although the data have its value, a text under `column` or more decimals than were frozen, has a warning of its own, `lost`, one for each column. `psefo build` refuses the book. A cell that the data leave empty keeps the `table` warning.
 - **A number cited as words** (#142): `cited x "49,13"` prints the comma in every language. `check` says so (`cited`): `cited x 49.13` prints as each language writes it.
 

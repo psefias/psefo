@@ -55,7 +55,7 @@ pub use format::format;
 pub use lexer::Problem;
 pub use model::{Claim, Document, Entry, Vocabulary};
 pub use parse::{Parsed, parse, parse_without_rows};
-pub use rows::{MemoryRows, Row, Rows};
+pub use rows::{MemoryRows, MemoryStore, Row, Rows};
 
 /// The JSON Schema of the tree (`psefo tree`), made from the types of this crate.
 pub const SCHEMA: &str = include_str!("../spec/psefo-1.schema.json");

@@ -191,6 +191,11 @@ pub fn extract_linked_ids(sentence: &str) -> Vec<String> {
             let close = if double { "}}" } else { "}" };
             if let Some(rel) = sentence[i + open_len..].find(close) {
                 let inner = &sentence[i + open_len..i + open_len + rel];
+                if let Some((id, _)) = crate::bound::bound(inner) {
+                    ids.push(id.to_owned());
+                    i += open_len + rel + close.len();
+                    continue;
+                }
                 if is_valid_slot_body(inner) {
                     let body = inner.trim().trim_start_matches('=');
                     // `{id in_full}` writes the day of one statement in full
@@ -222,6 +227,12 @@ fn strip_markers(sentence: &str) -> String {
             let close = if double { "}}" } else { "}" };
             if let Some(rel) = sentence[i + open_len..].find(close) {
                 let inner = &sentence[i + open_len..i + open_len + rel];
+                // words bound to a claim are words of the sentence
+                if let Some((_, words)) = crate::bound::bound(inner) {
+                    out.push_str(words);
+                    i += open_len + rel + close.len();
+                    continue;
+                }
                 if is_valid_slot_body(inner) {
                     i += open_len + rel + close.len();
                     continue;
@@ -284,6 +295,13 @@ fn structural_categories(bare: &str) -> Vec<String> {
     if QUANTIFIERS.iter().any(|p| lower.contains(p)) {
         cats.push("quantifier".into());
     }
+    if crate::strong::speech(bare) {
+        cats.push("speech".into());
+    }
+    let plain = crate::strong::words(bare);
+    if crate::day::LANGUAGES.iter().any(|l| crate::strong::concludes(&plain, l)) {
+        cats.push("conclusion".into());
+    }
     cats
 }
 
@@ -318,7 +336,10 @@ impl ClaimDetector {
             if bare_trimmed.is_empty() {
                 continue;
             }
-            let cats = structural_categories(bare_trimmed);
+            let mut cats = structural_categories(bare_trimmed);
+            if crate::bound::any(&sentence) {
+                cats.push("bound_words".into());
+            }
             let (keep, conf) = if let Some(model) = &self.model {
                 let p = model.predict_text(bare_trimmed);
                 (p >= self.threshold, (p * 10_000.0).round() / 10_000.0)
