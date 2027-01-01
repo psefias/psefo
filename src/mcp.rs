@@ -248,8 +248,12 @@ fn tool_definitions() -> Value {
     json!([
         {
             "name": "psefo_check",
-            "description": "Validate .psefo claims deterministically against frozen data (inline JSON datasets or a directory of <dataset>.jsonl files). Returns per-claim verdicts (true, false, unproven), exact results, evidence, reasons, and summary counts.",
-            "inputSchema": { "type": "object", "properties": file_and_data }
+            "description": "Validate .psefo claims deterministically against frozen data (inline JSON datasets or a directory of <dataset>.jsonl files). Returns per-claim verdicts (true, false, unproven), exact results, evidence, reasons, and summary counts. With \"brief\", a short answer in pages instead: the counts, what is wrong, then the warnings by kind.",
+            "inputSchema": { "type": "object", "properties": merge_props(file_and_data.clone(), json!({
+                "brief": { "type": "boolean", "description": "Counts, what is false or unproven, then the warnings by kind, 20 lines a page. Over `datasets` or `data_dir`." },
+                "kind": { "type": "string", "enum": psefo::warning::KINDS.map(|(kind, _)| kind), "description": "With brief: only the warnings of this kind." },
+                "page": { "type": "integer", "minimum": 1, "description": "With brief: the page, from 1." }
+            })) }
         },
         {
             "name": "psefo_ask",
@@ -502,7 +506,9 @@ fn call_tool(name: &str, args: &Map<String, Value>, live: &mut Option<Live>) -> 
     let done = match (name, live) {
         #[cfg(feature = "source")]
         ("psefo_query", Some(live)) => live.query(&Value::Object(args.clone())),
-        ("psefo_check", Some(live)) if !args.contains_key("data_dir") && !args.contains_key("datasets") => {
+        ("psefo_check", Some(live))
+            if !args.contains_key("data_dir") && !args.contains_key("datasets") && !args.contains_key("brief") =>
+        {
             read_inputs(args).and_then(|texts| live.check(texts))
         }
         _ => run_tool(name, args),
@@ -541,19 +547,30 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                 (Some(dir), None) => {
                     let folder = Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?;
                     let b = book::book(texts, Some(&folder), false)?;
-                    let (answers, warnings) = book::check(&b, &folder)?;
+                    let (answers, warnings) = book::checked(&b, &folder)?;
                     folder.whole()?;
                     (b, answers, warnings)
                 }
                 (None, Some(ds)) => {
                     let inline = InlineData::from_value(ds)?;
                     let b = book::book(texts, Some(&inline), false)?;
-                    let (answers, warnings) = book::check(&b, &inline)?;
+                    let (answers, warnings) = book::checked(&b, &inline)?;
                     (b, answers, warnings)
                 }
                 (Some(_), Some(_)) => return Err("provide either \"data_dir\" or \"datasets\", not both".into()),
                 (None, None) => return Err("psefo_check requires either \"datasets\" or \"data_dir\"".into()),
             };
+            if args.get("brief").and_then(Value::as_bool) == Some(true) {
+                let page = args.get("page").and_then(Value::as_u64).unwrap_or(1);
+                let asked = psefo::warning::Asked {
+                    kind: args.get("kind").and_then(Value::as_str).map(str::to_owned),
+                    page: usize::try_from(page).map_err(|e| e.to_string())?,
+                };
+                let mut out = psefo::warning::brief(&answers, &warnings, &asked)?.json();
+                out["not_checked"] = json!(book::not_checked(&b));
+                return Ok(out);
+            }
+            let warnings: Vec<String> = warnings.into_iter().map(|w| w.text).collect();
             let count = |v| answers.values().filter(|a| a.verdict == v).count();
             let n_true = count(Verdict::True);
             let n_false = count(Verdict::False);

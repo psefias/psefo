@@ -6,6 +6,7 @@ use crate::{
     model::{Block, Body},
     prints,
     rows::Rows,
+    warning::Warning,
 };
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -519,6 +520,9 @@ pub fn files(b: &Book, print: impl Fn(&str) -> Result<String, String>) -> Result
 /// What is not wrong and somebody has to look at: a translation of an older text, a term with another word, a correction
 /// that was not made, a question with no answer.
 pub fn warnings(b: &Book) -> Vec<String> {
+    warned(b).into_iter().map(|w| w.text).collect()
+}
+pub(crate) fn warned(b: &Book) -> Vec<Warning> {
     let known = worded(b);
     let original = b.all.original().unwrap_or_default();
     let desk = b.all.desk();
@@ -535,23 +539,26 @@ pub fn warnings(b: &Book) -> Vec<String> {
                 let old = d.all("into").iter().filter(|l| l.get("from").and_then(Value::as_str) != now.as_deref());
                 let old: Vec<_> = old.filter_map(|l| l.get("value")?.as_str()).collect();
                 if !old.is_empty() {
-                    out.push(format!("{id} changed after it was translated: look again at {}", old.join(", ")))
+                    out.push(Warning::new(
+                        "translation",
+                        format!("{id} changed after it was translated: look again at {}", old.join(", ")),
+                    ))
                 }
             }
             "correction" => {
                 if let (Some(of), Some(was)) = (d.text("of").and_then(|o| known.get(o)), d.text("was"))
                     && words(of, original).contains(was)
                 {
-                    out.push(format!("correction {id} was not made: the text still says \"{was}\""))
+                    out.push(Warning::new("correction", format!("correction {id} was not made: the text still says \"{was}\"")))
                 }
             }
             "question" if d.all("answer").is_empty() => {
-                out.push(format!("question {id} has no answer: {}", d.text("asks").unwrap_or_default()))
+                out.push(Warning::new("question", format!("question {id} has no answer: {}", d.text("asks").unwrap_or_default())))
             }
             "review" => {
                 let open = d.all("finding").iter().filter(|f| f.get("state").and_then(Value::as_str) == Some("open")).count();
                 if open > 0 {
-                    out.push(format!("review {id} has {open} open finding(s)"))
+                    out.push(Warning::new("review", format!("review {id} has {open} open finding(s)")))
                 }
             }
             _ => {}
@@ -585,13 +592,14 @@ pub fn warnings(b: &Book) -> Vec<String> {
                     .map(|(id, _)| *id)
                     .collect();
                 if let Some(first) = missing.first() {
-                    out.push(format!(
+                    let why = format!(
                         "\"{}\" is \"{}\" in {language}, and {} text(s) say it otherwise: {first}{}",
                         from[0],
                         to.join("\" or \""),
                         missing.len(),
                         if missing.len() > 1 { ", …" } else { "" }
-                    ))
+                    );
+                    out.push(Warning::new("glossary", why))
                 }
             }
         }

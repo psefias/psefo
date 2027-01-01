@@ -31,12 +31,15 @@ pub mod rows;
 pub mod rules;
 #[cfg(feature = "schema")]
 pub mod schema;
+pub mod size;
 pub mod slot;
 /// Rows from where they are kept: BigQuery, PostgreSQL, or a file of the web. The only part that opens a connection.
 #[cfg(all(feature = "source", not(target_arch = "wasm32")))]
 pub mod source;
 pub mod strong;
 pub mod value;
+/// What is not wrong and somebody has to look at, by kind, and the short answer of a check.
+pub mod warning;
 
 pub use eval::{Evaluation, Evaluator, Verdict};
 pub use format::format;

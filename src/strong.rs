@@ -186,13 +186,78 @@ const EVERY_STEP: [(&str, &[&str]); 5] = [
             "continuamente",
             "sem interrupção",
             "ininterruptamente",
+            "ininterrupto",
+            "ininterrupta",
+            "ininterruptos",
+            "ininterruptas",
+            "cada vez mais",
+            "cada vez menos",
         ],
     ),
-    ("en", &["year after year", "every year", "each year", "continuously", "steadily", "without interruption"]),
-    ("es", &["año tras año", "cada año", "todos los años", "de forma continua", "continuamente", "sin interrupción"]),
-    ("fr", &["année après année", "chaque année", "tous les ans", "de façon continue", "sans interruption"]),
-    ("de", &["jahr für jahr", "jedes jahr", "kontinuierlich", "stetig", "ununterbrochen"]),
+    (
+        "en",
+        &[
+            "year after year",
+            "every year",
+            "each year",
+            "continuously",
+            "steadily",
+            "without interruption",
+            "uninterrupted",
+            "unbroken",
+            "more and more",
+            "less and less",
+        ],
+    ),
+    (
+        "es",
+        &[
+            "año tras año",
+            "cada año",
+            "todos los años",
+            "de forma continua",
+            "continuamente",
+            "sin interrupción",
+            "ininterrumpido",
+            "ininterrumpida",
+            "cada vez más",
+            "cada vez menos",
+        ],
+    ),
+    (
+        "fr",
+        &[
+            "année après année",
+            "chaque année",
+            "tous les ans",
+            "de façon continue",
+            "sans interruption",
+            "ininterrompu",
+            "ininterrompue",
+            "de plus en plus",
+            "de moins en moins",
+        ],
+    ),
+    (
+        "de",
+        &[
+            "jahr für jahr",
+            "jedes jahr",
+            "kontinuierlich",
+            "stetig",
+            "ununterbrochen",
+            "ununterbrochene",
+            "ununterbrochener",
+            "immer mehr",
+            "immer weniger",
+        ],
+    ),
 ];
+
+/// The sizes said in words, each with its sentence: "more than a third", "almost double".
+pub fn sizes<'a>(text: &'a str, language: &str) -> Vec<(crate::size::Size, &'a str)> {
+    sentences(text).into_iter().flat_map(|s| crate::size::find(&words(s), language).into_iter().map(move |x| (x, s))).collect()
+}
 
 /// A sentence with a strong word, and whether the word says every step of a series.
 #[derive(Clone, Debug, PartialEq, Eq)]

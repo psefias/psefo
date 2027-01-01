@@ -10,6 +10,7 @@ use psefo::{
     multi::{Verdict4, evaluate_multi_source},
     prints,
     recheck::RecheckStatus,
+    warning,
 };
 use serde_json::{Value, json};
 use std::{
@@ -29,6 +30,7 @@ Check
   psefo check FILE... --host NAME [--json]          the same, over rows read now from the `source` each dataset declares
   psefo check FILE... --source NAME=DIR... [--json] each claim over rival folders: true, false, unproven, or both
   psefo check FILE... --data DIR --files DIR        also the pictures and source files the book names, by their print
+  psefo check FILE... --data DIR --brief [--kind KIND] [--page N] [--json]   counts, what is wrong, then warnings by kind
   psefo ask FILE... --data DIR [--json]             the answer of every `ask`, each as a claim proved over the rows
   psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
   psefo translated FILE... --data DIR [--by NAME] [--again TEXT]...   writes what each translation was made from
@@ -255,6 +257,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
         (vec![], None, None, vec![], None, vec![], vec![]);
     let (mut kept, mut by, mut again) = (None, None, vec![]);
+    let mut asked = warning::Asked::default();
     let command = args.first().map(String::as_str).unwrap_or_default();
     let mut access = Access::default();
     let mut rest = args.iter().skip(1);
@@ -267,6 +270,11 @@ fn run(args: &[String]) -> Result<bool, String> {
                 sources.push((k.to_owned(), v.to_owned()));
             }
             "--files" => kept = Some(rest.next().ok_or("--files needs a folder")?),
+            "--kind" => asked.kind = Some(rest.next().ok_or("--kind needs a kind of warning")?.clone()),
+            "--page" => {
+                let n = rest.next().and_then(|n| n.parse().ok()).filter(|n| *n > 0);
+                asked.page = n.ok_or("--page needs a number from 1")?
+            }
             "--by" => by = Some(rest.next().ok_or("--by needs who translated")?.clone()),
             "--again" => again.push(rest.next().ok_or("--again needs the name of a text")?.clone()),
             "--at" => at = Some(rest.next().ok_or("--at needs a moment")?.clone()),
@@ -274,13 +282,19 @@ fn run(args: &[String]) -> Result<bool, String> {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--set needs NAME=value")?;
                 set.push((k.to_owned(), v.to_owned()))
             }
-            "--published" | "--json" | "--write" | "--batch" | "--setup" | "--check" => flags.push(a.as_str()),
+            "--published" | "--brief" | "--json" | "--write" | "--batch" | "--setup" | "--check" => flags.push(a.as_str()),
             f if access.option(f, &mut rest)? => {}
             f if f.starts_with("--") => return Err(format!("unknown option {f}")),
             f => files.push(f.to_owned()),
         }
     }
     let flag = |f: &str| flags.contains(&f);
+    if (asked.page > 0 || asked.kind.is_some()) && !flag("--brief") {
+        return Err("--kind and --page are of `psefo check --brief`".into());
+    }
+    if flag("--brief") && (command != "check" || !sources.is_empty()) {
+        return Err("--brief is only for `psefo check`, over one folder of rows".into());
+    }
     let stdin = || {
         let mut s = String::new();
         std::io::stdin().read_to_string(&mut s).map(|_| s).map_err(|e| e.to_string())
@@ -579,8 +593,20 @@ fn run(args: &[String]) -> Result<bool, String> {
                 return Ok(count4(Verdict4::True) == answers.len());
             }
             let folder = data_folder.ok_or("check needs --data")?;
-            let (answers, warnings) = book::check(&b, folder)?;
+            let (answers, warnings) = book::checked(&b, folder)?;
             folder.whole()?;
+            if flag("--brief") {
+                let brief = warning::brief(&answers, &warnings, &asked)?;
+                if flag("--json") {
+                    println!("{:#}", brief.json())
+                } else {
+                    print!("{brief}")
+                }
+                if let Some(rest) = book::not_checked(&b).filter(|_| !flag("--json")) {
+                    println!("{rest}")
+                }
+                return Ok(brief.ok);
+            }
             for w in warnings {
                 eprintln!("warning: {w}")
             }
