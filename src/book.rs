@@ -1525,6 +1525,42 @@ fn every_step(e: &Entry) -> bool {
     e.claim.as_ref().is_some_and(|c| c.conditions().iter().any(has))
 }
 
+/// The columns where the reader loses values that the data have, each told once.
+fn lost<'a>(what: &str, rows: impl Iterator<Item = (&'a String, &'a Vec<Cell>)>) -> Vec<String> {
+    let mut by: IndexMap<usize, (usize, String, String)> = IndexMap::new();
+    for (name, cells) in rows {
+        for (n, why) in cells.iter().enumerate().filter_map(|(n, c)| Some((n, c.lost()?))) {
+            by.entry(n).or_insert_with(|| (0, name.clone(), why.to_owned())).0 += 1
+        }
+    }
+    let fix = "Write in the column the decimals it was frozen with, or \"words\" for a text";
+    let mut by: Vec<_> = by.into_iter().collect();
+    by.sort_by_key(|(n, _)| *n);
+    by.into_iter()
+        .map(|(n, (cells, name, why))| {
+            format!("{what}: {cells} cell(s) of column {} print empty and the data have a value; the first is of {name}: {why}. {fix}", n + 1)
+        })
+        .collect()
+}
+/// "49,13": a number as one language writes it, and the book speaks several.
+fn cited_as_words(b: &Book) -> impl Iterator<Item = String> + '_ {
+    let amount = |s: &str| {
+        s.split_once(',').is_some_and(|(whole, part)| {
+            let digits = |s: &str| !s.is_empty() && s.bytes().all(|x| x.is_ascii_digit());
+            digits(part) && digits(&whole.trim_start_matches(['-', '−']).replace('.', ""))
+        })
+    };
+    b.all.psefos().into_iter().filter(|(_, p)| p.texts.len() > 1).filter_map(move |(id, p)| {
+        let mut all = p.entries.iter().filter_map(|(n, e)| {
+            let said = e.value.as_ref().and_then(Value::as_str).filter(|s| e.kind == Kind::Cited && amount(s))?;
+            Some((n, said.to_owned()))
+        });
+        let (first, said) = all.next()?;
+        let more = all.count();
+        Some(format!("{} number(s) of psefo {id} are cited as words, and every language prints them alike; the first is {first}, \"{said}\". Write a number: no quotes, and a point before the decimals", more + 1))
+    })
+}
+
 /// The verdict of every claim, in the order of the files.
 /// The answers of the questions (`ask`), each a claim proved over the frozen rows.
 pub fn ask(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::ask::Answer>, String> {
@@ -1558,9 +1594,13 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
         }
     }
     warnings.extend(open_figures(b, rows)?.into_iter().map(of("figure")));
+    warnings.extend(cited_as_words(b).map(of("cited")));
     for (id, list) in tables(b, rows)? {
         for (i, t) in list.iter().enumerate() {
-            let open: Vec<_> = t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).collect();
+            let what = format!("table {} of psefo {id}", i + 1);
+            warnings.extend(lost(&what, t.iter().map(|r| (&r.name, &r.cells))).into_iter().map(of("lost")));
+            let open: Vec<_> =
+                t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).filter(|(_, c)| c.lost().is_none()).collect();
             let mut open = open.into_iter().filter_map(|(r, c)| if let Cell::Missing(why) = c { Some((r, why)) } else { None });
             if let Some((r, why)) = open.next() {
                 let more = open.count();
@@ -1578,7 +1618,10 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
     }
     for (id, list) in dossiers(b, rows)? {
         for (i, d) in list.iter().enumerate() {
-            let open: Vec<_> = d.iter().flat_map(|r| r.fields.iter().map(move |c| (r, c))).collect();
+            let what = format!("dossier {} of psefo {id}", i + 1);
+            warnings.extend(lost(&what, d.iter().map(|r| (&r.name, &r.fields))).into_iter().map(of("lost")));
+            let open: Vec<_> =
+                d.iter().flat_map(|r| r.fields.iter().map(move |c| (r, c))).filter(|(_, c)| c.lost().is_none()).collect();
             let mut open = open.into_iter().filter_map(|(r, c)| if let Cell::Missing(why) = c { Some((r, why)) } else { None });
             if let Some((r, why)) = open.next() {
                 let more = open.count();

@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **A second verifier** (`second/verify.py`), written from the standard with no code of the engine. The CI compares the two over the conformance cases and over random claims.
 - **The proof in the editor**: over a slot, `psefo lsp` shows its claim and the recorded answer, also of a claim inside a psefo, and beside each slot what it prints (inlay hints).
 
+### Fixed
+- **A table or a dossier that loses a value says so** (#142): a cell that prints empty although the data have its value, a text under `column` or more decimals than were frozen, has a warning of its own, `lost`, one for each column. `psefo build` refuses the book. A cell that the data leave empty keeps the `table` warning.
+- **A number cited as words** (#142): `cited x "49,13"` prints the comma in every language. `check` says so (`cited`): `cited x 49.13` prints as each language writes it.
+
 ### Changed
 - A position that cannot be, whatever the missing or rounded values are, is now `false` and no longer `unproven`: "the 5th largest" of one that at most one comes before. So is a tie that the data already deny. Found by the second verifier.
 - French "près d'un tiers" is read as "almost a third", as "quase um terço" is: `check` gives one warning for the languages that say the same, and not one for French alone.

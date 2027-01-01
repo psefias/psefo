@@ -115,7 +115,10 @@ pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
                 out.fail(format!("claim {id} is {verdict}: {}{}", a.result, why.replace('\n', " ")))
             }
             proved = answers.values().filter(|a| a.verdict == Verdict::True).count();
-            out.warnings.extend(warnings.into_iter().map(|w| w.text.replace('\n', " ")));
+            for w in warnings {
+                // a book that loses a value between its rows and its page is not whole
+                if w.kind == "lost" { out.fail(w.text) } else { out.warnings.push(w.text.replace('\n', " ")) }
+            }
         }
     }
     for read in [book::tables(&b, &folder).map(drop), book::figures(&b, &folder).map(drop), book::dossiers(&b, &folder).map(drop)]

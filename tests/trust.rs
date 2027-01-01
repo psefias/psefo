@@ -252,3 +252,48 @@ fn a_batch_reads_what_a_text_imports() {
     let (_, err) = run("other.psefo", "../nowhere/laws.psefo");
     assert!(err.contains("E203") && err.contains("nowhere"), "{err}");
 }
+
+/// The data have the value and the page does not: the reader loses it, and nobody would know.
+#[test]
+fn a_cell_that_loses_its_value_is_told_and_does_not_compile() {
+    let f = Folder::new("lost");
+    let rows = ROWS.replace("\"loans\":30", "\"loans\":null");
+    f.write("data/city.jsonl", &rows);
+    let table = |column: &str| {
+        let t = format!(
+            "\n  table of all cities\n    en \"Loans\"\n    words name en \"City\"\n    column {column} en \"Books\"\n\n  en\n    # The"
+        );
+        let text = text().replace(&sha256(ROWS.as_bytes()), &sha256(rows.as_bytes())).replace("\n  en\n    # The", &t);
+        f.write("psefo/book.psefo", &text);
+        build(&f)
+    };
+    // South is empty in the data: that is no loss
+    let (code, v) = table("loans");
+    let warned =
+        |v: &Value| v["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("1 cell(s) without a value"));
+    assert!(code == 0 && warned(&v), "{v}");
+    let (code, v) = table("loans decimals 2");
+    assert!(code == 1 && warned(&v), "{v}");
+    let said = v["errors"][0].as_str().unwrap();
+    assert!(
+        said.contains("1 cell(s) of column 2 print empty") && said.contains("North") && said.contains("frozen with 0 decimals"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_number_cited_as_words_is_told_when_the_book_speaks_several_languages() {
+    let f = Folder::new("comma");
+    let with = |cited: &str, other: &str| {
+        let text = text().replace("cited law 1_964", &format!("cited law {cited}")).replace(
+            "    en \"Library\"",
+            &format!("    en \"Library\"{}", if other.is_empty() { "" } else { " pt \"Biblioteca\"" }),
+        );
+        f.write("psefo/book.psefo", &(text + other));
+        let (_, v) = build(&f);
+        v["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("cited as words"))
+    };
+    let pt = "\n  pt\n    # A maior biblioteca\n\n    O norte emprestou {north} livros. A lei é a {law}. As pessoas gostaram.{=mood} Foi um dia como os outros.\n";
+    assert!(with("\"49,13\"", pt) && with("\"1.049,13\"", pt));
+    assert!(!with("49.13", pt) && !with("\"12.527\"", pt) && !with("\"49,13\"", ""));
+}
