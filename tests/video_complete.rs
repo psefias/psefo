@@ -95,7 +95,7 @@ fn complete_video_all_18_scene_kinds_roundtrip_and_verify() {
   format "9:16"
   fps 30
   title pt "A abstenção ficou parada?" en "Did abstention stall?"
-  style "lakebrasil-cream"
+  style "cream"
   accent "#2f4a6b"
   book atlas_2026 cover "capa.png" ratio 0.7083
   narration none wpm 160 min 2.5
