@@ -1359,6 +1359,15 @@
       "why": "2022 is empty and could be higher"
     },
     {
+      "id": "series.rank_impossible",
+      "kind": "verdict",
+      "claim": "claim t\n  \"2021\" is 3rd highest\n  of 4 years\n  by enrolled for state \"Y\"\n  without_ties",
+      "verdict": "false",
+      "oracle": "select count(*) from yearly where state='Y' and (enrolled>60 or enrolled is null)",
+      "result": 1,
+      "why": "only 2022, which is empty, could be higher: it is the 1st or the 2nd"
+    },
+    {
       "id": "series.count",
       "kind": "verdict",
       "claim": "claim t\n  3 of 4 years\n  have enrolled for state \"X\" >= 100",

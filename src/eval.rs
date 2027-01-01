@@ -2267,18 +2267,29 @@ impl<'a> Evaluator<'a> {
         };
         let Some(mine) = value(me) else { return Evaluation::blocked(format!("no value for {}", me.name)) };
         let (mut better, mut tied, mut open) = (vec![], vec![], x.lacking_names());
+        let mut before = open.len() as u64;
+        let mut unsure: BTreeSet<&str> = x.lacking.iter().map(|(k, _)| k.as_str()).collect();
         for m in x.list.iter().filter(|m| m.key != key) {
             let Some(v) = value(m) else {
                 open.push(m.name.clone());
+                unsure.insert(&m.key);
+                before += 1;
                 continue;
             };
             match if order == Order::Highest { v.greater(&mine) } else { mine.greater(&v) } {
-                None => open.push(m.name.clone()),
+                None => {
+                    open.push(m.name.clone());
+                    unsure.insert(&m.key);
+                    before += 1;
+                }
                 Some(true) => better.push((m, v)),
                 // ranges that may be equal: the tie is open
                 Some(false) => match v.equal(&mine) {
                     Some(true) => tied.push(m),
-                    None => open.push(m.name.clone()),
+                    None => {
+                        open.push(m.name.clone());
+                        unsure.insert(&m.key);
+                    }
                     _ => {}
                 },
             }
@@ -2288,14 +2299,17 @@ impl<'a> Evaluator<'a> {
             if order == Order::Highest { o.reverse() } else { o }
         });
         let at = better.len() as u64 + 1;
-        let wrong_tie =
-            open.is_empty() && tied.iter().map(|m| m.key.clone()).collect::<BTreeSet<_>>() != ties.iter().map(text).collect();
-        let t = if at > position {
+        let (said, found): (BTreeSet<String>, BTreeSet<String>) =
+            (ties.iter().map(text).collect(), tied.iter().map(|m| m.key.clone()).collect());
+        // a tie that is there and nobody said, or one that was said and cannot be
+        let wrong_tie = found.difference(&said).next().is_some() || said.difference(&found).any(|k| !unsure.contains(k.as_str()));
+        // `before`: the ones that may come before it. Who may only be tied with it does not change its position
+        let t = if at > position || at + before < position || wrong_tie {
             Some(false)
         } else if !open.is_empty() {
             None
         } else {
-            Some(at == position && !wrong_tie)
+            Some(at == position)
         };
         let mut evidence = vec![];
         if !better.is_empty() {

@@ -427,3 +427,36 @@ period y2026
     send(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }));
     assert!(child.wait().unwrap().success());
 }
+
+/// The proof beside the sentence: the slot says its claim, its answer and what it prints.
+#[test]
+fn a_slot_shows_its_claim_and_what_it_prints() {
+    let text = "universe cities\n  from \"city\"\n  key city\n  label name\n  size 2\n\nperiod now\n  covers 2022\n\nmeasure loans\n  from \"city\"\n  value loans\n  unit \"books\"\n  during now\n\npsefo a\n\n  claim north\n    loans of city 1\n    is 1200\n\n  cited law 1964\n    source \"Library Act\"\n\n  pt\n    Foram {north} livros, pela {law} lei.\n";
+    let mut child =
+        Command::new(env!("CARGO_BIN_EXE_psefo")).arg("lsp").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let (mut stdin, mut stdout) = (child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()));
+    send(&mut stdin, &json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}));
+    assert_eq!(recv(&mut stdout)["result"]["capabilities"]["inlayHintProvider"], true);
+    let doc = json!({"uri":"file:///none/a.psefo","text":text});
+    send(&mut stdin, &json!({"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":doc}}));
+    assert_eq!(recv(&mut stdout)["params"]["diagnostics"], json!([]));
+    let line = text.lines().position(|l| l.contains("Foram")).unwrap();
+    let mut ask = |id: i32, method: &str, rest: Value| {
+        let mut params = json!({"textDocument":{"uri":"file:///none/a.psefo"}});
+        params.as_object_mut().unwrap().extend(rest.as_object().unwrap().clone());
+        send(&mut stdin, &json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}));
+        recv(&mut stdout)["result"].clone()
+    };
+    let at = |c: usize| json!({"position":{"line":line,"character":c}});
+    let said = ask(2, "textDocument/hover", at(13))["contents"]["value"].as_str().unwrap().to_owned();
+    assert!(said.contains("**claim** `north`") && said.contains("is 1200") && said.contains("no answer is recorded"), "{said}");
+    let said = ask(3, "textDocument/hover", at(33))["contents"]["value"].as_str().unwrap().to_owned();
+    assert!(said.contains("nobody computed it: Library Act"), "{said}");
+    let hints =
+        ask(4, "textDocument/inlayHint", json!({"range":{"start":{"line":0,"character":0},"end":{"line":99,"character":0}}}));
+    let labels: Vec<_> = hints.as_array().unwrap().iter().map(|h| h["label"].as_str().unwrap()).collect();
+    assert_eq!(labels, ["1.200", "1.964"]);
+    assert_eq!(hints[0]["position"], json!({"line":line,"character":17}));
+    send(&mut stdin, &json!({"jsonrpc":"2.0","method":"exit"}));
+    child.wait().unwrap();
+}

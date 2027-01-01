@@ -367,6 +367,14 @@ claim c_round
         hit("E307", "E307");
     }
 
+    // E308: words bound to a claim that does not prove them
+    {
+        let text = "psefo p\n\n  cited x 62\n    source \"report\"\n\n  pt\n    Foi {x: o dobro}.\n";
+        let read = parse(text, &Vocabulary::default(), None);
+        assert!(read.problems.iter().any(|p| p.code == "E308"), "{:?}", read.problems);
+        hit("E308", "E308");
+    }
+
     // Book compilation invariants (E306, E601, E602, E604, E606, E607)
     {
         struct Mem(MemoryRows);

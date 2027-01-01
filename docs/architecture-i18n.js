@@ -3,7 +3,7 @@ window.PSEFO_ARCH_I18N = {
   en: {
     tag: 'en',
     title: 'Psefo — Level-3 Compiler & Neuro-Symbolic Architecture',
-    subtitle: 'Deterministic exact-rational claim verification · 188/188 + 42/42 conformance · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Deterministic exact-rational claim verification · 189/189 + 42/42 conformance · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Zoom out', zfit: 'Fit to view', zin: 'Zoom in',
       prev: 'Previous', play: 'Play', next: 'Next', restart: 'Restart',
@@ -15,7 +15,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'external', process: 'process', datastore: 'data store', dataflow: 'data flow' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Declarative front-end', tip: 'Off-side parser, lossless canonical formatter, and psefo/1 JSON AST schema.' },
-      { id: 'static',   step: 3, label: 'Static gate',           tip: '44 stable codes E001–E701 block ambiguous rankings, units, and ties early.' },
+      { id: 'static',   step: 3, label: 'Static gate',           tip: '45 stable codes E001–E701 block ambiguous rankings, units, and ties early.' },
       { id: 'kernel',   step: 4, label: 'Exact kernel',          tip: 'BigUint/Rat arithmetic, exact intervals, Kleene logic, and 4 SHA-256 prints.' },
       { id: 'rlvr',     step: 7, label: 'Pure-Rust RLVR',        tip: 'psefo neural detects claims, scores candidates in microseconds, and checks alignment.' }
     ],
@@ -50,10 +50,10 @@ window.PSEFO_ARCH_I18N = {
       e_verdict_ledger: 'what was checked'
     },
     steps: {
-      s0: ['Overview: Symbolic Verification + RLVR', 'Level-3 Compiler & Pure-Rust Neuro-Symbolic Pipeline', 'Psefo compiles declarative claims (`.psefo`) against **frozen JSONL snapshots** through an **exact rational kernel** (`BigUint`/`Rat`) with **zero `f64` drift**, **44 static diagnostic codes (`E001`–`E701`)**, **4 SHA-256 prints**, and a **pure-Rust `psefo neural` RLVR loop**. Press **Next** (`→`) to walk through each stage.'],
+      s0: ['Overview: Symbolic Verification + RLVR', 'Level-3 Compiler & Pure-Rust Neuro-Symbolic Pipeline', 'Psefo compiles declarative claims (`.psefo`) against **frozen JSONL snapshots** through an **exact rational kernel** (`BigUint`/`Rat`) with **zero `f64` drift**, **45 static diagnostic codes (`E001`–`E701`)**, **4 SHA-256 prints**, and a **pure-Rust `psefo neural` RLVR loop**. Press **Next** (`→`) to walk through each stage.'],
       s1: ['1. Declarative Claims & Frozen Data', '.psefo Source → Parser + Frozen JSONL', 'Psefo separates **what a sentence states** (`.psefo`) from **frozen tabular snapshots** (`*.jsonl` pinned by SHA-256). The engine opens no database, executes no SQL, and never reads wall-clock time during evaluation.'],
       s2: ['2. Off-Side Parser & Canonical AST', '.psefo Source → Parser & psefo/1 AST → Type Checker', 'Parses indentation-delimited blocks, derived measures (`share_of`, `/`, `+`, `-`, rolling `over N`), bounded `join`s, series movements (`rise`/`fall`/`change`), Kleene `or`, `except`/`where`, and multilingual `psefo` passages (`E301`–`E305`). Guarantees **lossless round-trip**: `parse(format(parse(D))) == parse(D)`.'],
-      s3: ['3. Static Type Checker (E001–E701)', 'Parser & AST → Type Checker → [valid] AST', 'Before touching any row, **44 stable diagnostic codes** reject missing universes (`E101`), undeclared ties (`E102`), unit/base/period mismatches (`E201`–`E202`), vacuous limits (`E205`), undeclared pre-rounding (`E213`), and unbacked prose numbers (`E305`).'],
+      s3: ['3. Static Type Checker (E001–E701)', 'Parser & AST → Type Checker → [valid] AST', 'Before touching any row, **45 stable diagnostic codes** reject missing universes (`E101`), undeclared ties (`E102`), unit/base/period mismatches (`E201`–`E202`), vacuous limits (`E205`), undeclared pre-rounding (`E213`), and unbacked prose numbers (`E305`).'],
       s4: ['4. Exact Rational & Kleene Engine', 'Frozen JSONL → SHA-256 Pin & Intervals → Exact Engine', 'Zero IEEE-754 `f64` drift. Every aggregation, ratio, percentage, and movement uses **reduced arbitrary-precision rationals (`BigUint`/`Rat`)**, exact half-away-from-zero decimal rounding, exact pre-rounded intervals `± 1/(2·10^N)` with `AffineRat` correlation cancellation, and **Kleene K3 / Belnap FOUR logic** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 SHA-256 Prints & Level-3 Recheck', 'Exact Rational Engine → 4 Prints · Recheck · Verdict', 'Four canonical SHA-256 prints (`claim`, `measures`, `data`, `written`) drive **Level-3 incremental `recheck`** (42/42 conformance): classifies `same`, `moved`, `broken`, `unsettled`, detects engine drift (`E501`), and flags which multilingual passages require revision.'],
       s6: ['6. Single Native Binary: CLI, MCP & LSP', '4 Prints · Verdict → CLI · MCP · LSP', 'One Rust program, `psefo`, powers CI (`psefo check`, `ask`, `record`, `recheck`, `fmt`, `tree`, `schema`), coding agents via **Model Context Protocol** (`psefo mcp`), and IDEs via **Language Server Protocol** (`psefo lsp`).'],
@@ -65,7 +65,7 @@ window.PSEFO_ARCH_I18N = {
   pt: {
     tag: 'pt-BR',
     title: 'Psefo — Compilador Nível 3 & Arquitetura Neuro-Simbólica',
-    subtitle: 'Verificação exata em racionais · conformidade 188/188 + 42/42 · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Verificação exata em racionais · conformidade 189/189 + 42/42 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Diminuir zoom', zfit: 'Ajustar à tela', zin: 'Aumentar zoom',
       prev: 'Anterior', play: 'Reproduzir', next: 'Próximo', restart: 'Reiniciar',
@@ -77,7 +77,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'externo', process: 'processo', datastore: 'armazenamento', dataflow: 'fluxo de dados' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Front-end declarativo', tip: 'Parser por indentação, formatador canônico sem perdas e schema JSON AST psefo/1.' },
-      { id: 'static',   step: 3, label: 'Portão estático',       tip: '44 códigos estáveis E001–E701 bloqueiam rankings, unidades e empates ambíguos antes dos dados.' },
+      { id: 'static',   step: 3, label: 'Portão estático',       tip: '45 códigos estáveis E001–E701 bloqueiam rankings, unidades e empates ambíguos antes dos dados.' },
       { id: 'kernel',   step: 4, label: 'Núcleo exato',          tip: 'Aritmética BigUint/Rat, intervalos exatos, lógica de Kleene e 4 prints SHA-256.' },
       { id: 'rlvr',     step: 7, label: 'Loop RLVR (Rust)',      tip: 'psefo neural detecta claims, pontua candidatos em microssegundos e valida alinhamento.' }
     ],
@@ -112,10 +112,10 @@ window.PSEFO_ARCH_I18N = {
       e_verdict_ledger: 'o que foi conferido'
     },
     steps: {
-      s0: ['Visão Geral: Verificação Simbólica + RLVR', 'Compilador Nível 3 & Pipeline Neuro-Simbólico em Rust', 'O Psefo compila afirmações declarativas (`.psefo`) contra **snapshots JSONL congelados** em um **núcleo racional exato** (`BigUint`/`Rat`) sem desvio `f64`, com **44 códigos estáticos (`E001`–`E701`)**, **4 impressões SHA-256** e o loop RLVR em Rust puro (`psefo neural`). Clique em **Próximo** (`→`) para percorrer cada etapa.'],
+      s0: ['Visão Geral: Verificação Simbólica + RLVR', 'Compilador Nível 3 & Pipeline Neuro-Simbólico em Rust', 'O Psefo compila afirmações declarativas (`.psefo`) contra **snapshots JSONL congelados** em um **núcleo racional exato** (`BigUint`/`Rat`) sem desvio `f64`, com **45 códigos estáticos (`E001`–`E701`)**, **4 impressões SHA-256** e o loop RLVR em Rust puro (`psefo neural`). Clique em **Próximo** (`→`) para percorrer cada etapa.'],
       s1: ['1. Afirmações Declarativas & Dados Congelados', 'Código .psefo → Parser + JSONL Congelado', 'O Psefo separa **o que uma frase afirma** (`.psefo`) dos **snapshots tabulares congelados** (`*.jsonl` fixados por SHA-256). O motor não abre bancos, não executa SQL e nunca lê relógio durante a avaliação.'],
       s2: ['2. Parser por Indentação & AST Canônica', 'Código .psefo → Parser & AST psefo/1 → Verificador', 'Analisa blocos por indentação, medidas derivadas (`share_of`, `/`, `+`, `-`, média móvel `over N`), `join`s restritos, variações (`rise`/`fall`/`change`), `or` de Kleene, `except`/`where` e passagens multilíngues (`E301`–`E305`). Garante **round-trip sem perdas**: `parse(format(parse(D))) == parse(D)`.'],
-      s3: ['3. Verificador Estático (E001–E701)', 'Parser & AST → Verificador → AST [válida]', 'Antes de ler uma única linha, **44 códigos estáveis** rejeitam universos ausentes (`E101`), empates não declarados (`E102`), choques de unidade/período (`E201`–`E202`), limites vazios (`E205`), pré-arredondamento omitido (`E213`) e números soltos na prosa (`E305`).'],
+      s3: ['3. Verificador Estático (E001–E701)', 'Parser & AST → Verificador → AST [válida]', 'Antes de ler uma única linha, **45 códigos estáveis** rejeitam universos ausentes (`E101`), empates não declarados (`E102`), choques de unidade/período (`E201`–`E202`), limites vazios (`E205`), pré-arredondamento omitido (`E213`) e números soltos na prosa (`E305`).'],
       s4: ['4. Motor Racional Exato & Lógica de Kleene', 'JSONL Congelado → SHA-256 & Intervalos → Motor Exato', 'Zero erro de ponto flutuante `f64`. Toda agregação, razão, percentual e variação usa **racionais reduzidos de precisão arbitrária (`BigUint`/`Rat`)**, arredondamento decimal exato, intervalos `± 1/(2·10^N)` com cancelamento afim `AffineRat`, e **lógica Kleene K3 / Belnap FOUR** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 Prints SHA-256 & Recheck Nível 3', 'Motor Racional Exato → 4 Prints · Recheck · Veredicto', 'Quatro impressões SHA-256 (`claim`, `measures`, `data`, `written`) conduzem o **`recheck` incremental Nível 3** (42/42): classifica `same`, `moved`, `broken`, `unsettled`, detecta deriva do motor (`E501`) e aponta quais passagens precisam de revisão.'],
       s6: ['6. Binário Nativo Único: CLI, MCP & LSP', '4 Prints · Veredicto → CLI · MCP · LSP', 'Um único programa em Rust, o `psefo`, alimenta CI (`psefo check`, `ask`, `record`, `recheck`, `fmt`, `tree`, `schema`), agentes via **Model Context Protocol** (`psefo mcp`) e editores via **Language Server Protocol** (`psefo lsp`).'],
@@ -127,7 +127,7 @@ window.PSEFO_ARCH_I18N = {
   es: {
     tag: 'es',
     title: 'Psefo — Compilador Nivel 3 y Arquitectura Neuro-Simbólica',
-    subtitle: 'Verificación racional exacta · conformidad 188/188 + 42/42 · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Verificación racional exacta · conformidad 189/189 + 42/42 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Alejar', zfit: 'Ajustar a vista', zin: 'Acercar',
       prev: 'Anterior', play: 'Reproducir', next: 'Siguiente', restart: 'Reiniciar',
@@ -139,7 +139,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'externo', process: 'proceso', datastore: 'almacén', dataflow: 'flujo de datos' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Front-end declarativo', tip: 'Parser por sangría, formateador canónico sin pérdidas y schema JSON AST psefo/1.' },
-      { id: 'static',   step: 3, label: 'Puerta estática',       tip: '44 códigos estables E001–E701 bloquean rankings, unidades y empates ambiguos.' },
+      { id: 'static',   step: 3, label: 'Puerta estática',       tip: '45 códigos estables E001–E701 bloquean rankings, unidades y empates ambiguos.' },
       { id: 'kernel',   step: 4, label: 'Núcleo exacto',         tip: 'Aritmética BigUint/Rat, intervalos exactos, lógica de Kleene y 4 huellas SHA-256.' },
       { id: 'rlvr',     step: 7, label: 'Bucle RLVR (Rust)',     tip: 'psefo neural detecta afirmaciones, evalúa en microsegundos y verifica alineación.' }
     ],
@@ -174,10 +174,10 @@ window.PSEFO_ARCH_I18N = {
       e_verdict_ledger: 'lo verificado'
     },
     steps: {
-      s0: ['Resumen: Verificación Simbólica + RLVR', 'Compilador Nivel 3 y Pipeline Neuro-Simbólico en Rust', 'Psefo compila afirmaciones declarativas (`.psefo`) contra **instantáneas JSONL congeladas** en un **núcleo racional exacto** (`BigUint`/`Rat`) sin deriva `f64`, con **44 códigos estáticos (`E001`–`E701`)**, **4 huellas SHA-256** y el ciclo RLVR en Rust puro (`psefo neural`).'],
+      s0: ['Resumen: Verificación Simbólica + RLVR', 'Compilador Nivel 3 y Pipeline Neuro-Simbólico en Rust', 'Psefo compila afirmaciones declarativas (`.psefo`) contra **instantáneas JSONL congeladas** en un **núcleo racional exacto** (`BigUint`/`Rat`) sin deriva `f64`, con **45 códigos estáticos (`E001`–`E701`)**, **4 huellas SHA-256** y el ciclo RLVR en Rust puro (`psefo neural`).'],
       s1: ['1. Afirmaciones Declarativas y Datos Congelados', 'Fuente .psefo → Parser + JSONL Congelado', 'Separa **lo que afirma una oración** (`.psefo`) de las **tablas congeladas** (`*.jsonl` fijadas con SHA-256). No abre bases de datos, no ejecuta SQL ni lee el reloj del sistema.'],
       s2: ['2. Parser por Indentación y AST Canónico', 'Fuente .psefo → Parser y AST → Verificador', 'Analiza medidas derivadas (`share_of`, `/`, `+`, `-`, `over N`), `join`s acotados, variaciones (`rise`/`fall`/`change`), `or` de Kleene, `except`/`where` y pasajes multilingües (`E301`–`E305`) con **ida y vuelta sin pérdida**.'],
-      s3: ['3. Verificador Estático (E001–E701)', 'Parser y AST → Verificador → AST [válido]', 'Antes de leer una fila, **44 códigos estables** rechazan universos faltantes (`E101`), empates omitidos (`E102`), choques de unidad/periodo (`E201`–`E202`), prerredondeo no declarado (`E213`) y números sueltos (`E305`).'],
+      s3: ['3. Verificador Estático (E001–E701)', 'Parser y AST → Verificador → AST [válido]', 'Antes de leer una fila, **45 códigos estables** rechazan universos faltantes (`E101`), empates omitidos (`E102`), choques de unidad/periodo (`E201`–`E202`), prerredondeo no declarado (`E213`) y números sueltos (`E305`).'],
       s4: ['4. Motor Racional Exacto y Kleene', 'JSONL Congelado → Intervalos → Motor Exacto', 'Cero deriva IEEE-754 `f64`. Cada cálculo usa **racionales exactos (`BigUint`/`Rat`)**, intervalos `± 1/(2·10^N)` con cancelación afín `AffineRat`, y **lógica Kleene K3 / Belnap FOUR** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 Huellas SHA-256 y Recheck Nivel 3', 'Motor Exacto → 4 Prints · Recheck · Veredicto', 'Cuatro huellas SHA-256 (`claim`, `measures`, `data`, `written`) impulsan el **`recheck` incremental Nivel 3** (42/42), clasificando `same`, `moved`, `broken`, `unsettled` y deriva del motor (`E501`).'],
       s6: ['6. Binario Nativo Único: CLI, MCP y LSP', '4 Prints · Veredicto → CLI · MCP · LSP', 'Un solo programa en Rust, `psefo`, impulsa CI (`psefo check`, `ask`, `recheck`, `fmt`, `tree`, `schema`), agentes via **MCP** (`psefo mcp`) e IDEs via **LSP** (`psefo lsp`).'],
@@ -189,7 +189,7 @@ window.PSEFO_ARCH_I18N = {
   fr: {
     tag: 'fr',
     title: 'Psefo — Compilateur Niveau 3 & Architecture Neuro-Symbolique',
-    subtitle: 'Vérification rationnelle exacte · conformité 188/188 + 42/42 · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Vérification rationnelle exacte · conformité 189/189 + 42/42 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Dézoomer', zfit: 'Ajuster à la vue', zin: 'Zoomer',
       prev: 'Précédent', play: 'Lire', next: 'Suivant', restart: 'Recommencer',
@@ -201,7 +201,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'externe', process: 'processus', datastore: 'stockage', dataflow: 'flux de données' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Frontal déclaratif',  tip: 'Analyseur off-side, formateur canonique sans perte et schéma JSON psefo/1.' },
-      { id: 'static',   step: 3, label: 'Filtre statique',     tip: '44 codes stables E001–E701 rejettent classements, unités et égalités ambigus.' },
+      { id: 'static',   step: 3, label: 'Filtre statique',     tip: '45 codes stables E001–E701 rejettent classements, unités et égalités ambigus.' },
       { id: 'kernel',   step: 4, label: 'Noyau exact',         tip: 'Arithmétique BigUint/Rat, intervalles exacts, logique de Kleene et 4 empreintes SHA-256.' },
       { id: 'rlvr',     step: 7, label: 'Boucle RLVR (Rust)',  tip: 'psefo neural détecte les assertions, évalue en microsecondes et vérifie l’alignement.' }
     ],
@@ -236,10 +236,10 @@ window.PSEFO_ARCH_I18N = {
       e_verdict_ledger: 'ce qui a été vérifié'
     },
     steps: {
-      s0: ['Vue d’ensemble : Vérification Symbolique + RLVR', 'Compilateur Niveau 3 & Pipeline Neuro-Symbolique Rust', 'Psefo compile des assertions déclaratives (`.psefo`) contre des **instantanés JSONL figés** via un **noyau rationnel exact** (`BigUint`/`Rat`), **44 codes statiques (`E001`–`E701`)**, **4 empreintes SHA-256** et une boucle RLVR pur Rust (`psefo neural`).'],
+      s0: ['Vue d’ensemble : Vérification Symbolique + RLVR', 'Compilateur Niveau 3 & Pipeline Neuro-Symbolique Rust', 'Psefo compile des assertions déclaratives (`.psefo`) contre des **instantanés JSONL figés** via un **noyau rationnel exact** (`BigUint`/`Rat`), **45 codes statiques (`E001`–`E701`)**, **4 empreintes SHA-256** et une boucle RLVR pur Rust (`psefo neural`).'],
       s1: ['1. Assertions Déclaratives & Données Figées', 'Source .psefo → Parseur + JSONL Figé', 'Sépare **ce qu’affirme une phrase** (`.psefo`) des **tables figées** (`*.jsonl` scellées par SHA-256). Aucune base de données, aucun SQL, aucune lecture d’horloge.'],
       s2: ['2. Parseur par Indentation & AST Canonique', 'Source .psefo → Parseur & AST → Vérificateur', 'Analyse mesures dérivées (`share_of`, `/`, `+`, `-`, `over N`), jointures bornées `join`, variations (`rise`/`fall`/`change`), `or` de Kleene, `except`/`where` et passages multilingues (`E301`–`E305`) avec **aller-retour sans perte**.'],
-      s3: ['3. Vérificateur Statique (E001–E701)', 'Parseur & AST → Vérificateur → AST [valide]', 'Avant de lire une ligne, **44 diagnostics stables** rejettent univers manquants (`E101`), égalités non déclarées (`E102`), incompatibilités d’unité/période (`E201`–`E202`), pré-arrondi omis (`E213`) et nombres isolés (`E305`).'],
+      s3: ['3. Vérificateur Statique (E001–E701)', 'Parseur & AST → Vérificateur → AST [valide]', 'Avant de lire une ligne, **45 diagnostics stables** rejettent univers manquants (`E101`), égalités non déclarées (`E102`), incompatibilités d’unité/période (`E201`–`E202`), pré-arrondi omis (`E213`) et nombres isolés (`E305`).'],
       s4: ['4. Moteur Rationnel Exact & Kleene', 'JSONL Figé → Intervalles → Moteur Exact', 'Zéro dérive flottante `f64`. Chaque calcul utilise des **rationnels exacts (`BigUint`/`Rat`)**, des intervalles `± 1/(2·10^N)` avec annulation affine `AffineRat`, et la **logique Kleene K3 / Belnap FOUR** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 Empreintes SHA-256 & Recheck Niveau 3', 'Moteur Exact → 4 Empreintes · Recheck · Verdict', 'Quatre empreintes SHA-256 (`claim`, `measures`, `data`, `written`) pilotent le **`recheck` incrémental Niveau 3** (42/42), classant `same`, `moved`, `broken`, `unsettled` et la dérive moteur (`E501`).'],
       s6: ['6. Binaire Natif Unique : CLI, MCP & LSP', '4 Empreintes · Verdict → CLI · MCP · LSP', 'Un seul programme en Rust, `psefo`, alimente la CI (`psefo check`, `ask`, `recheck`, `fmt`, `tree`, `schema`), les agents via **MCP** (`psefo mcp`) et les éditeurs via **LSP** (`psefo lsp`).'],
@@ -251,7 +251,7 @@ window.PSEFO_ARCH_I18N = {
   de: {
     tag: 'de',
     title: 'Psefo — Level-3-Compiler & Neuro-Symbolische Architektur',
-    subtitle: 'Exakte rationale Verifikation · 188/188 + 42/42 Konformität · 100% Rust · CLI / MCP / LSP',
+    subtitle: 'Exakte rationale Verifikation · 189/189 + 42/42 Konformität · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: 'Verkleinern', zfit: 'Einpassen', zin: 'Vergrößern',
       prev: 'Zurück', play: 'Abspielen', next: 'Weiter', restart: 'Neu starten',
@@ -263,7 +263,7 @@ window.PSEFO_ARCH_I18N = {
     legend: { external: 'extern', process: 'Prozess', datastore: 'Datenspeicher', dataflow: 'Datenfluss' },
     pillars: [
       { id: 'frontend', step: 2, label: 'Deklaratives Front-end', tip: 'Einrückungs-Parser, verlustfreier Formatierer und psefo/1-JSON-AST-Schema.' },
-      { id: 'static',   step: 3, label: 'Statisches Gate',        tip: '44 stabile Codes E001–E701 blockieren mehrdeutige Rangfolgen, Einheiten und Gleichstände.' },
+      { id: 'static',   step: 3, label: 'Statisches Gate',        tip: '45 stabile Codes E001–E701 blockieren mehrdeutige Rangfolgen, Einheiten und Gleichstände.' },
       { id: 'kernel',   step: 4, label: 'Exakter Kern',           tip: 'BigUint/Rat-Arithmetik, exakte Intervalle, Kleene-Logik und 4 SHA-256-Prints.' },
       { id: 'rlvr',     step: 7, label: 'Pure-Rust RLVR',         tip: 'psefo neural erkennt Aussagen, bewertet Kandidaten in Mikrosekunden und prüft Abgleich.' }
     ],
@@ -298,10 +298,10 @@ window.PSEFO_ARCH_I18N = {
       e_verdict_ledger: 'was geprüft wurde'
     },
     steps: {
-      s0: ['Überblick: Symbolische Verifikation + RLVR', 'Level-3-Compiler & Pure-Rust Neuro-Symbolische Pipeline', 'Psefo kompiliert deklarative Aussagen (`.psefo`) gegen **eingefrorene JSONL-Snapshots** in einem **exakten rationalen Kern** (`BigUint`/`Rat`) ohne `f64`-Drift, mit **44 Diagnosecodes (`E001`–`E701`)**, **4 SHA-256-Prints** und der reinen Rust-RLVR-Schleife (`psefo neural`).'],
+      s0: ['Überblick: Symbolische Verifikation + RLVR', 'Level-3-Compiler & Pure-Rust Neuro-Symbolische Pipeline', 'Psefo kompiliert deklarative Aussagen (`.psefo`) gegen **eingefrorene JSONL-Snapshots** in einem **exakten rationalen Kern** (`BigUint`/`Rat`) ohne `f64`-Drift, mit **45 Diagnosecodes (`E001`–`E701`)**, **4 SHA-256-Prints** und der reinen Rust-RLVR-Schleife (`psefo neural`).'],
       s1: ['1. Deklarative Aussagen & Eingefrorene Daten', '.psefo-Quelltext → Parser + Eingefrorenes JSONL', 'Trennt **was ein Satz aussagt** (`.psefo`) von **eingefrorenen Tabellen** (`*.jsonl` per SHA-256 fixiert). Keine Datenbank, kein SQL, keine Systemuhr.'],
       s2: ['2. Einrückungs-Parser & Kanonischer AST', '.psefo-Quelltext → Parser & AST → Prüfer', 'Parst abgeleitete Kennzahlen (`share_of`, `/`, `+`, `-`, `over N`), beschränkte `join`s, Veränderungen (`rise`/`fall`/`change`), Kleene-`or`, `except`/`where` und mehrsprachige Passagen (`E301`–`E305`) mit **verlustfreiem Round-Trip**.'],
-      s3: ['3. Statischer Typprüfer (E001–E701)', 'Parser & AST → Prüfer → [gültiger] AST', 'Bevor eine Zeile gelesen wird, weisen **44 stabile Codes** fehlende Grundgesamtheiten (`E101`), fehlende Gleichstandsregeln (`E102`), Einheiten-/Zeitraumfehler (`E201`–`E202`), nicht deklarierte Vorrundung (`E213`) und ungedeckte Zahlen (`E305`) zurück.'],
+      s3: ['3. Statischer Typprüfer (E001–E701)', 'Parser & AST → Prüfer → [gültiger] AST', 'Bevor eine Zeile gelesen wird, weisen **45 stabile Codes** fehlende Grundgesamtheiten (`E101`), fehlende Gleichstandsregeln (`E102`), Einheiten-/Zeitraumfehler (`E201`–`E202`), nicht deklarierte Vorrundung (`E213`) und ungedeckte Zahlen (`E305`) zurück.'],
       s4: ['4. Exakte Rational- & Kleene-Engine', 'JSONL → SHA-256 & Intervalle → Exakte Engine', 'Kein IEEE-754-`f64`-Drift. Jede Berechnung nutzt **exakte Brüche (`BigUint`/`Rat`)**, exakte Intervalle `± 1/(2·10^N)` mit `AffineRat`-Korrelationskürzung und **Kleene-K3- / Belnap-FOUR-Logik** (`true`, `false`, `unproven`, `both`).'],
       s5: ['5. 4 SHA-256-Prints & Level-3-Recheck', 'Exakte Engine → 4 Prints · Recheck · Urteil', 'Vier SHA-256-Prints (`claim`, `measures`, `data`, `written`) steuern das **inkrementelle Level-3-`recheck`** (42/42), klassifizieren `same`, `moved`, `broken`, `unsettled` und erkennen Engine-Drift (`E501`).'],
       s6: ['6. Ein natives Binary: CLI, MCP & LSP', '4 Prints · Urteil → CLI · MCP · LSP', 'Ein einziges Rust-Programm, `psefo`, betreibt CI (`psefo check`, `ask`, `recheck`, `fmt`, `tree`, `schema`), Agenten via **MCP** (`psefo mcp`) und Editoren via **LSP** (`psefo lsp`).'],
@@ -313,7 +313,7 @@ window.PSEFO_ARCH_I18N = {
   ja: {
     tag: 'ja',
     title: 'Psefo — レベル3コンパイラ & ニューロシンボリック構成',
-    subtitle: '厳密有理数検証 · 188/188 + 42/42 準拠 · 100% Rust · CLI / MCP / LSP',
+    subtitle: '厳密有理数検証 · 189/189 + 42/42 準拠 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: '縮小', zfit: '全体表示', zin: '拡大',
       prev: '前へ', play: '再生', next: '次へ', restart: '最初から',
@@ -375,7 +375,7 @@ window.PSEFO_ARCH_I18N = {
   zh: {
     tag: 'zh-CN',
     title: 'Psefo — 三级编译器与神经符号架构',
-    subtitle: '确定性精确有理数验证 · 188/188 + 42/42 合规 · 100% Rust · CLI / MCP / LSP',
+    subtitle: '确定性精确有理数验证 · 189/189 + 42/42 合规 · 100% Rust · CLI / MCP / LSP',
     ui: {
       zout: '缩小', zfit: '适应视图', zin: '放大',
       prev: '上一步', play: '播放', next: '下一步', restart: '重新开始',

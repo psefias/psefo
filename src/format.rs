@@ -1162,7 +1162,12 @@ impl Writer<'_> {
             ],
             Body::Entry(e) | Body::Ask(Question::One(e)) => {
                 let Some(claim) = &e.claim else {
-                    return origin(&e.origin).into_iter().chain(given("because", &e.reason)).chain(notes(&e.notes)).collect();
+                    return origin(&e.origin)
+                        .into_iter()
+                        .chain(e.proved_in.iter().map(|p| format!("proved_in {} claim {}", word(&p.book), word(&p.claim))))
+                        .chain(given("because", &e.reason))
+                        .chain(notes(&e.notes))
+                        .collect();
                 };
                 let (mut out, shown) = self.statement(e, claim);
                 if !shown {

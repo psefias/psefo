@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Words bound to a claim**: `{growth: almost tripled}` prints the words, and the book is refused (`E308`) when the claim does not prove them: a size, a rise or a fall, every step of a series, a place, more or less than, all, none or most, in the five languages.
+- **`psefo build DIR`**: whether the folder of a book compiles, with every error at once. It writes nothing.
+- **`psefo coverage`**: which sentences have a proof, a source, a declaration, or nothing behind them.
+- **`psefo why CLAIM`** and **`psefo trust`**: what a proof rests on, and what a book takes on trust.
+- **A claim of another book**: `cited north 60 … proved_in library claim north`. With `--shelf`, `check` and `build` refuse it when the other book no longer proves it or proves another value.
+- **`psefo tree --batch` follows an import**: a file that several books share need not be sent with each.
+- **A second verifier** (`second/verify.py`), written from the standard with no code of the engine. The CI compares the two over the conformance cases and over random claims.
+- **The proof in the editor**: over a slot, `psefo lsp` shows its claim and the recorded answer, also of a claim inside a psefo, and beside each slot what it prints (inlay hints).
+
+### Changed
+- A position that cannot be, whatever the missing or rounded values are, is now `false` and no longer `unproven`: "the 5th largest" of one that at most one comes before. So is a tie that the data already deny. Found by the second verifier.
+- French "près d'un tiers" is read as "almost a third", as "quase um terço" is: `check` gives one warning for the languages that say the same, and not one for French alone.
+- The standard says two rules that only the engine had: a cell frozen with the decimals of the claim is compared as it is stored, and the size of a universe counts its distinct keys.
+
 ## [0.14.0] - 2027-01-01
 
 ### Added

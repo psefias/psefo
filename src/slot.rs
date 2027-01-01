@@ -387,6 +387,7 @@ pub(crate) fn slots(text: &str) -> impl Iterator<Item = (&str, &str)> {
         let raw = raw.trim();
         (!raw.is_empty()
             && !raw.starts_with('=')
+            && crate::bound::bound(raw).is_none()
             && crate::parse::reference(raw).is_none()
             && crate::thing::chapter(raw).is_none())
         .then(|| raw.split_once(char::is_whitespace).map_or((raw, ""), |(id, m)| (id, m.trim())))
@@ -405,6 +406,9 @@ pub(crate) fn problem<'e>(
     entry: impl Fn(&str) -> Option<&'e Entry>,
 ) -> Option<Refusal> {
     if let Some(r) = crate::thing::problem(vocabulary, text, language, |id| entry(id).is_some()) {
+        return Some(r);
+    }
+    if let Some(r) = crate::bound::problem(text, language, vocabulary, &entry) {
         return Some(r);
     }
     slots(text).filter(|(_, m)| !m.is_empty()).find_map(|(id, m)| {

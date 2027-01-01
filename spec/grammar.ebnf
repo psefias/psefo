@@ -204,7 +204,8 @@ queried     = "queried" ID ( printed | STRING ) [ "as" STRING ] [ "label" STRING
 prelude     = "prelude" STRING SQL ;
 editorial   = "editorial" ID printed [ "as" STRING ] [ "label" STRING ] [ "during" STRING ] origin { "note" STRING } ;
 (* a cited number is printed by each language its own way; its "%" is in the text *)
-cited       = "cited" ID [ DAY | STRING | NUMBER [ "exact" | decimals ] ] origin { "note" STRING } ;
+cited       = "cited" ID [ DAY | STRING | NUMBER [ "exact" | decimals ] ] origin
+              [ "proved_in" NAME "claim" ID ] { "note" STRING } ;   (* the claim of another book that proves it: see --shelf *)
 unchecked   = "unchecked" ID [ origin ] "because" STRING { "note" STRING } ;
 claim       = "claim" ID statement [ "printed" printed ] [ "prints" STRING ] credit ;
 
@@ -359,8 +360,12 @@ slot_mod    = "in_full"                                       (* a day *)
             | "in_thousands" | "in_millions" | "in_billions" | "in_trillions" | "compact" | "as_percent"
             | "0" | "1" | "2" | "3" | "4" | "5" | "6"         (* the decimals to print *)
             | "signed" | "abs" ;
+bound_words = character { character } ;       (* words that the claim proves, in the language of the text: "almost tripled",
+                                                "fell every year", "the second largest". No brace and no digit; a word that
+                                                no claim proves is refused (`E308`) *)
 paragraph   = [ "# " ] { character | "{{" | "}}"
                        | "{" ID { " " slot_mod } "}"
+                       | "{" ID ":" bound_words "}"
                        | "{=" ID { " " ID } "}"
                        | "{" ( "table" | "figure" ) NAME [ " " INTEGER ] "}" } ;
               (* "{{" prints a brace; each modifier once, and one scale; feminine and in_words go with place. What the claim

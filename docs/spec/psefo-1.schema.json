@@ -1857,6 +1857,17 @@
           ],
           "description": "Where a gap is being solved, for the people who make the book."
         },
+        "provedIn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProvedIn"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The claim of another book that proves what is cited: the shelf says whether it still does."
+        },
         "record": {
           "anyOf": [
             {
@@ -2846,6 +2857,22 @@
         "at"
       ],
       "description": "One archived search performed to establish documentary absence (`absence` / `not_informed`)."
+    },
+    "ProvedIn": {
+      "type": "object",
+      "properties": {
+        "book": {
+          "type": "string"
+        },
+        "claim": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "book",
+        "claim"
+      ],
+      "description": "A claim of another book."
     },
     "State": {
       "type": "string",
@@ -5197,6 +5224,17 @@
             "null"
           ],
           "description": "Where a gap is being solved, for the people who make the book."
+        },
+        "provedIn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProvedIn"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The claim of another book that proves what is cited: the shelf says whether it still does."
         }
       },
       "description": "A source outside the data: who says it, where and when it was read."

@@ -180,6 +180,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "address",
     "link",
     "accessed",
+    "proved_in",
     "note",
     "control",
     "every",
@@ -741,6 +742,64 @@ fn semantic_tokens_for(text: &str) -> Vec<u32> {
     data
 }
 
+/// What a statement says, what was recorded of it, and what it rests on, for who reads the sentence it is in.
+fn hover_statement(docs: &[&Document], symbol: &str, v: &Vocabulary) -> Option<String> {
+    let e = docs.iter().find_map(|d| d.entries().shift_remove(symbol))?;
+    let id = symbol;
+    let recorded = docs.iter().find_map(|d| d.records().get(id).map(|r| (*r).clone()));
+    let answer = recorded.map(|r| {
+        format!("{}{}", format!("{:?}", r.verdict).to_lowercase(), r.result.map(|r| format!(", {r}")).unwrap_or_default())
+    });
+    let what =
+        e.claim.as_ref().map(|c| format!("**claim** `{id}` (`{}`)", c.op())).unwrap_or_else(|| format!("**statement** `{id}`"));
+    let mut out = format!("{what}\n\n```psefo\n{}\n```", psefo::trust::statement(id, &e, v).trim_end());
+    match (&e.claim, answer) {
+        (Some(_), Some(a)) => out += &format!("\n\nrecorded: {a}"),
+        (Some(_), None) => out += "\n\nno answer is recorded: run `psefo check`",
+        (None, _) => {
+            let why = e.reason.as_ref().or(e.origin.source.as_ref()).map(|w| format!(": {w}")).unwrap_or_default();
+            out += &format!("\n\nnobody computed it{why}")
+        }
+    }
+    Some(out)
+}
+/// The name of the claim of a slot, when the place is inside its braces: on any of its words.
+fn slot_at(text: &str, line: usize, utf16_character: usize) -> Option<String> {
+    let l = text.lines().nth(line)?;
+    let c: Vec<char> = l.chars().collect();
+    let at = utf16_to_char_index(l, utf16_character).min(c.len());
+    let from = (0..at).rev().find(|i| matches!(c[*i], '{' | '}')).filter(|i| c[*i] == '{')?;
+    let inside: String = c[from + 1..].iter().take_while(|x| **x != '}').collect();
+    let id = inside.split([':', ' ']).next()?;
+    (!id.is_empty() && !id.starts_with('=')).then(|| id.to_owned())
+}
+/// What each slot of the lines prints, written after it: the writer reads the sentence and not only the names.
+fn hints_for(text: &str, docs: &[&Document], from: usize, to: usize) -> Vec<Value> {
+    let known: HashMap<String, psefo::Entry> = docs.iter().flat_map(|d| d.entries()).collect();
+    let (mut out, mut language) = (vec![], String::new());
+    for (n, l) in text.lines().enumerate().take(to.saturating_add(1)) {
+        let word = l.trim();
+        let first = word.split(' ').next().unwrap_or_default();
+        if psefo::day::LANGUAGES.contains(&first) {
+            language = first.to_owned()
+        }
+        if n < from || language.is_empty() || l.trim_start().starts_with('#') {
+            continue;
+        }
+        for (i, _) in l.match_indices('{') {
+            let Some(end) = l[i..].find('}').map(|e| i + e) else { continue };
+            let inside = &l[i + 1..end];
+            let (id, modifiers) = inside.split_once(' ').unwrap_or((inside, ""));
+            let Some(Ok(said)) = known.get(id).map(|e| psefo::slot::print(e, modifiers.trim(), &language)) else { continue };
+            out.push(json!({
+                "position": { "line": n, "character": utf16_len(&l[..=end]) },
+                "label": said, "paddingLeft": true
+            }))
+        }
+    }
+    out
+}
+
 fn hover_for(doc: &Document, symbol: &str) -> Option<String> {
     for b in &doc.blocks {
         if b.id != symbol {
@@ -868,6 +927,7 @@ pub fn serve() -> Result<(), String> {
                                     "textDocumentSync": 1,
                                     "documentFormattingProvider": true,
                                     "hoverProvider": true,
+                                    "inlayHintProvider": true,
                                     "definitionProvider": true,
                                     "codeActionProvider": true,
                                     "documentSymbolProvider": true,
@@ -985,15 +1045,35 @@ pub fn serve() -> Result<(), String> {
                         let line = params.pointer("/position/line").and_then(Value::as_u64)? as usize;
                         let ch = params.pointer("/position/character").and_then(Value::as_u64)? as usize;
                         let text = ws.get(uri)?;
-                        let sym = word_at(text, line, ch)?;
-                        let (ambient, other_docs) = ws.ambient_vocabulary(uri);
-                        let parsed = parse_without_rows(text, &ambient);
-                        let md = hover_for(&parsed.document, &sym)
+                        let sym = slot_at(text, line, ch).or_else(|| word_at(text, line, ch))?;
+                        let (mut all, other_docs) = ws.ambient_vocabulary(uri);
+                        let parsed = parse_without_rows(text, &all);
+                        merge_vocab(&mut all, parsed.document.vocabulary());
+                        let docs: Vec<&Document> =
+                            std::iter::once(&parsed.document).chain(other_docs.iter().map(|(_, d)| d)).collect();
+                        let md = hover_statement(&docs, &sym, &all)
+                            .or_else(|| hover_for(&parsed.document, &sym))
                             .or_else(|| other_docs.iter().find_map(|(_, d)| hover_for(d, &sym)))?;
                         Some(json!({ "contents": { "kind": "markdown", "value": md } }))
                     })()
                     .unwrap_or(Value::Null);
                     write_message(&mut out, &json!({ "jsonrpc": "2.0", "id": id, "result": result }))
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+            "textDocument/inlayHint" => {
+                if let Some(id) = id {
+                    let hints = (|| {
+                        let text = ws.get(params.pointer("/textDocument/uri").and_then(Value::as_str)?)?;
+                        let (ambient, others) = ws.ambient_vocabulary(params.pointer("/textDocument/uri")?.as_str()?);
+                        let parsed = parse_without_rows(text, &ambient);
+                        let docs: Vec<&Document> =
+                            std::iter::once(&parsed.document).chain(others.iter().map(|(_, d)| d)).collect();
+                        let line = |at: &str, or: u64| params.pointer(at).and_then(Value::as_u64).unwrap_or(or) as usize;
+                        Some(hints_for(text, &docs, line("/range/start/line", 0), line("/range/end/line", u32::MAX.into())))
+                    })()
+                    .unwrap_or_default();
+                    write_message(&mut out, &json!({ "jsonrpc": "2.0", "id": id, "result": hints }))
                         .map_err(|e| e.to_string())?;
                 }
             }

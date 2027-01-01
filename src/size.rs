@@ -193,7 +193,7 @@ const BEFORE: [(&str, [Before; 5]); 5] = [
         [
             &["plus de", "plus du", "plus que", "plus", "au-dessus de"],
             &["moins de", "moins du", "moins"],
-            &["presque", "près de", "près du"],
+            &["presque", "près de", "près du", "près"],
             &["environ", "autour de", "à peu près"],
             &["première", "seconde", "deuxième", "autre", "chaque"],
         ],
@@ -285,41 +285,52 @@ impl Size {
 
 /// The sizes a sentence says, from its words as `strong::words` gives them: small letters, one blank around each.
 pub(crate) fn find(plain: &str, language: &str) -> Vec<Size> {
+    // in French an article is written with its noun: "l'autre moitié", "la moitié"
+    let mut out: Vec<_> =
+        find_at(&plain.replace(" l'", " l' "), language, std::iter::empty()).into_iter().map(|(_, _, s)| s).collect();
+    out.dedup();
+    out
+}
+/// The same with where each one is, from the word that gives its side to its end. `more`: other words of a size.
+pub(crate) fn find_at(
+    plain: &str,
+    language: &str,
+    more: impl Iterator<Item = (&'static str, u64, u64)>,
+) -> Vec<(usize, usize, Size)> {
     let Some((_, sizes)) = SIZES.iter().find(|(l, _)| *l == language) else { return vec![] };
     let Some((_, [above, below, almost, near, not])) = BEFORE.iter().find(|(l, _)| *l == language) else { return vec![] };
-    // in French an article is written with its noun: "l'autre moitié", "la moitié"
-    let plain = plain.replace(" l'", " l' ");
-    let mut out: Vec<(usize, Size)> = vec![];
-    for (word, n, d) in *sizes {
+    let mut out: Vec<(usize, usize, usize, Size)> = vec![];
+    for (word, n, d) in sizes.iter().copied().chain(more) {
         for (at, _) in plain.match_indices(&format!(" {word} ")) {
             let mut before = plain[..at].trim_end();
             while let Some(rest) = ARTICLES.iter().find_map(|a| before.strip_suffix(a).filter(|r| r.ends_with(' '))) {
                 before = rest.trim_end()
             }
-            let has =
-                |list: Before| list.iter().any(|w| before.strip_suffix(w).is_some_and(|r| r.is_empty() || r.ends_with(' ')));
+            let has = |list: Before| ends(before, list);
             let after = &plain[at + word.len() + 2..];
-            if has(not) || AFTER.iter().any(|a| after.starts_with(a)) {
+            if has(not).is_some() || AFTER.iter().any(|a| after.starts_with(a)) {
                 continue;
             }
-            let side = if has(above) {
-                Side::Above
-            } else if has(below) {
-                Side::Below
-            } else if has(almost) {
-                Side::Almost
-            } else if has(near) {
-                Side::Near
-            } else {
-                Side::At
-            };
-            out.push((at, Size { word, value: (*n, *d), side }))
+            let sides = [(above, Side::Above), (below, Side::Below), (almost, Side::Almost), (near, Side::Near)];
+            let (from, side) = sides.into_iter().find_map(|(l, s)| Some((has(l)?, s))).unwrap_or((at + 1, Side::At));
+            out.push((at, from, at + 1 + word.len(), Size { word, value: (n, d), side }))
         }
     }
-    out.sort_by_key(|(at, _)| *at);
-    let mut out: Vec<_> = out.into_iter().map(|(_, s)| s).collect();
-    out.dedup();
-    out
+    out.sort_by_key(|(at, ..)| *at);
+    out.into_iter().map(|(_, from, to, s)| (from, to, s)).collect()
+}
+/// Where the longest of these words starts, when a text ends with one.
+fn ends(text: &str, list: Before) -> Option<usize> {
+    list.iter().filter_map(|w| text.strip_suffix(w).filter(|r| r.is_empty() || r.ends_with(' ')).map(str::len)).min()
+}
+/// Whether a text ends by saying the side of a size: "more than", "almost", "about".
+pub(crate) fn opens(text: &str, language: &str) -> bool {
+    let sides = BEFORE.iter().find(|(l, _)| *l == language).map(|(_, [a, b, c, d, _])| [a, b, c, d]);
+    sides.is_some_and(|s| s.into_iter().any(|l| ends(text.trim_end(), l).is_some()))
+}
+/// Where the "almost" that ends a text starts.
+pub(crate) fn almost(text: &str, language: &str) -> Option<usize> {
+    BEFORE.iter().find(|(l, _)| *l == language).and_then(|(_, [_, _, almost, ..])| ends(text.trim_end(), almost))
 }
 
 /// Whether the statements of a sentence have the size: one of them, or two numbers of one measure, the one over the other.
@@ -363,7 +374,7 @@ fn by_itself(size: &Size, e: &Entry, v: &Vocabulary) -> bool {
     claim.conditions().iter().for_each(|c| limits(c, v, &mut inside));
     inside.iter().any(|(s, x)| limit(*s, x))
 }
-fn operand(o: &Operand) -> Option<Rat> {
+pub(crate) fn operand(o: &Operand) -> Option<Rat> {
     match o {
         Operand::Number(n) => Rat::from_f64(n.0),
         Operand::Exact { exact } => Rat::parse_decimal(exact),
@@ -376,7 +387,7 @@ fn hundredth(x: &Rat) -> Rat {
 }
 /// What a number of a statement may be as a size: 50% is a half; a rise of 100% is the double, and a fall of 50% leaves a
 /// half; 6 of 12 cities are a half of them.
-fn readings(e: &Entry, v: &Vocabulary, x: Rat) -> Vec<Rat> {
+pub(crate) fn readings(e: &Entry, v: &Vocabulary, x: Rat) -> Vec<Rat> {
     let percent_of = |measure: &str| v.measures.get(measure).is_some_and(|m| m.unit == "%");
     let moved = |x: &Rat, falls: bool| {
         let part = hundredth(x);

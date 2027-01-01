@@ -100,6 +100,10 @@ pub(crate) fn mentions(v: &Vocabulary, id: &str) -> bool {
         || !v.things.is_empty()
             && (v.things.contains_key(id) || id.match_indices('.').any(|(i, _)| v.things.contains_key(&id[..i])))
 }
+/// A slot that says how one thing relates to another.
+pub(crate) fn relates(v: &Vocabulary, id: &str) -> bool {
+    tie(v, id).is_some()
+}
 /// A relation read from either side is one relation, for the languages of a text.
 pub(crate) fn canonical(v: &Vocabulary, id: String) -> String {
     match tie(v, &id) {
@@ -198,6 +202,9 @@ fn parts(inside: &str) -> (&str, &str) {
 /// The text with the words of its things in place of their slots. A claim with the same name comes first.
 pub(crate) fn words(x: &Index, text: &str, language: &str, claim: impl Fn(&str) -> bool) -> String {
     replace(text, |inside| {
+        if let Some((id, said)) = crate::bound::bound(inside) {
+            return Some(format!("{said}{{={id}}}"));
+        }
         if let Some(section) = chapter(inside) {
             return x.chapters.get(section).map(usize::to_string);
         }

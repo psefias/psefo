@@ -20,7 +20,8 @@ pub struct Segment {
     pub id: String,
     /// The first place that says it.
     pub at: String,
-    /// The words, each slot with its number and what it prints: `{1:25,3}`. An answer says `{1}`.
+    /// The words, each slot with its number and what it prints: `{1:25,3}`. An answer says `{1}`; words bound to a claim
+    /// are translated where they are: `{1:quase o triplo}` is `{1:almost triple}`.
     pub text: String,
     pub into: IndexSet<String>,
     /// What a language says now, when the words changed after it was translated, or what another book says of the same words.
@@ -154,6 +155,10 @@ fn numbered(text: &str, entries: &IndexMap<String, Entry>, things: &crate::thing
     let mut out = text.to_owned();
     for (i, raw) in slots(text).into_iter().enumerate() {
         let inside = raw[1..raw.len() - 1].trim();
+        if let Some((_, words)) = crate::bound::bound(inside) {
+            out = out.replace(raw, &format!("\u{1}{}:{words}\u{2}", i + 1));
+            continue;
+        }
         let (name, modifiers) = inside.split_once(char::is_whitespace).unwrap_or((inside, ""));
         let shown = match entries.get(name) {
             Some(e) => slot::print(e, modifiers.trim(), language).unwrap_or_else(|_| name.to_owned()),
@@ -175,7 +180,16 @@ fn restored(source: &str, answer: &str) -> Result<String, String> {
         let n = rest[i + 1..end].split(':').next().unwrap_or_default().trim();
         let raw = n.parse::<usize>().ok().and_then(|n| all.get_index(n.checked_sub(1)?));
         out.push_str(&rest[..i]);
-        out.push_str(raw.ok_or_else(|| format!("{{{n}}} is not a slot of the source"))?);
+        let raw = raw.ok_or_else(|| format!("{{{n}}} is not a slot of the source"))?;
+        match crate::bound::bound(&raw[1..raw.len() - 1]) {
+            // the claim stays, and its words are the ones of the other language
+            Some((name, _)) => {
+                let words = rest[i + 1..end].split_once(':').map(|(_, w)| w.trim()).filter(|w| !w.is_empty());
+                let words = words.ok_or_else(|| format!("{{{n}}} has words to translate: {{{n}:…}}"))?;
+                out.push_str(&format!("{{{name}: {words}}}"))
+            }
+            None => out.push_str(raw),
+        }
         rest = &rest[end + 1..]
     }
     Ok(out + rest)
@@ -213,7 +227,9 @@ fn numbers(text: &str) -> Vec<String> {
 fn accepted(source: &str, answer: &str) -> Result<String, String> {
     let text = restored(source, answer.trim())?;
     let sorted = |t: &str| {
-        let mut all: Vec<String> = every_slot(t).map(str::to_owned).collect();
+        let mut all: Vec<String> = every_slot(t)
+            .map(|s| crate::bound::bound(&s[1..s.len() - 1]).map_or(s.to_owned(), |(id, _)| format!("{{{id}:}}")))
+            .collect();
         all.sort();
         all
     };
