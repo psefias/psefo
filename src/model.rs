@@ -1103,6 +1103,16 @@ pub struct Entry {
     /// Where a gap is being solved, for the people who make the book.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub issue: Option<String>,
+    /// The claim of another book that proves what is cited: the shelf says whether it still does.
+    #[serde(default, rename = "provedIn", skip_serializing_if = "Option::is_none")]
+    pub proved_in: Option<ProvedIn>,
+}
+/// A claim of another book.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct ProvedIn {
+    pub book: String,
+    pub claim: String,
 }
 impl Entry {
     pub fn number(&self) -> Option<f64> {

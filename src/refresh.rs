@@ -475,7 +475,7 @@ fn written(old: &str, result: &str) -> Option<String> {
 }
 /// The sentences of the first language that say a statement.
 fn said(b: &Book, id: &str) -> Vec<String> {
-    let says = |t: &str| t.match_indices(&format!("{{{id}")).any(|(i, m)| t[i + m.len()..].starts_with([' ', '}']));
+    let says = |t: &str| t.match_indices(&format!("{{{id}")).any(|(i, m)| t[i + m.len()..].starts_with([' ', '}', ':']));
     let original = b.all.original();
     let texts = b.all.psefos().into_iter().filter_map(|(_, p)| match original {
         Some(l) => p.texts.get(l),

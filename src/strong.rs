@@ -312,12 +312,27 @@ pub fn find<'a>(text: &'a str, language: &str) -> Vec<Strong<'a>> {
     }
     out
 }
-/// The words of a sentence in small letters, one blank around each. A claim in the middle separates what is around it.
-fn words(sentence: &str) -> String {
+/// The words of a sentence in small letters, one blank around each. A claim in the middle separates what is around it;
+/// words bound to one are words of the sentence.
+pub(crate) fn words(sentence: &str) -> String {
     let mut out = String::from(" ");
-    let mut inside = false;
-    for c in sentence.chars() {
+    let (mut inside, mut named) = (false, false);
+    for (i, c) in sentence.char_indices() {
         match c {
+            '{' if sentence[i + 1..].split('}').next().and_then(crate::bound::bound).is_some() => {
+                // up to the colon is the name of the claim
+                named = true;
+                if !out.ends_with(' ') {
+                    out.push(' ')
+                }
+            }
+            ':' if named => named = false,
+            _ if named => {}
+            '}' if !inside => {
+                if !out.ends_with(' ') {
+                    out.push(' ')
+                }
+            }
             '{' => {
                 inside = true;
                 out.push_str("| ")

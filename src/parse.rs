@@ -2217,7 +2217,11 @@ impl<'a> Parser<'a> {
                 "audience" => one(&mut f.audience, self.told("the audience")?),
                 "fact" => {
                     let value = self.told("the fact")?;
-                    if let Some(lang) = value.iter().find(|(_, w)| crate::slot::slots(w).next().is_none()).map(|(l, _)| l) {
+                    if let Some(lang) = value
+                        .iter()
+                        .find(|(_, w)| crate::slot::slots(w).next().is_none() && !crate::bound::any(w))
+                        .map(|(l, _)| l)
+                    {
                         let why = format!("a fact shows a claim, and in \"{lang}\" it has none: fact en \"{{cities}}\"");
                         return Self::fail_at("E103", why, &at);
                     }
@@ -3483,6 +3487,11 @@ impl<'a> Parser<'a> {
                             spans.push(id.to_owned());
                         }
                     }
+                } else if let Some((id, words)) = crate::bound::bound(trimmed) {
+                    spans.push(id.to_owned());
+                    // a number of the words is a number of the text
+                    plain.push(' ');
+                    plain.push_str(words)
                 } else if let Some(section) = crate::thing::chapter(trimmed) {
                     spans.push(format!("chapter {section}"));
                 } else if !trimmed.is_empty()
@@ -4534,7 +4543,15 @@ impl<'a> Parser<'a> {
                 } else {
                     Some(self.day()?.into())
                 };
-                let (origin, reason, notes) = (self.origin()?, self.string_after("because", "the reason")?, self.notes()?);
+                let origin = self.origin()?;
+                let proved_in = if kind == "cited" && self.word("proved_in") {
+                    let book = self.name("the name of the book that proves it")?;
+                    self.need("claim")?;
+                    Some(ProvedIn { book, claim: self.name("the claim of that book")? })
+                } else {
+                    None
+                };
+                let (reason, notes) = (self.string_after("because", "the reason")?, self.notes()?);
                 if kind == "cited" && origin.source.is_none() {
                     return self.fail("E103", "a cited sentence needs its source");
                 }
@@ -4559,6 +4576,7 @@ impl<'a> Parser<'a> {
                         origin,
                         reason,
                         notes,
+                        proved_in,
                         ..cited
                     }),
                 )

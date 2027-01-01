@@ -734,9 +734,9 @@ fn claims_of(x: &Block) -> impl Iterator<Item = (&String, &String, &IndexMap<Str
     own.into_iter().chain(x.inside.iter().map(|(id, (w, named))| (id, w, named)))
 }
 
-/// A text says a thing or a chapter by its name, and not only claims.
+/// A text says a thing or a chapter by its name, or binds words to a claim, and does not only print claims.
 fn names_things(b: &Book) -> bool {
-    !b.vocabulary.things.is_empty() || b.files.iter().any(|(_, t)| t.contains("{chapter "))
+    !b.vocabulary.things.is_empty() || b.files.iter().any(|(_, t)| t.contains("{chapter ") || crate::bound::any(t))
 }
 /// The document with the words of its things and the numbers of its chapters in the place of their slots, as the tree has
 /// them: for who prints the book from the document.
@@ -778,6 +778,50 @@ pub fn shelf(b: &Book, others: &[Document]) -> Vec<String> {
         }
     }
     out
+}
+
+/// Whether what a book cites from another one is still what the other proves: the claim is there, its recorded answer is true,
+/// and it says the same. `other`: a book of the shelf by its name.
+pub fn lent(b: &Book, mut other: impl FnMut(&str) -> Result<Option<Book>, String>) -> Result<Vec<String>, String> {
+    let (mut read, mut out): (HashMap<String, Option<Book>>, _) = (HashMap::new(), vec![]);
+    for (id, e) in b.all.entries() {
+        let Some(p) = &e.proved_in else { continue };
+        if !read.contains_key(&p.book) {
+            read.insert(p.book.clone(), other(&p.book)?);
+        }
+        let Some(from) = &read[&p.book] else {
+            out.push(format!("E203: {id} is proved in the book {}, and the shelf has no such book", p.book));
+            continue;
+        };
+        let (entries, what) = (from.all.entries(), format!("claim {} of the book {}", p.claim, p.book));
+        let Some(c) = entries.get(&p.claim).filter(|c| c.claim.is_some()) else {
+            let near = parse::nearest(&p.claim, entries.iter().filter(|(_, c)| c.claim.is_some()).map(|(id, _)| id.as_str()));
+            out.push(format!("E203: {id} is proved in {what}, and there is no such claim{}", parse::hint(near)));
+            continue;
+        };
+        // the tree holds an answer to the claim and the rows it was given for, and calls an older one stale
+        let fresh = tree(from)?["numbers"][&p.claim]["record"] == "recorded";
+        let answer = from.all.records().get(p.claim.as_str()).filter(|_| fresh).map(|r| r.verdict == Verdict::True);
+        if answer != Some(true) {
+            let why = if answer.is_none() { "has no answer recorded for what it says now" } else { "is not true" };
+            out.push(format!("E210: {id} is proved in {what}, which {why}"));
+            continue;
+        }
+        let same = match (e.exact_rat(), c.exact_rat()) {
+            (Some(own), Some(x)) => own == x || e.decimals.is_some_and(|d| x.round(d) == own),
+            (None, None) => {
+                e.value.is_none()
+                    || e.value == c.value
+                    || crate::slot::print(c, "", "en").ok() == crate::slot::print(&e, "", "en").ok()
+            }
+            _ => e.value.is_none(),
+        };
+        if !same {
+            let said = |e: &Entry| crate::slot::print(e, "", "en").unwrap_or_else(|_| "no value".into());
+            out.push(format!("E210: {id} says {}, and {what} proves {}", said(&e), said(c)))
+        }
+    }
+    Ok(out)
 }
 
 /// The tree a reader gets: every entry with its recorded answer. A claim changed after its record is stale and has none.
@@ -1409,6 +1453,7 @@ fn strong_words(b: &Book) -> Vec<Warning> {
     let mut read = |what: String, language: &str, words: &str, entries: &IndexMap<String, Entry>| {
         let behind = |sentence: &str| -> Vec<&Entry> {
             let spans = sentence.split('{').skip(1).filter_map(|x| x.split('}').next());
+            let spans = spans.map(|x| crate::bound::bound(x).map_or(x, |(id, _)| id));
             let ids = spans.flat_map(|x| x.trim_start_matches('=').split_whitespace());
             ids.filter_map(|id| entries.get(id)).filter(|e| !matches!(e.kind, Kind::Unchecked | Kind::Gap)).collect()
         };

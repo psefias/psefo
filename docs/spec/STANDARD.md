@@ -20,7 +20,7 @@ A `psefo/1` specification release consists of five normative artifacts plus opti
 | Formal Grammar | `spec/grammar.ebnf` | ISO/IEC 14977 concrete syntax of `.psefo` source files |
 | Tree Schema | `spec/psefo-1.schema.json` | JSON Schema (Draft 2020-12) for the canonical `psefo/1` AST and record tree |
 | Check Schema | `spec/psefo-check-1.schema.json` | JSON Schema (Draft 2020-12) for evaluation output (`psefo check --json`) |
-| Conformance Suite | `conformance/cases.json`, `conformance/recheck.json` | Machine-verifiable test vectors (`188 + 42` cases) for any conforming engine |
+| Conformance Suite | `conformance/cases.json`, `conformance/recheck.json` | Machine-verifiable test vectors (`189 + 42` cases) for any conforming engine |
 
 ---
 
@@ -50,11 +50,11 @@ A conforming evaluator:
 
 1. Static validation MUST run before any data row is read.
 2. A conforming checker MUST reject any claim that omits required context (comparison universe, ranking tie policy, change unit basis, mean weighting, or series point).
-3. The 44 diagnostic codes (`E001`–`E701`) are stable identifiers whose meanings MUST NOT change within `psefo/1`:
+3. The 45 diagnostic codes (`E001`–`E701`) are stable identifiers whose meanings MUST NOT change within `psefo/1`:
    - **Lexical & Syntax (`E001`–`E003`):** off-side indentation, malformed literals, missing/invalid imports, invalid Gregorian calendar dates (`E003`).
    - **Statement Completeness (`E101`–`E105`):** missing universe (`E101`), undeclared tie policy (`E102`), missing claim assertion (`E103`), missing change unit basis (`E104`), unweighted/ambiguous mean (`E105`).
    - **Static Type, Domain & Rounding (`E201`–`E213`):** unit/base mismatch (`E201`), period mismatch (`E202`), undefined identifier (`E203`), duplicate definition (`E204`), vacuous bound (`E205`), invalid `share_of` containment (`E206`), percent-on-percentage change (`E207`), grain mismatch (`E208`), a name, a date or an amount used as another of them, invalid arithmetic/zero divisor/derived-measure cycle (`E209`), unsupported formula shape or undecided `{slot}` precision/scale (`E210`), invalid scope/selector (`E211`), duplicate/self tie entity (`E212`), undeclared pre-rounded comparison (`E213`).
-   - **Multilingual Passage Integrity (`E301`–`E307`):** missing translation/span (`E301`), paragraph parity mismatch (`E302`), unknown `{slot}` or reference (`E303`), unused statement (`E304`), unbacked prose number outside verified slots (`E305`), table/figure reference pointing outside chapters (`E306`), and a declared thing typed by hand (`E307`).
+   - **Multilingual Passage Integrity (`E301`–`E308`):** missing translation/span (`E301`), paragraph parity mismatch (`E302`), unknown `{slot}` or reference (`E303`), unused statement (`E304`), unbacked prose number outside verified slots (`E305`), table/figure reference pointing outside chapters (`E306`), a declared thing typed by hand (`E307`), and words bound to a claim that does not prove them (`E308`).
    - **Numeric Bounds & Integrity (`E401`–`E404`):** unsupported numeric range/exponent overflow (`E401`); frozen dataset or documentary SHA-256 mismatch (`E402`); a table, figure or dossier that cannot be read from the frozen rows (`E403`); frozen rows that are not what a control of their dataset says, a total or a limit of every row (`E404`).
    - **Engine Drift (`E501`):** Level-3 regression alarm when all recorded prints and engine version match yet the fresh verdict diverges.
    - **Book Compilation Invariants (`E601`–`E607`):** invalid/incomplete book compilation metadata (`E601`), compiled slug collision after `_` to `-` normalization (`E602`), figure visual invariant violation (`E604`), invalid geographic map key for `br-uf`/`br-municipality` (`E606`), and editorial `verdict` state contradicting its backing claim (`E607`).
@@ -67,10 +67,10 @@ A conforming evaluator:
 Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 
 1. **Exact rational arithmetic:** all totals, ratios, shares, rolling windows, and movements MUST be computed over exact reduced rationals (`BigUint`/`Rat`), never binary IEEE-754 floating point (`f64`). Decimal rounding (half away from zero) applies at most once, at the comparison boundary declared by the claim.
-2. **Pre-rounded interval & affine correlation propagation:** a column declared `rounded` to `N` decimals MUST be represented as the closed rational interval `v ± 1 / (2 · 10^N)` across signed arithmetic (`+`, `-`, `*`, `/` over zero-free intervals). Correlated pre-rounded source cells tracked through linear derived combinations (`+`, `-`, rolling `over N`, means, differences, and comparisons) MUST preserve shared noise symbols via exact rational Affine Arithmetic (`AffineRat`) so identities such as `x - x = 0` hold without dependency widening. If the resulting interval straddles the claim boundary, the verdict MUST be `unproven`.
+2. **Pre-rounded interval & affine correlation propagation:** a column declared `rounded` to `N` decimals MUST be represented as the closed rational interval `v ± 1 / (2 · 10^N)` across signed arithmetic (`+`, `-`, `*`, `/` over zero-free intervals). Correlated pre-rounded source cells tracked through linear derived combinations (`+`, `-`, rolling `over N`, means, differences, and comparisons) MUST preserve shared noise symbols via exact rational Affine Arithmetic (`AffineRat`) so identities such as `x - x = 0` hold without dependency widening. If the resulting interval straddles the claim boundary, the verdict MUST be `unproven`. One cell of a column declared `rounded N`, stated with the same `N` decimals, is the number already printed: it MUST be compared as it is stored, without its interval.
 3. **Strong Kleene $\mathbb{K}_3$ & Belnap $\mathcal{FOUR}$ adjudication:** in single-source evaluation, `and` and `or` follow Strong Kleene three-valued logic. When evaluating the same book against multiple sources (`psefo check --source NAME=DIR...`, `evaluate_multi_source`, MCP `psefo_check_multi_source`), verdicts aggregate across sources under Belnap $\mathcal{FOUR}$ (`true`, `false`, `unproven`, `both` on contradiction).
 4. **Bounded `N:1` / `1:1` joins & missing values:** optional `join "right" on left = right [prefix "p_"]` clauses on `universe` and `measure` MUST enforce unique right-table keys (rejecting Cartesian blow-up or unprefixed column collisions with `unproven`) and include all joined table digests inside `print data`. A missing row, `null` cell, or zero denominator MUST evaluate to `unproven`, never silently to zero, unless the measure explicitly declares `absent is 0 because "…"`.
-5. **Declared universe size:** if the number of frozen rows for a universe differs from its declared `size`, claims over that universe MUST evaluate to `unproven`.
+5. **Declared universe size:** if the number of distinct keys in the frozen rows of a universe differs from its declared `size`, claims over that universe MUST evaluate to `unproven`.
 6. **Dates:** calendar dates MUST use ISO 8601 extended form (`YYYY-MM-DD`). Non-existent dates MUST be refused (`E003`), and ambiguous formats in data cells (e.g. `04/10/2026`) MUST evaluate to `unproven`.
 
 ---
@@ -102,7 +102,7 @@ Every claim evaluates to exactly one verdict in `{"true", "false", "unproven"}`:
 An implementation may claim conformance at one of three levels:
 
 - **Level 1 — Syntax & Tree:** passes all `format` and parser `refused` cases in `conformance/cases.json` and emits trees valid under `spec/psefo-1.schema.json`.
-- **Level 2 — Verifier:** satisfies Level 1 and passes all `188/188` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
+- **Level 2 — Verifier:** satisfies Level 1 and passes all `189/189` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
 - **Questions (optional):** an engine that answers `ask` passes `conformance/ask.json`. Every answer it gives is a claim that Level 2 finds `true`; without one it gives no answer, and says whether the question is `false` in what it supposes or `unproven`.
 - **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 pinning, `record` generation, staleness detection, and all `42/42` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust compiler (`psefo 0.14.0`) conforms at **Level 3**.
 

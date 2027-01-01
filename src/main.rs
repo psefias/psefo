@@ -1,6 +1,7 @@
 //! psefo: the one program of the language: the command line, MCP and LSP (stdio JSON-RPC 2.0), the ledger and the neural part.
 mod lsp;
 mod mcp;
+mod package;
 
 #[cfg(feature = "source")]
 use psefo::source::{self, cli::Access};
@@ -10,7 +11,7 @@ use psefo::{
     multi::{Verdict4, evaluate_multi_source},
     prints,
     recheck::RecheckStatus,
-    translate, warning,
+    translate, trust, warning,
 };
 use serde_json::{Value, json};
 use std::{
@@ -26,11 +27,15 @@ use std::{
 const HELP: &str = "psefo: claims checked against frozen data
 
 Check
+  psefo build DIR [--shelf DIR] [--json]            whether the folder of a book compiles, with every error at once; writes nothing
+  psefo coverage FILE... --data DIR [--json]        which sentences have a proof, a source, or nothing behind them
+  psefo why CLAIM FILE... [--data DIR] [--json]     what the proof of a claim rests on, and what it takes on trust
+  psefo trust FILE... [--json]                      all that the book takes on trust
   psefo check FILE... --data DIR [--json]           the verdict of every claim; DIR holds one <name>.parquet a dataset
   psefo check FILE... --host NAME [--json]          the same, over rows read now from the `source` each dataset declares
   psefo check FILE... --source NAME=DIR... [--json] each claim over rival folders: true, false, unproven, or both
   psefo check FILE... --data DIR --files DIR        also the pictures and source files the book names, by their print
-  psefo check FILE... --data DIR --shelf DIR        also the volumes the book names, against the books in that folder
+  psefo check FILE... --data DIR --shelf DIR        also the volumes the book names and the claims it takes from them, in that folder
   psefo check FILE... --data DIR --brief [--kind KIND] [--page N] [--json]   counts, what is wrong, then warnings by kind
   psefo ask FILE... --data DIR [--json]             the answer of every `ask`, each as a claim proved over the rows
   psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
@@ -245,8 +250,8 @@ impl Rows for Folder {
     }
 }
 
-/// What each book in a folder says of itself, in whatever folder of it.
-fn books_in(dir: &Path) -> Result<Vec<psefo::Document>, String> {
+/// What each book in a folder says of itself, in whatever folder of it, with the folder its files are in.
+pub(crate) fn books_in(dir: &Path) -> Result<Vec<(PathBuf, psefo::Document)>, String> {
     let (mut next, mut out) = (vec![dir.to_path_buf()], vec![]);
     while let Some(d) = next.pop() {
         for e in fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))?.flatten() {
@@ -257,12 +262,26 @@ fn books_in(dir: &Path) -> Result<Vec<psefo::Document>, String> {
             } else if path.extension().is_some_and(|x| x == "psefo") {
                 let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
                 if text.lines().any(|l| l.starts_with("book ")) {
-                    out.push(psefo::parse_without_rows(&text, &psefo::Vocabulary::default()).document)
+                    out.push((d.clone(), psefo::parse_without_rows(&text, &psefo::Vocabulary::default()).document))
                 }
             }
         }
     }
     Ok(out)
+}
+/// What the other books of a shelf say against this one: its volumes, and what it cites that they prove.
+pub(crate) fn against_shelf(b: &book::Book, dir: &Path) -> Result<(usize, Vec<String>), String> {
+    let (folders, others): (Vec<PathBuf>, Vec<psefo::Document>) = books_in(dir)?.into_iter().unzip();
+    let mut wrong = book::shelf(b, &others);
+    wrong.extend(book::lent(b, |name| {
+        let own =
+            |d: &psefo::Document| d.blocks.iter().any(|x| x.id == name && matches!(x.body, psefo::model::Body::Book { .. }));
+        let Some(i) = others.iter().position(own) else { return Ok(None) };
+        let files = package::ending(&folders[i], ".psefo")?;
+        let texts = with_imports(files, || Err("a shelf has files".into()))?;
+        book::book(texts, None, true).map(Some).map_err(|e| format!("the book {name} of the shelf: {e}"))
+    })?);
+    Ok((others.len(), wrong))
 }
 
 /// Now, as 2026-12-16T13:58:19Z.
@@ -389,6 +408,62 @@ fn refreshed(
     Ok(r.open.is_empty() && r.all_read())
 }
 
+/// The files and the ones they import, each once.
+pub(crate) fn with_imports(
+    files: Vec<String>,
+    stdin: impl Fn() -> Result<String, String>,
+) -> Result<Vec<(String, String)>, String> {
+    let mut texts = vec![];
+    let mut visited = std::collections::HashSet::new();
+    let mut queue: std::collections::VecDeque<String> = files.into_iter().collect();
+    while let Some(f) = queue.pop_front() {
+        let key = if f == "-" {
+            "-".to_owned()
+        } else {
+            fs::canonicalize(&f).map(|p| p.display().to_string()).unwrap_or_else(|_| f.clone())
+        };
+        if !visited.insert(key) {
+            continue;
+        }
+        let t = if f == "-" { stdin()? } else { fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))? };
+        if f != "-" {
+            let base = Path::new(&f).parent().unwrap_or_else(|| Path::new("."));
+            for line in t.lines() {
+                if let Some(rest) = line.strip_prefix("import ")
+                    && let Ok(rel) = serde_json::from_str::<String>(rest.trim())
+                {
+                    queue.push_back(base.join(rel).display().to_string());
+                }
+            }
+        }
+        texts.push((f, t));
+    }
+    Ok(texts)
+}
+
+/// The texts of a book that came by name, and the files they import: one of the others, or a file beside the one that names it.
+fn with_batch_imports(texts: indexmap::IndexMap<String, String>) -> Result<Vec<(String, String)>, String> {
+    let known: Vec<String> = texts.keys().cloned().collect();
+    let (mut out, mut at): (Vec<(String, String)>, usize) = (texts.into_iter().collect(), 0);
+    while at < out.len() {
+        let (file, text) = out[at].clone();
+        for rel in text.lines().filter_map(|l| serde_json::from_str::<String>(l.strip_prefix("import ")?.trim()).ok()) {
+            let path = Path::new(&file).parent().unwrap_or_else(|| Path::new("")).join(&rel);
+            let real = fs::canonicalize(&path).ok();
+            let same = |f: &str| Path::new(f) == path || f == rel || real.is_some() && fs::canonicalize(f).ok() == real;
+            if known.iter().any(|f| same(f)) || out.iter().any(|(f, _)| same(f)) {
+                continue;
+            }
+            let text = fs::read_to_string(&path).map_err(|e| {
+                format!("E203: {file} imports \"{rel}\", which did not come with it and is not at {}: {e}", path.display())
+            })?;
+            out.push((path.display().to_string(), text))
+        }
+        at += 1
+    }
+    Ok(out)
+}
+
 fn run(args: &[String]) -> Result<bool, String> {
     let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
         (vec![], None, None, vec![], None, vec![], vec![]);
@@ -461,6 +536,21 @@ fn run(args: &[String]) -> Result<bool, String> {
         print!("{}", if flag("--check") { CHECK_SCHEMA } else { SCHEMA });
         return Ok(true);
     }
+    if command == "build" {
+        let [dir] = &files[..] else { return Err("build needs the folder of one book: psefo build books/mine".into()) };
+        let built = package::build(Path::new(dir), shelf.map(Path::new))?;
+        if flag("--json") {
+            println!("{:#}", built.json())
+        } else {
+            built.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
+            built.errors.iter().for_each(|e| println!("error: {e}"));
+            match built.errors.len() {
+                0 => println!("{dir} compiles: {}; {} warning(s)", built.said, built.warnings.len()),
+                n => println!("{dir} does not compile: {n} error(s), {} warning(s)", built.warnings.len()),
+            }
+        }
+        return Ok(built.errors.is_empty());
+    }
     if command == "tree" && flag("--batch") {
         let books: indexmap::IndexMap<String, indexmap::IndexMap<String, String>> =
             serde_json::from_str(&stdin()?).map_err(|e| format!("--batch reads {{\"book\": {{\"file\": \"text\"}}}}: {e}"))?;
@@ -468,12 +558,10 @@ fn run(args: &[String]) -> Result<bool, String> {
         let out = books
             .into_iter()
             .map(|(name, texts)| {
+                let texts = with_batch_imports(texts).map_err(|e| format!("{name}: {e}"))?;
                 Ok((
                     name.clone(),
-                    book::book(texts.into_iter().collect(), None, true)
-                        .and_then(|b| book::tree(&b))
-                        .map(show)
-                        .map_err(|e| format!("{name}: {e}"))?,
+                    book::book(texts, None, true).and_then(|b| book::tree(&b)).map(show).map_err(|e| format!("{name}: {e}"))?,
                 ))
             })
             .collect::<Result<serde_json::Map<_, _>, String>>()?;
@@ -488,7 +576,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         }
         return Ok(true);
     }
-    let name = if command == "sql" && !files.is_empty() { files.remove(0) } else { String::new() };
+    let name = if ["sql", "why"].contains(&command) && !files.is_empty() { files.remove(0) } else { String::new() };
     if ![
         "check",
         "ask",
@@ -506,6 +594,9 @@ fn run(args: &[String]) -> Result<bool, String> {
         "merge",
         "sql",
         "sources",
+        "coverage",
+        "trust",
+        "why",
         "compare",
         "fetch",
     ]
@@ -548,31 +639,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             folder.get_or_insert_with(|| Folder::empty("the rows that were brought")).bring(&text)?
         }
     }
-    let mut texts = vec![];
-    let mut visited = std::collections::HashSet::new();
-    let mut queue: std::collections::VecDeque<String> = files.into_iter().collect();
-    while let Some(f) = queue.pop_front() {
-        let key = if f == "-" {
-            "-".to_owned()
-        } else {
-            fs::canonicalize(&f).map(|p| p.display().to_string()).unwrap_or_else(|_| f.clone())
-        };
-        if !visited.insert(key) {
-            continue;
-        }
-        let t = if f == "-" { stdin()? } else { fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))? };
-        if f != "-" {
-            let base = Path::new(&f).parent().unwrap_or_else(|| Path::new("."));
-            for line in t.lines() {
-                if let Some(rest) = line.strip_prefix("import ")
-                    && let Ok(rel) = serde_json::from_str::<String>(rest.trim())
-                {
-                    queue.push_back(base.join(rel).display().to_string());
-                }
-            }
-        }
-        texts.push((f, t));
-    }
+    let texts = with_imports(files, stdin)?;
     #[cfg(feature = "source")]
     if access.any() && !["sql", "sources"].contains(&command) {
         let read = book::book(texts.clone(), None, true)?;
@@ -602,7 +669,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         return refreshed(texts, folder, fresh, database.as_deref(), &skip, with.as_deref(), flag("--write"), flag("--json"));
     }
     let parse_rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
-    let unread = parse_rows.is_none() && ["tree", "sql", "sources", "missing"].contains(&command);
+    let unread = parse_rows.is_none() && ["tree", "sql", "sources", "missing", "trust", "why"].contains(&command);
     let b = book::book(texts, parse_rows, unread)?;
     if let Some(f) = &mut folder {
         let datasets = b.all.datasets();
@@ -617,12 +684,11 @@ fn run(args: &[String]) -> Result<bool, String> {
         if command != "check" {
             return Err("--shelf is only for `psefo check`".into());
         }
-        let others = books_in(Path::new(dir))?;
-        let wrong = book::shelf(&b, &others);
+        let (others, wrong) = against_shelf(&b, Path::new(dir))?;
         if !wrong.is_empty() {
             return Err(wrong.join("\n"));
         }
-        eprintln!("the volumes the book names are right, in a shelf of {} book(s)", others.len());
+        eprintln!("the volumes the book names and the claims it takes from them are right, in a shelf of {others} book(s)");
     }
     if let Some(dir) = kept {
         if command != "check" {
@@ -635,6 +701,32 @@ fn run(args: &[String]) -> Result<bool, String> {
     match command {
         "sql" => println!("{}", book::sql(&b, &name, flag("--setup"), &set)?),
         "sources" => println!("{:#}", book::sources(&b)?),
+        "coverage" => {
+            let folder = data_folder.ok_or("coverage needs --data: a claim proves a sentence when the rows say so")?;
+            let c = trust::coverage(&b, &book::checked(&b, folder)?.0);
+            folder.whole()?;
+            if flag("--json") {
+                println!("{:#}", json!(c))
+            } else {
+                print!("{c}")
+            }
+            return Ok(c.open().next().is_none());
+        }
+        "trust" => {
+            let all = trust::trusts(&b);
+            if flag("--json") { println!("{:#}", json!(all)) } else { all.iter().for_each(|t| println!("{t}")) }
+        }
+        "why" => {
+            let answers = match data_folder {
+                Some(f) => book::checked(&b, f)?.0,
+                None => Default::default(),
+            };
+            data_folder.map_or(Ok(()), |f| f.whole())?;
+            let Some(r) = trust::rests(&b, &name, &answers) else {
+                return Err(format!("there is no statement \"{name}\" in these files"));
+            };
+            if flag("--json") { println!("{:#}", json!(r)) } else { print!("{r}") }
+        }
         "tree" => println!("{:#}", if flag("--published") { book::published(book::tree(&b)?) } else { book::tree(&b)? }),
         "pack" => {
             #[cfg(not(feature = "parquet"))]

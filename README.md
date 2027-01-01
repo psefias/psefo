@@ -11,7 +11,7 @@
   <a href="https://psefo.psefia.com/"><img src="https://img.shields.io/badge/docs-psefo.psefia.com-1f3f8f?style=flat-square" alt="Documentation" /></a>
   <a href="https://crates.io/crates/psefo"><img src="https://img.shields.io/crates/v/psefo?style=flat-square&color=d9a74e" alt="crates.io" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-111111?style=flat-square" alt="Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/conformance-188%2F188%20%2B%2042%2F42-111111?style=flat-square" alt="Conformance" />
+  <img src="https://img.shields.io/badge/conformance-189%2F189%20%2B%2042%2F42-111111?style=flat-square" alt="Conformance" />
 </p>
 
 ---
@@ -70,7 +70,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | **Live Browser Compiler (WASM)** | [psefo.psefia.com](https://psefo.psefia.com/) |
 | **Normative Standard (RFC 2119)** | [psefo.psefia.com/docs.html#standard](https://psefo.psefia.com/docs.html#standard) |
 | **Language Reference &amp; Statements** | [psefo.psefia.com/docs.html#statements](https://psefo.psefia.com/docs.html#statements) |
-| **44 Diagnostic Codes (`E001`–`E701`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
+| **45 Diagnostic Codes (`E001`–`E701`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
 | **Formal Grammar (EBNF)** | [psefo.psefia.com/docs.html#grammar](https://psefo.psefia.com/docs.html#grammar) |
 | **JSON Schemas &amp; Live Validator** | [psefo.psefia.com/schema-check.html](https://psefo.psefia.com/schema-check.html) |
 | **Offline Claim Receipt Verifier (WASM)** | [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt) |

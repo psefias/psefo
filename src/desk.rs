@@ -554,8 +554,11 @@ pub fn names(b: &Book) -> Result<(), String> {
 /// The pictures and the source files a book names: whether each one is there and is the one it says. `print`: of the file
 /// at that path.
 pub fn files(b: &Book, print: impl Fn(&str) -> Result<String, String>) -> Result<usize, String> {
-    let mut read = 0;
-    for (path, d) in b.all.desk().into_iter().filter(|(_, d)| ["file", "asset"].contains(&d.kind)) {
+    each_file(b, print).into_iter().try_fold(0, |n, one| one.map(|()| n + 1))
+}
+/// The same, file by file: why each one is not the one the book names.
+pub fn each_file(b: &Book, print: impl Fn(&str) -> Result<String, String>) -> Vec<Result<(), String>> {
+    let one = |path: &str, d: &Desk| {
         if !Path::new(path).components().all(|c| matches!(c, Component::Normal(_))) {
             return Err(format!("E402: {} \"{path}\" is outside the folder of the book", d.kind));
         }
@@ -563,9 +566,9 @@ pub fn files(b: &Book, print: impl Fn(&str) -> Result<String, String>) -> Result
         if d.text("sha256") != Some(&now) {
             return Err(format!("E402: {} \"{path}\" is not the one the book names: it is {now}", d.kind));
         }
-        read += 1;
-    }
-    Ok(read)
+        Ok(())
+    };
+    b.all.desk().into_iter().filter(|(_, d)| ["file", "asset"].contains(&d.kind)).map(|(path, d)| one(path, d)).collect()
 }
 
 /// What is not wrong and somebody has to look at: a translation of an older text, a term with another word, a correction

@@ -7,6 +7,7 @@
 //! layers portable to `wasm32`.
 pub mod ask;
 pub mod book;
+mod bound;
 pub mod codes;
 pub mod day;
 /// What the people who make a book keep of it, and no reader sees.
@@ -42,6 +43,8 @@ pub mod strong;
 mod thing;
 /// What a book does not say yet in another language, and the answers of a translator put in their places.
 pub mod translate;
+/// What a book proves and what it takes on trust.
+pub mod trust;
 pub mod value;
 /// What is not wrong and somebody has to look at, by kind, and the short answer of a check.
 pub mod warning;
