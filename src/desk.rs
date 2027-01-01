@@ -9,6 +9,7 @@ use crate::{
 };
 use indexmap::IndexMap;
 use serde_json::Value;
+use std::path::{Component, Path};
 
 /// What a word takes after it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -288,10 +289,15 @@ fn worded(b: &Book) -> IndexMap<&str, Value> {
 }
 /// The print of the words a translation is made from: those of the language the book was written in.
 pub fn source_print(b: &Book, id: &str) -> Option<String> {
+    print_of(&worded(b), b.all.original()?, id)
+}
+
+fn print_of(known: &IndexMap<&str, Value>, original: &str, id: &str) -> Option<String> {
     let mut own = vec![];
-    texts(worded(b).get(id)?, b.all.original()?, &mut own);
+    texts(known.get(id)?, original, &mut own);
     Some(prints::sha256(serde_json::to_string(&own).ok()?.as_bytes()))
 }
+
 /// Says, for each text that speaks another language, which words that translation was made from. A language that was told
 /// before stays as it was, stale or not, unless the text is named in `again`: only who read it again knows that it follows.
 /// Gives the files that change, and how many translations were told.
@@ -308,7 +314,7 @@ pub fn translated(b: &Book, rows: &dyn Rows, by: Option<&str>, day: &str, again:
         let worded = |x: &&Block| matches!(x.body, Body::Psefo(_) | Body::Section(_) | Body::Part(_) | Body::Book { .. });
         let here: Vec<String> = doc.blocks.iter().filter(worded).map(|x| x.id.clone()).collect();
         for id in here {
-            let (Some(from), v) = (source_print(b, &id), &known[id.as_str()]) else { continue };
+            let (Some(from), v) = (print_of(&known, original, &id), &known[id.as_str()]) else { continue };
             let mut into: Vec<_> = old.get(id.as_str()).map(|d| d.all("into").to_vec()).unwrap_or_default();
             let before = told;
             for language in LANGUAGES.iter().filter(|l| **l != original) {
@@ -400,6 +406,9 @@ pub fn names(b: &Book) -> Result<(), String> {
             return Err(format!("E203: dataset \"{id}\" is made by {s}, and no script has that name"));
         }
         for r in &d.reads {
+            if r.name == *id {
+                return Err(format!("E203: dataset \"{id}\" reads itself: name the one it is computed from"));
+            }
             let now = match datasets.get(r.name.as_str()) {
                 Some(x) => x.print(),
                 None => desk
@@ -441,6 +450,9 @@ pub fn names(b: &Book) -> Result<(), String> {
 pub fn files(b: &Book, print: impl Fn(&str) -> Result<String, String>) -> Result<usize, String> {
     let mut read = 0;
     for (path, d) in b.all.desk().into_iter().filter(|(_, d)| ["file", "asset"].contains(&d.kind)) {
+        if !Path::new(path).components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err(format!("E402: {} \"{path}\" is outside the folder of the book", d.kind));
+        }
         let now = print(path).map_err(|why| format!("E402: {} \"{path}\": {why}", d.kind))?;
         if d.text("sha256") != Some(&now) {
             return Err(format!("E402: {} \"{path}\" is not the one the book names: it is {now}", d.kind));
@@ -465,7 +477,7 @@ pub fn warnings(b: &Book) -> Vec<String> {
     for (id, d) in &desk {
         match d.kind {
             "translation" => {
-                let now = source_print(b, id);
+                let now = print_of(&known, original, id);
                 let old = d.all("into").iter().filter(|l| l.get("from").and_then(Value::as_str) != now.as_deref());
                 let old: Vec<_> = old.filter_map(|l| l.get("value")?.as_str()).collect();
                 if !old.is_empty() {
