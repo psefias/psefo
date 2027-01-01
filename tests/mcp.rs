@@ -207,7 +207,7 @@ claim missing_ties
   by reading
 "#;
     let replies = call_mcp(&[
-        // 1. tools/list has all 10 tools
+        // 1. tools/list has every tool
         json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }),
         // 2. prompts/list + prompts/get
         json!({ "jsonrpc": "2.0", "id": 2, "method": "prompts/list" }),
@@ -267,7 +267,7 @@ claim missing_ties
     ]);
 
     let tools = replies[0]["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 12);
+    assert_eq!(tools.len(), 14);
     let prompts = replies[1]["result"]["prompts"].as_array().unwrap();
     assert_eq!(prompts.len(), 3);
     assert!(replies[2]["result"]["messages"][0]["content"]["text"].as_str().unwrap().contains("Beta had 62.0%"));
@@ -310,4 +310,37 @@ claim missing_ties
     assert_eq!(ms_sc["summary"]["both"], 1);
     assert_eq!(ms_sc["verdicts"]["c1"]["verdict4"], "both");
     assert_eq!(ms_sc["verdicts"]["c1"]["contradictory"], true);
+}
+
+#[test]
+fn a_short_check_and_a_translation_by_mcp() {
+    let text = "book small\n  written_in en\n  title en \"Small\"\n\npsefo a\n  title en \"Always half\"\n\n  en\n    Nothing to count.\n";
+    let call = |id: u64, name: &str, extra: serde_json::Value| {
+        let mut args = json!({ "files": { "a.psefo": text }, "into": ["pt"] });
+        args.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": args } })
+    };
+    let payload = |r: &serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap_or_else(|e| panic!("{r}: {e}"))
+    };
+    let replies = call_mcp(&[
+        call(1, "psefo_check", json!({ "datasets": {}, "brief": true, "kind": "word" })),
+        call(2, "psefo_missing", json!({})),
+        call(3, "psefo_merge", json!({ "datasets": {}, "answers": {}, "write": true })),
+    ]);
+    let brief = payload(&replies[0]);
+    assert_eq!((&brief["warnings"]["size"], &brief["warnings"]["word"]), (&json!(1), &json!(1)));
+    assert_eq!(brief["lines"].as_array().unwrap().len(), 1);
+    let asked = payload(&replies[1]);
+    assert_eq!(asked["segments_left"], 3);
+    assert_eq!(replies[2]["result"]["isError"], true, "the texts given by who calls are not files");
+    let answers: serde_json::Map<_, _> = asked["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["id"].as_str().unwrap().to_owned(), json!({ "pt": format!("pt {}", s["text"].as_str().unwrap()) })))
+        .collect();
+    let merged = payload(&call_mcp(&[call(1, "psefo_merge", json!({ "datasets": {}, "answers": answers }))])[0]);
+    assert_eq!((&merged["entered"], &merged["refused"], &merged["waits"]), (&json!(3), &json!([]), &json!({})));
+    assert!(merged["files"]["a.psefo"].as_str().unwrap().contains("pt Nothing to count."), "{merged}");
 }

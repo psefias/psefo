@@ -10,7 +10,7 @@ use psefo::{
     multi::{Verdict4, evaluate_multi_source},
     prints,
     recheck::RecheckStatus,
-    warning,
+    translate, warning,
 };
 use serde_json::{Value, json};
 use std::{
@@ -34,6 +34,8 @@ Check
   psefo ask FILE... --data DIR [--json]             the answer of every `ask`, each as a claim proved over the rows
   psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
   psefo translated FILE... --data DIR [--by NAME] [--again TEXT]...   writes what each translation was made from
+  psefo missing FILE... [--into LANGUAGE]... [--like FILE]... [--words N] [--page N]   what is not translated, or was before its words changed
+  psefo merge FILE... --data DIR --answer FILE|-... [--into LANGUAGE]... [--by NAME] [--write]   the translations in their places
   psefo recheck FILE... --data DIR [--json]         compares the recorded answers with the ones of now, and says what changed
 
 Write
@@ -258,6 +260,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         (vec![], None, None, vec![], None, vec![], vec![]);
     let (mut kept, mut by, mut again) = (None, None, vec![]);
     let mut asked = warning::Asked::default();
+    let (mut into, mut like, mut replies, mut words) = (vec![], vec![], vec![], 2200);
     let command = args.first().map(String::as_str).unwrap_or_default();
     let mut access = Access::default();
     let mut rest = args.iter().skip(1);
@@ -275,6 +278,13 @@ fn run(args: &[String]) -> Result<bool, String> {
                 let n = rest.next().and_then(|n| n.parse().ok()).filter(|n| *n > 0);
                 asked.page = n.ok_or("--page needs a number from 1")?
             }
+            "--into" => into.push(rest.next().ok_or("--into needs a language")?.clone()),
+            "--like" => like.push(rest.next().ok_or("--like needs a file of another book")?.clone()),
+            "--answer" => replies.push(rest.next().ok_or("--answer needs a file, or - for the standard input")?.clone()),
+            "--words" => {
+                let n = rest.next().and_then(|n| n.parse().ok()).filter(|n| *n > 0);
+                words = n.ok_or("--words needs a number from 1")?
+            }
             "--by" => by = Some(rest.next().ok_or("--by needs who translated")?.clone()),
             "--again" => again.push(rest.next().ok_or("--again needs the name of a text")?.clone()),
             "--at" => at = Some(rest.next().ok_or("--at needs a moment")?.clone()),
@@ -289,8 +299,8 @@ fn run(args: &[String]) -> Result<bool, String> {
         }
     }
     let flag = |f: &str| flags.contains(&f);
-    if (asked.page > 0 || asked.kind.is_some()) && !flag("--brief") {
-        return Err("--kind and --page are of `psefo check --brief`".into());
+    if (asked.kind.is_some() || asked.page > 0 && command != "missing") && !flag("--brief") {
+        return Err("--kind and --page are of `psefo check --brief`, and --page of `psefo missing`".into());
     }
     if flag("--brief") && (command != "check" || !sources.is_empty()) {
         return Err("--brief is only for `psefo check`, over one folder of rows".into());
@@ -351,6 +361,8 @@ fn run(args: &[String]) -> Result<bool, String> {
         "dossiers",
         "record",
         "translated",
+        "missing",
+        "merge",
         "sql",
         "sources",
         "compare",
@@ -421,7 +433,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         folder.get_or_insert_with(|| Folder::empty("the rows that were read")).brought.extend(rows)
     }
     let parse_rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
-    let unread = parse_rows.is_none() && ["tree", "sql", "sources"].contains(&command);
+    let unread = parse_rows.is_none() && ["tree", "sql", "sources", "missing"].contains(&command);
     let b = book::book(texts, parse_rows, unread)?;
     if let Some(f) = &mut folder {
         let datasets = b.all.datasets();
@@ -528,6 +540,47 @@ fn run(args: &[String]) -> Result<bool, String> {
                 fs::write(f, text).map_err(|e| format!("{f}: {e}"))?
             }
             println!("{} translation(s) told in {} file(s)", r.told, r.changed.len());
+        }
+        "missing" => {
+            // a book is every file of one folder
+            let mut books: indexmap::IndexMap<PathBuf, Vec<(String, String)>> = indexmap::IndexMap::new();
+            for f in like {
+                let text = fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?;
+                let of = Path::new(&f).parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
+                books.entry(of).or_default().push((f, text))
+            }
+            let like = books.into_values().map(|files| book::book(files, None, true)).collect::<Result<Vec<_>, _>>()?;
+            let all = translate::missing(&b, &into, &like)?;
+            println!("{:#}", translate::told(&all, words, asked.page.max(1))?);
+            return Ok(all.is_empty());
+        }
+        "merge" => {
+            let folder = data_folder.ok_or("merge needs --data")?;
+            let mut answers = translate::Answers::new();
+            for f in &replies {
+                let text = if f == "-" { stdin()? } else { fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))? };
+                let own: translate::Answers =
+                    serde_json::from_str(&text).map_err(|e| format!("{f}: an answer is {{\"id\": {{\"en\": \"…\"}}}}: {e}"))?;
+                own.into_iter().for_each(|(id, said)| answers.entry(id).or_default().extend(said))
+            }
+            if answers.is_empty() {
+                return Err("merge needs --answer FILE: what `psefo missing` gave, translated".into());
+            }
+            let at = at.unwrap_or_else(now);
+            let day = at.get(..10).filter(|d| psefo::day::problem(d).is_none()).ok_or("--at needs a day")?;
+            let by = by.as_deref().map(|name| translate::By { name, day });
+            let r = translate::merge(&b, folder, &into, &answers, by.as_ref())?;
+            folder.whole()?;
+            r.refused.iter().for_each(|w| println!("refused {w}"));
+            r.waits.iter().for_each(|(l, n)| println!("{l} waits for {n} segment(s)"));
+            if flag("--write") {
+                for (f, text) in &r.changed {
+                    fs::write(f, text).map_err(|e| format!("{f}: {e}"))?
+                }
+            }
+            let done = if flag("--write") { "written" } else { "to write, with --write" };
+            println!("{} translation(s) entered, {} file(s) {done}", r.entered, r.changed.len());
+            return Ok(r.refused.is_empty() && r.waits.is_empty());
         }
         "recheck" => {
             let folder = data_folder.ok_or("recheck needs --data")?;

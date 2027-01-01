@@ -245,6 +245,11 @@ fn tool_definitions() -> Value {
         }),
     );
 
+    let into = json!({
+        "type": "array",
+        "items": { "type": "string", "enum": psefo::desk::LANGUAGES },
+        "description": "The languages; every one but the book's own when left out."
+    });
     json!([
         {
             "name": "psefo_check",
@@ -282,6 +287,30 @@ fn tool_definitions() -> Value {
             "name": "psefo_diagnose",
             "description": "Parse and statically type-check .psefo files without requiring row data, returning structured E001-E613 diagnostics with line/column positions and mechanical suggested fixes for agent self-repair.",
             "inputSchema": { "type": "object", "properties": common_file_props() }
+        },
+        {
+            "name": "psefo_missing",
+            "description": "What a book does not say yet in another language, or said before its words changed: segments with an id, the words with the value of each slot as `{1:25,3}`, and the languages that lack them. Answer with psefo_merge.",
+            "inputSchema": { "type": "object", "properties": merge_props(common_file_props(), json!({
+                "into": into,
+                "words": { "type": "integer", "minimum": 1, "description": "The most words of a page (2200)." },
+                "page": { "type": "integer", "minimum": 1, "description": "The page, from 1." }
+            })) }
+        },
+        {
+            "name": "psefo_merge",
+            "description": "Put translations in their places. An answer with other slots or other numbers than its source is refused, and a new language enters a book only whole: until then it waits, and nothing is written. Returns the texts of the files that change, or writes them with \"write\".",
+            "inputSchema": { "type": "object", "required": ["answers"], "properties": merge_props(file_and_data.clone(), json!({
+                "answers": {
+                    "type": "object",
+                    "description": "{\"id of the segment\": {\"en\": \"…\"}}. A slot is written by its number, {1}, as many times as in the source.",
+                    "additionalProperties": { "type": "object", "additionalProperties": { "type": "string" } }
+                },
+                "into": into,
+                "by": { "type": "string", "description": "Who translated. Each text then says from which words it was translated, so that a later change asks for it again." },
+                "at": { "type": "string", "description": "The day (YYYY-MM-DD) of the translation; today when left out." },
+                "write": { "type": "boolean", "description": "Write the files of `paths`. Only with `paths`.", "default": false }
+            })) }
         },
         {
             "name": "psefo_recheck",
@@ -537,6 +566,11 @@ fn run_recheck_with<F: Rows + Frozen>(b: &book::Book, frozen: &F) -> Result<Valu
     }))
 }
 
+fn into(args: &Map<String, Value>) -> Result<Vec<String>, String> {
+    let Some(v) = args.get("into") else { return Ok(vec![]) };
+    serde_json::from_value(v.clone()).map_err(|_| "\"into\" is a list of languages".into())
+}
+
 fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
     match name {
         "psefo_check" => {
@@ -768,6 +802,52 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                 "warnings": rec.warnings,
                 "files": files
             }))
+        }
+        "psefo_missing" => {
+            let b = book::book(read_inputs(args)?, None, true)?;
+            let all = psefo::translate::missing(&b, &into(args)?, &[])?;
+            let of = |name: &str, other: u64| {
+                usize::try_from(args.get(name).and_then(Value::as_u64).unwrap_or(other).max(1)).map_err(|e| e.to_string())
+            };
+            psefo::translate::told(&all, of("words", 2200)?, of("page", 1)?)
+        }
+        "psefo_merge" => {
+            let write = args.get("write").and_then(Value::as_bool).unwrap_or(false);
+            if write && args.contains_key("files") {
+                return Err("\"write\" is for the files of \"paths\": the texts of \"files\" are given back".into());
+            }
+            let texts = read_inputs(args)?;
+            let answers: psefo::translate::Answers =
+                serde_json::from_value(args.get("answers").cloned().unwrap_or_default()).map_err(|e| format!("answers: {e}"))?;
+            let at = args.get("at").and_then(Value::as_str).map(str::to_owned).unwrap_or_else(now);
+            let day = at.get(..10).filter(|d| psefo::day::problem(d).is_none()).ok_or("\"at\" is a day")?;
+            let by = args.get("by").and_then(Value::as_str).map(|name| psefo::translate::By { name, day });
+            let into = into(args)?;
+            let merge = |rows: &dyn Rows| {
+                let b = book::book(texts.clone(), Some(rows), false)?;
+                psefo::translate::merge(&b, rows, &into, &answers, by.as_ref())
+            };
+            let r = match (args.get("data_dir").and_then(Value::as_str), args.get("datasets")) {
+                (Some(dir), None) => {
+                    let folder = Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?;
+                    let r = merge(&folder)?;
+                    folder.whole()?;
+                    r
+                }
+                (None, Some(ds)) => merge(&InlineData::from_value(ds)?)?,
+                (Some(_), Some(_)) => return Err("provide either \"data_dir\" or \"datasets\", not both".into()),
+                (None, None) => return Err("psefo_merge requires either \"datasets\" or \"data_dir\"".into()),
+            };
+            let mut out = json!({ "entered": r.entered, "refused": r.refused, "waits": r.waits });
+            if write {
+                for (f, text) in &r.changed {
+                    std::fs::write(f, text).map_err(|e| format!("{f}: {e}"))?
+                }
+                out["written"] = r.changed.iter().map(|(f, _)| f.as_str()).collect();
+            } else {
+                out["files"] = r.changed.into_iter().map(|(f, t)| (f, Value::String(t))).collect::<Map<_, _>>().into();
+            }
+            Ok(out)
         }
         "psefo_sql" => {
             let texts = read_inputs(args)?;

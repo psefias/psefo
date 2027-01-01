@@ -386,3 +386,37 @@ fn check_supports_multi_source_belnap_four_adjudication() {
     assert_eq!(b.run("check vocab.psefo claims.psefo --data src_a --source ibge=src_a", "").0, 2);
     assert_eq!(b.run("fmt vocab.psefo --source ibge=src_a", "").0, 2);
 }
+#[test]
+fn a_check_in_few_lines_and_a_translation_from_end_to_end() {
+    let b = Book::new("translate");
+    b.write(
+        "a.psefo",
+        "psefo towns\n\n  title en \"Towns\"\n\n  claim a.one\n    people of \"Alfa\" in cities\n    is 10\n\n  en\n    Alfa has {a.one} people, half of them.\n",
+    );
+    let (code, out, _) = b.run("check words.psefo a.psefo --data data --brief", "");
+    assert_eq!(code, 0);
+    assert!(out.starts_with("1 true, 0 false, 0 unproven\nwarnings: 1 size\n\nsize\n"), "{out}");
+    assert_eq!(b.run("check words.psefo a.psefo --data data --page 2", "").0, 2);
+    assert_eq!(b.run("check words.psefo a.psefo --data data --brief --kind none", "").0, 2);
+
+    let (code, out, _) = b.run("missing words.psefo a.psefo --into fr", "");
+    assert_eq!(code, 1, "something is missing");
+    let asked: Value = serde_json::from_str(&out).unwrap();
+    let said = |mark: &str| -> String {
+        let all = asked["segments"].as_array().unwrap().iter();
+        let all = all
+            .map(|s| (s["id"].as_str().unwrap().to_owned(), json!({ "fr": format!("{mark}{}", s["text"].as_str().unwrap()) })));
+        Value::Object(all.collect()).to_string()
+    };
+    let args = "merge words.psefo a.psefo --data data --into fr --answer -";
+    let before = b.read("a.psefo");
+    let (code, out, _) = b.run(args, &said("9 "));
+    assert!(code == 1 && out.contains("refused") && out.contains("fr waits for"), "{out}");
+    let (code, out, err) = b.run(args, &said("fr "));
+    assert!(code == 0 && out.contains("to write, with --write") && b.read("a.psefo") == before, "{out}{err}");
+    let (code, _, err) = b.run(&format!("{args} --by Ana --at 2026-12-31 --write"), &said("fr "));
+    assert_eq!(code, 0, "{err}");
+    let now = b.read("a.psefo");
+    assert!(now.contains("fr Alfa has {a.one} people") && now.contains("written_by \"Ana\" at 2026-12-31"), "{now}");
+    assert_eq!(b.run("missing words.psefo a.psefo --into fr", "").0, 0, "nothing is missing");
+}

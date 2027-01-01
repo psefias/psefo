@@ -37,6 +37,8 @@ pub mod slot;
 #[cfg(all(feature = "source", not(target_arch = "wasm32")))]
 pub mod source;
 pub mod strong;
+/// What a book does not say yet in another language, and the answers of a translator put in their places.
+pub mod translate;
 pub mod value;
 /// What is not wrong and somebody has to look at, by kind, and the short answer of a check.
 pub mod warning;
