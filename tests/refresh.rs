@@ -132,6 +132,19 @@ fn the_same_rows_change_nothing() {
 }
 
 #[test]
+fn a_mark_inside_a_text_of_the_query_hides_no_dataset() {
+    let select = "select year, sum(loans) as loans from yearly";
+    for (name, text) in [("bigquery", r"format('%\'.2f', 1)"), ("escape", r"'a_' like 'a\_' escape '\'")] {
+        let b = Book::new(name);
+        let read = b.read("a.psefo").lines().filter(|l| !l.starts_with("  reads ")).map(|l| format!("{l}\n")).collect::<String>();
+        b.write("a.psefo", &read.replace(select, &format!("select year, sum(loans) as loans, {text} as said from yearly")));
+        b.fresh(&[YEARLY[0], r#"{"city":"a","year":2020,"loans":4899}"#, YEARLY[2]]);
+        let (code, out) = b.run(REFRESH, &[]);
+        assert!(code == 1 && out.contains("total waits: computed from yearly"), "{name}: {out}");
+    }
+}
+
+#[test]
 fn what_is_computed_from_new_rows_waits_for_who_computes_it() {
     let b = Book::new("waits");
     b.fresh(&[YEARLY[0], r#"{"city":"a","year":2020,"loans":4899}"#, YEARLY[2]]);
