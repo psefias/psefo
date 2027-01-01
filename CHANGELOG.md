@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - A position that cannot be, whatever the missing or rounded values are, is now `false` and no longer `unproven`: "the 5th largest" of one that at most one comes before. So is a tie that the data already deny. Found by the second verifier.
+- French "près d'un tiers" is read as "almost a third", as "quase um terço" is: `check` gives one warning for the languages that say the same, and not one for French alone.
 - The standard says two rules that only the engine had: a cell frozen with the decimals of the claim is compared as it is stored, and the size of a universe counts its distinct keys.
 
 ## [0.14.0] - 2027-01-01
