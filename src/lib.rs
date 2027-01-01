@@ -26,6 +26,8 @@ pub mod parquet;
 pub mod parse;
 pub mod prints;
 pub mod recheck;
+/// New rows brought into a book: what changed, what is computed from them, and the statements that moved.
+pub mod refresh;
 pub mod rounding;
 pub mod rows;
 pub mod rules;

@@ -861,7 +861,22 @@ pub fn sources(b: &Book) -> Result<Value, String> {
     let all = b.all.sources();
     let mut out = serde_json::Map::new();
     for (id, d) in b.all.datasets() {
-        let Some(name) = &d.from else { continue };
+        let Some(name) = &d.from else {
+            // no `source` block says where to read it again: what the text has of where it came from
+            let kept = d.storage.as_deref().unwrap_or("jsonl");
+            let mut said = json!({ "kept": kept, "rows": d.rows, "database": d.database, "sql": d.sql });
+            if let Some(script) = &d.made_by {
+                said["madeBy"] = json!(script)
+            }
+            if !d.reads.is_empty() {
+                said["reads"] = json!(d.reads)
+            }
+            if let Some(reach) = &d.reach {
+                said["reach"] = json!(reach)
+            }
+            out.insert(id.to_owned(), said);
+            continue;
+        };
         let query = if d.sql.is_some() { Some(sql(b, id, false, &[])?) } else { None };
         out.insert(id.to_owned(), json!({ "from": name, "source": all.get(name.as_str()), "rows": d.rows, "sql": query }));
     }
@@ -1137,7 +1152,7 @@ fn open_figures(b: &Book, rows: &dyn Frozen) -> Result<Vec<String>, String> {
 
 /// What a query reads: the names after `from`, `join` and the commas of a `from`, without its own `with` names. None
 /// when a source is not a plain name, as a function that reads a file.
-fn reads(sql: &str) -> Option<Vec<String>> {
+pub(crate) fn reads(sql: &str) -> Option<Vec<String>> {
     let words = sql_words(sql);
     let is = |i: usize, word: &str| words.get(i).is_some_and(|w| w.eq_ignore_ascii_case(word));
     let name = |i: usize| words.get(i).map(|w| w.trim_start_matches('"'));

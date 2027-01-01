@@ -8,10 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - **`psefo missing` and `psefo merge`**: what a book does not say yet in another language, or said before its words changed, in segments with the value of each slot; and the translations put in their places. An answer with other slots or numbers is refused, and a new language enters only whole. Also `psefo_missing` and `psefo_merge` in MCP.
+- **`psefo refresh`**: new rows brought into a book. Says the cells that changed and the rows that came or went, computes again the datasets made from others in their order (`--run COMMAND`; without it they wait, and nothing is written), gives each plain number its new value with the sentences that say it, and lists the statements a person has to write again.
 - **`psefo check --brief`**: the verdicts, how many warnings there are of each kind, and a page of them (`--kind`, `--page`). Also `brief`, `kind` and `page` of `psefo_check`.
 - **Warning for a size in words**: "half", "a third", "double", "almost all" in a sentence with no statement that gives that size, in the five languages.
 - **Warning for a tie at a limit**: a table or a figure that stops at a row equal to the next one, when nothing else decides their order.
 - **More words that say every step of a series**: "uninterrupted", "more and more" and their like in the five languages.
+
+### Changed
+- **`psefo sources`** lists every dataset: one without a `source` block says how it is kept, its `database`, its query and what it reads. **`psefo compare`** says `"same": null` of those, and no longer ends well when it compared nothing.
 
 ### Fixed
 - **A name `in` a universe with `key_in`**: it is looked for in the column that the dataset of the measure uses, and written back by `fmt` as it was.

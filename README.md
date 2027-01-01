@@ -55,6 +55,7 @@ psefo figures  book.psefo chapter.psefo --data data
 psefo dossiers book.psefo chapter.psefo --data data
 psefo record   book.psefo chapter.psefo --data data
 psefo recheck  book.psefo chapter.psefo --data data
+psefo refresh  book.psefo chapter.psefo --data data --new rows --database lake@2026-12-31
 psefo missing  book.psefo chapter.psefo --into en
 psefo merge    book.psefo chapter.psefo --data data --answer en.json --write
 ```

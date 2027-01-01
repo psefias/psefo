@@ -36,6 +36,8 @@ Check
   psefo translated FILE... --data DIR [--by NAME] [--again TEXT]...   writes what each translation was made from
   psefo missing FILE... [--into LANGUAGE]... [--like FILE]... [--words N] [--page N]   what is not translated, or was before its words changed
   psefo merge FILE... --data DIR --answer FILE|-... [--into LANGUAGE]... [--by NAME] [--write]   the translations in their places
+  psefo refresh FILE... --data DIR --new DIR... [--database NAME] [--run COMMAND] [--skip DATASET]... [--write] [--json]
+                                                 new rows: what changed, what is computed from them, the statements that moved
   psefo recheck FILE... --data DIR [--json]         compares the recorded answers with the ones of now, and says what changed
 
 Write
@@ -255,11 +257,123 @@ fn now() -> String {
     format!("{:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", yoe + era * 400 + i64::from(m <= 2), s / 3600, s / 60 % 60, s % 60)
 }
 
+/// A folder for what is being made, gone with it.
+struct Bench(PathBuf);
+impl Bench {
+    fn new() -> Result<Self, String> {
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        let dir = std::env::temp_dir().join(format!("psefo-refresh-{}-{nanos}", std::process::id()));
+        fs::create_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        Ok(Self(dir))
+    }
+}
+impl Drop for Bench {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+fn json_lines(rows: &[Row]) -> Result<String, String> {
+    rows.iter().map(|r| serde_json::to_string(r).map(|l| l + "\n").map_err(|e| e.to_string())).collect()
+}
+/// Runs the command of `--run` in a folder that has the rows the query reads, one `NAME.jsonl` each. The names are in
+/// `PSEFO_READS`, the query is its input, and the rows are its output, one JSON object a line.
+fn run_query(command: &str, job: &psefo::refresh::Job, rows: &dyn Rows) -> Result<Vec<Row>, String> {
+    let bench = Bench::new()?;
+    for name in &job.reads {
+        let path = bench.0.join(format!("{name}.jsonl"));
+        fs::write(&path, json_lines(rows.rows(name))?).map_err(|e| format!("{}: {e}", path.display()))?
+    }
+    let query = bench.0.join("query.sql");
+    fs::write(&query, &job.sql).map_err(|e| format!("{}: {e}", query.display()))?;
+    let out = std::process::Command::new("sh")
+        .args(["-c", command])
+        .current_dir(&bench.0)
+        .env("PSEFO_DATASET", job.dataset)
+        .env("PSEFO_READS", job.reads.join(" "))
+        .stdin(fs::File::open(&query).map_err(|e| e.to_string())?)
+        .output()
+        .map_err(|e| format!("--run: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("its query did not run: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    let text = String::from_utf8(out.stdout).map_err(|e| format!("--run: {e}"))?;
+    let lines = text.lines().filter(|l| !l.trim().is_empty());
+    lines.map(|l| serde_json::from_str(l).map_err(|e| format!("--run gives one JSON object a line: {e}"))).collect()
+}
+#[allow(clippy::too_many_arguments)]
+fn refreshed(
+    texts: Vec<(String, String)>,
+    folder: &Folder,
+    fresh: indexmap::IndexMap<String, Vec<Row>>,
+    database: Option<&str>,
+    skip: &[String],
+    with: Option<&str>,
+    write: bool,
+    as_json: bool,
+) -> Result<bool, String> {
+    let names = psefo::refresh::Names::new(folder, &fresh, |n| folder.files.contains_key(n));
+    let b = book::book(texts, Some(&names), false)?;
+    let known = b.all.datasets();
+    let (fresh, others): (indexmap::IndexMap<_, _>, indexmap::IndexMap<_, _>) =
+        fresh.into_iter().partition(|(n, _)| known.contains_key(n.as_str()));
+    if !others.is_empty() {
+        eprintln!("not a dataset of this book: {}", others.keys().cloned().collect::<Vec<_>>().join(", "))
+    }
+    if fresh.is_empty() && with.is_none() {
+        return Err("refresh needs the new rows: --new DIR, with one NAME.jsonl or NAME.parquet for each dataset".into());
+    }
+    let bench = Bench::new()?;
+    // in the format the book keeps the dataset
+    let file = |id: &str| {
+        let old = folder.files.get(id).and_then(|(path, ..)| path.extension()).and_then(|e| e.to_str());
+        format!("{id}.{}", old.unwrap_or("jsonl"))
+    };
+    let keep = |id: &str, rows: &[Row]| {
+        let path = bench.0.join(file(id));
+        if file(id).ends_with(".parquet") {
+            #[cfg(not(feature = "parquet"))]
+            return Err(left_out("parquet"));
+            #[cfg(feature = "parquet")]
+            psefo::parquet::write_file(&path, id, rows).map(drop)?
+        } else {
+            fs::write(&path, json_lines(rows)?).map_err(|e| format!("{}: {e}", path.display()))?
+        }
+        fs::read(&path).map(|b| prints::sha256(&b)).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let run = with.map(|command| move |job: &psefo::refresh::Job, rows: &dyn Rows| run_query(command, job, rows));
+    let run = run.as_ref().map(|f| f as psefo::refresh::Run);
+    let r = psefo::refresh::refresh(&b, folder, &names, fresh, database, skip, &psefo::refresh::Hands { run, keep: &keep })?;
+    folder.whole()?;
+    if as_json {
+        println!("{:#}", json!(r))
+    } else {
+        print!("{r}")
+    }
+    if !r.whole() {
+        return Ok(false);
+    }
+    if write {
+        for id in r.datasets.keys() {
+            let (from, to) = (bench.0.join(file(id)), folder.dir.join(file(id)));
+            fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+        for (f, text) in &r.files {
+            fs::write(f, text).map_err(|e| format!("{f}: {e}"))?
+        }
+    }
+    if !as_json {
+        let done = if write { "written" } else { "to write, with --write" };
+        println!("{} dataset(s) and {} file(s) {done}", r.datasets.len(), r.files.len());
+    }
+    Ok(r.open.is_empty())
+}
+
 fn run(args: &[String]) -> Result<bool, String> {
     let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
         (vec![], None, None, vec![], None, vec![], vec![]);
     let (mut kept, mut by, mut again) = (None, None, vec![]);
     let mut asked = warning::Asked::default();
+    let (mut new, mut skip, mut database, mut with) = (vec![], vec![], None, None);
     let (mut into, mut like, mut replies, mut words) = (vec![], vec![], vec![], 2200);
     let command = args.first().map(String::as_str).unwrap_or_default();
     let mut access = Access::default();
@@ -278,6 +392,10 @@ fn run(args: &[String]) -> Result<bool, String> {
                 let n = rest.next().and_then(|n| n.parse().ok()).filter(|n| *n > 0);
                 asked.page = n.ok_or("--page needs a number from 1")?
             }
+            "--new" => new.push(rest.next().ok_or("--new needs a folder of new rows")?.clone()),
+            "--skip" => skip.push(rest.next().ok_or("--skip needs the name of a dataset")?.clone()),
+            "--database" => database = Some(rest.next().ok_or("--database needs the name of a freeze")?.clone()),
+            "--run" => with = Some(rest.next().ok_or("--run needs a command that reads a query and writes JSON lines")?.clone()),
             "--into" => into.push(rest.next().ok_or("--into needs a language")?.clone()),
             "--like" => like.push(rest.next().ok_or("--like needs a file of another book")?.clone()),
             "--answer" => replies.push(rest.next().ok_or("--answer needs a file, or - for the standard input")?.clone()),
@@ -361,6 +479,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         "dossiers",
         "record",
         "translated",
+        "refresh",
         "missing",
         "merge",
         "sql",
@@ -384,10 +503,28 @@ fn run(args: &[String]) -> Result<bool, String> {
         .iter()
         .map(|(name, dir)| Ok((name.clone(), Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?)))
         .collect::<Result<Vec<_>, String>>()?;
+    let mut fresh: indexmap::IndexMap<String, Vec<Row>> = indexmap::IndexMap::new();
+    for dir in &new {
+        let f = Folder::open(Path::new(dir)).map_err(|e| format!("{dir}: {e}"))?;
+        let mut names: Vec<&String> = f.files.keys().collect();
+        names.sort();
+        fresh.extend(names.into_iter().map(|n| (n.clone(), f.rows(n).to_vec())));
+        f.whole()?
+    }
+    let refreshes = command == "refresh";
+    if !refreshes && (!new.is_empty() || !skip.is_empty() || database.is_some() || with.is_some()) {
+        return Err("--new, --skip, --database and --run are of `psefo refresh`".into());
+    }
     let mut folder = data.map(|d| Folder::open(Path::new(d)).map_err(|e| format!("{d}: {e}"))).transpose()?;
     if let Some(f) = brought {
         let text = if f == "-" { stdin()? } else { fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))? };
-        folder.get_or_insert_with(|| Folder::empty("the rows that were brought")).bring(&text)?
+        if refreshes {
+            let mut f = Folder::empty("the rows that were brought");
+            f.bring(&text)?;
+            fresh.extend(f.brought)
+        } else {
+            folder.get_or_insert_with(|| Folder::empty("the rows that were brought")).bring(&text)?
+        }
     }
     let mut texts = vec![];
     let mut visited = std::collections::HashSet::new();
@@ -421,7 +558,9 @@ fn run(args: &[String]) -> Result<bool, String> {
         if command == "compare" {
             let out = source::compare(&readers, &read)?;
             println!("{out:#}");
-            return Ok(out.as_object().is_some_and(|o| o.values().all(|d| d["same"] == true)));
+            // a dataset that nobody can read again is not one that is the same
+            let mut read = out.as_object().into_iter().flat_map(|o| o.values()).filter(|d| !d["same"].is_null()).peekable();
+            return Ok(read.peek().is_some() && read.all(|d| d["same"] == true));
         }
         let rows = source::fetch(&readers, &read, &HashMap::new())?.0;
         if command == "fetch" {
@@ -430,7 +569,15 @@ fn run(args: &[String]) -> Result<bool, String> {
             }
             return Ok(true);
         }
-        folder.get_or_insert_with(|| Folder::empty("the rows that were read")).brought.extend(rows)
+        if refreshes {
+            fresh.extend(rows)
+        } else {
+            folder.get_or_insert_with(|| Folder::empty("the rows that were read")).brought.extend(rows)
+        }
+    }
+    if refreshes {
+        let folder = folder.as_ref().ok_or("refresh needs --data")?;
+        return refreshed(texts, folder, fresh, database.as_deref(), &skip, with.as_deref(), flag("--write"), flag("--json"));
     }
     let parse_rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
     let unread = parse_rows.is_none() && ["tree", "sql", "sources", "missing"].contains(&command);

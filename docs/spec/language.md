@@ -283,6 +283,8 @@ A `dataset` says `made_by` its script, `reads` each dataset or file it was compu
 
 When two glossaries have one term, the one of the book and the one of the house, each form is a good one. Terms are compared without case and from the beginning of a word, so an ending (a plural, a case) is still the term. A language that inflects the inside of a word gives each form: `de "Haus", "Häuser"`.
 
+`psefo refresh FILE... --data DIR --new DIR --database NAME` brings new rows, one `NAME.jsonl` or `NAME.parquet` a dataset (`--rows -` takes them from `psefo fetch`, and `--host` reads them from their source). Rows are compared by the columns that name them. New rows without a column of the book are refused. A dataset whose query reads only datasets of the book, or that says what it `reads`, is computed from them: `--run COMMAND` runs its query, in the order of what each one reads, in a folder with `NAME.jsonl` for each name of `PSEFO_READS`; the query is the input, and the rows are the output, one JSON object a line. A dataset nobody computed waits, and a book with one that waits is not written. A statement that is one number takes the new value with the same decimals; any other that is not true is listed for a person. `--write` writes the rows, their prints and the values; then run `psefo record`.
+
 A `cited` number is written as a number, `cited rate 40.5`, and each language prints it its own way; its `%` is in the text.
 
 ---
