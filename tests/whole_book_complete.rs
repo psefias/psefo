@@ -261,7 +261,7 @@ book atlas_demo
   cover_art "cover/drawing.svg"
   outputs "cover", "html", "pdf", "epub"
   format "13x21"
-  style "lakebrasil-cream"
+  style "cream"
 
 part parte_um
   pt "Escolas"
@@ -282,7 +282,7 @@ section cap1
 psefo intro
 
   gap dados_faltando "Falta série de 2026"
-    issue "lakebrasil#999"
+    issue "data#999"
 
   pt
     Introdução com lacuna {{=dados_faltando}}.
