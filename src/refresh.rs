@@ -49,6 +49,8 @@ pub struct Refreshed {
     pub datasets: IndexMap<String, Changed>,
     /// The datasets computed from rows that changed, in the order to compute them, and why each was not.
     pub waits: IndexMap<String, String>,
+    /// The datasets whose rows of now nobody saw, and why: nothing is said about them.
+    pub unread: IndexMap<String, String>,
     pub moved: IndexMap<String, Moved>,
     /// The statements that are not true over the new rows and have to be written again by a person.
     pub open: IndexMap<String, Evaluation>,
@@ -62,6 +64,10 @@ impl Refreshed {
     /// Whether the book may be written: every dataset is of the same moment.
     pub fn whole(&self) -> bool {
         self.waits.is_empty()
+    }
+    /// Whether every dataset that was not left out on purpose was compared with its rows of now.
+    pub fn all_read(&self) -> bool {
+        self.unread.is_empty()
     }
 }
 
@@ -77,6 +83,7 @@ impl std::fmt::Display for Refreshed {
             }
         }
         self.waits.iter().try_for_each(|(id, why)| writeln!(f, "{id} waits: {why}"))?;
+        self.unread.iter().try_for_each(|(id, why)| writeln!(f, "{id} was not read: {why}"))?;
         for (id, m) in &self.moved {
             writeln!(f, "{id}: {} → {}", m.before, m.now)?;
             m.sentences.iter().try_for_each(|s| writeln!(f, "  « {s} »"))?
@@ -97,7 +104,12 @@ impl std::fmt::Display for Refreshed {
             self.waits.len(),
             self.moved.len(),
             self.open.len()
-        )
+        )?;
+        if self.all_read() {
+            return Ok(());
+        }
+        let names = self.unread.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
+        writeln!(f, "{} dataset(s) NOT READ, which may have changed: {names}", self.unread.len())
     }
 }
 fn json_word(e: &Evaluation) -> String {
@@ -221,16 +233,33 @@ pub fn differences(old: &[Row], new: &[Row]) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// The datasets that one is computed from, and whether its query reads nothing else.
-fn bases<'a>(id: &str, d: &'a Dataset, all: &IndexMap<&'a str, &'a Dataset>) -> (IndexSet<&'a str>, bool) {
+/// How a dataset gets its rows again.
+enum From {
+    /// Its query reads only datasets of the book.
+    Book,
+    /// Its query reads none of them: the database has all it needs.
+    Database,
+    /// Nobody can run it, and why.
+    Nobody(&'static str),
+}
+/// The datasets that one is computed from, and who can compute it.
+fn bases<'a>(id: &str, d: &'a Dataset, all: &IndexMap<&'a str, &'a Dataset>) -> (IndexSet<&'a str>, From) {
     let known = |n: &str| all.get_key_value(n).map(|(k, _)| *k).filter(|k| *k != id);
     let mut out: IndexSet<&str> = d.reads.iter().filter_map(|r| known(&r.name)).collect();
     let read = d.sql.as_deref().and_then(book::reads).unwrap_or_default();
-    let runs = !read.is_empty() && read.iter().all(|n| known(n).is_some());
-    if runs {
+    let of_book = read.iter().filter(|n| known(n).is_some()).count();
+    let from = match () {
+        () if d.sql.is_none() => From::Nobody("it has no query"),
+        () if read.is_empty() => From::Nobody("its query reads a file or a function, not a table with a name"),
+        () if read.iter().any(|n| n == id) => From::Nobody("its query reads the dataset itself"),
+        () if of_book == read.len() => From::Book,
+        () if of_book == 0 && out.is_empty() => From::Database,
+        () => From::Nobody("its query reads the book and the database together"),
+    };
+    if matches!(from, From::Book) {
         out.extend(read.iter().filter_map(|n| known(n)))
     }
-    (out, runs)
+    (out, from)
 }
 /// Only the columns of the book, in its order.
 fn cut(old: &[Row], new: Vec<Row>) -> Vec<Row> {
@@ -272,8 +301,7 @@ pub fn refresh(
         put(&id, rows, false, &mut now, &mut out).map_err(|why| format!("the new rows of \"{id}\" are refused: {why}"))?
     }
     let open = all.iter().filter(|(id, _)| !given.contains(**id) && !skip.iter().any(|s| s == *id));
-    let mut left: IndexMap<&str, (IndexSet<&str>, bool)> =
-        open.map(|(id, d)| (*id, bases(id, d, &all))).filter(|(_, (from, _))| !from.is_empty()).collect();
+    let mut left: IndexMap<&str, (IndexSet<&str>, From)> = open.map(|(id, d)| (*id, bases(id, d, &all))).collect();
     while !left.is_empty() {
         let ready: Vec<&str> =
             left.iter().filter(|(_, (from, _))| !from.iter().any(|f| left.contains_key(f))).map(|(id, _)| *id).collect();
@@ -284,7 +312,7 @@ pub fn refresh(
             ));
         }
         for id in ready {
-            let Some((from, runs)) = left.swap_remove(id) else { continue };
+            let Some((from, who)) = left.swap_remove(id) else { continue };
             let behind: Vec<&str> = from.iter().copied().filter(|f| out.waits.contains_key(*f)).collect();
             let changed: Vec<&str> = from.iter().copied().filter(|f| out.datasets.contains_key(*f)).collect();
             if !behind.is_empty() {
@@ -292,15 +320,20 @@ pub fn refresh(
                 continue;
             }
             // also when its bases are the ones of before: they may have changed once, and nobody computed this one again
-            let why = match hands.run.filter(|_| runs) {
-                Some(run) => {
+            let why = match (&who, hands.run) {
+                (From::Book | From::Database, Some(run)) => {
                     let job = Job { dataset: id, sql: book::sql(b, id, false, &[])?, reads: from.iter().copied().collect() };
-                    run(&job, &now).and_then(|rows| put(id, rows, true, &mut now, &mut out)).err()
+                    let computed = matches!(who, From::Book);
+                    run(&job, &now).and_then(|rows| put(id, rows, computed, &mut now, &mut out)).err()
                 }
-                None if changed.is_empty() => None,
-                None => Some(format!("computed from {}: bring its rows too", changed.join(", "))),
+                _ if !changed.is_empty() => Some(format!("computed from {}: bring its rows too", changed.join(", "))),
+                (From::Nobody(why), _) => Some(format!("{why}: bring its rows, or leave it out with --skip")),
+                (_, None) => Some("bring its rows, or run its query with --run".to_owned()),
             };
-            out.waits.extend(why.map(|w| (id.to_owned(), w)));
+            // computed from what changed, or not computed again, it may be of another moment, and the book is not written
+            let late = !changed.is_empty() || (hands.run.is_some() && matches!(who, From::Book));
+            let list = if late { &mut out.waits } else { &mut out.unread };
+            list.extend(why.map(|w| (id.to_owned(), w)));
         }
     }
     if out.datasets.is_empty() || !out.whole() {
