@@ -401,6 +401,9 @@ pub(crate) fn problem<'e>(
     vocabulary: &Vocabulary,
     entry: impl Fn(&str) -> Option<&'e Entry>,
 ) -> Option<Refusal> {
+    if let Some(r) = crate::thing::problem(vocabulary, text, language, |id| entry(id).is_some()) {
+        return Some(r);
+    }
     slots(text).filter(|(_, m)| !m.is_empty()).find_map(|(id, m)| {
         let named = |r: Refusal| Refusal { why: format!("{{{id} {m}}}: {}", r.why), ..r };
         match entry(id) {

@@ -359,6 +359,14 @@ claim c_round
         hit("E501", "E501");
     }
 
+    // E307: a thing that is declared, typed by hand
+    {
+        let acts = "kind mp\n  name pt \"Medida Provisória\"\n  short \"MP\"\n\nthing x is mp \"900/2019\"\n  source \"DOU\"\n\npsefo p\n\n  pt\n    A MP 900/2019 caiu.\n";
+        let read = parse(acts, &Vocabulary::default(), None);
+        assert!(read.problems.iter().any(|p| p.code == "E307"), "{:?}", read.problems);
+        hit("E307", "E307");
+    }
+
     // Book compilation invariants (E306, E601, E602, E604, E606, E607)
     {
         struct Mem(MemoryRows);

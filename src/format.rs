@@ -830,6 +830,35 @@ impl Writer<'_> {
             Body::Defaults { source, by } => given("source", source).into_iter().chain(given("written_by", by)).collect(),
             Body::Named(n) => vec![quotes(n)],
             Body::Import { .. } => vec![],
+            Body::Kind(k) => {
+                let mut out = vec![format!("name{}", said(&k.name))];
+                out.extend(k.short.as_ref().map(|s| match s {
+                    Short::One(s) => format!("short {}", quote(s)),
+                    Short::Each(n) => format!("short{}", said(n)),
+                }));
+                if !k.number.is_empty() {
+                    out.push(format!("number{}", said(&k.number)))
+                }
+                if !k.also.is_empty() {
+                    out.push(format!("also {}", quotes(&k.also)))
+                }
+                out
+            }
+            Body::Relation(r) => {
+                let list = |k: &[String]| k.iter().map(|k| word(k)).collect::<Vec<_>>().join(", ");
+                let mut out = vec![format!("from {} to {}", list(&r.from), list(&r.to)), format!("says{}", said(&r.says))];
+                out.extend(r.inverse.as_ref().map(|i| format!("inverse {}{}", word(&i.name), said(&i.says))));
+                out
+            }
+            Body::Thing(t) => {
+                let also = (!t.also.is_empty()).then(|| format!("also {}", quotes(&t.also)));
+                let end = |e: &String| if is_plain_name(e) { word(e) } else { quote(e) };
+                let ties = t
+                    .relations
+                    .iter()
+                    .map(|(r, ends)| format!("{} {}", word(r), ends.iter().map(end).collect::<Vec<_>>().join(", ")));
+                also.into_iter().chain(origin(&t.origin)).chain(ties).collect()
+            }
             Body::Video(v) => {
                 let mut out = vec![format!("written_in {}", word(&v.written_in)), format!("format {}", quote(&v.format))];
                 if v.fps != 30 {
@@ -1514,6 +1543,9 @@ impl Writer<'_> {
             Body::Universe(_) => "universe",
             Body::Measure(_) => "measure",
             Body::Term(_) => "term",
+            Body::Kind(_) => "kind",
+            Body::Relation(_) => "relation",
+            Body::Thing(_) => "thing",
             Body::Ask(_) => "ask",
             Body::Entry(e) => match e.kind {
                 Kind::Cited => "cited",
@@ -1554,6 +1586,7 @@ impl Writer<'_> {
                     let cited = cited.or_else(|| Self::printed(e, "").map(|n| format!(" {n}")));
                     format!("{kind} {}{}", word(&b.id), cited.unwrap_or_default())
                 }
+                Body::Thing(t) => format!("{kind} {} is {} {}", word(&b.id), word(&t.kind), quote(&t.is)),
                 Body::Section(Section { role: Some(role), .. }) => format!("{kind} {} as {}", word(&b.id), role.word()),
                 _ => format!("{kind} {}", word(&b.id)),
             }

@@ -35,10 +35,47 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 | `term` | A named reusable boolean condition citing measures (never another term) |
 | `database` / `dataset` | Frozen snapshot metadata, extraction SQL (`psefo sql`), row count, table SHA-256, the `control total` somebody else published, and the `public` source the reader is told |
 | `named` | Names that carry a number of their own (`named "BR-101", "covid-19"`), which the texts say without a claim |
+| `kind` / `relation` / `thing` | Things with a name of their own, as a law or a party, how one relates to another, and the source that says so ([below](#things-and-how-they-relate)) |
 | `book` / `part` / `section` | The order of a book, its parts, and the title and the question that open each chapter |
 | `psefo` / `figure` / `table` / `panel` | Multilingual editorial passages binding `{claim_id}` slots to verified claims across languages |
 
 A **time series** is a measure declared `during each year` (where `year` is a data column). Every use must specify a point (`enrolled for year 2021`) or a movement (`rise in` / `fall in` / `change in ... from year 2024 to year 2025`, or `from the previous year` including `%` bounds), unless the universe itself ranges over those time points. Missing series points evaluate to `unproven`, even when `absent is 0`.
+
+### Things and How They Relate
+
+A law has many spellings and is one law. `kind` says how a sort of things is written, `relation` how one may relate to another, and `thing` names one of them, with its source. They may be in a file that every book imports.
+
+```psefo
+kind mp
+  name pt "Medida Provisória" en "Provisional Measure"
+  short "MP"
+  number pt "nº" en "No."
+
+relation alterou
+  from mp to mp
+  says pt "alterou" en "amended"
+  inverse alterada_por pt "foi alterada pela" en "was amended by"
+
+thing mp_x is mp "1.000/2020"
+  source "Diário Oficial da União"
+  alterou "Medida Provisória 900/2019"
+
+thing mp_y is mp "900/2019"
+  source "Diário Oficial da União"
+```
+
+| Slot | In Portuguese | In English |
+|---|---|---|
+| `{mp_x}` | MP 1.000/2020 | MP 1.000/2020 |
+| `{mp_y in_full}` | Medida Provisória nº 900/2019 | Provisional Measure No. 900/2019 |
+| `{mp_x.alterou.mp_y}` | alterou | amended |
+| `{mp_y.alterada_por.mp_x}` | foi alterada pela | was amended by |
+
+- "MP 900/2019", "Medida Provisória nº 900/2019" and "medida provisória 900/2019" are one thing, in any language, and so is what its `also` says. Two things with one spelling are refused (`E204`).
+- A relation is written once, from its first side; the other side is the same relation, and a language may use either. One that nobody declares, or that is said the wrong way round, is refused (`E303`); one between things of other kinds too (`E209`).
+- Where a kind has things, one typed by hand is refused, with the slot to write (`E307`). A book without things has nothing to change. A name that is no thing, as a street called "Lei 5", is declared with `named`.
+- `psefo tree` has the words in place of these slots, and the things, with each end of a relation by its name, under `things`.
+- The compiler proves that the text says what is declared, and not that the law says it: that is for the source, and for who reads it.
 
 ---
 
@@ -79,6 +116,7 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `E304` | Passage Integrity | Claim declared inside a `psefo` or `scene` block is never referenced by any text, table, panel, or verdict |
 | `E305` | Passage Integrity | Unbacked literal number appearing in prose outside a verified `{slot}` binding or `named` declaration |
 | `E306` | Passage Integrity | A `{table}` or `{figure}` reference points to a passage outside chapters, which has no chapter number |
+| `E307` | Passage Integrity | A `thing` that is declared, a law for one, is typed by hand in a text instead of said by its slot |
 | `E401` | Bounds | Numeric literal, percentile, window, fps, or decimal exponent exceeds supported safe bounds |
 | `E402` | Snapshot Integrity | Frozen dataset or documentary artifact SHA-256 mismatch (`check`, `recheck`, `record`, `recheck_diff`) |
 | `E403` | Tables & Figures | A `table`, `figure`, or `dossier` cannot be read from the frozen rows (missing column, cut on a tie, missing `decimals`) |

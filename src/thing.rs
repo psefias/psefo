@@ -1,0 +1,397 @@
+//! Things with a name of their own (a law, a party), how one relates to another, and the words that say so. A thing has one
+//! name in the texts, `{mp_x}`, whatever the spelling: the compiler prints it, and refuses a relation nobody declares.
+use crate::model::{Body, Names, Short, Thing, ThingKind, Tie, Vocabulary};
+use crate::slot::Refusal;
+use indexmap::IndexMap;
+use std::collections::HashMap;
+
+/// Written before a number in any language, and no part of it.
+const NUMBER: [&str; 6] = ["nº", "n°", "n.º", "n.°", "no.", "n."];
+
+fn refuse<T>(code: &'static str, why: impl Into<String>) -> Result<T, Refusal> {
+    Err(Refusal { code, why: why.into() })
+}
+fn said<'a>(words: &'a Names, language: &str) -> Option<&'a str> {
+    words.get(language).or_else(|| words.get(language.split('-').next()?)).map(String::as_str)
+}
+fn small(c: char) -> char {
+    c.to_lowercase().next().unwrap_or(c)
+}
+/// One spelling for all: small letters, single blanks, no "nº", and 1.000 is 1000.
+fn same(written: &str, v: &Vocabulary) -> String {
+    let words: Vec<String> = written.split_whitespace().map(|w| w.chars().map(small).collect()).collect();
+    let last = words.len().saturating_sub(1);
+    let marks = |w: &str| NUMBER.contains(&w) || v.kinds.values().flat_map(|k| k.number.values()).any(|n| n.to_lowercase() == w);
+    let kept = words.iter().enumerate().filter(|(i, w)| *i == 0 || *i == last || !marks(w)).map(|(_, w)| w.as_str());
+    let c: Vec<char> = kept.collect::<Vec<_>>().join(" ").chars().collect();
+    let digit = |i: usize| c.get(i).is_some_and(char::is_ascii_digit);
+    let groups = |i: usize| i > 0 && digit(i - 1) && (1..=3).all(|n| digit(i + n)) && !digit(i + 4);
+    c.iter().enumerate().filter(|(i, x)| **x != '.' || !groups(*i)).map(|(_, x)| x).collect()
+}
+/// Every way to say a kind, in every language.
+fn spellings(k: &ThingKind) -> Vec<&str> {
+    let short: Vec<&String> = match &k.short {
+        None => vec![],
+        Some(Short::One(s)) => vec![s],
+        Some(Short::Each(n)) => n.values().collect(),
+    };
+    k.name.values().chain(short).chain(&k.also).map(String::as_str).collect()
+}
+
+/// The things by each of their spellings.
+pub(crate) struct Index<'a> {
+    v: &'a Vocabulary,
+    by: HashMap<String, Vec<&'a str>>,
+}
+impl<'a> Index<'a> {
+    pub fn of(v: &'a Vocabulary) -> Self {
+        let mut by: HashMap<String, Vec<&str>> = HashMap::new();
+        for (id, t) in &v.things {
+            let kind = v.kinds.get(&t.kind).map(spellings).unwrap_or_default();
+            for s in kind.into_iter().map(|k| format!("{k} {}", t.is)).chain(t.also.iter().cloned()) {
+                let ids = by.entry(same(&s, v)).or_default();
+                if !ids.contains(&id.as_str()) {
+                    ids.push(id)
+                }
+            }
+        }
+        Index { v, by }
+    }
+    /// The thing a text names, by its id or by any of its spellings.
+    pub fn find(&self, written: &str) -> Option<&'a str> {
+        let own = self.v.things.get_key_value(written).map(|(id, _)| id.as_str());
+        own.or_else(|| self.by.get(&same(written, self.v)).map(|ids| ids[0]))
+    }
+}
+
+/// `a.relation.b`, where a and b are things.
+fn tie<'a>(v: &Vocabulary, id: &'a str) -> Option<(&'a str, &'a str, &'a str)> {
+    let dots: Vec<usize> = id.match_indices('.').map(|(i, _)| i).collect();
+    dots.iter().enumerate().filter(|(_, i)| v.things.contains_key(&id[..**i])).find_map(|(n, i)| {
+        let j = dots[n + 1..].iter().find(|j| v.things.contains_key(&id[**j + 1..]))?;
+        Some((&id[..*i], &id[i + 1..*j], &id[j + 1..]))
+    })
+}
+/// A slot says a thing, or starts with one: it is not the name of a claim.
+pub(crate) fn mentions(v: &Vocabulary, id: &str) -> bool {
+    !v.things.is_empty() && (v.things.contains_key(id) || id.match_indices('.').any(|(i, _)| v.things.contains_key(&id[..i])))
+}
+/// A relation read from either side is one relation, for the languages of a text.
+pub(crate) fn canonical(v: &Vocabulary, id: String) -> String {
+    match tie(v, &id) {
+        Some((a, r, b)) => match v.relations.iter().find(|(_, x)| x.inverse.as_ref().is_some_and(|i| i.name == r)) {
+            Some((forward, _)) => format!("{b}.{forward}.{a}"),
+            None => id,
+        },
+        None => id,
+    }
+}
+
+/// What a slot that says a thing prints.
+fn print(x: &Index, id: &str, modifiers: &str, language: &str) -> Result<String, Refusal> {
+    let v = x.v;
+    let silent = |what: String| Refusal { code: "E301", why: format!("{what} is missing in \"{language}\"") };
+    if let Some(t) = v.things.get(id) {
+        let full = match modifiers {
+            "" => false,
+            "in_full" => true,
+            m => return refuse("E303", format!("{{{id} {m}}}: a thing is said alone or in_full, not \"{m}\"")),
+        };
+        let Some(k) = v.kinds.get(&t.kind) else { return refuse("E203", format!("there is no kind \"{}\"", t.kind)) };
+        if full {
+            let name = said(&k.name, language).ok_or_else(|| silent(format!("the name of kind {}", t.kind)))?;
+            let number = said(&k.number, language).map(|n| format!("{n} ")).unwrap_or_default();
+            return Ok(format!("{name} {number}{}", t.is));
+        }
+        return Ok(match &k.short {
+            None => t.is.clone(),
+            Some(Short::One(s)) => format!("{s} {}", t.is),
+            Some(Short::Each(n)) => {
+                format!("{} {}", said(n, language).ok_or_else(|| silent(format!("the short name of kind {}", t.kind)))?, t.is)
+            }
+        });
+    }
+    let Some((a, r, b)) = tie(v, id) else {
+        return refuse("E303", format!("{{{id}}} is not {{THING.RELATION.THING}} with two things that are declared"));
+    };
+    if !modifiers.is_empty() {
+        return refuse("E303", format!("{{{id} {modifiers}}}: a relation has one way to be said"));
+    }
+    let declares = |from: &str, relation: &str, to: &str| {
+        v.things[from].relations.get(relation).into_iter().flatten().any(|w| x.find(w) == Some(to))
+    };
+    let (forward, words, from, to) = match v.relations.get(r) {
+        Some(known) => (r, &known.says, a, b),
+        None => {
+            let back = v.relations.iter().find_map(|(n, k)| k.inverse.as_ref().filter(|i| i.name == r).map(|i| (n, &i.says)));
+            let Some((n, says)) = back else { return refuse("E303", format!("{{{id}}}: there is no relation \"{r}\"")) };
+            (n.as_str(), says, b, a)
+        }
+    };
+    if !declares(from, forward, to) {
+        return refuse(
+            "E303",
+            if declares(to, forward, from) {
+                format!("{{{id}}} is the other way round: it is {to} that says {forward} {from}")
+            } else {
+                format!("{{{id}}}: nobody declares it; thing {from} says it in a line \"{forward} {to}\", with its source")
+            },
+        );
+    }
+    said(words, language).map(str::to_owned).ok_or_else(|| silent(format!("what relation {r} says")))
+}
+
+/// A text with each slot that says a thing in the hands of `put`, which gives the words for it or leaves it there.
+fn replace(text: &str, mut put: impl FnMut(&str) -> Option<String>) -> String {
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    while let Some(i) = rest.find(['{', '}']) {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let end = match rest.as_bytes() {
+            [b'{', b'{', ..] | [b'}', b'}', ..] => 2,
+            [b'{', ..] => rest.find('}').map_or(1, |e| e + 1),
+            _ => 1,
+        };
+        let slot = &rest[..end];
+        let words = (end > 2).then(|| put(slot[1..end - 1].trim())).flatten();
+        out.push_str(words.as_deref().unwrap_or(slot));
+        rest = &rest[end..];
+    }
+    out + rest
+}
+fn parts(inside: &str) -> (&str, &str) {
+    inside.split_once(char::is_whitespace).map_or((inside, ""), |(id, m)| (id, m.trim()))
+}
+/// The text with the words of its things in place of their slots. A claim with the same name comes first.
+pub(crate) fn words(x: &Index, text: &str, language: &str, claim: impl Fn(&str) -> bool) -> String {
+    replace(text, |inside| {
+        let (id, m) = parts(inside);
+        (mentions(x.v, id) && !claim(id)).then(|| print(x, id, m, language).ok()).flatten()
+    })
+}
+/// The same for every text of a tree that is under a language.
+pub(crate) fn words_of_tree(x: &Index, tree: &mut serde_json::Value, claim: &impl Fn(&str) -> bool) {
+    use serde_json::Value::{Array, Object, String as Text};
+    match tree {
+        Array(list) => list.iter_mut().for_each(|i| words_of_tree(x, i, claim)),
+        Object(o) => {
+            for (k, i) in o {
+                match i {
+                    Text(t) if crate::day::LANGUAGES.contains(&k.as_str()) => *t = words(x, t, k, claim),
+                    _ => words_of_tree(x, i, claim),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Why a text says a thing wrongly: a slot that prints nothing, or a thing typed by hand.
+pub(crate) fn problem(v: &Vocabulary, text: &str, language: &str, claim: impl Fn(&str) -> bool) -> Option<Refusal> {
+    if v.things.is_empty() {
+        return None;
+    }
+    let x = Index::of(v);
+    let mut wrong = None;
+    let plain = replace(text, |inside| {
+        let found = match inside.strip_prefix('=') {
+            Some(ids) => ids.split_whitespace().find(|id| mentions(v, id) && !claim(id)).map(|id| Refusal {
+                code: "E303",
+                why: format!("{{={id}}} ties a text to a claim, and {id} is a thing: say it, {{{id}}}"),
+            }),
+            None => {
+                let (id, m) = parts(inside);
+                (mentions(v, id) && !claim(id)).then(|| print(&x, id, m, language).err()).flatten()
+            }
+        };
+        wrong = wrong.take().or(found);
+        Some("\u{1}".into())
+    });
+    wrong.or_else(|| by_hand(v, &crate::parse::without_names(&plain, &v.named)))
+}
+/// A thing typed in the text, by a kind that has things: "MP 900/2019".
+fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
+    let mut kinds: Vec<(Vec<char>, &str)> = v
+        .kinds
+        .iter()
+        .flat_map(|(id, k)| spellings(k).into_iter().map(move |s| (s.chars().map(small).collect(), id.as_str())))
+        .collect();
+    // "Projeto de Lei 5" is not a "Lei 5"
+    kinds.sort_by_key(|(s, _)| std::cmp::Reverse(s.len()));
+    let text: Vec<char> = text.chars().collect();
+    let low: Vec<char> = text.iter().copied().map(small).collect();
+    let mut i = 0;
+    while i < low.len() {
+        let starts = i == 0 || !(low[i - 1].is_alphanumeric() || matches!(low[i - 1], '-' | '_'));
+        let Some((name, kind)) = kinds.iter().find(|(s, _)| starts && low[i..].starts_with(s)) else {
+            i += 1;
+            continue;
+        };
+        let from = i;
+        i += name.len();
+        let blank = |mut at: usize| {
+            while low.get(at).is_some_and(|c| c.is_whitespace()) {
+                at += 1
+            }
+            at
+        };
+        let mut at = blank(i);
+        if at == i {
+            continue;
+        }
+        let end_of_word = (at..low.len()).find(|n| low[*n].is_whitespace()).unwrap_or(low.len());
+        let word: String = low[at..end_of_word].iter().collect();
+        if NUMBER.contains(&word.as_str()) || v.kinds[*kind].number.values().any(|n| n.to_lowercase() == word) {
+            at = blank(end_of_word)
+        }
+        let own: Vec<_> = v.things.iter().filter(|(_, t)| t.kind == *kind).collect();
+        if own.is_empty() {
+            continue;
+        }
+        let breaks = |c: &char| !(c.is_alphanumeric() || matches!(c, '.' | ',' | '/' | '-' | '_'));
+        let rest = &low[at..];
+        let long = own.iter().find(|(_, t)| {
+            let is: Vec<char> = t.is.chars().map(small).collect();
+            is.contains(&' ') && rest.starts_with(&is) && rest.get(is.len()).is_none_or(|c| !c.is_alphanumeric())
+        });
+        let end = at + rest.iter().position(breaks).unwrap_or(rest.len());
+        let number: String = text[at..end].iter().collect();
+        let number = number.trim_end_matches(['.', ',', '/', '-', '_']);
+        let known = long.or_else(|| own.iter().find(|(_, t)| same(&t.is, v) == same(number, v)));
+        let typed: String = text[from..at].iter().collect::<String>() + number;
+        if let Some((id, _)) = known {
+            return refuse::<()>("E307", format!("\"{typed}\" is typed by hand, and it is the thing {id}: write {{{id}}}")).err();
+        }
+        if number.starts_with(|c: char| c.is_ascii_digit()) {
+            let why = format!(
+                "\"{typed}\" is typed by hand, and no thing of kind {kind} is \"{number}\": declare it, thing NAME is {kind} \"{number}\", and write {{NAME}}"
+            );
+            return refuse::<()>("E307", why).err();
+        }
+    }
+    None
+}
+
+/// What is wrong in the kinds, the relations and the things of a document, by block. `v`: theirs, and those of other texts.
+pub(crate) fn undeclared(blocks: &[Option<crate::model::Block>], v: &Vocabulary) -> Vec<(usize, Refusal)> {
+    let mut out = vec![];
+    if v.kinds.is_empty() && v.relations.is_empty() && v.things.is_empty() {
+        return out;
+    }
+    let x = Index::of(v);
+    for (i, b) in blocks.iter().enumerate().filter_map(|(i, b)| Some((i, b.as_ref()?))) {
+        let wrong = match &b.body {
+            Body::Kind(k) => kind(&b.id, k, v),
+            Body::Relation(r) => relation(&b.id, r, v),
+            Body::Thing(t) => thing(&b.id, t, &x),
+            Body::Entry(_) => v.things.contains_key(&b.id).then_some(&b.id).into_iter().cloned().map(taken).collect(),
+            _ => b.inside.keys().filter(|id| v.things.contains_key(*id)).cloned().map(taken).collect(),
+        };
+        out.extend(wrong.into_iter().map(|r| (i, r)))
+    }
+    out
+}
+fn taken(id: String) -> Refusal {
+    Refusal { code: "E204", why: format!("{id} is the name of a thing and of a claim: {{{id}}} would say either") }
+}
+fn kind(id: &str, k: &ThingKind, v: &Vocabulary) -> Vec<Refusal> {
+    let own: Vec<String> = spellings(k).into_iter().map(|s| same(s, v)).collect();
+    let others = v.kinds.iter().filter(|(o, _)| *o != id);
+    others
+        .filter_map(|(o, k)| {
+            let s = spellings(k).into_iter().find(|s| own.contains(&same(s, v)))?;
+            Some(Refusal { code: "E204", why: format!("\"{s}\" is a name of kind {id} and of kind {o}") })
+        })
+        .collect()
+}
+fn unknown<'a>(what: &str, name: &str, known: impl IntoIterator<Item = &'a String>) -> Refusal {
+    let near = crate::parse::nearest(name, known.into_iter().map(String::as_str));
+    Refusal { code: "E203", why: format!("there is no {what} \"{name}\"{}", crate::parse::hint(near)) }
+}
+fn relation(id: &str, r: &Tie, v: &Vocabulary) -> Vec<Refusal> {
+    let mut out: Vec<Refusal> =
+        r.from.iter().chain(&r.to).filter(|k| !v.kinds.contains_key(*k)).map(|k| unknown("kind", k, v.kinds.keys())).collect();
+    for (o, other) in &v.relations {
+        let back = other.inverse.as_ref().map(|i| i.name.as_str());
+        if back == Some(id) || (o != id && back.is_some() && back == r.inverse.as_ref().map(|i| i.name.as_str())) {
+            out.push(Refusal { code: "E204", why: format!("relation {id} and relation {o} have a name in common") })
+        }
+    }
+    out
+}
+fn thing(id: &str, t: &Thing, x: &Index) -> Vec<Refusal> {
+    let v = x.v;
+    let mut out = vec![];
+    if !v.kinds.contains_key(&t.kind) {
+        return vec![unknown("kind", &t.kind, v.kinds.keys())];
+    }
+    let own = spellings(&v.kinds[&t.kind]).into_iter().map(|k| format!("{k} {}", t.is)).chain(t.also.iter().cloned());
+    let twice = own.filter_map(|s| x.by.get(&same(&s, v))?.iter().find(|o| **o != id).map(|o| (s, *o))).next();
+    if let Some((s, o)) = twice {
+        out.push(Refusal { code: "E204", why: format!("\"{s}\" is thing {id} and thing {o}: one thing has one name here") })
+    }
+    for (name, ends) in &t.relations {
+        let Some(r) = v.relations.get(name) else {
+            let back = v.relations.iter().find(|(_, r)| r.inverse.as_ref().is_some_and(|i| i.name == *name));
+            out.push(match back {
+                Some((forward, _)) => Refusal {
+                    code: "E003",
+                    why: format!("a relation is written once, from its first side: {forward} {id}, in the other thing"),
+                },
+                None => unknown("relation", name, v.relations.keys()),
+            });
+            continue;
+        };
+        if !r.from.contains(&t.kind) {
+            out.push(Refusal {
+                code: "E209",
+                why: format!("relation {name} is from {}, and {id} is {}", r.from.join(", "), t.kind),
+            })
+        }
+        let mut seen: Vec<&str> = vec![];
+        for w in ends {
+            let Some(to) = x.find(w) else {
+                out.push(unknown("thing", w, v.things.keys()));
+                continue;
+            };
+            let kind = &v.things[to].kind;
+            if to == id {
+                out.push(Refusal { code: "E003", why: format!("{id} says {name} of itself") })
+            } else if seen.contains(&to) {
+                out.push(Refusal { code: "E204", why: format!("{id} says {name} {to} twice") })
+            } else if !r.to.contains(kind) {
+                out.push(Refusal { code: "E209", why: format!("relation {name} is to {}, and {to} is {kind}", r.to.join(", ")) })
+            }
+            seen.push(to)
+        }
+    }
+    out
+}
+/// The things as a tree has them: each end of a relation by its id.
+pub(crate) fn resolved(x: &Index) -> IndexMap<String, Thing> {
+    let mut all = x.v.things.clone();
+    for w in all.values_mut().flat_map(|t| t.relations.values_mut()).flatten() {
+        if let Some(id) = x.find(w) {
+            *w = id.to_owned()
+        }
+    }
+    all
+}
+/// Why a kind, a relation or a thing is not one, whatever the others are.
+pub(crate) fn invalid(body: &Body) -> Option<String> {
+    let bad = |s: &String| s.trim() != s.as_str() || s.is_empty() || s.contains(['{', '}', '\n']);
+    let words: Vec<&String> = match body {
+        Body::Kind(k) => {
+            let short: Vec<&String> = match &k.short {
+                None => vec![],
+                Some(Short::One(s)) => vec![s],
+                Some(Short::Each(n)) => n.values().collect(),
+            };
+            k.name.values().chain(k.number.values()).chain(&k.also).chain(short).collect()
+        }
+        Body::Relation(r) => r.says.values().chain(r.inverse.iter().flat_map(|i| i.says.values())).collect(),
+        Body::Thing(t) => std::iter::once(&t.is).chain(&t.also).collect(),
+        _ => vec![],
+    };
+    words.into_iter().find(|s| bad(s)).map(|s| format!("\"{s}\" is not words to print in a text"))
+}

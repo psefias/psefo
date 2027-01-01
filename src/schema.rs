@@ -27,6 +27,14 @@ pub struct Tree {
     /// Names with a number in them, which the texts say without a claim.
     #[serde(skip_serializing_if = "Option::is_none")]
     named: Option<Vec<String>>,
+    /// The sorts of things that have a name of their own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kinds: Option<IndexMap<String, ThingKind>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relations: Option<IndexMap<String, Tie>>,
+    /// The things the texts name; the texts of the tree already have their words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    things: Option<IndexMap<String, Thing>>,
     /// What the book says of itself before its first page.
     #[serde(skip_serializing_if = "Option::is_none")]
     front: Option<Front>,
