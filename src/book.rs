@@ -1196,7 +1196,15 @@ fn sql_words(sql: &str) -> Vec<String> {
                 }
             }
             '\'' => {
-                while chars.next().is_some_and(|c| c != '\'') {}
+                // BigQuery writes a mark inside a text as `\'`. In other databases `'\'` is a whole text, as after `escape`
+                if chars.peek() == Some(&'\\') && chars.clone().nth(1) == Some('\'') && chars.clone().nth(2) != Some('\'') {
+                    chars.next();
+                }
+                while let Some(c) = chars.next().filter(|c| *c != '\'') {
+                    if c == '\\' {
+                        chars.next();
+                    }
+                }
                 words.push("'".into());
             }
             '"' | '`' => words.push(format!("\"{}", chars.by_ref().take_while(|x| *x != c).collect::<String>())),
