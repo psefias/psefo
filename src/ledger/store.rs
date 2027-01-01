@@ -6,7 +6,7 @@ use crate::ledger::{
     signing::{KeyPair, verify_checkpoint},
 };
 use crate::{
-    MemoryRows, Row, Rows,
+    MemoryStore, Row, Rows,
     book::{self, Frozen},
     prints,
 };
@@ -47,8 +47,26 @@ pub struct InspectSummary {
 
 /// Directory-backed frozen JSONL loader implementing `crate::Rows` and `book::Frozen`.
 pub struct DirData {
-    rows: MemoryRows,
+    rows: MemoryStore,
     shas: HashMap<String, String>,
+}
+
+/// The archived texts of a folder, by the name of the file with its end and without it: what a quote is read in.
+pub(crate) fn documents(dir: &Path) -> Result<HashMap<String, String>, String> {
+    let mut out = HashMap::new();
+    for path in fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten().map(|e| e.path()) {
+        let (Some(name), Some(stem)) = (path.file_name().and_then(|n| n.to_str()), path.file_stem().and_then(|n| n.to_str()))
+        else {
+            continue;
+        };
+        if ![".txt", ".md", ".html", ".json"].iter().any(|end| name.ends_with(end)) {
+            continue;
+        }
+        let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        out.insert(stem.to_owned(), text.clone());
+        out.insert(name.to_owned(), text);
+    }
+    Ok(out)
 }
 
 impl DirData {
@@ -85,13 +103,16 @@ impl DirData {
                 }
             }
         }
-        Ok(Self { rows: MemoryRows(tables), shas })
+        Ok(Self { rows: MemoryStore { tables, documents: documents(dir)? }, shas })
     }
 }
 
 impl Rows for DirData {
     fn rows(&self, data: &str) -> &[Row] {
         self.rows.rows(data)
+    }
+    fn document(&self, id: &str) -> Option<&str> {
+        self.rows.document(id)
     }
 }
 
@@ -248,8 +269,9 @@ impl LedgerStore {
             let Some(claim) = &e.claim else { continue };
             let claim_p = prints::claim(e);
             let measures_p = prints::measures(v, claim);
-            let tables = prints::tables(v, claim);
-            let data_p = prints::data(&tables, |t| book::table_sha(&b, data, t)).unwrap_or_else(|| prints::sha256(b"{}"));
+            // of a quote, the data are the archived text it was read in
+            let data_p = prints::claim_data(v, claim, |t| book::table_sha(&b, data, t), |d| data.doc_sha(d))
+                .unwrap_or_else(|| prints::sha256(b"{}"));
             let written_p = written.get(cid.as_str()).map(|w| w.to_string());
             let idx = (entries.len() + new_entries.len()) as u64;
             new_entries.push(LedgerEntry::build(

@@ -1868,6 +1868,20 @@
           ],
           "description": "The claim of another book that proves what is cited: the shelf says whether it still does."
         },
+        "premises": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The statements a conclusion is drawn from."
+        },
+        "unless": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The statements that undo a conclusion when they hold."
+        },
         "record": {
           "anyOf": [
             {
@@ -1927,6 +1941,11 @@
           "type": "string",
           "const": "date",
           "description": "A day, 2026-11-18, that the data give. A day that is only cited has the kind \"cited\"."
+        },
+        {
+          "type": "string",
+          "const": "concluded",
+          "description": "What the writer concludes from other statements: it falls with them."
         }
       ]
     },
@@ -2585,6 +2604,27 @@
               ],
               "format": "uint64",
               "minimum": 0
+            },
+            "said_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Who said it: the archived text has the name too."
+            },
+            "on": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The day it was said."
+            },
+            "translated": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "The same words in the other languages of the text."
             }
           },
           "required": [
@@ -5235,6 +5275,20 @@
             }
           ],
           "description": "The claim of another book that proves what is cited: the shelf says whether it still does."
+        },
+        "premises": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The statements a conclusion is drawn from."
+        },
+        "unless": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The statements that undo a conclusion when they hold."
         }
       },
       "description": "A source outside the data: who says it, where and when it was read."

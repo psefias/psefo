@@ -712,6 +712,15 @@ pub enum Claim {
         normalize: bool,
         #[serde(skip_serializing_if = "Option::is_none")]
         offset: Option<u64>,
+        /// Who said it: the archived text has the name too.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        said_by: Option<String>,
+        /// The day it was said.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on: Option<String>,
+        /// The same words in the other languages of the text.
+        #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+        translated: Names,
     },
     /// Verified documentary absence / `not_informed` backed by hashed search logs.
     Absence {
@@ -1039,6 +1048,8 @@ pub enum Kind {
     Cited,
     Unchecked,
     Gap,
+    /// What the writer concludes from other statements: it falls with them.
+    Concluded,
 }
 impl Kind {
     fn is_number(&self) -> bool {
@@ -1106,6 +1117,12 @@ pub struct Entry {
     /// The claim of another book that proves what is cited: the shelf says whether it still does.
     #[serde(default, rename = "provedIn", skip_serializing_if = "Option::is_none")]
     pub proved_in: Option<ProvedIn>,
+    /// The statements a conclusion is drawn from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub premises: Vec<String>,
+    /// The statements that undo a conclusion when they hold.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unless: Vec<String>,
 }
 /// A claim of another book.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

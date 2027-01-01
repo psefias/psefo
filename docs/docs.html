@@ -715,7 +715,7 @@ td { color: var(--ty-ink-2); }
         <img src="logo-mark.svg" alt="Psefo" width="26" height="26">
         <span>psefo</span>
       </a>
-      <span class="ver-pill">v0.14.0</span>
+      <span class="ver-pill">v0.15.0</span>
     </div>
 
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
@@ -759,7 +759,7 @@ td { color: var(--ty-ink-2); }
 <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
 
 <div class="docs-shell">
-  <!-- Left Sidebar Navigation (16 Dedicated Pages) -->
+  <!-- Left Sidebar Navigation (18 Dedicated Pages) -->
   <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
     <div class="nav-group">
       <div class="nav-group-title" data-dt="gStart">Getting Started</div>
@@ -777,6 +777,7 @@ td { color: var(--ty-ink-2); }
         <li><a href="#statements" data-nav-page="statements">Claims, Questions &amp; Filters</a></li>
         <li><a href="#series-passages" data-nav-page="series-passages">Time Series, Passages &amp; Dates</a></li>
         <li><a href="#books" data-nav-page="books">Books &amp; Videos Authoring</a></li>
+        <li><a href="#proofs" data-nav-page="proofs">Proofs, Speech &amp; Conclusions</a></li>
       </ul>
     </div>
 
@@ -848,7 +849,7 @@ td { color: var(--ty-ink-2); }
         <h2 id="overview-guarantees">Five Structural Guarantees</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.14.0</code></th></tr></thead>
+            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.15.0</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
               <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>45 stable diagnostic codes (<code>E001</code>–<code>E701</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
@@ -890,7 +891,7 @@ td { color: var(--ty-ink-2); }
         <p>That is the whole of Psefo: one crate and one program with the compiler, the readers of outside sources, the signed ledger (<code>psefo::ledger</code>), the neural layers (<code>psefo::neural</code>), and the MCP and LSP servers built directly into <code>psefo</code>.</p>
 
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
-        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.14.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.15.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
@@ -908,7 +909,7 @@ td { color: var(--ty-ink-2); }
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
-psefo = { version = "0.14.0", default-features = false }   # the language and the verifier alone</code></pre>
+psefo = { version = "0.15.0", default-features = false }   # the language and the verifier alone</code></pre>
         </div>
         <p>Three parts are optional, and on by default:</p>
         <div class="table-wrap">
@@ -1265,6 +1266,74 @@ psefo p1
         <p>Author complete data videos solely in <code>.psefo</code> without <code>video.json</code>, <code>dados.json</code>, or <code>roteiro.json</code>. A top-level <code>video</code> block declares <code>written_in</code>, <code>format</code> (<code>"9:16"</code>, <code>"4:5"</code>, <code>"1:1"</code>, <code>"16:9"</code>), optional <code>fps</code>, <code>narration none|voice</code>, optional <code>book</code> reference, and <code>contains</code> over ordered <code>scene</code> blocks. Each <code>scene &lt;id&gt; as &lt;kind&gt;</code> covers one of the 18 scene roles (<code>hook</code>, <code>promise</code>, <code>headline</code>, <code>number</code>, <code>map</code>, <code>municipal_map</code>, <code>city</code>, <code>ranking</code>, <code>method</code>, <code>verdict</code>, <code>limits</code>, <code>chart</code>, <code>trace</code>, <code>windows</code>, <code>chat</code>, <code>terminal</code>, <code>cta</code>, <code>closing</code>) with multilingual <code>caption</code> blocks, 28 chart presets (including <code>race</code>, <code>donut</code>, <code>histogram</code>, <code>beeswarm</code>, <code>bubble_map</code>, <code>spike_map</code>, <code>sankey</code>), and typed numeric slot modifiers (<code>in_thousands</code> to <code>in_trillions</code>, <code>compact</code>, <code>as_percent</code>, the decimals, <code>signed</code>, <code>abs</code>, <code>place</code>, <code>lower_limit</code>, <code>upper_limit</code>), printed by <code>print_slot()</code>.</p>
       </section>
 
+      <!-- PAGE: WHAT A BOOK PROVES -->
+      <section class="doc-page" id="proofs" data-group="Language Reference" data-title="Proofs, Speech &amp; Conclusions">
+        <div class="breadcrumb">Language Reference <span>/</span> Proofs, Speech &amp; Conclusions</div>
+        <h1 id="proofs-top">Proofs, Speech &amp; Conclusions</h1>
+        <p class="lead">A proof assistant such as Lean refuses a theorem with a step nobody proved. Psefo does the same for a text, as far as it can be done: a number, a word of size, what somebody said and an idea each stand on something, and fall with it.</p>
+
+        <h2 id="proofs-kinds">What Stands Behind a Sentence</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>The sentence states</th><th>Write</th><th>What the program holds</th></tr></thead>
+            <tbody>
+              <tr><td>A number, a place, a comparison</td><td><code>claim</code></td><td>The frozen rows say so.</td></tr>
+              <tr><td>A size or a movement in words</td><td><code>{growth: almost tripled}</code></td><td>The claim proves the words, in each language (<a href="#e308"><code>E308</code></a>).</td></tr>
+              <tr><td>What somebody said</td><td><code>quote … said_by</code></td><td>The archived text has the words and the name.</td></tr>
+              <tr><td>An idea drawn from others</td><td><code>concluded … from</code></td><td>Every statement it is drawn from holds.</td></tr>
+              <tr><td>What another book proves</td><td><code>proved_in BOOK claim ID</code></td><td>The other book still proves it, with this value.</td></tr>
+              <tr><td>What a source says</td><td><code>cited</code></td><td>A source is named. Nobody computed it.</td></tr>
+              <tr><td>What nobody checked, or is missing</td><td><code>unchecked</code>, <code>gap</code></td><td>The text says so, with the reason.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="proofs-speech">What Somebody Said</h2>
+        <p>A claim and a conclusion stand inside the <code>psefo</code> block whose sentences use them.</p>
+        <div class="code-block">
+          <div class="code-hd"><span>book.psefo</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">claim vow
+  quote "We will open every library on Sunday."
+  in "session"
+  text_sha256 "3cd87a4e166614557b95d766b6233827b7380ba9f2edb3d34b9b3b58488f6ff0"
+  said_by "Ana Lima"
+  on 2022-03-04
+  translated pt "Abriremos todas as bibliotecas no domingo."</code></pre>
+        </div>
+        <p>In the passage, <code>{vow: open every library}</code> prints words that are a piece of the quote: whole words, in the order they were said, with <code>[…]</code> for what is left out. A text that does not name the speaker leaves the claim <code>unproven</code>.</p>
+
+        <h2 id="proofs-ideas">What the Writer Concludes</h2>
+        <div class="code-block">
+          <div class="code-hd"><span>book.psefo</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">concluded busier
+  from north, south
+  because "each library lends twice as much in the north"</code></pre>
+        </div>
+        <p><code>{=busier}</code> ties it to its sentence. It falls when a statement after <code>from</code> is false, unproven, unchecked or missing, or when one after <code>unless</code> holds. It is never called proved: the step is of who wrote it.</p>
+
+        <h2 id="proofs-commands">Ask the Whole Book, or All of Them</h2>
+        <div class="code-block">
+          <div class="code-hd"><span>shell</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="cli">psefo build books/mine            # does it compile? every error at once; writes nothing
+psefo build books/mine --strict   # and nothing is stated with nothing behind it
+psefo world books                 # every book as one context
+psefo coverage book.psefo --data data
+psefo why busier book.psefo --data data
+psefo trust book.psefo</code></pre>
+        </div>
+        <p><code>psefo world</code> builds each book, follows what one takes from another, and refuses two that answer one question in two ways. <code>second/verify.py</code>, in the repository, is a second verifier that shares no code with the engine: it proves the claims again and says where the two differ.</p>
+
+        <h2 id="proofs-limits">What It Does Not Prove</h2>
+        <ul>
+          <li>That a sentence speaks of what its claim measures.</li>
+          <li>That a quote is of the person whose name is in the same text, its day, or that a translation is right.</li>
+          <li>That a conclusion follows from its premises, or that a cause is a cause.</li>
+          <li>That the frozen rows are right.</li>
+          <li><code>coverage</code> and <code>--strict</code> know words and not meaning: a statement without a number, a size, a strong word or a quote is read as prose.</li>
+        </ul>
+        <p><code>psefo trust</code> lists what a book takes on trust.</p>
+      </section>
+
       <!-- PAGE 7: NORMATIVE STANDARD (RFC) -->
       <section class="doc-page" id="standard" data-group="Formal Specification" data-title="Normative Standard (RFC)">
         <div class="breadcrumb">Formal Specification <span>/</span> Normative Standard</div>
@@ -1461,7 +1530,8 @@ psefo p1
               <tr id="cli-dossiers"><td><code>psefo dossiers</code><a class="row-anchor" href="#cli-dossiers">#</a></td><td>Instantiate every entity profile (fields + per-entity filtered figures) of every <code>dossier</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-fmt"><td><code>psefo fmt</code><a class="row-anchor" href="#cli-fmt">#</a></td><td>Canonical 2-space formatter (<code>--write</code> changes the files).</td></tr>
               <tr id="cli-sql"><td><code>psefo sql</code><a class="row-anchor" href="#cli-sql">#</a></td><td>Print frozen dataset SQL query with <code>{{PARAMETERS}}</code> substituted.</td></tr>
-              <tr id="cli-build"><td><code>psefo build</code><a class="row-anchor" href="#cli-build">#</a></td><td>Whether the folder of a book compiles, with every error at once: text, files, claims, tables and figures. Writes nothing.</td></tr>
+              <tr id="cli-build"><td><code>psefo build</code><a class="row-anchor" href="#cli-build">#</a></td><td>Whether the folder of a book compiles, with every error at once: text, files, claims, tables and figures. Writes nothing. <code>--strict</code>: also a sentence that states something with nothing behind it.</td></tr>
+              <tr id="cli-world"><td><code>psefo world</code><a class="row-anchor" href="#cli-world">#</a></td><td>Every book of a folder as one context: each is built, and what one takes from another, or two say of one thing, is compared.</td></tr>
               <tr id="cli-coverage"><td><code>psefo coverage</code><a class="row-anchor" href="#cli-coverage">#</a></td><td>What is behind each sentence: a proof, a source, a declaration, or nothing.</td></tr>
               <tr id="cli-why"><td><code>psefo why</code><a class="row-anchor" href="#cli-why">#</a></td><td>What the proof of a claim rests on, and what it takes on trust.</td></tr>
               <tr id="cli-trust"><td><code>psefo trust</code><a class="row-anchor" href="#cli-trust">#</a></td><td>All that a book takes on trust.</td></tr>
@@ -1604,12 +1674,15 @@ psefo mcp     --host api.bcb.gov.br                # for an agent: also the tool
         <h1 id="neural-top">Neuro-Symbolic RLVR (<code>psefo neural</code>)</h1>
         <p class="lead">The verification kernel stays <strong>100% symbolic</strong>. Around it, <a href="https://crates.io/crates/psefo" target="_blank" rel="noopener"><code>psefo neural</code></a> ships three pure-Rust interface layers linking to <code>psefo</code> in-process at <strong>144.2 µs median</strong> per candidate.</p>
 
+        <h2 id="neural-what">What It Does, and What It Never Does</h2>
+        <p>It reads prose and finds the sentences that need a proof, scores the claims that a model writes, and warns when a claim and its sentence do not say the same. <strong>It never gives a verdict</strong>, and no command of the verifier reads it. Without <code>--model</code> each layer works by rules; <code>train-detector</code> and <code>train-align</code> train a small network on your own books. No language model comes with the program.</p>
+
         <h2 id="neural-layers">Three Pure-Rust Layers</h2>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Layer</th><th>Modules</th><th>Capabilities</th></tr></thead>
             <tbody>
-              <tr id="neural-l1"><td><strong>L1 · Claim Detection</strong><a class="row-anchor" href="#neural-l1">#</a></td><td><code>detector</code>, <code>nn</code></td><td>Multilingual claim-span detector (<code>en</code>, <code>pt</code>, <code>es</code>, <code>fr</code>, <code>de</code>), prose coverage audit, trainable pure-Rust sparse-embedding <code>BinaryMlp</code> with analytic backprop &amp; Adam.</td></tr>
+              <tr id="neural-l1"><td><strong>L1 · Claim Detection</strong><a class="row-anchor" href="#neural-l1">#</a></td><td><code>detector</code>, <code>nn</code></td><td>Multilingual claim-span detector (<code>en</code>, <code>pt</code>, <code>es</code>, <code>fr</code>, <code>de</code>), which also finds a speech and a conclusion and counts words bound to a claim as covered, prose coverage audit, trainable pure-Rust sparse-embedding <code>BinaryMlp</code> with analytic backprop &amp; Adam.</td></tr>
               <tr id="neural-l2"><td><strong>L2 · RLVR Oracle</strong><a class="row-anchor" href="#neural-l2">#</a></td><td><code>reward</code>, <code>formalizer</code></td><td>Microsecond in-process <code>PsefoOracle::score</code> (<strong>144.2 µs median</strong>, 6,759 evals/s on Apple M4 Pro) + closed-loop repair engine behind pluggable <code>GenerationBackend</code> trait.</td></tr>
               <tr id="neural-l3"><td><strong>L3 · Alignment &amp; Export</strong><a class="row-anchor" href="#neural-l3">#</a></td><td><code>alignment</code>, <code>dataset</code></td><td>Canonical reading synthesizer from <code>psefo/1</code> ASTs, 5-way hard-negative semantic-drift generator, pair alignment classifier, and JSONL corpus exporter.</td></tr>
             </tbody>
@@ -1620,7 +1693,7 @@ psefo mcp     --host api.bcb.gov.br                # for an agent: also the tool
         <ul>
           <li><code>R_parse = +0.20</code> — candidate parses cleanly without <code>E001</code>–<code>E003</code>.</li>
           <li><code>R_type  = +0.30</code> — all static completeness, unit, period, and rounding checks (<code>E101</code>–<code>E213</code>) pass.</li>
-          <li><code>R_eval  = +0.50</code> — verdict matches ground truth (<code>-0.20</code> for spurious <code>unproven</code>/refused; <code>0.00</code> on false mismatch).</li>
+          <li><code>R_eval  = +0.50</code> — verdict matches ground truth (<code>-0.20</code> for spurious <code>unproven</code>/refused; <code>0.00</code> on false mismatch). A true claim does not pay for a conclusion drawn from what does not hold.</li>
           <li><code>R_fmt   = +0.10</code> — bonus when candidate already matches canonical <code>psefo fmt</code>.</li>
         </ul>
 
@@ -1660,6 +1733,7 @@ psefo neural export book1/ book2/ --out dataset/</code></pre>
           <li><strong>A receipt needs the key of its publisher.</strong> Anyone can sign a receipt with a key of their own: take the key from the publisher, never from the receipt.</li>
           <li><strong>The holder of the key can write another history,</strong> and an older copy of the whole folder is still a signed ledger. Only a checkpoint kept by someone else shows it: publish each <code>checkpoint.json</code> where you cannot change it.</li>
           <li><strong>The origin of the data is not proved:</strong> the ledger says that a claim was checked over those rows, not that the rows are right.</li>
+          <li><strong>A quote is signed with the print of the archived text it was read in.</strong> A conclusion is not a verdict, and gets no receipt.</li>
         </ul>
 
         <h2 id="ledger-cli">All Commands of <code>psefo ledger</code></h2>
@@ -1789,15 +1863,21 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
   }
 
   // Syntax highlighters
+  // what is between quotes has one colour, and no word in it is read
+  function outsideStrings(text, paint) {
+    return text.split(/("[^"]*")/).map(function (part, i) {
+      return i % 2 ? '<span class="tok-str">' + escHtml(part) + '</span>' : paint(escHtml(part));
+    }).join('');
+  }
+
   function highlightPsefo(src) {
-    const kw = /\b(import|book|video|scene|caption|fps|narration|written_in|part|section|question|presentation|method|appendix|kind|cover_art|cover_alt|fact|audience|named|classes|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|ask|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|choropleth|symbol_map|bubble_map|spike_map|cartogram|race|beeswarm|histogram|dot_plot|donut|pie|marimekko|sankey|horizon|calendar_heatmap|scatter|difference|ridgeline|pyramid|pack|partition|parallel_sets|hexbin|table|order|asc|desc|lookup|ranking|first|with|column|columns|labels|row|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|less_than|share_of|higher_than|lower_than|equal_to|different_from|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|database|frozen_on|snapshot|dataset|storage|rows|sha256|rows_sha256|sql|query|source|address|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|quote|text_sha256|normalize|offset|absence|not_informed|searched|url|reason|reference|doi|snapshot_sha256|adjudication|coders|verdicts|decision|agreed|min_agreement|en|pt|es|fr|de)\b/g;
+    const kw = /\b(said_by|translated|concluded|unless|proved_in|on|import|book|video|scene|caption|fps|narration|written_in|part|section|question|presentation|method|appendix|kind|cover_art|cover_alt|fact|audience|named|classes|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|ask|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|choropleth|symbol_map|bubble_map|spike_map|cartogram|race|beeswarm|histogram|dot_plot|donut|pie|marimekko|sankey|horizon|calendar_heatmap|scatter|difference|ridgeline|pyramid|pack|partition|parallel_sets|hexbin|table|order|asc|desc|lookup|ranking|first|with|column|columns|labels|row|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|less_than|share_of|higher_than|lower_than|equal_to|different_from|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|database|frozen_on|snapshot|dataset|storage|rows|sha256|rows_sha256|sql|query|source|address|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|quote|text_sha256|normalize|offset|absence|not_informed|searched|url|reason|reference|doi|snapshot_sha256|adjudication|coders|verdicts|decision|agreed|min_agreement|en|pt|es|fr|de)\b/g;
     return src.split('\n').map(function (line) {
       if (/^\s*#/.test(line)) return '<span class="tok-cmt">' + escHtml(line) + '</span>';
-      return escHtml(line)
-        .replace(/(&quot;[^&]*?&quot;|"[^"]*?")/g, '<span class="tok-str">$1</span>')
+      return outsideStrings(line, function (part) { return part
         .replace(/(\{[a-zA-Z0-9_.-]+(?:\s+[a-zA-Z0-9_.-]+)*\})/g, '<span class="tok-slot">$1</span>')
         .replace(kw, '<span class="tok-kw">$1</span>')
-        .replace(/\b(\d+(?:[._]\d+)*%?|\d+(?:st|nd|rd|th))\b/g, '<span class="tok-num">$1</span>');
+        .replace(/\b(\d+(?:[._]\d+)*%?|\d+(?:st|nd|rd|th))\b/g, '<span class="tok-num">$1</span>'); });
     }).join('\n');
   }
 
@@ -1806,11 +1886,10 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
       const idx = line.indexOf('#');
       const code = idx >= 0 ? line.slice(0, idx) : line;
       const cmt = idx >= 0 ? '<span class="tok-cmt">' + escHtml(line.slice(idx)) + '</span>' : '';
-      const styled = escHtml(code)
+      const styled = outsideStrings(code, function (part) { return part
         .replace(/^(\s*)(cargo|psefo neural|psefo ledger|psefo|cd|git)\b/, '$1<span class="tok-cmd">$2</span>')
-        .replace(/\b(install|check|ask|record|recheck|tree|tables|figures|dossiers|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect|test|clone|train-detector|train-align)\b/g, '<span class="tok-sub">$1</span>')
-        .replace(/(--[a-z-]+|\b-[a-z]\b)/g, '<span class="tok-key">$1</span>')
-        .replace(/("[^"]*")/g, '<span class="tok-str">$1</span>');
+        .replace(/\b(install|build|world|coverage|why|trust|check|ask|record|recheck|tree|tables|figures|dossiers|fmt|sql|schema|mcp|lsp|detect|reward|align|export|keygen|init|commit|prove|verify|inspect|test|clone|train-detector|train-align)\b/g, '<span class="tok-sub">$1</span>')
+        .replace(/(--[a-z-]+|\b-[a-z]\b)/g, '<span class="tok-key">$1</span>'); });
       return styled + cmt;
     }).join('\n');
   }

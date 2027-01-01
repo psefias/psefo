@@ -744,7 +744,7 @@ impl Writer<'_> {
                 .collect(),
                 false,
             ),
-            Claim::Quote { text, doc, text_sha256, normalize, offset } => {
+            Claim::Quote { text, doc, text_sha256, normalize, offset, said_by, on, translated } => {
                 let mut out = vec![
                     format!("quote {}", quote(text)),
                     format!("in {}", quote(doc)),
@@ -755,6 +755,11 @@ impl Writer<'_> {
                 }
                 if let Some(o) = offset {
                     out.push(format!("offset {o}"));
+                }
+                out.extend(said_by.as_ref().map(|s| format!("said_by {}", quote(s))));
+                out.extend(on.as_ref().map(|d| format!("on {d}")));
+                if !translated.is_empty() {
+                    out.push(format!("translated{}", said(translated)))
                 }
                 (out, false)
             }
@@ -1162,8 +1167,13 @@ impl Writer<'_> {
             ],
             Body::Entry(e) | Body::Ask(Question::One(e)) => {
                 let Some(claim) = &e.claim else {
+                    let names = |w: &str, l: &[String]| {
+                        (!l.is_empty()).then(|| format!("{w} {}", l.iter().map(|x| word(x)).collect::<Vec<_>>().join(", ")))
+                    };
                     return origin(&e.origin)
                         .into_iter()
+                        .chain(names("from", &e.premises))
+                        .chain(names("unless", &e.unless))
                         .chain(e.proved_in.iter().map(|p| format!("proved_in {} claim {}", word(&p.book), word(&p.claim))))
                         .chain(given("because", &e.reason))
                         .chain(notes(&e.notes))
@@ -1560,6 +1570,7 @@ impl Writer<'_> {
                 Kind::Cited => "cited",
                 Kind::Unchecked => "unchecked",
                 Kind::Gap => "gap",
+                Kind::Concluded => "concluded",
                 _ if e.query.is_some() => "queried",
                 _ if e.editorial => "editorial",
                 _ => "claim",

@@ -26,6 +26,7 @@ pub mod neural;
 pub mod parquet;
 pub mod parse;
 pub mod prints;
+pub mod reason;
 pub mod recheck;
 /// New rows brought into a book: what changed, what is computed from them, and the statements that moved.
 pub mod refresh;
@@ -54,7 +55,7 @@ pub use format::format;
 pub use lexer::Problem;
 pub use model::{Claim, Document, Entry, Vocabulary};
 pub use parse::{Parsed, parse, parse_without_rows};
-pub use rows::{MemoryRows, Row, Rows};
+pub use rows::{MemoryRows, MemoryStore, Row, Rows};
 
 /// The JSON Schema of the tree (`psefo tree`), made from the types of this crate.
 pub const SCHEMA: &str = include_str!("../spec/psefo-1.schema.json");

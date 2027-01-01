@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.15.0] - 2027-01-01
+
 ### Added
 - **Words bound to a claim**: `{growth: almost tripled}` prints the words, and the book is refused (`E308`) when the claim does not prove them: a size, a rise or a fall, every step of a series, a place, more or less than, all, none or most, in the five languages.
 - **`psefo build DIR`**: whether the folder of a book compiles, with every error at once. It writes nothing.
@@ -13,10 +15,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`psefo why CLAIM`** and **`psefo trust`**: what a proof rests on, and what a book takes on trust.
 - **A claim of another book**: `cited north 60 … proved_in library claim north`. With `--shelf`, `check` and `build` refuse it when the other book no longer proves it or proves another value.
 - **`psefo tree --batch` follows an import**: a file that several books share need not be sent with each.
+- **Speech**: a `quote` takes `said_by`, `on` and `translated`. The archived text has to have the words and the name, and `{vow: nobody will pay}` prints only words that are a piece of what was said (`E308`).
+- **Conclusions**: `concluded ID from a, b unless c because "…"`. A conclusion falls with any statement it is drawn from; it is never called proved.
+- **`psefo world DIR`**: every book of a folder as one context. Each is built, what one takes from another is followed, and two that answer one question in two ways are refused.
+- **`psefo build --strict`**: a sentence that states something with nothing behind it is an error.
 - **A second verifier** (`second/verify.py`), written from the standard with no code of the engine. The CI compares the two over the conformance cases and over random claims.
 - **The proof in the editor**: over a slot, `psefo lsp` shows its claim and the recorded answer, also of a claim inside a psefo, and beside each slot what it prints (inlay hints).
 
+### Fixed
+- **The ledger reads the archived text of a quote**: it signed every quote as `unproven`, and its leaf had no print of the text. A conclusion is not a verdict, and no receipt is given for one.
+- **`psefo neural` knows the new forms**: a sentence with words bound to a claim counts as covered, a speech and a conclusion are found, a quote has a reading of its own, and a true claim does not pay for a conclusion drawn from what does not hold.
+- **A table or a dossier that loses a value says so** (#142): a cell that prints empty although the data have its value, a text under `column` or more decimals than were frozen, has a warning of its own, `lost`, one for each column. `psefo build` refuses the book. A cell that the data leave empty keeps the `table` warning.
+- **A number cited as words** (#142): `cited x "49,13"` prints the comma in every language. `check` says so (`cited`): `cited x 49.13` prints as each language writes it.
+- **The commands on the documentation site** had pieces of markup in them (`"tok-cmd">psefo`).
+
 ### Changed
+- `psefo::book::pack_datasets` takes a function that keeps the rows, and no longer a folder: no check or book of the library writes a file.
+- `coverage` also counts as a statement somebody's words between quotation marks and a sentence that draws a conclusion.
 - A position that cannot be, whatever the missing or rounded values are, is now `false` and no longer `unproven`: "the 5th largest" of one that at most one comes before. So is a tie that the data already deny. Found by the second verifier.
 - French "près d'un tiers" is read as "almost a third", as "quase um terço" is: `check` gives one warning for the languages that say the same, and not one for French alone.
 - The standard says two rules that only the engine had: a cell frozen with the decimals of the claim is compared as it is stored, and the size of a universe counts its distinct keys.

@@ -2,6 +2,7 @@
 mod lsp;
 mod mcp;
 mod package;
+mod world;
 
 #[cfg(feature = "source")]
 use psefo::source::{self, cli::Access};
@@ -27,7 +28,10 @@ use std::{
 const HELP: &str = "psefo: claims checked against frozen data
 
 Check
-  psefo build DIR [--shelf DIR] [--json]            whether the folder of a book compiles, with every error at once; writes nothing
+  psefo build DIR [--shelf DIR] [--strict] [--json] whether the folder of a book compiles, with every error at once; writes nothing.
+                                                    --strict: also an error, a sentence that states something with nothing behind it
+  psefo world DIR [--strict] [--json]               every book of a folder as one context: each is built, and what one says of
+                                                    another, or two of one thing, is compared
   psefo coverage FILE... --data DIR [--json]        which sentences have a proof, a source, or nothing behind them
   psefo why CLAIM FILE... [--data DIR] [--json]     what the proof of a claim rests on, and what it takes on trust
   psefo trust FILE... [--json]                      all that the book takes on trust
@@ -284,6 +288,18 @@ pub(crate) fn against_shelf(b: &book::Book, dir: &Path) -> Result<(usize, Vec<St
     Ok((others.len(), wrong))
 }
 
+/// Writes the rows of a dataset as Parquet, in the place of its JSON lines, and gives the print of the file.
+#[cfg(feature = "parquet")]
+fn packed(dir: &Path, id: &str, rows: &[Row]) -> Result<String, String> {
+    let (new, old) = (dir.join(format!("{id}.parquet")), dir.join(format!("{id}.jsonl")));
+    psefo::parquet::write_file(&new, id, rows)?;
+    let bytes = fs::read(&new).map_err(|e| format!("{}: {e}", new.display()))?;
+    if old.exists() {
+        fs::remove_file(&old).map_err(|e| format!("{}: {e}", old.display()))?
+    }
+    Ok(psefo::prints::sha256(&bytes))
+}
+
 /// Now, as 2026-12-16T13:58:19Z.
 fn now() -> String {
     let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -507,7 +523,9 @@ fn run(args: &[String]) -> Result<bool, String> {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--set needs NAME=value")?;
                 set.push((k.to_owned(), v.to_owned()))
             }
-            "--published" | "--brief" | "--json" | "--write" | "--batch" | "--setup" | "--check" => flags.push(a.as_str()),
+            "--published" | "--strict" | "--brief" | "--json" | "--write" | "--batch" | "--setup" | "--check" => {
+                flags.push(a.as_str())
+            }
             f if access.option(f, &mut rest)? => {}
             f if f.starts_with("--") => return Err(format!("unknown option {f}")),
             f => files.push(f.to_owned()),
@@ -536,9 +554,32 @@ fn run(args: &[String]) -> Result<bool, String> {
         print!("{}", if flag("--check") { CHECK_SCHEMA } else { SCHEMA });
         return Ok(true);
     }
+    if command == "world" {
+        let [dir] = &files[..] else { return Err("world needs the folder with the books: psefo world books".into()) };
+        let w = world::world(Path::new(dir), flag("--strict"))?;
+        if flag("--json") {
+            println!("{:#}", w.json());
+            return Ok(w.ok());
+        }
+        w.warnings.iter().for_each(|x| eprintln!("warning: {x}"));
+        for (name, b) in &w.books {
+            b.errors.iter().for_each(|e| println!("error: {name}: {e}"))
+        }
+        w.errors.iter().for_each(|e| println!("error: {e}"));
+        let whole = w.books.values().filter(|b| b.errors.is_empty()).count();
+        let proved: usize = w.books.values().map(|b| b.proved).sum();
+        println!(
+            "{whole} of {} book(s) compile, {proved} claim(s) proved; between the books: {} answer(s) that agree, {} error(s), {} warning(s)",
+            w.books.len(),
+            w.shared,
+            w.errors.len(),
+            w.warnings.len()
+        );
+        return Ok(w.ok());
+    }
     if command == "build" {
         let [dir] = &files[..] else { return Err("build needs the folder of one book: psefo build books/mine".into()) };
-        let built = package::build(Path::new(dir), shelf.map(Path::new))?;
+        let built = package::read(Path::new(dir), shelf.map(Path::new), flag("--strict"))?.0;
         if flag("--json") {
             println!("{:#}", built.json())
         } else {
@@ -734,7 +775,9 @@ fn run(args: &[String]) -> Result<bool, String> {
             #[cfg(feature = "parquet")]
             {
                 let folder = folder.as_ref().ok_or("pack needs --data")?;
-                let r = book::pack_datasets(&b, folder, &folder.dir, flag("--write"))?;
+                let r = book::pack_datasets(&b, folder, |id, rows| {
+                    if flag("--write") { packed(&folder.dir, id, rows) } else { Ok("0".repeat(64)) }
+                })?;
                 folder.whole()?;
                 if flag("--write") {
                     for (f, text) in &r.changed {

@@ -12,9 +12,11 @@ A claim that it does not know how to prove is counted and named, never passed ov
 import argparse
 import collections
 import datetime
+import hashlib
 import json
 import os
 import sys
+import unicodedata
 from fractions import Fraction as F
 
 TRUE, FALSE, OPEN = "true", "false", "unproven"
@@ -161,7 +163,7 @@ def accepts(want, cell):
 
 class Verifier:
     def __init__(self, tree, folder):
-        self.tree, self.folder = tree, folder
+        self.tree, self.folder, self.only = tree, folder, None  # only: the one row being looked at
         self.tables, self.indexes, self.sets = {}, {}, {}
 
     # -- tables
@@ -206,7 +208,8 @@ class Verifier:
             else:
                 continue
             break
-        return [r for r in table if all(accepts(w, r.get(c)) for f in filters for c, w in f.items())]
+        own = [r for r in table if all(accepts(w, r.get(c)) for f in filters for c, w in f.items())]
+        return own if self.only is None else [r for r in own if r["\0row"] == self.only]
 
     # -- the value of a measure
 
@@ -415,6 +418,9 @@ class Verifier:
             x = divide(*map(spread, sides))
             return tuple(v * (100 if m["unit"] == "%" else 1) for v in x)
         if not ("sum" in m or m.get("rows")):
+            named = [x for k in keys for x in [self.of({"measure": q["measure"], "for": q.get("for")}, over, k)] if isinstance(x, str)]
+            if named:
+                raise Open("a set has no single name")
             raise Skip("the value of many, of a column that is not a sum")
         u, out = self.tree["universes"][over], Near(0)
         column = u.get("keyIn", u.get("key_in", {})).get(m["data"], u["key"])
@@ -489,7 +495,7 @@ class Verifier:
         if "term" in c:
             return self.conditions(self.tree["terms"][c["term"]]["where"], over, key)
         if "row" in c:
-            raise Skip("conditions of one row")
+            return self.some_row(c["row"], over, key)
         if "previous" in c:
             return self.step(c, over, key)
         if "from" in c:
@@ -505,6 +511,23 @@ class Verifier:
             want = [c["is"]] if isinstance(c["is"], str) else c["is"]
             return TRUE if x in want else FALSE  # "one_of": any of the names
         return self.bounded(spread(x), c, c.get("decimals"), x)
+
+    def some_row(self, all_, over, key):
+        """One row of the entity where every condition holds: the same row for all of them."""
+        u, m = self.tree["universes"][over], self.tree["measures"][all_[0]["measure"]]
+        if "data" not in m or self.only is not None:
+            raise Skip("a row of a derived measure")
+        column = u.get("keyIn", u.get("key_in", {})).get(m["data"], u["key"])
+        found, said = self.rows(m, [{column: key}]), []
+        if not found:
+            raise Open(f"no row of {key}")
+        for r in found:
+            self.only = r["\0row"]
+            try:
+                said.append(self.conditions(all_, over, key))
+            finally:
+                self.only = None
+        return either(said)
 
     def step(self, c, over, key):
         """From the point before: the one of the year before is a year less."""
@@ -574,6 +597,8 @@ class Verifier:
 
     def claim_(self, entry, c):
         op, (bounds, decimals) = c["op"], self.said(entry, c.get("is") if isinstance(c.get("is"), dict) else None)
+        if op == "quote":
+            return self.quote(c)
         if op == "value":
             x = self.quantity(c["of"])
             if isinstance(x, str) or c.get("text"):
@@ -677,6 +702,31 @@ class Verifier:
             ties.append(same if k in want else nay(same))
         before = F(better.count(TRUE)), F(better.count(TRUE) + better.count(OPEN))
         return both([holds("equals", before, (F(c["position"] - 1),) * 2), *ties])
+
+
+    def quote(self, c):
+        """The words are in the archived text, whose print is the declared one, and so is the name of who said them."""
+        raw = self.document(c["in"])
+        if raw is None:
+            return OPEN
+        if hashlib.sha256(raw).hexdigest() != c["text_sha256"]:
+            return FALSE
+        nfc = [unicodedata.normalize("NFC", t) for t in (raw.decode("utf-8"), c["text"])]
+        text, words = (" ".join(t.split()) for t in nfc) if c.get("normalize") else nfc
+        at = c.get("offset")
+        if not (words in text if at is None else text[at : at + len(words)] == words):
+            return FALSE
+        flat = lambda t: " ".join(unicodedata.normalize("NFC", t).split()).lower()
+        who = c.get("said_by")
+        return TRUE if who is None or flat(who) in flat(raw.decode("utf-8")) else OPEN
+
+    def document(self, name):
+        for end in ("", ".txt", ".md", ".html", ".json"):
+            path = os.path.join(self.folder, name + end)
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    return f.read()
+        return None
 
 
 NOBODY_KNOWS = (float("-inf"), float("inf"))

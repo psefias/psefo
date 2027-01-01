@@ -23,6 +23,10 @@ Replacing the evaluator with a neural network would break the core invariant ("t
 
 ---
 
+What this part has today: rules in the three layers, and two small networks that learn from your own books when you ask (`train-detector`, `train-align`). No trained model and no language model comes with the program. A model that writes claims is connected from outside, by `GenerationBackend` or by `psefo mcp`.
+
+---
+
 ## 2. Three-Layer Neuro-Symbolic Pipeline
 
 Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whether a natural-language sentence actually matches its formal `.psefo` block otherwise relies purely on human `signed` review. Neural models excel at these **three interface layers** around the deterministic kernel:
@@ -37,7 +41,7 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
   [Layer 2] Autoformalizer + Closed-Loop RLVR  ◄── Vocabulary & Frozen JSONL
          │  candidate .psefo block                      ▲
          ▼                                              │
-  [Symbolic Kernel] psefo (parse · 29 diagnostic codes · BigUint/Rat · 4 SHA-256 prints)
+  [Symbolic Kernel] psefo (parse · 45 diagnostic codes · BigUint/Rat · 4 SHA-256 prints)
          │                                              │
          ├──► E001–E501 / false / unproven ─────────────┘  (exact RLVR reward in ~146 µs)
          │
@@ -50,7 +54,7 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
 
 ### Layer 1: Multilingual Claim-Span Detector (Prose → Spans)
 
-- **Task:** Scan raw prose across English, Portuguese, Spanish, French, and German to flag every quantitative figure, ranking, superlative, comparison, share, trend, or date that requires a `.psefo` claim.
+- **Task:** Scan raw prose across English, Portuguese, Spanish, French, and German to flag every quantitative figure, ranking, superlative, comparison, share, trend, date, speech, or conclusion that requires a `.psefo` claim.
 - **Implementation:** `psefo::neural::detector` provides rule-assisted span detection, prose coverage auditing against `{slot}` bindings, and a trainable pure-Rust `nn::BinaryMlp` classifier (`psefo neural train-detector` / `psefo neural detect`) with sparse hashed n-gram embeddings, analytic backpropagation, and Adam.
 
 ### Layer 2: Autoformalizer & Microsecond RLVR Reward Oracle
@@ -60,7 +64,7 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
 - **Exact Verifiable Reward Components:**
   - `R_parse = +0.20` when the candidate parses cleanly without `E001`–`E003`.
   - `R_type  = +0.30` when all static completeness, unit, period, and rounding checks (`E101`–`E213`) pass.
-  - `R_eval  = +0.50` when `psefo check` matches ground truth (`-0.20` for spurious `unproven` or refused checks; `0.00` on concrete false mismatch).
+  - `R_eval  = +0.50` when `psefo check` matches ground truth (`-0.20` for spurious `unproven` or refused checks; `0.00` on concrete false mismatch). A true claim does not pay for a conclusion drawn from what does not hold.
   - `R_fmt   = +0.10` canonical formatting bonus when output matches `psefo fmt`.
 - **Agentic Tool Loop:** At inference time, external LLMs or local Rust models can also iterate over **`psefo mcp`** (14 tools including `psefo_diagnose` with mechanical `suggested_fix`, `psefo_check`, `psefo_check_multi_source`, `psefo_recheck`, `psefo_record`, `psefo_fmt`, and `psefo_sql`).
 

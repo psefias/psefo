@@ -161,6 +161,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         }
     }
     whole(&all)?;
+    crate::reason::sound(&all)?;
     let preludes = all.preludes();
     for ((f, _), p) in files.iter().zip(&read) {
         for b in &p.document.blocks {
@@ -782,14 +783,17 @@ pub fn shelf(b: &Book, others: &[Document]) -> Vec<String> {
 
 /// Whether what a book cites from another one is still what the other proves: the claim is there, its recorded answer is true,
 /// and it says the same. `other`: a book of the shelf by its name.
-pub fn lent(b: &Book, mut other: impl FnMut(&str) -> Result<Option<Book>, String>) -> Result<Vec<String>, String> {
-    let (mut read, mut out): (HashMap<String, Option<Book>>, _) = (HashMap::new(), vec![]);
+pub fn lent<B: std::borrow::Borrow<Book>>(
+    b: &Book,
+    mut other: impl FnMut(&str) -> Result<Option<B>, String>,
+) -> Result<Vec<String>, String> {
+    let (mut read, mut out): (HashMap<String, Option<B>>, _) = (HashMap::new(), vec![]);
     for (id, e) in b.all.entries() {
         let Some(p) = &e.proved_in else { continue };
         if !read.contains_key(&p.book) {
             read.insert(p.book.clone(), other(&p.book)?);
         }
-        let Some(from) = &read[&p.book] else {
+        let Some(from) = read[&p.book].as_ref().map(|b| b.borrow()) else {
             out.push(format!("E203: {id} is proved in the book {}, and the shelf has no such book", p.book));
             continue;
         };
@@ -1525,6 +1529,42 @@ fn every_step(e: &Entry) -> bool {
     e.claim.as_ref().is_some_and(|c| c.conditions().iter().any(has))
 }
 
+/// The columns where the reader loses values that the data have, each told once.
+fn lost<'a>(what: &str, rows: impl Iterator<Item = (&'a String, &'a Vec<Cell>)>) -> Vec<String> {
+    let mut by: IndexMap<usize, (usize, String, String)> = IndexMap::new();
+    for (name, cells) in rows {
+        for (n, why) in cells.iter().enumerate().filter_map(|(n, c)| Some((n, c.lost()?))) {
+            by.entry(n).or_insert_with(|| (0, name.clone(), why.to_owned())).0 += 1
+        }
+    }
+    let fix = "Write in the column the decimals it was frozen with, or \"words\" for a text";
+    let mut by: Vec<_> = by.into_iter().collect();
+    by.sort_by_key(|(n, _)| *n);
+    by.into_iter()
+        .map(|(n, (cells, name, why))| {
+            format!("{what}: {cells} cell(s) of column {} print empty and the data have a value; the first is of {name}: {why}. {fix}", n + 1)
+        })
+        .collect()
+}
+/// "49,13": a number as one language writes it, and the book speaks several.
+fn cited_as_words(b: &Book) -> impl Iterator<Item = String> + '_ {
+    let amount = |s: &str| {
+        s.split_once(',').is_some_and(|(whole, part)| {
+            let digits = |s: &str| !s.is_empty() && s.bytes().all(|x| x.is_ascii_digit());
+            digits(part) && digits(&whole.trim_start_matches(['-', '−']).replace('.', ""))
+        })
+    };
+    b.all.psefos().into_iter().filter(|(_, p)| p.texts.len() > 1).filter_map(move |(id, p)| {
+        let mut all = p.entries.iter().filter_map(|(n, e)| {
+            let said = e.value.as_ref().and_then(Value::as_str).filter(|s| e.kind == Kind::Cited && amount(s))?;
+            Some((n, said.to_owned()))
+        });
+        let (first, said) = all.next()?;
+        let more = all.count();
+        Some(format!("{} number(s) of psefo {id} are cited as words, and every language prints them alike; the first is {first}, \"{said}\". Write a number: no quotes, and a point before the decimals", more + 1))
+    })
+}
+
 /// The verdict of every claim, in the order of the files.
 /// The answers of the questions (`ask`), each a claim proved over the frozen rows.
 pub fn ask(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::ask::Answer>, String> {
@@ -1558,9 +1598,13 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
         }
     }
     warnings.extend(open_figures(b, rows)?.into_iter().map(of("figure")));
+    warnings.extend(cited_as_words(b).map(of("cited")));
     for (id, list) in tables(b, rows)? {
         for (i, t) in list.iter().enumerate() {
-            let open: Vec<_> = t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).collect();
+            let what = format!("table {} of psefo {id}", i + 1);
+            warnings.extend(lost(&what, t.iter().map(|r| (&r.name, &r.cells))).into_iter().map(of("lost")));
+            let open: Vec<_> =
+                t.iter().flat_map(|r| r.cells.iter().map(move |c| (r, c))).filter(|(_, c)| c.lost().is_none()).collect();
             let mut open = open.into_iter().filter_map(|(r, c)| if let Cell::Missing(why) = c { Some((r, why)) } else { None });
             if let Some((r, why)) = open.next() {
                 let more = open.count();
@@ -1578,7 +1622,10 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
     }
     for (id, list) in dossiers(b, rows)? {
         for (i, d) in list.iter().enumerate() {
-            let open: Vec<_> = d.iter().flat_map(|r| r.fields.iter().map(move |c| (r, c))).collect();
+            let what = format!("dossier {} of psefo {id}", i + 1);
+            warnings.extend(lost(&what, d.iter().map(|r| (&r.name, &r.fields))).into_iter().map(of("lost")));
+            let open: Vec<_> =
+                d.iter().flat_map(|r| r.fields.iter().map(move |c| (r, c))).filter(|(_, c)| c.lost().is_none()).collect();
             let mut open = open.into_iter().filter_map(|(r, c)| if let Cell::Missing(why) = c { Some((r, why)) } else { None });
             if let Some((r, why)) = open.next() {
                 let more = open.count();
@@ -1598,6 +1645,7 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
     let answers: IndexMap<String, Evaluation> =
         entries.iter().filter(|(_, e)| e.claim.is_some()).map(|(id, e)| (id.clone(), evaluator.evaluate(e))).collect();
+    warnings.extend(crate::reason::fallen(&entries, &answers).into_iter().map(of("premise")));
     // Cross-check every editorial `verdict` block against the evaluated verdict of its backing statement (`E607`).
     for (pid, p) in b.all.psefos() {
         for (i, v) in p.verdicts.iter().enumerate() {
@@ -1773,6 +1821,7 @@ pub fn not_checked(b: &Book) -> Option<String> {
         (of(&|e| e.kind == Kind::Cited && !is_date(e)), "cited"),
         (dates, if dates == 1 { "cited date" } else { "cited dates" }),
         (of(&|e| e.kind == Kind::Unchecked), "unchecked"),
+        (of(&|e| e.kind == Kind::Concluded), "concluded"),
         (of(&|e| e.query.is_some()), "with a query of their own"),
         (of(&|e| e.editorial), "editorial"),
         (of(&|e| e.kind == Kind::Gap), "missing"),
@@ -2195,9 +2244,13 @@ pub struct Packed {
     pub rows: usize,
 }
 
-/// Convert file-backed datasets to Parquet, preserving their values and declaring the new file hash.
-#[cfg(all(feature = "parquet", not(target_arch = "wasm32")))]
-pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write: bool) -> Result<Packed, String> {
+/// The texts of a book whose datasets move to Parquet, with the same values. `keep` writes the rows of one where they are kept
+/// and gives the print of its file: this module reads and writes no file.
+pub fn pack_datasets(
+    b: &Book,
+    folder: &dyn Frozen,
+    mut keep: impl FnMut(&str, &[crate::rows::Row]) -> Result<String, String>,
+) -> Result<Packed, String> {
     for (id, d) in b.all.datasets() {
         if let Some(declared) = &d.rows_sha256 {
             let actual = prints::rows(folder.rows(id));
@@ -2223,21 +2276,7 @@ pub fn pack_datasets(b: &Book, folder: &dyn Frozen, out: &std::path::Path, write
             if rows.is_empty() {
                 continue;
             }
-            let out_path = out.join(format!("{}.parquet", blk.id));
-            if write {
-                crate::parquet::write_file(&out_path, &blk.id, rows)?;
-            }
-            let sha = if write {
-                let bytes = std::fs::read(&out_path).map_err(|e| format!("{}: {e}", out_path.display()))?;
-                let digest = prints::sha256(&bytes);
-                let old_jsonl = out.join(format!("{}.jsonl", blk.id));
-                if old_jsonl.exists() {
-                    std::fs::remove_file(&old_jsonl).map_err(|e| format!("{}: {e}", old_jsonl.display()))?;
-                }
-                digest
-            } else {
-                "0".repeat(64)
-            };
+            let sha = keep(&blk.id, rows)?;
             d.storage = Some("parquet".into());
             d.sha256 = Some(sha);
             if d.from.is_none() {

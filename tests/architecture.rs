@@ -1,0 +1,37 @@
+//! What decides is apart from what reads and writes: the core takes rows by two traits, `Rows` and `Frozen`, and only the
+//! modules around it touch a file, the network, the environment or another program.
+use std::{fs, path::Path};
+
+/// The program, the readers of sources and of Parquet, and the folder of the ledger.
+const AROUND: [&str; 9] =
+    ["main.rs", "lsp.rs", "mcp.rs", "package.rs", "world.rs", "parquet.rs", "source/", "ledger/", "neural/"];
+const OUTSIDE: [&str; 9] =
+    ["fs::", "{fs", "fs}", " fs,", "std::net", "std::env", "process::Command", "File::open", "crate::source"];
+
+fn files(dir: &Path, out: &mut Vec<String>) {
+    for e in fs::read_dir(dir).unwrap().flatten() {
+        if e.path().is_dir() { files(&e.path(), out) } else { out.push(e.path().display().to_string()) }
+    }
+}
+
+#[test]
+fn the_core_reads_no_file_and_no_network() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut all = vec![];
+    files(&root, &mut all);
+    let (mut core, mut wrong) = (0, vec![]);
+    for path in all.iter().filter(|p| p.ends_with(".rs")) {
+        let name = path.strip_prefix(&format!("{}/", root.display())).unwrap();
+        if AROUND.iter().any(|a| name.starts_with(a)) {
+            continue;
+        }
+        core += 1;
+        let text = fs::read_to_string(path).unwrap();
+        for (i, line) in text.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
+            if let Some(w) = OUTSIDE.iter().find(|w| line.contains(**w)) {
+                wrong.push(format!("{name}:{}: {w}", i + 1))
+            }
+        }
+    }
+    assert!(core > 20 && wrong.is_empty(), "{core} files of the core: {wrong:?}");
+}

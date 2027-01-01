@@ -117,6 +117,18 @@ pub enum Cell {
     /// Words in each language, with the slots of a text.
     Said(Names),
 }
+const NOT_A_NUMBER: &str = "is not a number";
+const NO_ONE_VALUE: &str = "no one number has the decimals that the column asks for";
+impl Cell {
+    /// Why a cell prints empty although the data have a value for it: the reader loses it. A cell that the data leave empty is
+    /// not one of these.
+    pub fn lost(&self) -> Option<&str> {
+        match self {
+            Self::Missing(why) if why.ends_with(NOT_A_NUMBER) || why.ends_with(NO_ONE_VALUE) => Some(why),
+            _ => None,
+        }
+    }
+}
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct TableRow {
     pub key: String,
@@ -334,7 +346,7 @@ fn value_of(m: &Measure, rows: &[&Row]) -> Found {
                 None => Found::Day(day),
             };
         }
-        let Some(x) = exact(v) else { return Found::Nothing(format!("{c} is not a number")) };
+        let Some(x) = exact(v) else { return Found::Nothing(format!("{c} {NOT_A_NUMBER}")) };
         return match m.rounded {
             None => Found::exact(x),
             Some(decimals) => {
@@ -1392,7 +1404,14 @@ impl<'a> Evaluator<'a> {
                         return Err(format!("{} of {who} is not whole: say how many decimals the column has", s.measure));
                     }
                 },
-                _ => Cell::Missing(format!("{} was frozen with fewer decimals than the column prints", s.measure)),
+                _ => Cell::Missing(match (self.of(s).rounded, decimals) {
+                    (Some(own), Some(d)) if d < own => format!(
+                        "{}, frozen with {own} decimals, is there at the edge of two values of {d}: {NO_ONE_VALUE}",
+                        s.measure
+                    ),
+                    (Some(own), _) => format!("{} was frozen with {own} decimals: {NO_ONE_VALUE}", s.measure),
+                    _ => format!("{} comes from rounded values: {NO_ONE_VALUE}", s.measure),
+                }),
             },
         })
     }
@@ -1991,8 +2010,9 @@ impl<'a> Evaluator<'a> {
             | Claim::None { set, conditions }
             | Claim::Most { set, conditions }
             | Claim::Only { set, conditions, .. } => self.over(entry, claim, set, conditions),
-            Claim::Quote { text, doc, text_sha256, normalize, offset } => {
-                self.eval_quote(text, doc, text_sha256, *normalize, *offset)
+            Claim::Quote { text, doc, text_sha256, normalize, offset, said_by, .. } => {
+                let found = self.eval_quote(text, doc, text_sha256, *normalize, *offset);
+                self.named(found, doc, said_by.as_deref())
             }
             Claim::Absence { target, searches, reason } => self.eval_absence(target, searches, reason.as_deref()),
             Claim::Reference { citation, doi, url, snapshot_sha256, accessed, doc } => self.eval_reference(
@@ -2079,6 +2099,15 @@ impl<'a> Evaluator<'a> {
                 vec!["quoted text does not appear in the archived document".into()],
             )
         }
+    }
+    /// A speech has who said it: the words are in the archived text, and so is the name.
+    fn named(&self, found: Evaluation, doc: &str, who: Option<&str>) -> Evaluation {
+        let (Some(who), Some(raw), Verdict::True) = (who, self.rows.document(doc), found.verdict) else { return found };
+        let low = |s: &str| Self::normalize_ws(s).to_lowercase();
+        if low(raw).contains(&low(who)) {
+            return found;
+        }
+        Evaluation::blocked(format!("the words are in \"{doc}\", which does not name {who}"))
     }
     fn eval_absence(&self, target: &str, searches: &[SearchLog], reason: Option<&str>) -> Evaluation {
         let needle = Self::normalize_ws(target).to_lowercase();

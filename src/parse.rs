@@ -1272,13 +1272,16 @@ impl<'a> Parser<'a> {
                 break;
             }
         }
+        let said_by = self.string_after("said_by", "who said it")?;
+        let on = if said_by.is_some() && self.word("on") { Some(self.day()?) } else { None };
+        let translated = if self.word("translated") { self.in_languages("the words in another language")? } else { Names::new() };
         let Some(doc) = doc else {
             return self.fail("E103", "a quote claim names its archived document: in \"doc_id\"");
         };
         let Some(text_sha256) = text_sha256 else {
             return self.fail("E103", "a quote claim declares its archived text hash: text_sha256 \"…\"");
         };
-        Ok(Self::entry(Claim::Quote { text, doc, text_sha256, normalize, offset }, None))
+        Ok(Self::entry(Claim::Quote { text, doc, text_sha256, normalize, offset, said_by, on, translated }, None))
     }
     fn absence_claim(&mut self) -> Read<Entry> {
         let target = self.string("the absent statement or entity")?;
@@ -3212,7 +3215,7 @@ impl<'a> Parser<'a> {
                     }
                     passage.dossiers.push(d);
                 }
-                "claim" | "cited" | "unchecked" | "gap" => {
+                "claim" | "cited" | "unchecked" | "gap" | "concluded" => {
                     let b = sub.block()?;
                     if passage.entries.contains_key(&b.id) {
                         return Self::fail_at("E204", format!("claim {} is defined twice", b.id), head);
@@ -3228,7 +3231,7 @@ impl<'a> Parser<'a> {
                     return Self::fail_at(
                         "E002",
                         format!(
-                            "inside a psefo, expected title, claim, cited, unchecked, gap, figure, table, panel, promise, verdict, limits, dossier or a language, found {}",
+                            "inside a psefo, expected title, claim, cited, unchecked, gap, concluded, figure, table, panel, promise, verdict, limits, dossier or a language, found {}",
                             Self::describe(head)
                         ),
                         head,
@@ -3715,7 +3718,8 @@ impl<'a> Parser<'a> {
                 }
                 continue;
             }
-            if matches!(kw.as_str(), "claim" | "cited" | "unchecked" | "gap" | "figure" | "panel") && self.token().kind == T::Name
+            if matches!(kw.as_str(), "claim" | "cited" | "unchecked" | "gap" | "concluded" | "figure" | "panel")
+                && self.token().kind == T::Name
             {
                 let start = self.at;
                 let base_col = at.column;
@@ -4581,6 +4585,22 @@ impl<'a> Parser<'a> {
                     }),
                 )
             }
+            "concluded" => {
+                let id = self.name("an id")?;
+                self.need_or(
+                    "from",
+                    "E103",
+                    "a conclusion says what it is drawn from: concluded ID from CLAIM, CLAIM because \"…\"",
+                )?;
+                let premises = self.list(|p| p.name("a statement"))?;
+                let unless = if self.word("unless") { self.list(|p| p.name("a statement"))? } else { vec![] };
+                let reason = self.string_after("because", "how it follows")?;
+                if reason.as_ref().is_none_or(|r| r.trim().is_empty()) {
+                    return self.fail("E103", "a conclusion says how it follows: because \"…\"");
+                }
+                let notes = self.notes()?;
+                block(id, Body::Entry(Entry { kind: Kind::Concluded, premises, unless, reason, notes, ..Entry::default() }))
+            }
             "gap" => {
                 let id = self.name("an id")?;
                 let e = Entry {
@@ -4787,6 +4807,7 @@ impl<'a> Parser<'a> {
                         "cited",
                         "unchecked",
                         "gap",
+                        "concluded",
                         "defaults",
                         "named",
                         "import",

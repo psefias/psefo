@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.14.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.15.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -283,7 +283,9 @@ Dates are written `YYYY-MM-DD` in `.psefo` and frozen Parquet/JSONL cells. Inval
   - **more** or **less than**, **all**, **none**, **most** and "almost all".
 
   It proves the words and not what the sentence says them of: that "Norte {top: o maior}" is about the North is for who reads it. Any other word stays outside the braces, and so does a number, which has a slot of its own. A word outside that changes what the braces say is refused too: "more than {x: a third}", "did not {x: fall}". A tree has the words with their claim after them, `almost tripled{=growth}`, so who prints a book has nothing to learn.
-- `psefo build DIR` says whether the folder of a book compiles, with every error at once: the text, each reference, the file of each dataset and of each picture against its print, every claim against the rows, and every table, figure and dossier. A claim that the book itself says is refuted or pending is no error. A file that no text names is a warning. It writes nothing.
+- `psefo build DIR` says whether the folder of a book compiles, with every error at once: the text, each reference, the file of each dataset and of each picture against its print, every claim against the rows, and every table, figure and dossier. A cell that prints empty although the data have its value is an error too (`check` warns: `lost`). A claim that the book itself says is refuted or pending is no error. A file that no text names is a warning. It writes nothing.
+- `psefo build DIR --strict` also refuses a sentence that states something with nothing behind it. What no data prove has a form that says so: `concluded`, `cited`, `unchecked` or `gap`.
+- `psefo world DIR` reads every book of a folder as one context. It builds each one, follows each `proved_in` and each volume, and refuses two books with one name (`E204`) and two books that answer one question in two ways (`E210`): the same statement, by the same definitions, over datasets of the same source. It warns when two books froze one dataset at different times, and when they give one thing different relations. A statement is `BOOK.STATEMENT`, and `uses` in the JSON says which ones each stands on. A difference of meaning that no name or definition shows is not found.
 - `psefo coverage` says what is behind each sentence of the texts: a claim the data prove, a source, a declaration that nothing proves it, or nothing. A sentence is listed as having nothing behind when it states a number, a year, a size, a movement, a place or a strong word; the program knows words and not meaning, so the list is where to look and not a verdict.
 - `psefo why CLAIM` says what a proof rests on (measures, terms, the print of each dataset) and what it takes on trust: that the rows are right, that a column was rounded before, what a missing row means. `psefo trust` gives all that a book takes on trust, its cited and unchecked statements included.
 - **A second verifier** proves the claims again with code of its own: `python3 second/verify.py TREE.json DATA --against ANSWERS.json`, from `psefo tree` and `psefo check --json`. It is written in another language, from the standard and not from the engine, so an error of the arithmetic has to be made twice to pass. It takes the tree from the engine: it does not check how a text is read. A form that it does not know is counted and named. Each change of the engine is compared with it over the conformance cases and over claims made at random (`second/test_verify.py`).
@@ -340,6 +342,31 @@ When two glossaries have one term, the one of the book and the one of the house,
 `psefo refresh FILE... --data DIR --new DIR --database NAME` brings new rows, one `NAME.jsonl` or `NAME.parquet` a dataset (`--rows -` takes them from `psefo fetch`, and `--host` reads them from their source). Rows are compared by the columns that name them. New rows without a column of the book are refused. A dataset whose query reads only datasets of the book, or that says what it `reads`, is computed from them: `--run COMMAND` runs its query, in the order of what each one reads, in a folder with `NAME.jsonl` for each name of `PSEFO_READS`; the query is the input, and the rows are the output, one JSON object a line. A dataset nobody computed waits, and a book with one that waits is not written. With `--run`, a dataset without new rows whose query names no dataset of the book is run too, with `PSEFO_READS` empty: the command reads the database, so `--run` alone answers whether the book still equals it. A dataset that was not read is listed with the reason, in `unread` of the JSON, and the exit code is 1: it may have changed. It is one without new rows and without `--run`, without a query, whose query failed, reads a file, reads itself, or reads the book and the database together. `--skip DATASET` leaves one out on purpose. A statement that is one number takes the new value with the same decimals; any other that is not true is listed for a person. `--write` writes the rows, their prints and the values; then run `psefo record`.
 
 A `cited` number is written as a number, `cited rate 40.5`, and each language prints it its own way; its `%` is in the text.
+
+**What somebody said** is a claim over an archived text:
+
+```psefo
+claim vow
+  quote "We will open every library on Sunday."
+  in "session"
+  text_sha256 "…"
+  said_by "Ana Lima"
+  on 2022-03-04
+  translated pt "Abriremos todas as bibliotecas no domingo."
+```
+
+The words have to be in that text, and so has the name; a text without the name leaves the claim unproven. In a passage `{vow: open every library}` prints words that are a piece of the quote, whole words in the order they were said, with `[…]` for what is left out; other words are refused (`E308`). A language with a translation has to have the words of the translation. The program does not prove that the words near a name are of that person, nor the day, nor that a translation is right: `psefo trust` says each.
+
+**What the writer concludes** names what it is drawn from:
+
+```psefo
+concluded closer
+  from north, south
+  unless strike
+  because "the north lends the double with the same number of libraries"
+```
+
+`{=closer}` ties it to its sentence. It falls when a statement after `from` is false, unproven, unchecked or missing, or is a conclusion that falls, and when one after `unless` holds: `check` warns (`premise`) and `build` refuses the book. A conclusion is never called proved: the step is of who wrote it, and `psefo trust` and `psefo why` say so. One that names an unknown statement, or itself, is refused (`E203`).
 
 What another book proves is cited from it: under the source, `proved_in LIBRARY claim north` names the book by its name and the claim by its own. `psefo check … --shelf DIR` and `psefo build DIR --shelf DIR` read that book and refuse this one when it is not in the shelf, when it has no such claim (`E203`), or when the claim is not recorded as true for what it says now, or proves another value (`E210`). A number with decimals may be the other one rounded. The program trusts the answer recorded in the other book and does not read its rows: run `psefo build` there for that.
 

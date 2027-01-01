@@ -79,8 +79,26 @@ fn kill_prints_canonical_tables_claim_data_and_proof_mutants() {
     let v = Vocabulary::default();
     let h1 = prints::sha256(b"doc-v1");
     let h2 = prints::sha256(b"doc-v2");
-    let q1 = Claim::Quote { text: "hi".into(), doc: "d1".into(), text_sha256: h1.clone(), normalize: true, offset: None };
-    let q2 = Claim::Quote { text: "hi".into(), doc: "d1".into(), text_sha256: h2.clone(), normalize: true, offset: None };
+    let q1 = Claim::Quote {
+        text: "hi".into(),
+        doc: "d1".into(),
+        text_sha256: h1.clone(),
+        normalize: true,
+        offset: None,
+        said_by: None,
+        on: None,
+        translated: Default::default(),
+    };
+    let q2 = Claim::Quote {
+        text: "hi".into(),
+        doc: "d1".into(),
+        text_sha256: h2.clone(),
+        normalize: true,
+        offset: None,
+        said_by: None,
+        on: None,
+        translated: Default::default(),
+    };
     let p1 = prints::claim_data(&v, &q1, |_| None, |_| None).unwrap();
     let p2 = prints::claim_data(&v, &q2, |_| None, |_| None).unwrap();
     assert_eq!(p1.len(), 64);
@@ -992,7 +1010,10 @@ fn kill_rules_boundary_use_vacuous_and_semantic_mutants() {
                 doc: "d".into(),
                 text_sha256: upper_sha.clone(),
                 normalize: true,
-                offset: None
+                offset: None,
+                said_by: None,
+                on: None,
+                translated: Default::default()
             }),
             ..Default::default()
         })

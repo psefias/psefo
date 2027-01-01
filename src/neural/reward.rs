@@ -1,7 +1,7 @@
 //! Layer 2 (Oracle): In-process deterministic RLVR reward oracle backed directly by the `psefo` crate.
 //! Runs in microseconds on CPU with zero subprocess overhead.
 use crate::neural::alignment::{AlignmentChecker, AlignmentReport};
-use crate::{MemoryRows, Row, Rows, Verdict, book, format, prints};
+use crate::{MemoryStore, Row, Rows, Verdict, book, format, prints};
 use indexmap::IndexMap;
 use serde::Serialize;
 use serde_json::Value;
@@ -32,7 +32,7 @@ pub struct AlignedRewardBreakdown {
 
 /// Frozen dataset bundle with precomputed SHA-256 prints for in-process evaluation.
 pub struct FrozenData {
-    rows: MemoryRows,
+    rows: MemoryStore,
     shas: HashMap<String, String>,
 }
 impl FrozenData {
@@ -48,7 +48,7 @@ impl FrozenData {
             }
             shas.insert(name.clone(), prints::sha256(buf.as_bytes()));
         }
-        Self { rows: MemoryRows(tables), shas }
+        Self { rows: MemoryStore { tables, ..Default::default() }, shas }
     }
 
     pub fn from_dir(dir: &Path) -> Result<Self, String> {
@@ -73,12 +73,15 @@ impl FrozenData {
             shas.insert(name.to_owned(), prints::sha256(&bytes));
             tables.insert(name.to_owned(), rows);
         }
-        Ok(Self { rows: MemoryRows(tables), shas })
+        Ok(Self { rows: MemoryStore { tables, documents: crate::ledger::store::documents(dir)? }, shas })
     }
 }
 impl Rows for FrozenData {
     fn rows(&self, data: &str) -> &[Row] {
         self.rows.rows(data)
+    }
+    fn document(&self, id: &str) -> Option<&str> {
+        self.rows.document(id)
     }
 }
 impl book::Frozen for FrozenData {
@@ -211,7 +214,7 @@ impl PsefoOracle {
             };
         };
 
-        let (answers, warnings) = match book::check(&parsed_book, frozen) {
+        let (answers, warnings) = match book::checked(&parsed_book, frozen) {
             Ok(res) => res,
             Err(err) => {
                 return RewardBreakdown {
@@ -230,9 +233,10 @@ impl PsefoOracle {
         };
 
         let mut verdicts = IndexMap::new();
-        let mut diagnostics = warnings;
-        let mut has_unproven_or_refused = false;
-        let mut all_expected = !answers.is_empty();
+        // a true claim does not pay for a conclusion drawn from what does not hold
+        let mut has_unproven_or_refused = warnings.iter().any(|w| w.kind == "premise");
+        let mut all_expected = !answers.is_empty() && !has_unproven_or_refused;
+        let mut diagnostics: Vec<String> = warnings.into_iter().map(|w| w.text).collect();
 
         for (cid, eval) in &answers {
             verdicts.insert(cid.clone(), eval.verdict);

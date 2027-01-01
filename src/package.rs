@@ -1,6 +1,6 @@
 //! `psefo build DIR`: whether the folder of a book compiles, with every error at once. It writes nothing.
 use crate::Folder;
-use psefo::{Verdict, book, desk, prints, translate, trust};
+use psefo::{Verdict, book, desk, prints, reason, translate, trust};
 use std::{fs, path::Path};
 
 /// What a build found.
@@ -9,6 +9,7 @@ pub struct Built {
     pub errors: Vec<String>,
     pub warnings: Vec<String>,
     pub said: String,
+    pub proved: usize,
 }
 impl Built {
     fn fail(&mut self, why: String) {
@@ -36,7 +37,9 @@ pub(crate) fn ending(dir: &Path, end: &str) -> Result<Vec<String>, String> {
 
 /// Reads the folder of a book: its texts in `psefo/` or beside each other, its rows in `data/`.
 /// `shelf`: the folder with the other books, for what this one takes from them.
-pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
+/// `strict`: a sentence that states something has to have something behind it.
+/// The book comes too when its text could be read.
+pub fn read(dir: &Path, shelf: Option<&Path>, strict: bool) -> Result<(Built, Option<book::Book>), String> {
     let (texts, data) = (dir.join("psefo"), dir.join("data"));
     let files = ending(if texts.is_dir() { &texts } else { dir }, ".psefo")?;
     if files.is_empty() {
@@ -47,7 +50,7 @@ pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
         Ok(t) => t,
         Err(why) => {
             out.fail(why);
-            return Ok(out);
+            return Ok((out, None));
         }
     };
     let mut folder =
@@ -57,7 +60,7 @@ pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
         Err(why) => {
             out.fail(why);
             out.fail(folder.whole().err().unwrap_or_default());
-            return Ok(out);
+            return Ok((out, None));
         }
     };
     // a build proves the whole file of each dataset, not only the columns that the claims read
@@ -73,6 +76,7 @@ pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
     }
     let kept: Vec<String> =
         b.all.desk().iter().filter(|(_, d)| ["file", "asset"].contains(&d.kind)).map(|(p, _)| p.to_string()).collect();
+    let quoted: Vec<String> = b.all.entries().values().filter_map(|e| reason::document(e).map(str::to_owned)).collect();
     let print = |path: &str| fs::read(dir.join(path)).map(|b| prints::sha256(&b)).map_err(|e| e.to_string());
     for why in desk::each_file(&b, print).into_iter().filter_map(Result::err) {
         out.fail(why)
@@ -85,7 +89,9 @@ pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
             let path = Path::new(&path);
             let named = path.file_stem().and_then(|s| s.to_str()).is_some_and(|s| datasets.contains_key(s));
             let own = path.strip_prefix(dir).map(|p| p.display().to_string()).unwrap_or_default();
-            if !named && !kept.contains(&own) {
+            let quoted =
+                [path.file_name(), path.file_stem()].iter().flatten().any(|n| quoted.iter().any(|d| n.to_str() == Some(d)));
+            if !named && !quoted && !kept.contains(&own) {
                 out.warnings.push(format!("{own} is in the folder and no text of the book names it"))
             }
         }
@@ -101,10 +107,9 @@ pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
     }
     if !out.errors.is_empty() {
         // an answer over missing or other rows is not an answer
-        return Ok(out);
+        return Ok((out, Some(b)));
     }
     folder.prune_for(&b);
-    let mut proved = 0;
     match book::checked(&b, &folder) {
         Err(why) => out.fail(why),
         Ok((answers, warnings)) => {
@@ -114,8 +119,20 @@ pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
                 let verdict = if a.verdict == Verdict::False { "false" } else { "unproven" };
                 out.fail(format!("claim {id} is {verdict}: {}{}", a.result, why.replace('\n', " ")))
             }
-            proved = answers.values().filter(|a| a.verdict == Verdict::True).count();
-            out.warnings.extend(warnings.into_iter().map(|w| w.text.replace('\n', " ")));
+            out.proved = answers.values().filter(|a| a.verdict == Verdict::True).count();
+            if strict {
+                for s in trust::coverage(&b, &answers).sentences.iter().filter(|s| s.behind == trust::Behind::Bare) {
+                    out.fail(format!("nothing is behind this sentence of psefo {}: {}", s.psefo, s.text.replace('\n', " ")))
+                }
+            }
+            for w in warnings {
+                // a book that loses a value between its rows and its page is not whole, nor one that concludes from what is false
+                if ["lost", "premise"].contains(&w.kind) {
+                    out.fail(w.text)
+                } else {
+                    out.warnings.push(w.text.replace('\n', " "))
+                }
+            }
         }
     }
     for read in [book::tables(&b, &folder).map(drop), book::figures(&b, &folder).map(drop), book::dossiers(&b, &folder).map(drop)]
@@ -127,6 +144,6 @@ pub fn build(dir: &Path, shelf: Option<&Path>) -> Result<Built, String> {
     if let Err(why) = folder.whole() {
         out.fail(why)
     }
-    out.said = format!("{} file(s), {} dataset(s), {proved} claim(s) proved", b.files.len(), datasets.len());
-    Ok(out)
+    out.said = format!("{} file(s), {} dataset(s), {} claim(s) proved", b.files.len(), datasets.len(), out.proved);
+    Ok((out, Some(b)))
 }
