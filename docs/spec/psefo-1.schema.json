@@ -2957,6 +2957,13 @@
           },
           "description": "What goes between the name and the number, in full: \"nº\"."
         },
+        "of": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What goes before it when a part of it is said in full: \"da\", in \"artigo 5 da Lei 11.445\"."
+        },
         "also": {
           "type": "array",
           "items": {
@@ -3052,6 +3059,13 @@
           "type": "string",
           "description": "Its number or its name: \"900/2019\"."
         },
+        "of": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The thing it is a part of: the law of an article."
+        },
         "also": {
           "type": "array",
           "items": {
@@ -3075,6 +3089,13 @@
             "string",
             "null"
           ]
+        },
+        "book": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The book of Psefo it is, by its name: a volume of the shelf."
         },
         "relations": {
           "type": "object",

@@ -1,6 +1,6 @@
 //! Things with a name of their own (a law, a party), how one relates to another, and the words that say so. A thing has one
 //! name in the texts, `{mp_x}`, whatever the spelling: the compiler prints it, and refuses a relation nobody declares.
-use crate::model::{Body, Names, Short, Thing, ThingKind, Tie, Vocabulary};
+use crate::model::{Body, Document, Names, Short, Thing, ThingKind, Tie, Vocabulary};
 use crate::slot::Refusal;
 use indexmap::IndexMap;
 use std::collections::HashMap;
@@ -38,24 +38,46 @@ fn spellings(k: &ThingKind) -> Vec<&str> {
     k.name.values().chain(short).chain(&k.also).map(String::as_str).collect()
 }
 
-/// The things by each of their spellings.
+/// `{chapter SECTION}`: a chapter a text sends its reader to. The book numbers it.
+pub(crate) fn chapter(inside: &str) -> Option<&str> {
+    let mut words = inside.split_whitespace();
+    let name = words.next().filter(|w| *w == "chapter").and_then(|_| words.next())?;
+    let modifier = crate::slot::MODIFIERS.contains(&name) || name.bytes().all(|b| b.is_ascii_digit());
+    (!modifier && words.next().is_none()).then_some(name)
+}
+/// The chapters in the order of the book: the sections of its parts.
+fn chapters(doc: &Document) -> HashMap<&str, usize> {
+    let parts = doc.parts();
+    let all = doc.contents().iter().filter_map(|name| parts.get(name.as_str())).flat_map(|p| &p.contains);
+    all.enumerate().map(|(i, s)| (s.as_str(), i + 1)).collect()
+}
+/// The name of a thing inside another: two laws have an article 5, and one law has one.
+fn within(name: String, t: &Thing) -> String {
+    t.of.as_ref().map_or(name.clone(), |o| format!("{name} of {o}"))
+}
+
+/// The things by each of their spellings, and the chapters by their sections.
 pub(crate) struct Index<'a> {
     v: &'a Vocabulary,
+    chapters: HashMap<&'a str, usize>,
     by: HashMap<String, Vec<&'a str>>,
 }
 impl<'a> Index<'a> {
+    pub fn of_book(v: &'a Vocabulary, doc: &'a Document) -> Self {
+        Index { chapters: chapters(doc), ..Self::of(v) }
+    }
     pub fn of(v: &'a Vocabulary) -> Self {
         let mut by: HashMap<String, Vec<&str>> = HashMap::new();
         for (id, t) in &v.things {
             let kind = v.kinds.get(&t.kind).map(spellings).unwrap_or_default();
-            for s in kind.into_iter().map(|k| format!("{k} {}", t.is)).chain(t.also.iter().cloned()) {
+            for s in kind.into_iter().map(|k| within(format!("{k} {}", t.is), t)).chain(t.also.iter().cloned()) {
                 let ids = by.entry(same(&s, v)).or_default();
                 if !ids.contains(&id.as_str()) {
                     ids.push(id)
                 }
             }
         }
-        Index { v, by }
+        Index { v, chapters: HashMap::new(), by }
     }
     /// The thing a text names, by its id or by any of its spellings.
     pub fn find(&self, written: &str) -> Option<&'a str> {
@@ -74,7 +96,9 @@ fn tie<'a>(v: &Vocabulary, id: &'a str) -> Option<(&'a str, &'a str, &'a str)> {
 }
 /// A slot says a thing, or starts with one: it is not the name of a claim.
 pub(crate) fn mentions(v: &Vocabulary, id: &str) -> bool {
-    !v.things.is_empty() && (v.things.contains_key(id) || id.match_indices('.').any(|(i, _)| v.things.contains_key(&id[..i])))
+    chapter(id).is_some()
+        || !v.things.is_empty()
+            && (v.things.contains_key(id) || id.match_indices('.').any(|(i, _)| v.things.contains_key(&id[..i])))
 }
 /// A relation read from either side is one relation, for the languages of a text.
 pub(crate) fn canonical(v: &Vocabulary, id: String) -> String {
@@ -101,7 +125,16 @@ fn print(x: &Index, id: &str, modifiers: &str, language: &str) -> Result<String,
         if full {
             let name = said(&k.name, language).ok_or_else(|| silent(format!("the name of kind {}", t.kind)))?;
             let number = said(&k.number, language).map(|n| format!("{n} ")).unwrap_or_default();
-            return Ok(format!("{name} {number}{}", t.is));
+            let mut out = format!("{name} {number}{}", t.is);
+            // "artigo 11-B da Lei 11.445": one that is inside itself is refused where it is declared
+            let (mut inside, mut left) = (t.of.as_deref(), v.things.len());
+            while let Some((id, t)) = inside.and_then(|o| v.things.get_key_value(o)).filter(|_| left > 0) {
+                let of = v.kinds.get(&t.kind).and_then(|k| said(&k.of, language));
+                let of = of.ok_or_else(|| silent(format!("what goes before kind {} (of)", t.kind)))?;
+                out += &format!(" {of} {}", print(x, id, "", language)?);
+                (inside, left) = (t.of.as_deref(), left - 1);
+            }
+            return Ok(out);
         }
         return Ok(match &k.short {
             None => t.is.clone(),
@@ -165,6 +198,9 @@ fn parts(inside: &str) -> (&str, &str) {
 /// The text with the words of its things in place of their slots. A claim with the same name comes first.
 pub(crate) fn words(x: &Index, text: &str, language: &str, claim: impl Fn(&str) -> bool) -> String {
     replace(text, |inside| {
+        if let Some(section) = chapter(inside) {
+            return x.chapters.get(section).map(usize::to_string);
+        }
         let (id, m) = parts(inside);
         (mentions(x.v, id) && !claim(id)).then(|| print(x, id, m, language).ok()).flatten()
     })
@@ -194,6 +230,9 @@ pub(crate) fn problem(v: &Vocabulary, text: &str, language: &str, claim: impl Fn
     let x = Index::of(v);
     let mut wrong = None;
     let plain = replace(text, |inside| {
+        if chapter(inside).is_some() {
+            return Some("\u{1}".into());
+        }
         let found = match inside.strip_prefix('=') {
             Some(ids) => ids.split_whitespace().find(|id| mentions(v, id) && !claim(id)).map(|id| Refusal {
                 code: "E303",
@@ -236,7 +275,8 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
             at
         };
         let mut at = blank(i);
-        if at == i {
+        // "§4º" has no blank
+        if at == i && name.last().is_some_and(|c| c.is_alphanumeric()) {
             continue;
         }
         let end_of_word = (at..low.len()).find(|n| low[*n].is_whitespace()).unwrap_or(low.len());
@@ -257,10 +297,14 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
         let end = at + rest.iter().position(breaks).unwrap_or(rest.len());
         let number: String = text[at..end].iter().collect();
         let number = number.trim_end_matches(['.', ',', '/', '-', '_']);
-        let known = long.or_else(|| own.iter().find(|(_, t)| same(&t.is, v) == same(number, v)));
+        let known: Vec<String> = match long {
+            Some((id, _)) => vec![format!("{{{id}}}")],
+            None => own.iter().filter(|(_, t)| same(&t.is, v) == same(number, v)).map(|(id, _)| format!("{{{id}}}")).collect(),
+        };
         let typed: String = text[from..at].iter().collect::<String>() + number;
-        if let Some((id, _)) = known {
-            return refuse::<()>("E307", format!("\"{typed}\" is typed by hand, and it is the thing {id}: write {{{id}}}")).err();
+        if !known.is_empty() {
+            let why = format!("\"{typed}\" is typed by hand, and it is a thing that is declared: write {}", known.join(" or "));
+            return refuse::<()>("E307", why).err();
         }
         if number.starts_with(|c: char| c.is_ascii_digit()) {
             let why = format!(
@@ -325,10 +369,22 @@ fn thing(id: &str, t: &Thing, x: &Index) -> Vec<Refusal> {
     if !v.kinds.contains_key(&t.kind) {
         return vec![unknown("kind", &t.kind, v.kinds.keys())];
     }
-    let own = spellings(&v.kinds[&t.kind]).into_iter().map(|k| format!("{k} {}", t.is)).chain(t.also.iter().cloned());
+    let own = spellings(&v.kinds[&t.kind]).into_iter().map(|k| within(format!("{k} {}", t.is), t)).chain(t.also.iter().cloned());
     let twice = own.filter_map(|s| x.by.get(&same(&s, v))?.iter().find(|o| **o != id).map(|o| (s, *o))).next();
     if let Some((s, o)) = twice {
         out.push(Refusal { code: "E204", why: format!("\"{s}\" is thing {id} and thing {o}: one thing has one name here") })
+    }
+    let (mut inside, mut left) = (t.of.as_ref(), v.things.len());
+    while let Some(o) = inside {
+        let Some(whole) = v.things.get(o) else {
+            out.push(unknown("thing", o, v.things.keys()));
+            break;
+        };
+        if o == id || left == 0 {
+            out.push(Refusal { code: "E003", why: format!("{id} is inside itself") });
+            break;
+        }
+        (inside, left) = (whole.of.as_ref(), left - 1);
     }
     for (name, ends) in &t.relations {
         let Some(r) = v.relations.get(name) else {
@@ -387,11 +443,43 @@ pub(crate) fn invalid(body: &Body) -> Option<String> {
                 Some(Short::One(s)) => vec![s],
                 Some(Short::Each(n)) => n.values().collect(),
             };
-            k.name.values().chain(k.number.values()).chain(&k.also).chain(short).collect()
+            k.name.values().chain(k.number.values()).chain(k.of.values()).chain(&k.also).chain(short).collect()
         }
         Body::Relation(r) => r.says.values().chain(r.inverse.iter().flat_map(|i| i.says.values())).collect(),
         Body::Thing(t) => std::iter::once(&t.is).chain(&t.also).collect(),
         _ => vec![],
     };
     words.into_iter().find(|s| bad(s)).map(|s| format!("\"{s}\" is not words to print in a text"))
+}
+
+/// Why a text sends its reader to a chapter that is not there. `tree`: the words of a block.
+pub(crate) fn no_chapter(
+    x: &Index,
+    tree: &serde_json::Value,
+    sections: &IndexMap<&str, &crate::model::Section>,
+) -> Option<Refusal> {
+    use serde_json::Value::{Array, Object, String as Text};
+    match tree {
+        Array(list) => list.iter().find_map(|i| no_chapter(x, i, sections)),
+        Object(o) => o.iter().find_map(|(k, i)| match i {
+            Text(t) if crate::day::LANGUAGES.contains(&k.as_str()) => {
+                let mut wrong = None;
+                replace(t, |inside| {
+                    let s = chapter(inside).filter(|s| !x.chapters.contains_key(s))?;
+                    let (code, why) = match sections.contains_key(s) {
+                        true => ("E306", format!("section \"{s}\" is in no part, so it has no chapter number")),
+                        false => {
+                            let near = crate::parse::nearest(s, sections.keys().copied());
+                            ("E303", format!("there is no section \"{s}\"{}", crate::parse::hint(near)))
+                        }
+                    };
+                    wrong.get_or_insert(Refusal { code, why: format!("{{{inside}}}: {why}") });
+                    None
+                });
+                wrong
+            }
+            _ => no_chapter(x, i, sections),
+        }),
+        _ => None,
+    }
 }

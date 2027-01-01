@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.13.2` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.14.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -74,7 +74,10 @@ thing mp_y is mp "900/2019"
 - "MP 900/2019", "Medida Provisória nº 900/2019" and "medida provisória 900/2019" are one thing, in any language, and so is what its `also` says. Two things with one spelling are refused (`E204`).
 - A relation is written once, from its first side; the other side is the same relation, and a language may use either. One that nobody declares, or that is said the wrong way round, is refused (`E303`); one between things of other kinds too (`E209`).
 - Where a kind has things, one typed by hand is refused, with the slot to write (`E307`). A book without things has nothing to change. A name that is no thing, as a street called "Lei 5", is declared with `named`.
-- `psefo tree` has the words in place of these slots, and the things, with each end of a relation by its name, under `things`.
+- **A part of a thing** says what it is a part of: `thing art_11b is artigo "11-B" of lei_11445`. `{art_11b}` prints "art. 11-B" and `{art_11b in_full}` "artigo 11-B da Lei 11.445", with the word the kind of the law gives: `of pt "da" en "of"`. Two laws may have an article 5; one law has one.
+- **Another volume** says which book it is: `thing teto is volume "10"`, and under its source `book teto_gastos_10_anos`. `psefo check … --shelf DIR` reads what the books in that folder say of themselves, and refuses a book that is not there (`E203`) or that has another number in its series (`E210`).
+- **A chapter of this book** needs no declaration: `{chapter SECTION}` prints its number, counted in the order of the book, and the words around it are of the text: "os capítulos {chapter solo} e {chapter agua}". A section that is not there is refused (`E303`), and one in no part too, which has no number (`E306`).
+- `psefo tree` has the words in place of these slots, and the things, with each end of a relation by its name, under `things`. A program in Rust that prints the book from its document, and not from the tree, asks `psefo::book::words` for it.
 - The compiler proves that the text says what is declared, and not that the law says it: that is for the source, and for who reads it.
 
 ---
@@ -115,7 +118,7 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `E303` | Passage Integrity | Passage slot, modifier, panel, verdict, or `{table}`/`{figure}` reference names an unknown identifier |
 | `E304` | Passage Integrity | Claim declared inside a `psefo` or `scene` block is never referenced by any text, table, panel, or verdict |
 | `E305` | Passage Integrity | Unbacked literal number appearing in prose outside a verified `{slot}` binding or `named` declaration |
-| `E306` | Passage Integrity | A `{table}` or `{figure}` reference points to a passage outside chapters, which has no chapter number |
+| `E306` | Passage Integrity | A `{table}`, `{figure}` or `{chapter}` reference points outside chapters, which has no chapter number |
 | `E307` | Passage Integrity | A `thing` that is declared, a law for one, is typed by hand in a text instead of said by its slot |
 | `E401` | Bounds | Numeric literal, percentile, window, fps, or decimal exponent exceeds supported safe bounds |
 | `E402` | Snapshot Integrity | Frozen dataset or documentary artifact SHA-256 mismatch (`check`, `recheck`, `record`, `recheck_diff`) |

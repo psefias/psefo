@@ -385,8 +385,11 @@ fn place(n: u64, feminine: bool, words: bool, language: &str) -> Result<String, 
 pub(crate) fn slots(text: &str) -> impl Iterator<Item = (&str, &str)> {
     text.split('{').skip(1).filter_map(|x| x.split('}').next()).filter_map(|raw| {
         let raw = raw.trim();
-        (!raw.is_empty() && !raw.starts_with('=') && crate::parse::reference(raw).is_none())
-            .then(|| raw.split_once(char::is_whitespace).map_or((raw, ""), |(id, m)| (id, m.trim())))
+        (!raw.is_empty()
+            && !raw.starts_with('=')
+            && crate::parse::reference(raw).is_none()
+            && crate::thing::chapter(raw).is_none())
+        .then(|| raw.split_once(char::is_whitespace).map_or((raw, ""), |(id, m)| (id, m.trim())))
     })
 }
 /// The same, of an entry as `tree` gives it, in JSON: for the bindings. The refusal is "CODE: why".

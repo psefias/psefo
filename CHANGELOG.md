@@ -6,8 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.14.0] - 2027-01-01
+
 ### Added
 - **Cross references between named things**: `kind`, `relation` and `thing` say what a law or a party is called, in each language and in every spelling, and how one relates to another, with its source. `{mp_x}` prints "MP 1.000/2020", `{mp_x in_full}` the whole name, and `{mp_x.alterou.mp_y}` the verb, from either side of the relation. A relation nobody declares, or said the wrong way round, is refused (`E303`), and a thing typed by hand where its kind has things too (`E307`). The tree has the words in place of the slots, and the things under `things`. A book without things does not change.
+- **A part of a thing**: `thing art_11b is artigo "11-B" of lei_11445`. `{art_11b in_full}` prints "artigo 11-B da Lei 11.445".
+- **`{chapter SECTION}`** prints the number of a chapter, counted in the order of the book. One that is not there (`E303`) or is in no part (`E306`) is refused.
+- **`psefo check --shelf DIR`**: a thing that is another volume says which `book` it is, and the books of that folder say whether its number is right.
+- **`psefo::book::words`** gives the document with these words in place, for a program that prints the book without the tree.
+
+### Fixed
+- **`psefo refresh` says when a query gained a column** (`column new: NAME`) and writes it with `--write`. The answer was 0 differences, and the column never reached the file (#138). A query that lost a column is refused, as before, with its name.
 
 ## [0.13.2] - 2027-01-01
 

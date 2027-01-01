@@ -180,3 +180,166 @@ fn a_translator_sees_the_words_and_the_names_to_translate() {
     assert!(all.iter().any(|s| s.text == "Medida Provisória"));
     assert!(all.iter().any(|s| s.text == "foi alterada por"));
 }
+
+const PARTS: &str = r#"kind artigo
+  name pt "artigo" en "article"
+  short "art."
+
+kind lei
+  name pt "Lei" en "Law"
+  short pt "Lei" en "Law"
+  number pt "nº" en "No."
+  of pt "da" en "of"
+
+thing lei_a is lei "11.445"
+  source "DOU"
+
+thing lei_b is lei "9.984"
+  source "DOU"
+
+thing art_11b is artigo "11-B" of lei_a
+  source "DOU"
+
+thing art_11b_ana is artigo "11-B" of lei_b
+  source "DOU"
+"#;
+fn parts_text(pt: &str, en: &str) -> String {
+    format!("{PARTS}\npsefo p\n\n  pt\n    {pt}\n\n  en\n    {en}\n")
+}
+
+#[test]
+fn a_thing_may_be_part_of_another() {
+    let read = parse(PARTS, &Vocabulary::default(), None);
+    assert!(read.problems.is_empty(), "{:?}", read.problems);
+    assert_eq!(format(&read.document, &Vocabulary::default(), None), PARTS);
+    let t = tree(&[("a.psefo", &parts_text("O {art_11b} e o {art_11b_ana in_full}.", "{art_11b} and {art_11b_ana in_full}."))])
+        .unwrap();
+    assert_eq!(t["psefos"]["p"]["texts"]["pt"], "O art. 11-B e o artigo 11-B da Lei 9.984.");
+    assert_eq!(t["psefos"]["p"]["texts"]["en"], "art. 11-B and article 11-B of Law 9.984.");
+    assert_eq!(t["things"]["art_11b"]["of"], "lei_a");
+    refused(&parts_text("O art. 11-B caiu.", "It fell."), "E307", "{art_11b} or {art_11b_ana}");
+    refused(&parts_text("O art. 5º caiu.", "It fell."), "E307", "no thing");
+    refused(&PARTS.replace("of lei_b", "of lei_a"), "E204", "art_11b");
+    refused(&PARTS.replace("of lei_b", "of lei_c"), "E203", "lei_c");
+    refused(&PARTS.replace("of lei_b", "of art_11b_ana"), "E003", "itself");
+    let silent = parts_text("O {art_11b in_full}.", "{art_11b in_full}.").replace("  of pt \"da\" en \"of\"\n", "");
+    refused(&silent, "E301", "lei");
+}
+
+const BOOK: &str = r#"book b written_in pt contains um, dois, metodo
+
+part um pt "Um" en "One" contains s1
+
+part dois pt "Dois" en "Two" contains s2, s3
+
+section s1 pt "A" en "A" contains a
+
+section s2 pt "B" en "B" contains b
+
+section s3 pt "C, depois do {chapter s1}" en "C, after {chapter s1}" contains c
+
+section metodo as method pt "M" en "M" contains m
+
+psefo a
+
+  pt
+    Ver os capítulos {chapter s2} e {chapter s3}.
+
+  en
+    See chapters {chapter s2} and {chapter s3}.
+
+psefo b
+
+  pt
+    B.
+
+  en
+    B.
+
+psefo c
+
+  pt
+    C.
+
+  en
+    C.
+
+psefo m
+
+  pt
+    M.
+
+  en
+    M.
+"#;
+
+#[test]
+fn a_chapter_is_said_by_its_section_and_counted_by_the_book() {
+    let t = tree(&[("a.psefo", BOOK)]).unwrap();
+    assert_eq!(t["psefos"]["a"]["texts"]["pt"], "Ver os capítulos 2 e 3.");
+    assert_eq!(t["sections"]["s3"]["titles"]["en"], "C, after 1");
+    // the order changes, and so does the number
+    let moved = BOOK.replace("contains um, dois, metodo", "contains dois, um, metodo");
+    assert_eq!(tree(&[("a.psefo", &moved)]).unwrap()["psefos"]["a"]["texts"]["pt"], "Ver os capítulos 1 e 2.");
+    let err = |from: &str, to: &str| tree(&[("a.psefo", &BOOK.replace(from, to))]).unwrap_err();
+    let (e303, e306) = (err("{chapter s2}", "{chapter s9}"), err("{chapter s2}", "{chapter metodo}"));
+    assert!(e303.contains("E303") && e303.contains("s9"), "{e303}");
+    assert!(e306.contains("E306") && e306.contains("metodo"), "{e306}");
+    assert!(err("See chapters {chapter s2} and {chapter s3}", "See chapter {chapter s3}").contains("E301"));
+}
+
+#[test]
+fn who_reads_the_document_and_not_the_tree_has_the_same_words() {
+    let source = format!("{ACTS}\n{}", BOOK.replace("    B.\n\n  en\n    B.", "    A {mp_x}.\n\n  en\n    {mp_x}."));
+    let b = psefo::book::book(vec![("a.psefo".into(), source)], None, false).unwrap();
+    let all = psefo::book::words(&b).unwrap();
+    assert_eq!(all.psefos()["a"].texts["pt"], "Ver os capítulos 2 e 3.");
+    assert_eq!(all.psefos()["b"].texts["en"], "MP 1.000/2020.");
+    assert_eq!(all.sections()["s3"].titles["pt"], "C, depois do 1");
+    // the texts of the people who write are as they wrote them
+    assert!(b.all.psefos()["a"].texts["pt"].contains("{chapter s2}"));
+}
+
+#[test]
+fn another_book_of_the_shelf_is_the_one_its_number_says() {
+    let own = "kind volume\n  name pt \"Volume\"\n\nthing teto is volume \"10\"\n  source \"Psefia\"\n  book teto_gastos\n\npsefo p\n\n  pt\n    O {teto in_full} e o volume {teto}.\n";
+    let b = psefo::book::book(vec![("a.psefo".into(), own.into())], None, false).unwrap();
+    assert_eq!(psefo::book::tree(&b).unwrap()["psefos"]["p"]["texts"]["pt"], "O Volume 10 e o volume 10.");
+    assert_eq!(format(&b.all, &Vocabulary::default(), None), own);
+    let other = |id: &str, n: u32| {
+        parse(
+            &format!("book {id} written_in pt\n  title pt \"T\"\n  series pt \"Leis\" volume {n}\n"),
+            &Vocabulary::default(),
+            None,
+        )
+        .document
+    };
+    assert_eq!(psefo::book::shelf(&b, &[other("saude", 1), other("teto_gastos", 10)]), Vec::<String>::new());
+    let wrong = psefo::book::shelf(&b, &[other("teto_gastos", 4)]);
+    assert!(wrong[0].contains("teto") && wrong[0].contains("volume 4") && wrong[0].contains("Leis"), "{wrong:?}");
+    assert!(psefo::book::shelf(&b, &[other("saude", 1)])[0].contains("teto_gastos"));
+}
+
+#[test]
+fn the_program_looks_for_the_volumes_in_a_shelf() {
+    let dir = std::env::temp_dir().join(format!("psefo-shelf-{}", std::process::id()));
+    let (own, other) = (dir.join("own"), dir.join("shelf/teto/psefo"));
+    std::fs::create_dir_all(own.join("data")).unwrap();
+    std::fs::create_dir_all(&other).unwrap();
+    let text = "kind volume\n  name pt \"Volume\"\n\nthing teto is volume \"10\"\n  source \"Psefia\"\n  book teto_gastos\n";
+    std::fs::write(own.join("a.psefo"), text).unwrap();
+    let run = |volume: u32| {
+        let book = format!("book teto_gastos written_in pt\n  title pt \"T\"\n  series pt \"Leis\" volume {volume}\n");
+        std::fs::write(other.join("livro.psefo"), book).unwrap();
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_psefo"))
+            .args(["check", "a.psefo", "--data", "data", "--shelf", "../shelf"])
+            .current_dir(&own)
+            .output()
+            .unwrap();
+        (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
+    };
+    let (right, wrong) = (run(10), run(4));
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(right.0 && right.1.contains("1 book(s)"), "{right:?}");
+    assert!(!wrong.0 && wrong.1.contains("volume 4"), "{wrong:?}");
+}

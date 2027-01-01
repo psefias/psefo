@@ -158,6 +158,11 @@ impl Rows for Names<'_> {
 fn columns(rows: &[Row]) -> IndexSet<&str> {
     rows.iter().flat_map(|r| r.keys().map(String::as_str)).collect()
 }
+/// The columns of a query that the book does not have yet: one without a value in any row says nothing.
+fn gained<'a>(had: &IndexSet<&str>, new: &'a [Row]) -> IndexSet<&'a str> {
+    let said = new.iter().flat_map(|r| r.iter().filter(|(_, v)| !v.is_null()).map(|(c, _)| c.as_str()));
+    said.filter(|c| !had.contains(c)).collect()
+}
 /// A whole number has to be the same; one with decimals may differ in what a computer loses when it adds.
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
@@ -189,7 +194,8 @@ fn key<'a>(old: &'a [Row], new: &'a [Row]) -> Option<Vec<&'a str>> {
     }
     None
 }
-/// What a person reads of two versions of a dataset: a cell that changed, a row that is gone, a new row. An error when the
+/// What a person reads of two versions of a dataset: a cell that changed, a row that is gone, a new row, a
+/// new column. An error when the
 /// new rows are not rows of this dataset.
 pub fn differences(old: &[Row], new: &[Row]) -> Result<Vec<String>, String> {
     if new.is_empty() {
@@ -202,7 +208,7 @@ pub fn differences(old: &[Row], new: &[Row]) -> Result<Vec<String>, String> {
     }
     let shown = |r: &Row, k: &[&str]| k.iter().filter_map(|c| r.get(*c)).map(text).collect::<Vec<_>>();
     let cell = |r: &Row, c: &str| r.get(c).cloned().unwrap_or(Value::Null);
-    let mut out = vec![];
+    let mut out: Vec<String> = gained(&had, new).into_iter().map(|c| format!("column new: {c}")).collect();
     let Some(key) = key(old, new) else {
         // nothing names a row: a row is the whole of its cells
         let all: Vec<&str> = had.into_iter().collect();
@@ -261,11 +267,12 @@ fn bases<'a>(id: &str, d: &'a Dataset, all: &IndexMap<&'a str, &'a Dataset>) -> 
     }
     (out, from)
 }
-/// Only the columns of the book, in its order.
+/// The columns of the book, in its order, and then the ones its query gained.
 fn cut(old: &[Row], new: Vec<Row>) -> Vec<Row> {
-    let all = columns(old);
-    let of = |r: Row| all.iter().map(|c| ((*c).to_owned(), r.get(*c).cloned().unwrap_or(Value::Null))).collect();
-    if all.is_empty() { new } else { new.into_iter().map(of).collect() }
+    let had = columns(old);
+    let all: Vec<String> = had.iter().copied().chain(gained(&had, &new)).map(str::to_owned).collect();
+    let of = |r: Row| all.iter().map(|c| (c.clone(), r.get(c).cloned().unwrap_or(Value::Null))).collect();
+    if old.is_empty() { new } else { new.into_iter().map(of).collect() }
 }
 
 /// Brings `fresh` into the book. `b` was read with `Names`. `database`: the freeze the new rows are of. `skip`: the datasets

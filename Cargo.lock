@@ -1333,7 +1333,7 @@ dependencies = [
 
 [[package]]
 name = "psefo"
-version = "0.13.2"
+version = "0.14.0"
 dependencies = [
  "csv",
  "ed25519-dalek",
@@ -1359,7 +1359,7 @@ dependencies = [
 
 [[package]]
 name = "psefo-wasm"
-version = "0.13.2"
+version = "0.14.0"
 dependencies = [
  "indexmap",
  "psefo",

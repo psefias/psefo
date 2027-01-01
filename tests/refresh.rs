@@ -127,8 +127,8 @@ const LAKE: &str =
 #[test]
 fn the_same_rows_change_nothing() {
     let b = Book::new("same");
-    // in another order, and with a column the book does not have
-    b.fresh(&[YEARLY[2], YEARLY[0], r#"{"loans":4799.0,"year":2020,"city":"a","new":1}"#]);
+    // in another order, and a whole number written with decimals
+    b.fresh(&[YEARLY[2], YEARLY[0], r#"{"loans":4799.0,"year":2020,"city":"a"}"#]);
     let before = b.read("a.psefo");
     let (code, out) = b.run(&format!("{REFRESH} --write"), &["--run", ADD]);
     assert!(code == 0 && out.contains("0 dataset(s) with new rows"), "{out}");
@@ -240,6 +240,17 @@ fn rows_are_compared_by_what_names_them() {
         d(json!([{"x":0.5},{"x":0.5},{"x":1.5}]), json!([{"x":1.5},{"x":0.5},{"x":2.5}])),
         ["row gone: 0.5", "row new: 2.5"]
     );
+}
+
+#[test]
+fn a_column_the_query_gained_is_a_difference_and_is_kept() {
+    let rows = |v: Value| -> Vec<psefo::Row> { serde_json::from_value(v).unwrap() };
+    let d = |a, b| psefo::refresh::differences(&rows(a), &rows(b));
+    assert_eq!(d(json!([{"k":"a","n":1}]), json!([{"k":"a","n":1,"m":2}])).unwrap(), ["column new: m"]);
+    assert_eq!(d(json!([{"x":0.5},{"x":0.5}]), json!([{"x":0.5,"m":2},{"x":0.5,"m":3}])).unwrap(), ["column new: m"]);
+    // a column without a value in any row says nothing, and a file may leave it out
+    assert!(d(json!([{"k":"a"}]), json!([{"k":"a","m":null}])).unwrap().is_empty());
+    assert!(d(json!([{"k":"a","n":1}]), json!([{"k":"a"}])).unwrap_err().contains("do not have n"));
 }
 
 #[test]
