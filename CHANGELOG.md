@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Cross references between named things**: `kind`, `relation` and `thing` say what a law or a party is called, in each language and in every spelling, and how one relates to another, with its source. `{mp_x}` prints "MP 1.000/2020", `{mp_x in_full}` the whole name, and `{mp_x.alterou.mp_y}` the verb, from either side of the relation. A relation nobody declares, or said the wrong way round, is refused (`E303`), and a thing typed by hand where its kind has things too (`E307`). The tree has the words in place of the slots, and the things under `things`. A book without things does not change.
+
 ## [0.13.2] - 2027-01-01
 
 ### Changed

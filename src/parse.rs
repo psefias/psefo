@@ -30,7 +30,7 @@ struct Stated {
 }
 
 /// The nearest known name (Damerau-Levenshtein), when it is near enough to be a slip.
-fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+pub(crate) fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let a: Vec<char> = name.chars().collect();
     let (mut best, mut least) = (None, (a.len() / 3).max(1) + 1);
     for k in known {
@@ -60,7 +60,7 @@ fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&
     }
     best
 }
-fn hint(near: Option<&str>) -> String {
+pub(crate) fn hint(near: Option<&str>) -> String {
     near.map(|n| format!(": did you mean \"{n}\"?")).unwrap_or_default()
 }
 
@@ -110,7 +110,7 @@ pub(crate) fn statements(text: &str) -> Vec<String> {
     Parser::scan_prose(text, &[]).0
 }
 /// A text without the names declared, where each stands whole: `BR-101` is not in "BR-1015" nor in "BR-101,5".
-fn without_names(text: &str, named: &[String]) -> String {
+pub(crate) fn without_names(text: &str, named: &[String]) -> String {
     let mut names: Vec<&String> = named.iter().collect();
     names.sort_by_key(|n| std::cmp::Reverse(n.len()));
     let joined = |c: char| c.is_alphanumeric() || matches!(c, '_' | '%');
@@ -1491,6 +1491,10 @@ impl<'a> Parser<'a> {
         let link = if source.is_some() { self.string_after("link", "the address")? } else { None };
         let accessed = if link.is_some() && self.word("accessed") { Some(self.day()?) } else { None };
         Ok(Origin { source, link, accessed })
+    }
+    /// `also "M.P.", "MPV"`: other ways to write a name.
+    fn also(&mut self) -> Read<Vec<String>> {
+        if self.word("also") { self.list(|p| p.string("another way to write it")) } else { Ok(vec![]) }
     }
     fn notes(&mut self) -> Read<Vec<String>> {
         let mut out = vec![];
@@ -3245,7 +3249,7 @@ impl<'a> Parser<'a> {
             let tok = &text_lines[lang];
             let (spans, loose) = Self::scan_prose(body, named);
             for id in &spans {
-                if !passage.entries.contains_key(id) {
+                if !passage.entries.contains_key(id) && !crate::thing::mentions(vocabulary, id) {
                     return Self::fail_at(
                         "E303",
                         format!("unknown span \"{{{id}}}\" in {lang}{}", hint(nearest(id, known.iter().copied()))),
@@ -3260,7 +3264,7 @@ impl<'a> Parser<'a> {
             }
             let paras = body.split("\n\n").filter(|p| !p.trim().is_empty()).count();
             para_counts.push((lang.as_str(), paras));
-            spans_by_lang.insert(lang.as_str(), spans);
+            spans_by_lang.insert(lang.as_str(), spans.into_iter().map(|id| crate::thing::canonical(vocabulary, id)).collect());
         }
         // a figure and a table speak every language of the text, and take their numbers from the same claims
         let figures = passage.figures.iter().flat_map(|f| {
@@ -3385,7 +3389,7 @@ impl<'a> Parser<'a> {
                 }
                 let (spans, loose) = Self::scan_prose(words, named);
                 for id in spans {
-                    if !passage.entries.contains_key(&id) {
+                    if !passage.entries.contains_key(&id) && !crate::thing::mentions(vocabulary, &id) {
                         return Self::fail_at("E303", format!("unknown span \"{{{id}}}\" in {what}, in {lang}"), tok);
                     }
                     all_used.insert(id);
@@ -4283,7 +4287,7 @@ impl<'a> Parser<'a> {
                 used_ids.insert(id.clone());
             }
             let paras = body.split("\n\n").filter(|p| !p.trim().is_empty()).count();
-            by_lang.push((lang, spans, paras));
+            by_lang.push((lang, spans.into_iter().map(|id| crate::thing::canonical(self.vocabulary, id)).collect(), paras));
         }
         if let Some((base_lang, base_spans, base_paras)) = by_lang.first() {
             let base_set: HashSet<&String> = base_spans.iter().collect();
@@ -4585,6 +4589,63 @@ impl<'a> Parser<'a> {
                 let id = self.name("a name")?;
                 block(id, Body::Term(self.term()?))
             }
+            "kind" => {
+                let id = self.name("a name")?;
+                self.need("name")?;
+                let name = self.in_languages("the name of the kind")?;
+                let short = match self.word("short") {
+                    true if self.token().kind == T::String => Some(Short::One(self.string("the short name")?)),
+                    true => Some(Short::Each(self.in_languages("the short name")?)),
+                    false => None,
+                };
+                let number = if self.word("number") { self.in_languages("what comes before the number")? } else { Names::new() };
+                block(id, Body::Kind(ThingKind { name, short, number, also: self.also()? }))
+            }
+            "relation" => {
+                let at = self.token().clone();
+                let id = self.name("a name")?;
+                if ["also", "source", "link", "accessed"].contains(&id.as_str()) {
+                    return Self::fail_at(
+                        "E003",
+                        format!("a relation is not named {id}: a thing has a line with that word"),
+                        &at,
+                    );
+                }
+                self.need("from")?;
+                let from = self.list(|p| p.name("a kind"))?;
+                self.need("to")?;
+                let to = self.list(|p| p.name("a kind"))?;
+                self.need("says")?;
+                let says = self.in_languages("what the relation says")?;
+                let inverse = if self.word("inverse") {
+                    let name = self.name("the name of the relation from its other side")?;
+                    Some(Inverse { name, says: self.in_languages("what the relation says from its other side")? })
+                } else {
+                    None
+                };
+                block(id, Body::Relation(Tie { from, to, says, inverse }))
+            }
+            "thing" => {
+                let id = self.name("a name")?;
+                self.need("is")?;
+                let kind = self.name("a kind")?;
+                let is = self.string("its number or its name")?;
+                let also = self.also()?;
+                let origin = self.origin()?;
+                if origin.source.is_none() {
+                    return self.fail("E103", "a thing says where it is read: source \"…\"");
+                }
+                let mut relations = IndexMap::new();
+                while matches!(self.token().kind, T::Name | T::Quoted) {
+                    let at = self.next();
+                    let ends =
+                        self.list(|p| if p.token().kind == T::String { p.string("a thing") } else { p.name("a thing") })?;
+                    if relations.insert(at.text.clone(), ends).is_some() {
+                        return Self::fail_at("E204", format!("{} is given twice: one line has all its things", at.text), &at);
+                    }
+                }
+                block(id, Body::Thing(Thing { kind, is, also, origin, relations }))
+            }
             "queried" => {
                 let id = self.name("an id")?;
                 // what the query answers: a number, or a name between quotes
@@ -4715,6 +4776,9 @@ impl<'a> Parser<'a> {
                         "universe",
                         "measure",
                         "term",
+                        "kind",
+                        "relation",
+                        "thing",
                         "prelude",
                         "database",
                         "source",
@@ -4730,7 +4794,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, prelude, database, source, dataset, record, queried, editorial, book, {}, not {}{}",
+                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, kind, relation, thing, prelude, database, source, dataset, record, queried, editorial, book, {}, not {}{}",
                         desk.collect::<Vec<_>>().join(", "),
                         Self::describe(&head),
                         hint(near)
@@ -4766,7 +4830,7 @@ impl<'a> Parser<'a> {
     }
 }
 
-const VOCABULARY: [&str; 6] = ["period", "universe", "measure", "term", "named", "dataset"];
+const VOCABULARY: [&str; 9] = ["period", "universe", "measure", "term", "named", "dataset", "kind", "relation", "thing"];
 
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document
 /// holds the blocks without problems; a caller that finds problems does not use it.
@@ -4858,7 +4922,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let kind = g[0].text.as_str();
             let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
             let mine = match step {
-                0 => ["period", "universe", "named", "dataset"].contains(&kind),
+                0 => ["period", "universe", "named", "dataset", "kind", "relation", "thing"].contains(&kind),
                 1 => kind == "measure" && !is_derived,
                 3 => kind == "term",
                 _ => !VOCABULARY.contains(&kind),
@@ -4887,12 +4951,18 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
         }
         vocabulary.extend(&Document { blocks: blocks.iter().flatten().cloned().collect(), trailing: vec![] }.vocabulary());
     }
+    for (i, r) in crate::thing::undeclared(&blocks, &vocabulary) {
+        problems.push(Problem { code: r.code, line: groups[i][0].line, column: groups[i][0].column, message: r.why })
+    }
     // one meaning a name, here and in the dictionary
     let mut seen: HashSet<String> = HashSet::new();
     seen.extend(outer.periods.keys().map(|k| format!("period {k}")));
     seen.extend(outer.universes.keys().map(|k| format!("universe {k}")));
     seen.extend(outer.measures.keys().map(|k| format!("measure {k}")));
     seen.extend(outer.terms.keys().map(|k| format!("term {k}")));
+    seen.extend(outer.kinds.keys().map(|k| format!("kind {k}")));
+    seen.extend(outer.relations.keys().map(|k| format!("relation {k}")));
+    seen.extend(outer.things.keys().map(|k| format!("thing {k}")));
     for (b, g) in blocks.iter().zip(&groups) {
         let Some(b) = b else { continue };
         let kind = match b.body {

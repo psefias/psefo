@@ -30,7 +30,7 @@
      canonical form groups integers with 5+ digits. *)
 
 text        = { block } ;
-block       = import | part | period | universe | measure | derived | term | defaults | named | claim | ask | cited
+block       = import | part | period | universe | measure | derived | term | defaults | named | kind | relation | thing | claim | ask | cited
             | unchecked | section | psefo | video | scene | database | source | dataset | record | book | queried
             | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
             | listing | jacket | collection | agenda | house | script | file | asset ;
@@ -174,6 +174,16 @@ record      = "record" ID ( "true" | "false" | "unproven" ) "at" MOMENT "engine"
 named       = "named" STRING { "," STRING } ;
               (* names with a number in them, "BR-101": in the texts they are a name, and their number needs no claim. A name
                  has a capital letter, or its number joined to a word by a hyphen; "12 million" is refused *)
+kind        = "kind" NAME "name" said [ "short" ( STRING | said ) ] [ "number" said ] [ "also" texts ] ;
+              (* a sort of things with a name of their own. "short": "MP", in every language, or one in each; "number": what goes
+                 before the number in full, "nº"; "also": other ways to write it, which are read and never printed *)
+relation    = "relation" NAME "from" NAME { "," NAME } "to" NAME { "," NAME } "says" said [ "inverse" NAME said ] ;
+              (* NAME after "from" and "to": kinds; after "inverse": the same relation said from its other side *)
+thing       = "thing" NAME "is" NAME STRING [ "also" texts ] origin { NAME other { "," other } } ;
+              (* NAME after "is": its kind; then a line for each relation it has, once, from its first side *)
+other       = NAME | STRING ;              (* a thing by its name, or by any spelling: "Medida Provisória nº 900/2019" *)
+(* In a TEXT, "{mp_x}" prints the short name of a thing and its number, "{mp_x in_full}" the whole name, and
+   "{mp_x.amended.mp_y}" what the relation says, from either side. A thing typed by hand is refused (E307). *)
 defaults    = "defaults" [ "source" STRING ] [ "written_by" STRING ] ;
 origin      = "source" STRING [ "link" STRING [ "accessed" DAY ] ] ;
 credit      = [ origin ] [ "written_by" STRING ] { "note" STRING } ;

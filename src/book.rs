@@ -242,15 +242,16 @@ fn whole(all: &Document) -> Result<(), String> {
             "E303: {{{r}}} is said in the words of a section, a part or the book: only a psefo sends its reader to a table"
         ));
     }
-    let entries = all.entries();
+    let (entries, vocabulary) = (all.entries(), all.vocabulary());
+    let unknown = |id: &String| !entries.contains_key(id) && !crate::thing::mentions(&vocabulary, id);
     for (sid, s) in &sections {
-        if let Some(id) = s.question.values().flat_map(|w| parse::statements(w)).find(|id| !entries.contains_key(id)) {
+        if let Some(id) = s.question.values().flat_map(|w| parse::statements(w)).find(unknown) {
             return Err(format!("E203: the question of section {sid} says {{{id}}}, and there is no statement \"{id}\""));
         }
     }
     if let Some(front) = all.front().filter(|f| !f.is_empty()) {
         for (what, words) in front.said() {
-            if let Some(id) = words.values().flat_map(|w| parse::statements(w)).find(|id| !entries.contains_key(id)) {
+            if let Some(id) = words.values().flat_map(|w| parse::statements(w)).find(unknown) {
                 return Err(format!("E203: the {what} of the book says {{{id}}}, and there is no statement \"{id}\""));
             }
         }
@@ -258,7 +259,14 @@ fn whole(all: &Document) -> Result<(), String> {
             return Err(format!("E301: the title of the book is missing in \"{l}\", which its texts speak"));
         }
     }
-    let vocabulary = all.vocabulary();
+    let titles = sections.iter().map(|(id, s)| (format!("the title of section {id}"), &s.titles));
+    for (what, words) in titles.chain(parts.iter().map(|(id, p)| (format!("the title of part {id}"), &p.titles))) {
+        for (language, text) in words {
+            if let Some(r) = crate::thing::problem(&vocabulary, text, language, |id| entries.contains_key(id)) {
+                return Err(format!("{}: {what}, in {language}: {}", r.code, r.why));
+            }
+        }
+    }
     let shop =
         all.front().map(Front::said).unwrap_or_default().into_iter().map(|(what, n)| (format!("the {what} of the book"), n));
     let questions = sections.iter().map(|(id, s)| (format!("the question of section {id}"), &s.question));
@@ -338,7 +346,7 @@ fn whole(all: &Document) -> Result<(), String> {
                         .chain(c.hint.values())
                 }))
         {
-            if let Some(id) = parse::statements(text).into_iter().find(|id| !entries.contains_key(id)) {
+            if let Some(id) = parse::statements(text).into_iter().find(unknown) {
                 return Err(format!("E303: scene {sid} says {{{id}}}, and there is no statement \"{id}\""));
             }
         }
@@ -783,6 +791,16 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     if !v.named.is_empty() {
         tree["named"] = json!(v.named)
     }
+    let things = crate::thing::Index::of(v);
+    if !v.kinds.is_empty() {
+        tree["kinds"] = json!(v.kinds)
+    }
+    if !v.relations.is_empty() {
+        tree["relations"] = json!(v.relations)
+    }
+    if !v.things.is_empty() {
+        tree["things"] = json!(crate::thing::resolved(&things))
+    }
     if !b.all.contents().is_empty() {
         tree["contents"] = json!(b.all.contents())
     }
@@ -806,6 +824,13 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     if !scenes.is_empty() {
         tree["scenes"] =
             scenes.iter().map(|(id, s)| (id.to_string(), json!(SceneNode::of(b, s)))).collect::<serde_json::Map<_, _>>().into();
+    }
+    if !v.things.is_empty() {
+        for part in ["front", "parts", "sections", "psefos", "videos", "scenes"] {
+            if let Some(said) = tree.get_mut(part) {
+                crate::thing::words_of_tree(&things, said, &|id| entries.contains_key(id))
+            }
+        }
     }
     Ok(tree)
 }

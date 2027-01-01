@@ -224,6 +224,60 @@ pub struct Term {
     pub computed_in: Option<String>,
 }
 
+/// A sort of things that have a name of their own: a law, a party.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct ThingKind {
+    pub name: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short: Option<Short>,
+    /// What goes between the name and the number, in full: "nº".
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub number: Names,
+    /// Other ways to write it, which are read and never printed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
+}
+/// The short name of a kind: one for every language, or one in each.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum Short {
+    One(String),
+    Each(Names),
+}
+/// How a thing may relate to another, and the verb that says it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Tie {
+    pub from: Vec<String>,
+    pub to: Vec<String>,
+    pub says: Names,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inverse: Option<Inverse>,
+}
+/// The same relation said from its other side.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Inverse {
+    pub name: String,
+    pub says: Names,
+}
+/// A thing with a name of its own, where it is read, and the others it relates to.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Thing {
+    pub kind: String,
+    /// Its number or its name: "900/2019".
+    pub is: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
+    #[serde(flatten)]
+    pub origin: Origin,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub relations: IndexMap<String, Vec<String>>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Scalar {
@@ -1067,6 +1121,12 @@ pub struct Vocabulary {
     /// Names that carry a number of their own (`BR-101`), which the texts may say without a claim.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub named: Vec<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub kinds: IndexMap<String, ThingKind>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub relations: IndexMap<String, Tie>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub things: IndexMap<String, Thing>,
 }
 impl Vocabulary {
     pub fn extend(&mut self, other: &Self) {
@@ -1074,6 +1134,9 @@ impl Vocabulary {
         self.universes.extend(other.universes.clone());
         self.measures.extend(other.measures.clone());
         self.terms.extend(other.terms.clone());
+        self.kinds.extend(other.kinds.clone());
+        self.relations.extend(other.relations.clone());
+        self.things.extend(other.things.clone());
         self.named.extend(other.named.iter().filter(|n| !self.named.contains(n)).cloned().collect::<Vec<_>>());
     }
 }
@@ -2007,6 +2070,9 @@ pub enum Body {
     Term(Term),
     /// Names with a number in them, which is part of the name.
     Named(Vec<String>),
+    Kind(ThingKind),
+    Relation(Tie),
+    Thing(Thing),
     Entry(Entry),
     Ask(Question),
     Database(Database),
@@ -2060,6 +2126,15 @@ impl Document {
                 }
                 Body::Term(x) => {
                     v.terms.insert(b.id.clone(), x.clone());
+                }
+                Body::Kind(x) => {
+                    v.kinds.insert(b.id.clone(), x.clone());
+                }
+                Body::Relation(x) => {
+                    v.relations.insert(b.id.clone(), x.clone());
+                }
+                Body::Thing(x) => {
+                    v.things.insert(b.id.clone(), x.clone());
                 }
                 Body::Named(x) => v.named.extend(x.iter().filter(|n| !v.named.contains(n)).cloned().collect::<Vec<_>>()),
                 _ => {}

@@ -86,6 +86,8 @@ fn words_of(body: &Body, original: &str) -> Result<Option<Value>, String> {
             Ok(v)
         }
         Body::Term(x) => json(x),
+        Body::Kind(x) => json(x),
+        Body::Relation(x) => json(x),
         Body::Dataset(x) => json(x),
         Body::Book { front, .. } => json(front),
         Body::Desk(x) => json(&x.lines),
@@ -107,6 +109,8 @@ fn put_words(body: &mut Body, v: Value) -> Result<(), String> {
         Body::Universe(x) => read(x, v),
         Body::Measure(x) => read(x, v),
         Body::Term(x) => read(x, v),
+        Body::Kind(x) => read(x, v),
+        Body::Relation(x) => read(x, v),
         Body::Dataset(x) => read(x, v),
         Body::Book { front, .. } => read(front, v),
         Body::Desk(x) => read(&mut x.lines, v),
@@ -124,6 +128,8 @@ fn kind(body: &Body) -> &'static str {
         Body::Universe(_) => "universe",
         Body::Measure(_) => "measure",
         Body::Term(_) => "term",
+        Body::Kind(_) => "kind",
+        Body::Relation(_) => "relation",
         Body::Dataset(_) => "dataset",
         Body::Book { .. } => "book",
         Body::Desk(d) => d.kind,
@@ -144,14 +150,17 @@ fn slots(text: &str) -> IndexSet<&str> {
 fn every_slot(text: &str) -> impl Iterator<Item = &str> {
     text.match_indices('{').filter_map(|(i, _)| Some(&text[i..=i + text[i..].find('}')?]))
 }
-fn numbered(text: &str, entries: &IndexMap<String, Entry>, language: &str) -> String {
+fn numbered(text: &str, entries: &IndexMap<String, Entry>, things: &crate::thing::Index, language: &str) -> String {
     let mut out = text.to_owned();
     for (i, raw) in slots(text).into_iter().enumerate() {
         let inside = raw[1..raw.len() - 1].trim();
         let (name, modifiers) = inside.split_once(char::is_whitespace).unwrap_or((inside, ""));
         let shown = match entries.get(name) {
             Some(e) => slot::print(e, modifiers.trim(), language).unwrap_or_else(|_| name.to_owned()),
-            None => inside.to_owned(),
+            None => match crate::thing::words(things, raw, language, |_| false) {
+                said if said != raw => said,
+                _ => inside.to_owned(),
+            },
         };
         out = out.replace(raw, &format!("\u{1}{}:{shown}\u{2}", i + 1))
     }
@@ -262,6 +271,7 @@ fn languages<'a>(b: &'a Book, into: &'a [String]) -> Result<(&'a str, Vec<&'a st
 pub fn missing(b: &Book, into: &[String], like: &[Book]) -> Result<Vec<Segment>, String> {
     let (original, into) = languages(b, into)?;
     let (stale, entries) = (stale(b), b.all.entries());
+    let things = crate::thing::Index::of(&b.vocabulary);
     let known = agreed(like, original)?;
     let mut out: IndexMap<String, Segment> = IndexMap::new();
     for x in &b.all.blocks {
@@ -282,13 +292,13 @@ pub fn missing(b: &Book, into: &[String], like: &[Book]) -> Result<Vec<Segment>,
                     let segment = out.entry(id(p)).or_insert_with(|| Segment {
                         id: id(p),
                         at: s.at.clone(),
-                        text: numbered(p, &entries, original),
+                        text: numbered(p, &entries, &things, original),
                         into: IndexSet::new(),
                         said: known.get(*p).cloned().unwrap_or_default(),
                     });
                     segment.into.insert((*language).to_owned());
                     if let Some(t) = before.as_ref().map(|b| b[i]) {
-                        segment.said.insert((*language).to_owned(), numbered(t, &entries, language));
+                        segment.said.insert((*language).to_owned(), numbered(t, &entries, &things, language));
                     }
                 }
             }

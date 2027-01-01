@@ -81,6 +81,35 @@
       },
       "description": "Names with a number in them, which the texts say without a claim."
     },
+    "kinds": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/ThingKind"
+      },
+      "description": "The sorts of things that have a name of their own."
+    },
+    "relations": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Tie"
+      }
+    },
+    "things": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Thing"
+      },
+      "description": "The things the texts name; the texts of the tree already have their words."
+    },
     "front": {
       "anyOf": [
         {
@@ -2901,6 +2930,167 @@
         "at",
         "pair"
       ]
+    },
+    "ThingKind": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "short": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Short"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "number": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What goes between the name and the number, in full: \"nº\"."
+        },
+        "also": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Other ways to write it, which are read and never printed."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "description": "A sort of things that have a name of their own: a law, a party."
+    },
+    "Short": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "The short name of a kind: one for every language, or one in each."
+    },
+    "Tie": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "says": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "inverse": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Inverse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "says"
+      ],
+      "description": "How a thing may relate to another, and the verb that says it."
+    },
+    "Inverse": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "says": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "says"
+      ],
+      "description": "The same relation said from its other side."
+    },
+    "Thing": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "is": {
+          "type": "string",
+          "description": "Its number or its name: \"900/2019\"."
+        },
+        "also": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accessed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "is"
+      ],
+      "description": "A thing with a name of its own, where it is read, and the others it relates to."
     },
     "Front": {
       "type": "object",

@@ -162,6 +162,9 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "universe",
     "measure",
     "term",
+    "kind",
+    "relation",
+    "thing",
     "database",
     "frozen_on",
     "snapshot",
@@ -604,6 +607,9 @@ fn document_symbols_for(doc: &Document, text: &str) -> Vec<Value> {
                 Body::Universe(_) => (5, "universe"),
                 Body::Measure(m) => (7, m.unit.as_str()),
                 Body::Term(_) => (13, "term"),
+                Body::Kind(_) => (5, "kind"),
+                Body::Relation(_) => (11, "relation"),
+                Body::Thing(t) => (13, t.kind.as_str()),
                 Body::Entry(_) => (12, "claim"),
                 Body::Ask(_) => (12, "ask"),
                 Body::Psefo(_) => (2, "psefo"),
@@ -778,6 +784,7 @@ fn hover_for(doc: &Document, symbol: &str) -> Option<String> {
                 };
                 format!("**measure** `{symbol}` ({kind}) — unit `\"{}\"`{base}{joins}", m.unit)
             }
+            Body::Thing(t) => format!("**thing** `{symbol}` — {} `\"{}\"`", t.kind, t.is),
             Body::Term(t) => format!("**term** `{symbol}` — {} condition(s)", t.conditions.len()),
             Body::Entry(e) => {
                 let op = e.claim.as_ref().map(|c| c.op()).unwrap_or("entry");
@@ -803,6 +810,9 @@ fn completions_for(docs: &[&Document]) -> Vec<Value> {
                 Body::Universe(u) => (7, format!("universe (size {})", u.size)),
                 Body::Measure(m) => (6, format!("measure (unit \"{}\")", m.unit)),
                 Body::Term(_) => (12, "term".into()),
+                Body::Kind(_) => (7, "kind".into()),
+                Body::Relation(_) => (18, "relation".into()),
+                Body::Thing(t) => (21, format!("{} {}", t.kind, t.is)),
                 Body::Entry(_) => (21, "claim".into()),
                 _ => continue,
             };
