@@ -6,11 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.13.2] - 2027-01-01
+
 ### Changed
 - **`psefo refresh --run` also reads the database**: a dataset whose query names no dataset of the book, and that has no rows in `--new`, is run as the computed ones are, with `PSEFO_READS` empty.
 
 ### Fixed
 - **`psefo refresh` says which datasets it did not read**, with the reason, in the answer and in `unread` of the JSON, and the exit code is then 1. It said "0 dataset(s) with new rows" about datasets it had never looked at. `--skip` leaves one out on purpose (#134).
+- **A `collection` reads a book followed by a volume**: `book small` and, below it, `volume "II"` were refused, also when `psefo fmt` had written them.
+- **The grammar (`spec/grammar.ebnf`) is the one the program reads**: `jacket` and `agenda` are blocks; the title of a section comes before its question; a movement takes no range; a dataset has at least one print; a name is between quotes or after `key` before `in`; `not` goes before parentheses too; a name has dots; the `?` of a question has a rule; a `queried` may leave its source to the defaults; a place may be its key alone; a count with no number says `is` and a limit; and it says what each claim, scene and editorial block needs. A test keeps every block and word of the desk in it.
 
 ## [0.13.1] - 2027-01-01
 

@@ -1,6 +1,6 @@
 [package]
 name = "psefo"
-version = "0.13.1"
+version = "0.13.2"
 edition = "2024"
 rust-version = "1.88"
 description = "Psefo, a language for verifiable claims: what a sentence states, checked against frozen data"

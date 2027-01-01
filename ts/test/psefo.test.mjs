@@ -62,7 +62,7 @@ const RANK_CLAIM = `claim beta.first
 `;
 
 test('version, diagnostic codes, and JSON schema', async () => {
-  assert.equal(VERSION, '0.13.1');
+  assert.equal(VERSION, '0.13.2');
   const c = await codes();
   assert.ok(c.E101);
   assert.ok(c.E305);

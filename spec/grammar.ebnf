@@ -3,7 +3,8 @@
    LAYOUT / OFF-SIDE RULE:
    - Top-level blocks start at column 1 (INDENT level 0).
    - Lines belonging to a block are indented by 2 ASCII spaces (column 3, INDENT level 1).
-   - Inside a block, line breaks are insignificant whitespace except after raw-text openers.
+   - Inside a block, line breaks are insignificant whitespace except after raw-text openers, and in a `psefo` and a `scene`:
+     there each statement, figure, table, panel, property, and text begins on a line of its own, at column 3.
    - Raw-text openers standing alone on a line capture all subsequent lines indented at least two spaces deeper verbatim
      until the next non-blank line at or shallower than the opener's indent (DEDENT), trimming trailing blank lines:
      * At column 3 (2-space indent): `sql`, `query`, `rows`, `code`, and passage language tags `pt`, `en`, `es`, `fr`, `de`
@@ -32,13 +33,13 @@ text        = { block } ;
 block       = import | part | period | universe | measure | derived | term | defaults | named | claim | ask | cited
             | unchecked | section | psefo | video | scene | database | source | dataset | record | book | queried
             | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
-            | listing | collection | house | script | file | asset ;
+            | listing | jacket | collection | agenda | house | script | file | asset ;
 import      = "import" STRING ;
 
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements, figures, tables, panels,
    editorial blocks, dossiers, and texts are indented by two spaces and may appear in any order. *)
-section     = "section" NAME [ "as" ( "presentation" | "method" | "appendix" ) ] { LANGUAGE STRING }
-              [ "question" said ] "contains" NAME { "," NAME } ;   (* a chapter, unless it says "as"; its question opens it *)
+section     = "section" NAME [ "as" ( "presentation" | "method" | "appendix" ) ] [ said [ "question" said ] ]
+              "contains" NAME { "," NAME } ;   (* a chapter, unless it says "as"; its question opens it *)
 part        = "part" NAME said "contains" NAME { "," NAME } ;      (* sections, in order *)
 psefo       = "psefo" NAME { "title" said | claim | cited | unchecked | gap | figure | table | panel
                            | promise | verdict | limits | dossier | TEXT } ;
@@ -59,10 +60,11 @@ figure      = "figure" "shows" scalar { "and" scalar } "by" COLUMN [ "over" COLU
 
 (* Numbers side by side: statements of the psefo, each with what it is, and an optional multilingual note. *)
 panel       = "panel" said { "shows" ID said | "note" said } ;    (* at least one shows; at most one note *)
-promise     = "promise" { "norm" said | "text" said | "scope" said | "urn" STRING } ;
+promise     = "promise" { "norm" said | "text" said | "scope" said | "urn" STRING } ;    (* norm, text and scope are needed *)
 verdict     = "verdict" { "statement" said | "of" ID | "state" ( "proved" | "refuted" | "pending" | "not_disclosed" )
-                        | "detail" said | "rule" said | "delta" ID } ;
-limits      = "limits" [ "as" "steps" ] said [ "badge" said ] { "item" said "because" said [ "cue" said ] } ;
+                        | "detail" said | "rule" said | "delta" ID } ;    (* statement, of and state are needed *)
+limits      = "limits" [ "as" "steps" ] said [ "badge" said ] "item" said "because" said [ "cue" said ]
+              { "item" said "because" said [ "cue" said ] } ;
 
 (* The rows are entities of a universe and the cells are read from the frozen rows: no number is typed. "column" prints a
    measure; "words" prints a column of the data as it is; "says" gives a word of the data in each language. "as lookup" has
@@ -73,6 +75,7 @@ table       = "table" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" ] 
                            | ( "top" | "bottom" ) INTEGER set "by" scalar [ "as" "ranking" ] ) said
               { "column" scalar [ decimals ] said | "words" COLUMN said | "highlight" entity { "," entity }
               | "with" "total" [ "of" "all" set ] said | "says" STRING said | "note" said }   (* at least one column *)
+            (* a table of claims or of words has at least one row *)
             | "table" "of" "claims" said { "labels" said | "columns" side_by_side | "row" said "shows" ID { ID } | "note" said }
             | "table" "of" "words" said { "labels" said | "columns" side_by_side | "row" said "says" side_by_side | "note" said } ;
 (* "with total of all" is the total of another set of the same universe: a subtotal, or the whole beside a part. The rows of
@@ -81,7 +84,7 @@ side_by_side = said { said } ;                               (* pt "a" en "b" pt
 dossier     = "dossier" "of" ( "all" set [ "order" "by" scalar [ "asc" | "desc" ] ]
                              | ( "top" | "bottom" ) INTEGER set "by" scalar ) said
               { "first" entity { "," entity } | "field" scalar [ decimals ] [ "beside" "median" ] said | "words" COLUMN said
-              | figure | "says" STRING said | "note" said } ;
+              | figure | "says" STRING said | "note" said } ;      (* at least one field, words or figure *)
 
 (* Videos and scenes: properties may appear in any order; non-repeatable properties are rejected on duplicate (`E204`). *)
 video       = "video" NAME { video_prop } ;
@@ -98,6 +101,11 @@ video_prop  = "written_in" LANGUAGE
 scene       = "scene" NAME "as" scene_kind { claim | cited | unchecked | gap | figure | panel | scene_prop | "caption" TEXT { TEXT } } ;
 scene_kind  = "hook" | "promise" | "headline" | "number" | "map" | "municipal_map" | "city" | "ranking" | "method"
             | "verdict" | "limits" | "chart" | "trace" | "windows" | "chat" | "terminal" | "cta" | "closing" ;
+(* What each kind needs: hook a title; promise a norm, promise and scope; headline a value and label; number a highlight and
+   label; map a figure on map "br-uf"; municipal_map a uf and figure; city an entity, before, after and change; ranking a
+   figure; method a part, whole, names and label; verdict a statement, of and state; limits an item; chart a figure and label;
+   trace a step; windows a window; chat a header and question; terminal a header and line; cta an offer, a button, and from_book
+   or a book_title and cover; closing a cta. *)
 scene_prop  = "duration" NUMBER
             | ( "kicker" | "title" | "lead" | "note" | "norm" | "promise" | "quote" | "scope" | "statement" | "detail"
               | "rule" | "badge" | "highlight" | "label" | "comparison_label" | "example" | "before_label" | "after_label"
@@ -145,7 +153,7 @@ source      = "source" NAME "kind" NAME "address" STRING ;
    A dataset has one or both, and "rows_sha256" when it says "from". "storage" is "parquet" by default; rows are read from
    <name>.parquet in --data DIR. *)
 dataset     = "dataset" STRING origin [ "storage" ( '"parquet"' | '"jsonl"' ) ] [ "database" STRING ] [ "from" NAME ]
-              "rows" INTEGER [ "sha256" PRINT ] [ "rows_sha256" PRINT ]
+              "rows" INTEGER ( "sha256" PRINT [ "rows_sha256" PRINT ] | "rows_sha256" PRINT )
               { control | public | "made_by" NAME | "reads" STRING [ "print" PRINT ]
               | "latest" COLUMN | "fixed" "because" STRING | "note" STRING | "collection" STRING | "rule" STRING | "query" ( STRING | RAW ) | SQL } ;
 (* "made_by" names the script that made it. "reads" names a dataset or a file it was computed from, with the print that had:
@@ -178,7 +186,7 @@ front       = ( "title" | "subtitle" | "author" | "edition" | "license" | "colop
             | "outputs" STRING { "," STRING }
             | ( "publisher" | "isbn" | "cover_art" | "kind" | "format" | "style" | "accent" ) STRING ;
 queried     = "queried" ID ( printed | STRING ) [ "as" STRING ] [ "label" STRING ] [ "unit" STRING ] [ "base" STRING ]
-              [ "during" STRING ] origin [ "written_by" STRING ] [ "ran_at" MOMENT ] { "note" STRING }
+              [ "during" STRING ] [ origin ] [ "written_by" STRING ] [ "ran_at" MOMENT ] { "note" STRING }
               [ "columns" STRING { "," STRING } ] [ "fills" STRING { "," STRING } ] [ "after" STRING ]
               SQL [ "rows" ( STRING | RAW ) ] ;
 prelude     = "prelude" STRING SQL ;
@@ -235,9 +243,8 @@ texts       = STRING { "," STRING } ;
 
 (* A question: a statement with one "?" in the place of what is not known, or a yes-or-no question without it.
    An answer is the statement with its place filled, and it is one only when the verifier finds it true. *)
-ask         = "ask" ID ( asked_value | asked_who | asked_place | asked_which | asked_places | asked_each | statement ) ;
-asked       = "?" [ "%" ] [ "decimals" INTEGER ] ;
-asked_value = (* a count, change, moved or about whose printed number, name or day is asked, without bounds *) ;
+ask         = "ask" ID ( asked_who | asked_place | asked_which | asked_places | asked_each | statement ) ;
+asked       = "?" [ "%" ] [ "decimals" INTEGER ] ;          (* only in an "ask", and once: the number, name or day asked *)
 asked_who   = "?" "is" ORDINAL ranking ;                      (* the answer says the tie *)
 asked_place = entity "is" "?" ranking ;
 ranking     = ( "lowest" | "highest" ) "of" set "by" ( scalar | "change" "from" scalar "to" scalar ) [ decimals ] ;
@@ -247,16 +254,19 @@ asked_each  = scalar "of" "each" NAME [ scope ] [ qualifiers ] "is" asked ;
 
 statement   = count | quantified | only | rank | change | moved | quote_claim | absence_claim | reference_claim
             | adjudication_claim | about ;
-quote_claim = "quote" STRING { "in" STRING | "text_sha256" PRINT | "normalize" | "offset" INTEGER } ;
+quote_claim = "quote" STRING { "in" STRING | "text_sha256" PRINT | "normalize" | "offset" INTEGER } ;    (* in and text_sha256 are needed *)
 absence_claim = ( "absence" | "not_informed" ) STRING
               "searched" STRING { "url" STRING | "sha256" PRINT | "at" DAY | "in" STRING }
               { "searched" STRING { "url" STRING | "sha256" PRINT | "at" DAY | "in" STRING } }
-              [ ( "reason" | "because" ) STRING ] ;
+              [ ( "reason" | "because" ) STRING ] ;           (* each search has its url, sha256 and at *)
 reference_claim = "reference" STRING { "doi" STRING | "url" STRING | ( "snapshot_sha256" | "sha256" ) PRINT | "accessed" DAY | "in" STRING } ;
+              (* a doi or a url, and the print of the archived text, are needed *)
 adjudication_claim = "adjudication" STRING
               { "coders" STRING { "," STRING } | "verdicts" STRING { "," STRING } | "decision" STRING
               | "by" STRING | "at" DAY | "agreed" INTEGER "of" INTEGER | "min_agreement" NUMBER [ "%" ] } ;
-count       = ( printed [ "of" ] | ( "number" | "percent" ) "of" ) set [ have ] [ "is" bounds ] [ "as" "number" ] ;
+              (* at least two coders, and the decision, are needed *)
+count       = ( printed [ "of" ] set [ have ] [ "is" bounds ]
+              | ( "number" | "percent" ) "of" set [ have ] "is" bounds ) [ "as" "number" ] ;
 quantified  = ( "all" | "some" | "no" | "most" ) set have ;
 only        = "only" entity { "," entity } "of" set have ;
 rank        = entity "is" ORDINAL ( "lowest" | "highest" ) "of" set "by" ( scalar | "change" "from" scalar "to" scalar )
@@ -266,7 +276,8 @@ change      = ( "change" "in" ( "points" | "percent" | "times" ) | ( "rise" | "f
               (* a rise or a fall proves its direction, and its number has no sign *)
               "from" quantity "to" quantity "is" stated ;
 moved       = movement "is" ( stated [ "points" ] | ( "higher_than" | "lower_than" | "equal_to" ) movement [ decimals ] ) ;
-movement    = ( "rise" | "fall" | "change" ) "in" scalar "from" column "to" column ;
+movement    = ( "rise" | "fall" | "change" ) "in" scalar "from" moment "to" moment ;
+moment      = COLUMN ( cell | "one_of" cell { "," cell } ) ;  (* no range: its "to" would be the one of the movement *)
 about       = quantity "is" ( stated
                             | stated ( "times" | "share_of" | "more_than" | "less_than" ) quantity
                             | ( "higher_than" | "lower_than" | "equal_to" ) quantity [ decimals ]
@@ -280,27 +291,28 @@ scope       = "in" filter ;
 filter      = column { "," column } ;
 column      = COLUMN ( cell | "one_of" cell { "," cell } | cell "to" cell ) ;  (* cell to cell: inclusive range *)
 cell        = STRING | NUMBER | "true" | "false" ;
-entity      = STRING | "key" cell | COLUMN cell ;             (* COLUMN cell: year 2021 *)
+entity      = [ "key" | COLUMN ] cell ;                       (* its name, or its key: "Boa Vista", 1400100, key "RR", and year 2021
+                                                                 when year is the key of the universe *)
 scalar      = NAME [ "for" filter ] ;
 summary     = "total" | "simple" "mean" | "mean" "weighted_by" scalar "of" | "median" | "percentile" NUMBER
             | "highest" | "lowest" ;
 quantity    = [ summary ] scalar "of" ( "all" NAME [ scope ] [ qualifiers ]
                                       | ( "top" | "bottom" ) INTEGER NAME [ scope ] [ qualifiers ] "by" scalar
-                                      | entity "in" NAME [ "," filter ] | filter ) ;
+                                      | ( STRING | "key" cell ) "in" NAME [ "," filter ] | filter ) ;
 
 (* Boolean expressions: `not` > `and` > `or` everywhere, both at top level and inside parentheses. *)
 have        = "have" cond_expr ;
 cond_expr   = cond_and { "or" cond_and } ;
 cond_and    = condition { "and" condition } ;
-condition   = "(" cond_expr ")"
-            | [ "not" ] ( measured | "meets" NAME | "some" "row" "(" measured { "and" measured } ")"
+(* "not" is written once: not inside the parentheses of another "not" *)
+condition   = [ "not" ] ( "(" cond_expr ")" | measured | "meets" NAME | "some" "row" "(" measured { "and" measured } ")"
                         | "change" "from" scalar "to" scalar signed [ decimals ]
                         | ( "rise" | "fall" | "change" ) "in" scalar "from" "the" "previous" COLUMN signed [ decimals ] ) ;
 measured    = scalar [ signed ] [ "is" ( STRING | "one_of" STRING { "," STRING } ) ] [ "among" STRING ] [ "tied" ]
               [ decimals ]                                   (* at least one of them *)
             | scalar "is" ( "equal_to" | "different_from" ) scalar ;
 stated      = bounds | printed [ "and" bounds ] ;
-printed     = NUMBER [ "%" ] [ "exact" | decimals ] ;
+printed     = NUMBER [ "%" ] [ "exact" | decimals ] | asked ;
 bounds      = operand "to" operand | signed ;
 signed      = sign operand { "and" sign operand } ;
 sign        = "<" | "<=" | ">" | ">=" | "=" ;
@@ -308,8 +320,9 @@ operand     = NUMBER [ "%" ] | NUMBER "/" NUMBER | "value_of" ID | "(" quantity 
 decimals    = "decimals" INTEGER ;
 
 (* Tokens *)
-ID          = NAME { "." NAME } ;
-NAME        = ( letter | "_" ) { letter | digit | "_" | "-" | combining_mark } | "`" character { character } "`" ;
+ID          = NAME ;                                          (* of a statement: cities.largest *)
+NAME        = ( letter | "_" ) { name_mark } { "." name_mark { name_mark } } | "`" character { character } "`" ;
+name_mark   = letter | digit | "_" | "-" | combining_mark ;
 COLUMN      = NAME ;
 INTEGER     = digit { [ "_" ] digit } ;
 NUMBER      = [ "-" ] INTEGER [ "." digit { digit } ] [ ( "e" | "E" ) [ "+" | "-" ] digit { digit } ] ;
