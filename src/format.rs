@@ -839,6 +839,9 @@ impl Writer<'_> {
                 if !k.number.is_empty() {
                     out.push(format!("number{}", said(&k.number)))
                 }
+                if !k.of.is_empty() {
+                    out.push(format!("of{}", said(&k.of)))
+                }
                 if !k.also.is_empty() {
                     out.push(format!("also {}", quotes(&k.also)))
                 }
@@ -857,7 +860,8 @@ impl Writer<'_> {
                     .relations
                     .iter()
                     .map(|(r, ends)| format!("{} {}", word(r), ends.iter().map(end).collect::<Vec<_>>().join(", ")));
-                also.into_iter().chain(origin(&t.origin)).chain(ties).collect()
+                let book = t.book.as_ref().map(|b| format!("book {}", word(b)));
+                also.into_iter().chain(origin(&t.origin)).chain(book).chain(ties).collect()
             }
             Body::Video(v) => {
                 let mut out = vec![format!("written_in {}", word(&v.written_in)), format!("format {}", quote(&v.format))];
@@ -1586,7 +1590,10 @@ impl Writer<'_> {
                     let cited = cited.or_else(|| Self::printed(e, "").map(|n| format!(" {n}")));
                     format!("{kind} {}{}", word(&b.id), cited.unwrap_or_default())
                 }
-                Body::Thing(t) => format!("{kind} {} is {} {}", word(&b.id), word(&t.kind), quote(&t.is)),
+                Body::Thing(t) => {
+                    let of = t.of.as_ref().map(|o| format!(" of {}", word(o))).unwrap_or_default();
+                    format!("{kind} {} is {} {}{of}", word(&b.id), word(&t.kind), quote(&t.is))
+                }
                 Body::Section(Section { role: Some(role), .. }) => format!("{kind} {} as {}", word(&b.id), role.word()),
                 _ => format!("{kind} {}", word(&b.id)),
             }

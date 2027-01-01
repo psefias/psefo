@@ -3483,6 +3483,8 @@ impl<'a> Parser<'a> {
                             spans.push(id.to_owned());
                         }
                     }
+                } else if let Some(section) = crate::thing::chapter(trimmed) {
+                    spans.push(format!("chapter {section}"));
                 } else if !trimmed.is_empty()
                     && reference(trimmed).is_none()
                     && let Some(id) = trimmed.split_whitespace().next()
@@ -4599,12 +4601,13 @@ impl<'a> Parser<'a> {
                     false => None,
                 };
                 let number = if self.word("number") { self.in_languages("what comes before the number")? } else { Names::new() };
-                block(id, Body::Kind(ThingKind { name, short, number, also: self.also()? }))
+                let of = if self.word("of") { self.in_languages("what goes before it")? } else { Names::new() };
+                block(id, Body::Kind(ThingKind { name, short, number, of, also: self.also()? }))
             }
             "relation" => {
                 let at = self.token().clone();
                 let id = self.name("a name")?;
-                if ["also", "source", "link", "accessed"].contains(&id.as_str()) {
+                if ["also", "source", "link", "accessed", "book"].contains(&id.as_str()) {
                     return Self::fail_at(
                         "E003",
                         format!("a relation is not named {id}: a thing has a line with that word"),
@@ -4630,11 +4633,13 @@ impl<'a> Parser<'a> {
                 self.need("is")?;
                 let kind = self.name("a kind")?;
                 let is = self.string("its number or its name")?;
+                let of = if self.word("of") { Some(self.name("the thing it is a part of")?) } else { None };
                 let also = self.also()?;
                 let origin = self.origin()?;
                 if origin.source.is_none() {
                     return self.fail("E103", "a thing says where it is read: source \"…\"");
                 }
+                let book = if self.word("book") { Some(self.name("the name of a book")?) } else { None };
                 let mut relations = IndexMap::new();
                 while matches!(self.token().kind, T::Name | T::Quoted) {
                     let at = self.next();
@@ -4644,7 +4649,7 @@ impl<'a> Parser<'a> {
                         return Self::fail_at("E204", format!("{} is given twice: one line has all its things", at.text), &at);
                     }
                 }
-                block(id, Body::Thing(Thing { kind, is, also, origin, relations }))
+                block(id, Body::Thing(Thing { kind, is, of, also, origin, book, relations }))
             }
             "queried" => {
                 let id = self.name("an id")?;

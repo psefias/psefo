@@ -26,7 +26,7 @@ pub const CODES: [(&str, &str); 44] = [
     ("E303", "a span in a passage names an unknown statement"),
     ("E304", "a statement in a passage is never used in its text"),
     ("E305", "a number appears in a passage without a statement backing it"),
-    ("E306", "a table or figure reference points to a passage outside chapters, which has no chapter number"),
+    ("E306", "a table, figure or chapter reference points outside the chapters, where nothing has a chapter number"),
     ("E307", "a thing that is declared, a law for one, is typed by hand in a text instead of said by its name"),
     ("E401", "a number out of its range: percentile 101, the top 0"),
     ("E402", "dataset or document sha256 mismatch: frozen bytes do not match declared sha256"),

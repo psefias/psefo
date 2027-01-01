@@ -234,6 +234,9 @@ pub struct ThingKind {
     /// What goes between the name and the number, in full: "nº".
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub number: Names,
+    /// What goes before it when a part of it is said in full: "da", in "artigo 5 da Lei 11.445".
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub of: Names,
     /// Other ways to write it, which are read and never printed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<String>,
@@ -270,10 +273,16 @@ pub struct Thing {
     pub kind: String,
     /// Its number or its name: "900/2019".
     pub is: String,
+    /// The thing it is a part of: the law of an article.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<String>,
     #[serde(flatten)]
     pub origin: Origin,
+    /// The book of Psefo it is, by its name: a volume of the shelf.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub book: Option<String>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub relations: IndexMap<String, Vec<String>>,
 }

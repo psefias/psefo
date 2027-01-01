@@ -205,6 +205,18 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         }
     }
     drop(datasets);
+    if b.files.iter().any(|(_, t)| t.contains("{chapter ")) {
+        let (x, sections) = (crate::thing::Index::of_book(&b.vocabulary, &b.all), b.all.sections());
+        for ((f, _), p) in b.files.iter().zip(&b.read) {
+            for block in p.document.blocks.iter().filter(|x| printed(&x.body)) {
+                if let Some(v) = crate::translate::words_of(&block.body, "")?
+                    && let Some(r) = crate::thing::no_chapter(&x, &v, &sections)
+                {
+                    return Err(format!("{f}:{} {}: {}: {}", block.line, r.code, block.id, r.why));
+                }
+            }
+        }
+    }
     crate::desk::names(&b)?;
     Ok(b)
 }
@@ -722,6 +734,52 @@ fn claims_of(x: &Block) -> impl Iterator<Item = (&String, &String, &IndexMap<Str
     own.into_iter().chain(x.inside.iter().map(|(id, (w, named))| (id, w, named)))
 }
 
+/// A text says a thing or a chapter by its name, and not only claims.
+fn names_things(b: &Book) -> bool {
+    !b.vocabulary.things.is_empty() || b.files.iter().any(|(_, t)| t.contains("{chapter "))
+}
+/// The document with the words of its things and the numbers of its chapters in the place of their slots, as the tree has
+/// them: for who prints the book from the document.
+pub fn words(b: &Book) -> Result<Document, String> {
+    let mut all = b.all.clone();
+    if !names_things(b) {
+        return Ok(all);
+    }
+    let (x, entries) = (crate::thing::Index::of_book(&b.vocabulary, &b.all), b.all.entries());
+    let original = b.all.original().unwrap_or_default();
+    for block in &mut all.blocks {
+        if printed(&block.body)
+            && let Some(mut v) = crate::translate::words_of(&block.body, original)?
+        {
+            crate::thing::words_of_tree(&x, &mut v, &|id| entries.contains_key(id));
+            crate::translate::put_words(&mut block.body, v)?
+        }
+    }
+    Ok(all)
+}
+/// A reader of the book reads its words.
+fn printed(body: &Body) -> bool {
+    matches!(body, Body::Book { .. } | Body::Part(_) | Body::Section(_) | Body::Psefo(_) | Body::Video(_) | Body::Scene(_))
+}
+/// What the other books of the shelf say against the things that are one of them: no book with that name, or another volume.
+pub fn shelf(b: &Book, others: &[Document]) -> Vec<String> {
+    let named = |name: &str| others.iter().find(|d| d.blocks.iter().any(|x| x.id == name && matches!(x.body, Body::Book { .. })));
+    let mut out = vec![];
+    for (id, t) in &b.vocabulary.things {
+        let Some(name) = &t.book else { continue };
+        let Some(other) = named(name) else {
+            out.push(format!("E203: thing {id} is the book {name}, and the shelf has no such book"));
+            continue;
+        };
+        let (front, own) = (other.front(), t.is.trim_start_matches('0'));
+        if let Some(n) = front.and_then(|f| f.volume).filter(|n| n.to_string() != own) {
+            let series = front.and_then(|f| f.series.values().next()).map(|s| format!(" of \"{s}\"")).unwrap_or_default();
+            out.push(format!("E210: thing {id} says \"{}\", and the book {name} is volume {n}{series}", t.is))
+        }
+    }
+    out
+}
+
 /// The tree a reader gets: every entry with its recorded answer. A claim changed after its record is stale and has none.
 pub fn tree(b: &Book) -> Result<Value, String> {
     let records = b.all.records();
@@ -791,7 +849,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     if !v.named.is_empty() {
         tree["named"] = json!(v.named)
     }
-    let things = crate::thing::Index::of(v);
+    let things = crate::thing::Index::of_book(v, &b.all);
     if !v.kinds.is_empty() {
         tree["kinds"] = json!(v.kinds)
     }
@@ -825,7 +883,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
         tree["scenes"] =
             scenes.iter().map(|(id, s)| (id.to_string(), json!(SceneNode::of(b, s)))).collect::<serde_json::Map<_, _>>().into();
     }
-    if !v.things.is_empty() {
+    if names_things(b) {
         for part in ["front", "parts", "sections", "psefos", "videos", "scenes"] {
             if let Some(said) = tree.get_mut(part) {
                 crate::thing::words_of_tree(&things, said, &|id| entries.contains_key(id))

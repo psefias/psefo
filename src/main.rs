@@ -30,6 +30,7 @@ Check
   psefo check FILE... --host NAME [--json]          the same, over rows read now from the `source` each dataset declares
   psefo check FILE... --source NAME=DIR... [--json] each claim over rival folders: true, false, unproven, or both
   psefo check FILE... --data DIR --files DIR        also the pictures and source files the book names, by their print
+  psefo check FILE... --data DIR --shelf DIR        also the volumes the book names, against the books in that folder
   psefo check FILE... --data DIR --brief [--kind KIND] [--page N] [--json]   counts, what is wrong, then warnings by kind
   psefo ask FILE... --data DIR [--json]             the answer of every `ask`, each as a claim proved over the rows
   psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
@@ -244,6 +245,26 @@ impl Rows for Folder {
     }
 }
 
+/// What each book in a folder says of itself, in whatever folder of it.
+fn books_in(dir: &Path) -> Result<Vec<psefo::Document>, String> {
+    let (mut next, mut out) = (vec![dir.to_path_buf()], vec![]);
+    while let Some(d) = next.pop() {
+        for e in fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))?.flatten() {
+            let path = e.path();
+            // a link may lead back here
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                next.push(path)
+            } else if path.extension().is_some_and(|x| x == "psefo") {
+                let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                if text.lines().any(|l| l.starts_with("book ")) {
+                    out.push(psefo::parse_without_rows(&text, &psefo::Vocabulary::default()).document)
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Now, as 2026-12-16T13:58:19Z.
 fn now() -> String {
     let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -371,7 +392,7 @@ fn refreshed(
 fn run(args: &[String]) -> Result<bool, String> {
     let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
         (vec![], None, None, vec![], None, vec![], vec![]);
-    let (mut kept, mut by, mut again) = (None, None, vec![]);
+    let (mut kept, mut shelf, mut by, mut again) = (None, None, None, vec![]);
     let mut asked = warning::Asked::default();
     let (mut new, mut skip, mut database, mut with) = (vec![], vec![], None, None);
     let (mut into, mut like, mut replies, mut words) = (vec![], vec![], vec![], 2200);
@@ -397,6 +418,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             "--database" => database = Some(rest.next().ok_or("--database needs the name of a freeze")?.clone()),
             "--run" => with = Some(rest.next().ok_or("--run needs a command that reads a query and writes JSON lines")?.clone()),
             "--into" => into.push(rest.next().ok_or("--into needs a language")?.clone()),
+            "--shelf" => shelf = Some(rest.next().ok_or("--shelf needs a folder with the other books")?),
             "--like" => like.push(rest.next().ok_or("--like needs a file of another book")?.clone()),
             "--answer" => replies.push(rest.next().ok_or("--answer needs a file, or - for the standard input")?.clone()),
             "--words" => {
@@ -590,6 +612,17 @@ fn run(args: &[String]) -> Result<bool, String> {
         if command != "pack" {
             f.prune_for(&b);
         }
+    }
+    if let Some(dir) = shelf {
+        if command != "check" {
+            return Err("--shelf is only for `psefo check`".into());
+        }
+        let others = books_in(Path::new(dir))?;
+        let wrong = book::shelf(&b, &others);
+        if !wrong.is_empty() {
+            return Err(wrong.join("\n"));
+        }
+        eprintln!("the volumes the book names are right, in a shelf of {} book(s)", others.len());
     }
     if let Some(dir) = kept {
         if command != "check" {

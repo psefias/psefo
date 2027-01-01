@@ -64,7 +64,7 @@ fn change(v: &mut Value, original: &str, with: &mut impl FnMut(&mut Map<String, 
 }
 
 /// What a block says, as the tree has it; nothing for a block that has no words of its own.
-fn words_of(body: &Body, original: &str) -> Result<Option<Value>, String> {
+pub(crate) fn words_of(body: &Body, original: &str) -> Result<Option<Value>, String> {
     fn json(x: &impl Serialize) -> Result<Option<Value>, String> {
         serde_json::to_value(x).map(Some).map_err(|e| e.to_string())
     }
@@ -94,7 +94,7 @@ fn words_of(body: &Body, original: &str) -> Result<Option<Value>, String> {
         _ => Ok(None),
     }
 }
-fn put_words(body: &mut Body, v: Value) -> Result<(), String> {
+pub(crate) fn put_words(body: &mut Body, v: Value) -> Result<(), String> {
     fn read<T: DeserializeOwned>(x: &mut T, v: Value) -> Result<(), String> {
         *x = serde_json::from_value(v).map_err(|e| e.to_string())?;
         Ok(())
@@ -271,7 +271,7 @@ fn languages<'a>(b: &'a Book, into: &'a [String]) -> Result<(&'a str, Vec<&'a st
 pub fn missing(b: &Book, into: &[String], like: &[Book]) -> Result<Vec<Segment>, String> {
     let (original, into) = languages(b, into)?;
     let (stale, entries) = (stale(b), b.all.entries());
-    let things = crate::thing::Index::of(&b.vocabulary);
+    let things = crate::thing::Index::of_book(&b.vocabulary, &b.all);
     let known = agreed(like, original)?;
     let mut out: IndexMap<String, Segment> = IndexMap::new();
     for x in &b.all.blocks {
