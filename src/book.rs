@@ -1071,8 +1071,13 @@ pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
             }
         }
     }
-    let wrong: Vec<String> = controls(b, rows).filter_map(Result::err).collect();
+    let wrong: Vec<String> = controls(b, rows).filter_map(Result::err).chain(keys(b, rows)).collect();
     if wrong.is_empty() { Ok(()) } else { Err(wrong.join("\n")) }
+}
+/// The keys that are not what their universe says (`E406`).
+fn keys<'a>(b: &'a Book, rows: &'a dyn Frozen) -> impl Iterator<Item = String> + 'a {
+    let v = &b.vocabulary;
+    v.universes.iter().filter_map(move |(id, u)| crate::typed::wrong(v, id, u, rows))
 }
 /// Each control of each dataset: why the rows are refused, or what to say of rows inside a tolerance.
 fn controls<'a>(b: &'a Book, rows: &'a dyn Frozen) -> impl Iterator<Item = Result<Option<String>, String>> + 'a {

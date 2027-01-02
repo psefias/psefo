@@ -67,6 +67,9 @@ pub struct Universe {
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
     pub only: Option<Filter>,
     pub key: String,
+    /// The kinds of thing that an entity may be: `key code of city`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kinds: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     pub size: u64,

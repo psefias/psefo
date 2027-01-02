@@ -88,6 +88,33 @@ thing mp_y is mp "900/2019"
 - `psefo tree` has the words in place of these slots, and the things, with each end of a relation by its name, under `things`. A program in Rust that prints the book from its document, and not from the tree, asks `psefo::book::words` for it.
 - The compiler proves that the text says what is declared, and not that the law says it: that is for the source, and for who reads it.
 
+### A Table of Things
+
+A code in a table is a word for the program: with one digit changed, it is another place and nobody sees. `of` after the `key` of a universe says what its entities are:
+
+```psefo
+import library.places.city
+
+universe cities
+  from "cities"
+  key code of city
+  label name
+  size 5571
+
+claim busy
+  population of harbor_s in cities
+  is > 1000
+```
+
+- Each key of the rows is a thing of that kind, by its name, by what it is, or by a spelling after `also`. One that is none is refused (`E406`), and so is one whose label is the name of another thing. Many kinds have "," between: `of city, capital`.
+- The rows may have fewer things than there are. `size` says how many they have.
+- The things are the ones of the book, and all of the package the kind came from. `import library.places.city` brings the kind and no thing, and is enough.
+- A claim may say an entity by the name of the thing, `harbor_s in cities`. The name that is not there is refused with the nearest one (`E203`). A spelling that two things have asks which (`E211`).
+- A value of a time when the thing was not there yet, or no more, is refused (`E202`): the thing has `from` and `until`.
+- Without `of`, a key is what it was: any word or number.
+
+The program proves that the place exists and that the row is of it. That the number of the row is right is for its source.
+
 ### How a name is spoken
 
 A voice reads "IPCA" wrong if nobody says how it is read. `pronunciation` says what is written for the voice, in each language:
@@ -165,6 +192,7 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `E403` | Tables & Figures | A `table`, `figure`, or `dossier` cannot be read from the frozen rows (missing column, cut on a tie, missing `decimals`) |
 | `E404` | Control Totals | Frozen rows violate a `control total` or `control every` guard on their dataset; no claim of the book is answered |
 | `E405` | Computed Rows | A computed `dataset` read other rows than its base has now (`reads "…" print "…"`): compute it again |
+| `E406` | Typed Key | A key of the rows is no thing of the kind its universe says (`key code of city`), or is another than its label names |
 | `E501` | Provenance Drift | Level-3 engine drift: all recorded prints and engine version match, yet the fresh verdict diverges |
 | `E601` | Book Compilation | Book compilation metadata is invalid or incomplete (`format`, `kind`, `outputs`, or chapterless section outside a part) |
 | `E602` | Book Compilation | Two compiled identifiers collide after normalizing underscores (`_`) to hyphens (`-`) |
@@ -477,7 +505,7 @@ psefo first
     O {act_1} vale.
 ```
 
-`import library.acts.act_1` brings that thing, its parts, and the things that these name. `import library.acts` brings the whole package. The kinds, the relations and the pronunciations come with either. One import serves every file of the book, and the same one twice is one.
+`import library.acts.act_1` brings that thing, its parts, and the things that these name. `import library.acts.act` brings the kind `act` and no thing, for a [table](#a-table-of-things). `import library.acts` brings the whole package. The kinds, the relations and the pronunciations come with either. One import serves every file of the book, and the same one twice is one.
 
 | Case | What the program says |
 |---|---|

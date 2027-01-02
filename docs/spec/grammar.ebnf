@@ -34,7 +34,8 @@ block       = import | package | part | period | universe | measure | derived | 
             | unchecked | concluded | section | psefo | video | scene | database | source | dataset | record | book | queried
             | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
             | listing | jacket | collection | agenda | house | script | file | asset ;
-import      = "import" ( STRING | NAME ) ;   (* a file, or a package: "a.b" is all of it, and "a.b.c" its thing c with the parts of it *)
+import      = "import" ( STRING | NAME ) ;   (* a file, or a package: "a.b" is all of it, and "a.b.c" its thing c with the parts of it,
+                                                or its kind c with no thing *)
 package     = "package" NAME "version" STRING [ "about" said ] { "needs" NAME STRING } ;   (* the text is a package: it has
                                                 kinds, relations, things and pronunciations. A version is three numbers *)
 
@@ -131,7 +132,7 @@ scene_prop  = "duration" NUMBER
 said        = LANGUAGE STRING { LANGUAGE STRING } ;
 
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
-universe    = "universe" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ] "key" COLUMN [ "label" COLUMN ] "size" INTEGER
+universe    = "universe" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ] "key" COLUMN [ "of" NAME { "," NAME } ] [ "label" COLUMN ] "size" INTEGER
               { "sizes" COLUMN STRING INTEGER { "," STRING INTEGER } } { "key_in" STRING COLUMN }
               { "lacks" cell STRING [ scope ] "because" STRING } { label } ;
 measure     = "measure" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ]
@@ -321,14 +322,15 @@ scope       = "in" filter ;
 filter      = column { "," column } ;
 column      = COLUMN ( cell | "one_of" cell { "," cell } | cell "to" cell ) ;  (* cell to cell: inclusive range *)
 cell        = STRING | NUMBER | "true" | "false" ;
-entity      = [ "key" | COLUMN ] cell ;                       (* its name, or its key: "Boa Vista", 1400100, key "RR", and year 2021
-                                                                 when year is the key of the universe *)
+entity      = [ "key" | COLUMN ] cell | NAME ;                       (* its name, or its key: "Boa Vista", 1400100, key "RR", and year 2021
+                                                                 when year is the key of the universe. Where the key is "of" a kind,
+                                                                 the NAME of a thing too *)
 scalar      = NAME [ "for" filter ] ;
 summary     = "total" | "simple" "mean" | "mean" "weighted_by" scalar "of" | "median" | "percentile" NUMBER
             | "highest" | "lowest" ;
 quantity    = [ summary ] scalar "of" ( "all" NAME [ scope ] [ qualifiers ]
                                       | ( "top" | "bottom" ) INTEGER NAME [ scope ] [ qualifiers ] "by" scalar
-                                      | ( STRING | "key" cell ) "in" NAME [ "," filter ] | filter ) ;
+                                      | ( STRING | NAME | "key" cell ) "in" NAME [ "," filter ] | filter ) ;
 
 (* Boolean expressions: `not` > `and` > `or` everywhere, both at top level and inside parentheses. *)
 have        = "have" cond_expr ;

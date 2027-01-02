@@ -56,6 +56,7 @@ impl<'a> Parser<'a> {
         let (data, joins, only) = (self.string("the data")?, self.joins()?, self.filter_after("only")?);
         self.need("key")?;
         let key = self.name("a column")?;
+        let kinds = if self.word("of") { self.list(|p| p.name("a kind"))? } else { vec![] };
         let label = if self.word("label") { Some(self.name("a column")?) } else { None };
         self.need("size")?;
         let mut u = Universe {
@@ -63,6 +64,7 @@ impl<'a> Parser<'a> {
             joins,
             only,
             key,
+            kinds,
             label,
             size: self.integer("the size")?,
             sizes: IndexMap::new(),

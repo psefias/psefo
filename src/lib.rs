@@ -5,7 +5,7 @@
 //! Native-only features `source` (BigQuery/PostgreSQL/HTTP allowlist readers) and `parquet` (Zstd Parquet storage with
 //! column pruning) are enabled by default; `default-features = false` leaves the pure offline compiler, ledger, and neural
 //! layers portable to `wasm32`.
-pub use psefo_core::{eval, recheck, rounding, rows, value};
+pub use psefo_core::{eval, recheck, rounding, rows, typed, value};
 
 pub mod ask;
 pub mod book;

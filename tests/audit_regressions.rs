@@ -233,6 +233,7 @@ fn p0_5_overflow_infinity_cycles_and_indeterminate_interval_arithmetic() {
         joins: vec![],
         only: None,
         key: "k".into(),
+        kinds: vec![],
         label: None,
         size: 10,
         sizes: IndexMap::new(),

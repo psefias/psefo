@@ -62,8 +62,8 @@ pub(crate) fn import(name: &str, known: &Packages) -> Result<Arc<Import>, String
             if all.is_empty() { "none came with this text".to_owned() } else { format!("the ones here are {}", all.join(", ")) };
         return Err(format!("\"{name}\" is of no package: {here}. `psefo add NAME` brings one"));
     };
-    if let Some(n) = thing.as_ref().filter(|n| !package.own.contains(*n)) {
-        let near = crate::parse::nearest(n, package.own.iter().map(String::as_str));
+    if let Some(n) = thing.as_ref().filter(|n| !package.own.contains(*n) && package.kind(n).is_none()) {
+        let near = crate::parse::nearest(n, package.own.iter().chain(package.words.kinds.keys()).map(String::as_str));
         return Err(format!("there is no \"{n}\" in {} {}{}", package.name, package.version, crate::parse::hint(near)));
     }
     let words = package.take(thing.as_deref());
@@ -86,6 +86,11 @@ pub(crate) fn offer(said: &str, v: &Vocabulary) -> Option<String> {
     // what is imported is the whole, not its part
     let whole = p.wholes(id).filter(|i| p.own.contains(*i)).last()?;
     Some(format!(": it is in a package, write import {}.{whole}", p.name))
+}
+/// For a kind that nothing declares: the import that brings it.
+pub(crate) fn offer_kind(kind: &str, v: &Vocabulary) -> Option<String> {
+    let p = v.packages.values().find(|p| p.kind(kind).is_some())?;
+    Some(format!(": it is in a package, write import {}.{kind}", p.name))
 }
 /// For a thing typed by hand that nothing declares: the import that brings it, and its slot.
 pub(crate) fn holds(kind: &str, v: &Vocabulary, is: impl Fn(&str) -> bool) -> Option<String> {
@@ -110,7 +115,12 @@ pub(crate) fn unused(b: &Book) -> Vec<String> {
     let things = crate::thing::resolved(&crate::thing::Index::of(&b.vocabulary));
     let own = b.all.blocks.iter().filter(|x| matches!(x.body, Body::Thing(_))).filter_map(|x| things.get(&x.id));
     said.extend(own.flat_map(|t| t.relations.values().flatten().chain(&t.of).cloned()));
+    let keys: Vec<&String> = b.vocabulary.universes.values().flat_map(|u| &u.kinds).collect();
     let used = |x: &Import| {
+        // what is a key may be any of its kind
+        if keys.iter().any(|k| x.package.kind(k).is_some() && x.thing.as_ref().is_none_or(|n| n == *k)) {
+            return true;
+        }
         let of = |s: &String| x.package.own.contains(s) && x.thing.as_ref().is_none_or(|n| x.package.inside(s, n));
         let spoken = &x.package.words.pronunciations;
         said.iter().any(of) || b.files.iter().any(|(_, t)| crate::speech::said(spoken, t))

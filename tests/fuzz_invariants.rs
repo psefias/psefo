@@ -296,6 +296,7 @@ fn fuzz_evaluator_random_tables_never_panics_and_is_deterministic() {
             data: "t".into(),
             joins: vec![],
             key: "id".into(),
+            kinds: vec![],
             label: Some("name".into()),
             only: None,
             size: 5,

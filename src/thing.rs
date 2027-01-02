@@ -86,6 +86,7 @@ pub(crate) struct Index<'a> {
     chapters: HashMap<&'a str, usize>,
     /// Made when it is first asked: most texts say a thing by its id, and a catalogue has thousands.
     by: std::cell::OnceCell<HashMap<String, Vec<&'a str>>>,
+    marks: Vec<String>,
     /// What each conclusion by a rule says.
     concluded: IndexMap<String, Names>,
 }
@@ -94,7 +95,7 @@ impl<'a> Index<'a> {
         Index { chapters: chapters(doc), concluded: crate::reason::said(doc, v).unwrap_or_default(), ..Self::of(v) }
     }
     pub fn of(v: &'a Vocabulary) -> Self {
-        Index { v, chapters: HashMap::new(), by: std::cell::OnceCell::new(), concluded: IndexMap::new() }
+        Index { v, chapters: HashMap::new(), by: std::cell::OnceCell::new(), marks: marks(v), concluded: IndexMap::new() }
     }
     fn by(&self) -> &HashMap<String, Vec<&'a str>> {
         self.by.get_or_init(|| Self::spelled(self.v))
@@ -118,8 +119,12 @@ impl<'a> Index<'a> {
         own.or_else(|| self.spelt(written).first().copied())
     }
     /// All that have this spelling: more than one, when they are of other times.
+    /// The things that have a spelling another has too.
+    fn shared(&self) -> std::collections::HashSet<&'a str> {
+        self.by().values().filter(|ids| ids.len() > 1).flatten().copied().collect()
+    }
     fn spelt(&self, written: &str) -> &[&'a str] {
-        self.by().get(&same(written, self.v)).map_or(&[], Vec::as_slice)
+        self.by().get(&alike(written, &self.marks)).map_or(&[], Vec::as_slice)
     }
 }
 
@@ -412,12 +417,13 @@ pub(crate) fn undeclared(blocks: &[Option<crate::model::Block>], v: &Vocabulary)
         return out;
     }
     let x = Index::of(v);
+    let shared = if blocks.iter().flatten().any(|b| matches!(b.body, Body::Thing(_))) { x.shared() } else { Default::default() };
     let mut hints = HashMap::new();
     for (i, b) in blocks.iter().enumerate().filter_map(|(i, b)| Some((i, b.as_ref()?))) {
         let wrong = match &b.body {
             Body::Kind(k) => kind(&b.id, k, v),
             Body::Relation(r) => relation(&b.id, r, v, &mut hints),
-            Body::Thing(t) => thing(&b.id, t, &x, &mut hints),
+            Body::Thing(t) => thing(&b.id, t, &x, shared.contains(b.id.as_str()), &mut hints),
             Body::Entry(_) => v.things.contains_key(&b.id).then_some(&b.id).into_iter().cloned().map(taken).collect(),
             _ => b.inside.keys().filter(|id| v.things.contains_key(*id)).cloned().map(taken).collect(),
         };
@@ -470,14 +476,14 @@ fn relation<'a>(id: &str, r: &Tie, v: &'a Vocabulary, hints: &mut Hints<'a>) -> 
     }
     out
 }
-fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, hints: &mut Hints<'a>) -> Vec<Refusal> {
+fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints<'a>) -> Vec<Refusal> {
     let v = x.v;
     let mut out = vec![];
     if !v.kinds.contains_key(&t.kind) {
         return vec![unknown("kind", &t.kind, v.kinds.keys(), hints)];
     }
     let other = |o: &&&str| **o != id && !apart(t, &v.things[**o]);
-    let twice = names(t, v).into_iter().find_map(|s| x.spelt(&s).iter().find(other).map(|o| (s, *o)));
+    let twice = shared.then(|| names(t, v)).into_iter().flatten().find_map(|s| x.spelt(&s).iter().find(other).map(|o| (s, *o)));
     if let Some((s, o)) = twice {
         out.push(Refusal { code: "E204", why: format!("\"{s}\" is thing {id} and thing {o}: one thing has one name here") })
     }

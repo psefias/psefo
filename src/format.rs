@@ -2,7 +2,8 @@
 use crate::eval::Verdict;
 use crate::lexer::is_plain_name;
 use crate::model::*;
-use crate::rows::{Rows, keys_of, name_of};
+use crate::rows::{Rows, keys_of, name_of, text};
+use crate::typed;
 use indexmap::IndexMap;
 use serde_json::Value;
 
@@ -207,15 +208,35 @@ struct Writer<'a> {
 impl Writer<'_> {
     /// The name of an entity between quotes, when it leads back to the same key.
     fn named(&self, universe: &str, key: &Value, within: Option<&Filter>) -> Option<String> {
-        let (u, rows) = (self.v.universes.get(universe)?, self.rows?);
+        let u = self.v.universes.get(universe)?;
+        if let Some(id) = self.thing(u, key) {
+            return Some(word(id));
+        }
+        let rows = self.rows?;
         let name = name_of(rows, u, key)?;
         (keys_of(rows, u, &name, within) == [key.clone()]).then(|| quote(&name))
+    }
+    /// The thing that a key is, when its name leads back to the same key.
+    fn thing<'b>(&'b self, u: &'b Universe, key: &Value) -> Option<&'b str> {
+        if u.kinds.is_empty() {
+            return None;
+        }
+        // read without the rows, it is the name that the text has
+        if let Some(name) = key.get("name").and_then(Value::as_str) {
+            return typed::things(&self.v, &u.kinds).find(|(id, _)| *id == name).map(|(id, _)| id);
+        }
+        let rows = self.rows?;
+        let [(id, t)] = typed::named(&self.v, &u.kinds, &text(key))[..] else { return None };
+        (typed::keys(rows, u, id, t) == [key.clone()]).then_some(id)
     }
     fn entity(&self, set: &Set, key: &Value) -> String {
         if key.as_str().is_some_and(|k| k.starts_with('?')) {
             return cell(key);
         }
         if let Some(u) = self.v.universes.get(&set.over) {
+            if let Some(id) = self.thing(u, key) {
+                return word(id);
+            }
             if u.label.is_none() {
                 return if key.is_number() { format!("{} {}", column(&u.key), cell(key)) } else { cell(key) };
             }
@@ -1001,7 +1022,12 @@ impl Writer<'_> {
                 .collect(),
             Body::Universe(u) => {
                 let mut out = rows(&u.data, &u.joins, &u.only);
-                out.push(format!("key {}", column(&u.key)));
+                let kinds = if u.kinds.is_empty() {
+                    String::new()
+                } else {
+                    format!(" of {}", u.kinds.iter().map(|k| word(k)).collect::<Vec<_>>().join(", "))
+                };
+                out.push(format!("key {}{kinds}", column(&u.key)));
                 out.extend(u.label.as_ref().map(|l| format!("label {}", column(l))));
                 out.push(format!("size {}", u.size));
                 out.extend(u.sizes.iter().map(|(c, s)| {
