@@ -3521,6 +3521,13 @@
             "null"
           ]
         },
+        "again": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Life"
+          },
+          "description": "The other times it was, after the first: an office held twice, with somebody else between."
+        },
         "deprecated": {
           "anyOf": [
             {
@@ -3560,6 +3567,24 @@
         "is"
       ],
       "description": "A thing with a name of its own, where it is read, and the others it relates to."
+    },
+    "Life": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "until": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from"
+      ],
+      "description": "One more time that a thing was."
     },
     "Deprecated": {
       "type": "object",

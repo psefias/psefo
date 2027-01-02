@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **A thing that was, stopped and was again**: a line `from 2017-01-20 until 2021-01-20` for each time, in order. Who held an office twice was there on the days of the other between, and `from things … on DAY` gave two.
+
 ## [0.22.0] - 2027-01-02
 
 ### Added

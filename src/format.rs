@@ -941,8 +941,14 @@ impl Writer<'_> {
                     .iter()
                     .map(|(r, ends)| format!("{} {}", word(r), ends.iter().map(end).collect::<Vec<_>>().join(", ")));
                 let book = t.book.as_ref().map(|b| format!("book {}", word(b)));
-                let from = t.from.as_ref().map(|d| format!("from {d}"));
-                let until = t.until.as_ref().map(|d| format!("until {d}"));
+                // one time is two lines, as it always was; of many, each has its line
+                let days = |(from, until): (Option<&str>, Option<&str>)| {
+                    [from.map(|d| format!("from {d}")), until.map(|d| format!("until {d}"))].into_iter().flatten()
+                };
+                let lives: Vec<String> = match &t.again[..] {
+                    [] => t.lives().flat_map(days).collect(),
+                    _ => t.lives().map(|l| days(l).collect::<Vec<_>>().join(" ")).collect(),
+                };
                 let deprecated = t.deprecated.as_ref().map(|d| {
                     let instead = d.instead.as_ref().map(|i| format!("use {} ", word(i))).unwrap_or_default();
                     format!("deprecated {instead}because {}", quote(&d.because))
@@ -955,8 +961,7 @@ impl Writer<'_> {
                     .chain(also)
                     .chain(origin(&t.origin))
                     .chain(book)
-                    .chain(from)
-                    .chain(until)
+                    .chain(lives)
                     .chain(deprecated);
                 let images = t.images.iter().map(|i| {
                     let shows = if i.shows.is_empty() { String::new() } else { format!(" shows{}", said(&i.shows)) };

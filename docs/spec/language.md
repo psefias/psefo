@@ -87,6 +87,7 @@ thing mp_y is mp "900/2019"
 - **Two of other times may have one name**: the party "PSD" that has `until 2003-02-11` and the one that has `from 2011-09-27`. Each has its slot. With no dates, or with dates that cross, they are refused (`E204`); a relation that says such a name by its spelling is refused too (`E203`).
 - **When it was, and what a reader of the catalogue has to know** go under its source, in this order: `from 1980-06-30`, `until 2017-12-19`, `deprecated use NAME because "…"`, `note "…"`.
   - `from` and `until` are of the thing, in the world: the first day and the last. One with no `until` still is. A book may say one that ended, with no warning.
+  - One that was, stopped and was again has a line for each time, in order: `from 2017-01-20 until 2021-01-20`, and under it `from 2025-01-20`. Each time but the last has its `until`, and none begins before the one above ended (`E003`). `on DAY`, a value of a year, and who may have the same name look at each of them.
   - `deprecated` is of the name, in the catalogue: a text that says it has a warning of the kind `deprecated`, with the line and the name to say in its place. The book still compiles. `use` may be left out; `because` may not.
   - `note` may come more than once. No text prints it. `psefo tree` has all of these under `things`.
 - **A picture of it** goes under its notes: `image "https://…/photo.jpg" credit "…" license "CC-BY-4.0" sha256 "…"`. Who made it, what it may be used for and the print of the file are needed (`E103`); `shows pt "…" en "…"` says what it shows to who does not see it. A flag and the arms are two lines. The package keeps the address, and not the file. Psefo does not open it: who shows a picture compares its print first, because what is at an address may change. A thing is proved by its `source`, and never by its image.
@@ -158,7 +159,7 @@ ask where_was_ana
 |---|---|
 | `id`, `is` | the name of the thing, and what it is |
 | `also` | its other spellings; a code of the rows is joined by any of them |
-| `from`, `until` | its first day and its last |
+| `from`, `until` | its first day and its last; with `on DAY`, those of the time that has the day |
 | `of`, `of.is` | what it is a part of: the name, and what that is |
 | `RELATION`, `RELATION.is` | the other end, where no thing of the kind has more than one |
 
