@@ -68,7 +68,7 @@ psefo world books                 # every book as one context
 psefo trust book.psefo            # what it takes on trust
 ```
 
-What somebody said is a `quote` over an archived text, and an idea is `concluded` from other statements: each falls with what it stands on. See [Proofs, Speech & Conclusions](https://psefo.psefia.com/docs.html#proofs), with what the program does not prove.
+What somebody said is a `quote` over an archived text, and an idea is `concluded` from other statements: each falls with what it stands on. A `rule` is a step written once, and the program checks each conclusion that takes it. See [Proofs, Speech & Conclusions](https://psefo.psefia.com/docs.html#proofs), with what the program does not prove.
 
 ## Documentation & Interactive Tools
 
@@ -81,7 +81,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 | **Normative Standard (RFC 2119)** | [psefo.psefia.com/docs.html#standard](https://psefo.psefia.com/docs.html#standard) |
 | **Language Reference &amp; Statements** | [psefo.psefia.com/docs.html#statements](https://psefo.psefia.com/docs.html#statements) |
 | **Proofs, Speech &amp; Conclusions** | [psefo.psefia.com/docs.html#proofs](https://psefo.psefia.com/docs.html#proofs) |
-| **45 Diagnostic Codes (`E001`–`E701`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
+| **46 Diagnostic Codes (`E001`–`E701`)** | [psefo.psefia.com/docs.html#diagnostics](https://psefo.psefia.com/docs.html#diagnostics) |
 | **Formal Grammar (EBNF)** | [psefo.psefia.com/docs.html#grammar](https://psefo.psefia.com/docs.html#grammar) |
 | **JSON Schemas &amp; Live Validator** | [psefo.psefia.com/schema-check.html](https://psefo.psefia.com/schema-check.html) |
 | **Offline Claim Receipt Verifier (WASM)** | [psefo.psefia.com/schema-check.html?schema=receipt](https://psefo.psefia.com/schema-check.html?schema=receipt) |

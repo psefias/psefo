@@ -41,7 +41,7 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
   [Layer 2] Autoformalizer + Closed-Loop RLVR  ◄── Vocabulary & Frozen JSONL
          │  candidate .psefo block                      ▲
          ▼                                              │
-  [Symbolic Kernel] psefo (parse · 45 diagnostic codes · BigUint/Rat · 4 SHA-256 prints)
+  [Symbolic Kernel] psefo (parse · 46 diagnostic codes · BigUint/Rat · 4 SHA-256 prints)
          │                                              │
          ├──► E001–E501 / false / unproven ─────────────┘  (exact RLVR reward in ~146 µs)
          │
