@@ -863,7 +863,15 @@ impl Writer<'_> {
             }
             Body::Rule(r) => {
                 let mut out: Vec<String> = vec![];
-                for e in &r.when {
+                for n in &r.when {
+                    let e = match n {
+                        Needed::Concluded { by, with } => {
+                            let with = with.iter().map(|(k, x)| format!("{} {}", column(k), cell(x))).collect::<Vec<_>>();
+                            out.push(format!("when by {} {}", word(by), with.join(", ")));
+                            continue;
+                        }
+                        Needed::Claim(e) => e,
+                    };
                     let Some(c) = &e.claim else { continue };
                     let mut lines = self.statement(e, c).0.into_iter();
                     out.extend(lines.next().map(|l| format!("when {l}")));

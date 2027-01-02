@@ -232,6 +232,74 @@ def at_random(psefo, books, seed=1):
     return seen, wrong, unknown, refused
 
 
+def steps(psefo):
+    """Conclusions that hold, that fall one and two steps away, and that something undoes; then the same with a step changed."""
+    text = """universe cities
+  from "c"
+  key city
+  size 3
+
+period y
+  covers 2022
+
+measure loans
+  from "c"
+  value loans
+  unit "books"
+  during y
+
+rule more
+  when loans of city "?a" is higher_than loans of city "?b"
+  says en "{a} reads more than {b}"
+  because "so"
+
+rule far
+  when by more a "?x", b "?y"
+  when by more a "?y", b "?z"
+  says en "{x} reads more than {z}"
+  because "so"
+
+claim ns
+  loans of city "N" is higher_than loans of city "S"
+
+claim se
+  loans of city "S" is higher_than loans of city "E"
+
+claim en
+  loans of city "E" is higher_than loans of city "N"
+
+concluded a by more from ns
+concluded b by more from se
+concluded c by more from en
+concluded d by far from a, b
+concluded e by far from b, c
+concluded f by far from a, b unless ns
+concluded g from e because "so"
+concluded h from a because "so"
+"""
+    want = dict(a="holds", b="holds", c="falls", d="holds", e="falls", f="falls", g="falls", h="holds")
+    with tempfile.TemporaryDirectory() as d:
+        path = lambda name: os.path.join(d, name)
+        open(path("a.psefo"), "w").write(text)
+        rows = [("N", 6), ("S", 3), ("E", 1)]
+        open(path("c.jsonl"), "w").write("".join(f'{{"city":"{c}","loans":{n}}}\n' for c, n in rows))
+        run = lambda *a: subprocess.run([psefo, *a, path("a.psefo"), "--data", d], capture_output=True, text=True)
+        tree, told = json.loads(run("tree").stdout), run("check").stdout + run("check").stderr
+        own = verify.answers_of(tree, d)
+        wrong = []
+        if verify.conclusions(tree, own) != want:
+            wrong.append(f"steps: {verify.conclusions(tree, own)}")
+        fallen = set(verify.re.findall(r"the conclusion (\S+) falls:", told))
+        if fallen != {k for k, v in want.items() if v == "falls"}:
+            wrong.append(f"steps: the engine says that these fall: {sorted(fallen)}")
+        for name, field, value in (("a", "premises", ["d"]), ("d", "premises", ["b", "a"]), ("d", "premises", ["a"]), ("a", "rule", "no")):
+            other = json.loads(json.dumps(tree))
+            other["numbers"][name][field] = value
+            if verify.conclusions(other, own)[name] != "no step":
+                wrong.append(f"steps: {name} with {field} {value} is accepted")
+    return len(want), wrong
+
+
 def main():
     psefo, books, seed = os.path.abspath(sys.argv[1]), *(int(x) for x in (sys.argv[2:] + ["20", "1"][len(sys.argv) - 2 :]))
     n, wrong, unknown = conformance(psefo)
@@ -239,12 +307,14 @@ def main():
     print("\n".join(wrong + unknown))
     spoken = speech(psefo)
     print(f"speech: {len(spoken)} wrong", *spoken, sep="\n")
+    drawn, crooked = steps(psefo)
+    print(f"steps: {drawn} conclusions, {len(crooked)} wrong", *crooked, sep="\n")
     seen, different, strange, refused = at_random(psefo, books, seed)
     print(f"at random: {seen}, {len(different)} different, not known {strange}, refused {len(refused)}")
     print("\n".join(different[:8]))
     for k, v in list(refused.items())[:12]:
         print("refused:", k, "|", v)
-    return 1 if wrong or spoken or different else 0
+    return 1 if wrong or spoken or crooked or different else 0
 
 
 if __name__ == "__main__":

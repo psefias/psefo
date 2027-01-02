@@ -2,7 +2,7 @@
 //! is never called proved. What the program holds is its ground: it falls with any statement it is drawn from.
 use crate::{
     Evaluation, Verdict,
-    model::{Claim, Document, Entry, Kind, Names, Rule, Vocabulary},
+    model::{Claim, Document, Entry, Kind, Names, Needed, Rule, Vocabulary},
     parse,
 };
 use indexmap::{IndexMap, IndexSet};
@@ -47,19 +47,28 @@ pub(crate) fn sound(all: &Document, v: &Vocabulary) -> Result<(), String> {
 fn form(e: &Entry) -> Value {
     serde_json::json!({ "claim": e.claim, "value": e.exact.as_ref().map(|x| Value::from(x.as_str())).or_else(|| e.value.clone()) })
 }
-/// What is wrong in a rule: a value of its words that no form gives, or a number that nothing proves.
-pub(crate) fn invalid(r: &Rule) -> Option<String> {
-    fn open<'a>(v: &'a Value, out: &mut IndexSet<&'a str>) {
+/// The cells of a rule that stand for any value.
+fn open(r: &Rule) -> IndexSet<String> {
+    fn of(v: &Value, out: &mut IndexSet<String>) {
         match v {
-            Value::String(s) => out.extend(s.strip_prefix('?')),
-            Value::Array(a) => a.iter().for_each(|x| open(x, out)),
-            Value::Object(o) => o.values().for_each(|x| open(x, out)),
+            Value::String(s) => out.extend(s.strip_prefix('?').map(str::to_owned)),
+            Value::Array(a) => a.iter().for_each(|x| of(x, out)),
+            Value::Object(o) => o.values().for_each(|x| of(x, out)),
             _ => {}
         }
     }
-    let forms: Vec<Value> = r.when.iter().map(form).collect();
-    let mut given = IndexSet::new();
-    forms.iter().for_each(|f| open(f, &mut given));
+    let mut out = IndexSet::new();
+    for n in &r.when {
+        match n {
+            Needed::Claim(e) => of(&form(e), &mut out),
+            Needed::Concluded { with, .. } => with.values().for_each(|x| of(x, &mut out)),
+        }
+    }
+    out
+}
+/// What is wrong in a rule: a value of its words that no form gives, or a number that nothing proves.
+pub(crate) fn invalid(r: &Rule) -> Option<String> {
+    let given = open(r);
     r.says.iter().find_map(|(language, words)| {
         let mut wrong = None;
         let plain = crate::thing::replace(words, |inside| {
@@ -102,47 +111,88 @@ fn name(all: &Document, ids: &[String], key: &Value) -> Option<String> {
         .collect();
     (names.len() == 1).then(|| names[0].clone())
 }
-/// What each conclusion by a rule says, in each language. Refused when what it is drawn from does not have the rule's form.
+/// The values of each conclusion by a rule. Refused when what it is drawn from does not have the rule's form.
+fn steps(entries: &IndexMap<String, Entry>, v: &Vocabulary) -> Result<IndexMap<String, IndexMap<String, Value>>, String> {
+    for (id, r) in &v.rules {
+        for n in &r.when {
+            let Needed::Concluded { by, with } = n else { continue };
+            let Some(other) = v.rules.get(by) else {
+                let near = parse::nearest(by, v.rules.keys().map(String::as_str));
+                return Err(format!(
+                    "E203: the rule {id} needs a conclusion by {by}, and there is no such rule{}",
+                    parse::hint(near)
+                ));
+            };
+            if let Some(k) = with.keys().find(|k| !open(other).contains(*k)) {
+                return Err(format!("E203: the rule {id} asks for \"{k}\" of {by}, and {by} has no \"?{k}\""));
+            }
+        }
+    }
+    let mut out: IndexMap<String, IndexMap<String, Value>> = IndexMap::new();
+    // a conclusion waits for the ones it is drawn from; the ones in a circle wait forever, and `sound` says so
+    loop {
+        let before = out.len();
+        for (id, e) in entries {
+            let Some(by) = e.rule.as_ref().filter(|_| !out.contains_key(id)) else { continue };
+            let Some(r) = v.rules.get(by) else {
+                let near = parse::nearest(by, v.rules.keys().map(String::as_str));
+                return Err(format!("E203: {id} is concluded by {by}, and there is no such rule{}", parse::hint(near)));
+            };
+            if r.when.len() != e.premises.len() {
+                return Err(format!("E309: {id} is drawn from {}, and the rule {by} needs {}", e.premises.len(), r.when.len()));
+            }
+            let (mut given, mut waits) = (IndexMap::new(), false);
+            for (p, needed) in e.premises.iter().zip(&r.when) {
+                // `sound` says which one is not there
+                let Some(entry) = entries.get(p) else { continue };
+                let has = match needed {
+                    Needed::Claim(needed) => {
+                        // the value of "2 times" is a part of what the claim says; what only prints is not
+                        let mut of_claim = form(entry);
+                        if needed.value.is_none() {
+                            of_claim["value"] = Value::Null
+                        }
+                        entry.claim.is_some() && matches(&form(needed), &of_claim, &mut given)
+                    }
+                    Needed::Concluded { by, with } if entry.rule.as_ref() == Some(by) => match out.get(p) {
+                        Some(of) => with.iter().all(|(k, x)| of.get(k).is_some_and(|is| matches(x, is, &mut given))),
+                        None => {
+                            waits = true;
+                            true
+                        }
+                    },
+                    Needed::Concluded { .. } => false,
+                };
+                if !has {
+                    return Err(format!("E309: {id} follows by {by}, and {p} does not have the form that the rule needs"));
+                }
+            }
+            if !waits {
+                out.insert(id.clone(), given);
+            }
+        }
+        if out.len() == before {
+            return Ok(out);
+        }
+    }
+}
+/// What each conclusion by a rule says, in each language.
 pub(crate) fn said(all: &Document, v: &Vocabulary) -> Result<IndexMap<String, Names>, String> {
     let (entries, mut out) = (all.entries(), IndexMap::new());
-    for (id, e) in &entries {
-        let Some(by) = &e.rule else { continue };
-        let Some(r) = v.rules.get(by) else {
-            let near = parse::nearest(by, v.rules.keys().map(String::as_str));
-            return Err(format!("E203: {id} is concluded by {by}, and there is no such rule{}", parse::hint(near)));
-        };
-        if r.when.len() != e.premises.len() {
-            return Err(format!("E309: {id} is drawn from {}, and the rule {by} needs {}", e.premises.len(), r.when.len()));
-        }
-        let mut given = IndexMap::new();
-        for (p, needed) in e.premises.iter().zip(&r.when) {
-            // `sound` says which one is not there
-            let Some(entry) = entries.get(p) else { continue };
-            // the value of "2 times" is a part of what the claim says; what only prints is not
-            let of_form = form(needed);
-            let mut of_claim = form(entry);
-            if needed.value.is_none() {
-                of_claim["value"] = Value::Null
-            }
-            if !matches(&of_form, &of_claim, &mut given) {
-                return Err(format!("E309: {id} follows by {by}, and {p} does not have the form that the rule needs"));
-            }
-        }
-        let mut printed = IndexMap::new();
-        for (k, x) in given {
-            let written = match &x {
-                // read without the data: the name as it is written
-                Value::Object(o) => o.get("name").and_then(Value::as_str).map(str::to_owned),
-                _ => name(all, &e.premises, &x),
-            };
-            printed.insert(k, (written, x));
-        }
+    for (id, given) in steps(&entries, v)? {
+        let Some(r) = entries[&id].rule.as_ref().and_then(|by| v.rules.get(by)) else { continue };
+        let ground: Vec<String> = under(&id, &entries).into_iter().collect();
         let mut names = Names::new();
         for (language, words) in &r.says {
             let mut code = None;
             let text = crate::thing::replace(words, |inside| {
-                let (written, x) = printed.get(inside)?;
-                Some(written.clone().unwrap_or_else(|| {
+                let x = given.get(inside)?;
+                let written = match x {
+                    // read without the data: the name as it is written
+                    Value::Object(o) => o.get("name").and_then(Value::as_str).map(str::to_owned),
+                    _ => name(all, &ground, x),
+                };
+                Some(written.unwrap_or_else(|| {
                     let t = x.as_str().map_or_else(|| x.to_string(), str::to_owned);
                     let digits = t.chars().all(|c| c.is_ascii_digit());
                     if (digits && t.len() != 4) || x.is_object() || x.is_array() {
@@ -156,7 +206,7 @@ pub(crate) fn said(all: &Document, v: &Vocabulary) -> Result<IndexMap<String, Na
             }
             names.insert(language.clone(), text);
         }
-        out.insert(id.clone(), names);
+        out.insert(id, names);
     }
     Ok(out)
 }

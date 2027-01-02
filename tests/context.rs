@@ -211,6 +211,87 @@ fn a_conclusion_by_a_rule_has_its_step_checked_and_says_only_what_the_rule_gives
 }
 
 #[test]
+fn a_rule_may_need_another_conclusion_and_the_second_verifier_follows_each_step() {
+    let s = Shelf::new("chain");
+    let rows = format!("{ROWS}{{\"city\":3,\"name\":\"East\",\"loans\":10}}\n");
+    let rules = format!(
+        "{RULE}\nrule reads_more_through\n  when by reads_more a \"?x\", b \"?y\"\n  when by reads_more a \"?y\", b \"?z\"\n  says en \"{{x}}, through {{y}}, reads more than {{z}}\"\n  because \"more than more is more\"\n"
+    );
+    let over = |id: &str, a: &str, b: &str| {
+        format!(
+            "\n  claim {id}\n    loans of \"{a}\" in cities\n    is higher_than\n    loans of \"{b}\" in cities\n\n  concluded {id}_more\n    by reads_more\n    from {id}\n"
+        )
+    };
+    let chain = |from: &str| format!("\n  concluded far\n    by reads_more_through\n    from {from}\n");
+    let build = |steps: &str, rules: &str| {
+        s.book("a", steps, "So {far}. It is so.{=two_more}");
+        s.write("a/data/city.jsonl", &rows);
+        let path = s.0.join("a/psefo/book.psefo");
+        let book = fs::read_to_string(&path).unwrap();
+        let book = book.replace("\npsefo a_a\n", &format!("{rules}\npsefo a_a\n")).replace("rows 2", "rows 3");
+        let book = book.replace("size 2", "size 3").replace(&sha256(ROWS.as_bytes()), &sha256(rows.as_bytes()));
+        fs::write(path, book).unwrap();
+        s.run(&["build", "a", "--strict"])
+    };
+    let steps = |last: (&str, &str)| over("one", "North", "South") + &over("two", last.0, last.1);
+    let (code, out, _) = build(&(steps(("South", "East")) + &chain("one_more, two_more")), &rules);
+    assert_eq!(code, 0, "{out}");
+    let (_, tree, _) = s.run(&["tree", "a/psefo/book.psefo", "--data", "a/data"]);
+    assert!(tree.contains("So North, through South, reads more than East{=far}."), "{tree}");
+    let (_, once, _) = s.run(&["fmt", "a/psefo/book.psefo", "--data", "a/data"]);
+    assert!(once.contains("  when by reads_more a \"?x\", b \"?y\"\n"), "{once}");
+    let (_, why, _) = s.run(&["why", "far", "a/psefo/book.psefo", "--data", "a/data"]);
+    assert!(why.contains("rule reads_more is taken") && why.contains("rule reads_more_through is taken"), "{why}");
+
+    // a verifier with no code of this one follows the steps of the tree, and refuses a tree with another middle
+    let second = |tree: &str| {
+        s.write("tree.json", tree);
+        s.write("answer.json", &s.run(&["check", "a/psefo/book.psefo", "--data", "a/data", "--json"]).1);
+        let verify = concat!(env!("CARGO_MANIFEST_DIR"), "/second/verify.py");
+        let args = ["tree.json", "a/data", "--against", "answer.json"];
+        let o = Command::new("python3").arg(verify).args(args).current_dir(&s.0).output().unwrap();
+        (o.status.code().unwrap(), String::from_utf8(o.stdout).unwrap() + &String::from_utf8(o.stderr).unwrap())
+    };
+    let (code, out) = second(&tree);
+    assert!(code == 0 && out.contains("3 of 3 conclusions hold"), "{out}");
+    let mut other: Value = serde_json::from_str(&tree).unwrap();
+    other["numbers"]["far"]["premises"] = serde_json::json!(["two_more", "one_more"]);
+    let (code, out) = second(&other.to_string());
+    assert!(code == 1 && out.contains("DIFFERENT far: here no step"), "{out}");
+
+    for (steps, rules, why) in [
+        // the middle is not the same one
+        (
+            steps(("North", "East")) + &chain("one_more, two_more"),
+            rules.clone(),
+            "E309: far follows by reads_more_through, and two_more",
+        ),
+        // a claim is not a conclusion
+        (
+            steps(("South", "East")) + &chain("one_more, two"),
+            rules.clone(),
+            "E309: far follows by reads_more_through, and two does",
+        ),
+        (steps(("South", "East")) + &chain("one_more, far"), rules.clone(), "E309"),
+        (
+            steps(("South", "East")) + &chain("one_more, two_more"),
+            rules.replace("when by reads_more a", "when by reads_mor a"),
+            "E203: the rule reads_more_through needs a conclusion by reads_mor",
+        ),
+        (steps(("South", "East")) + &chain("one_more, two_more"), rules.replace("b \"?z\"", "c \"?z\""), "has no \"?c\""),
+        // a false claim brings down what is two steps away
+        (
+            over("one", "South", "North") + &over("two", "North", "East") + &chain("one_more, two_more"),
+            rules.clone(),
+            "far falls: one_more falls: one is false",
+        ),
+    ] {
+        let (code, out, _) = build(&steps, &rules);
+        assert!(code != 0 && out.contains(why), "{why}: {out}");
+    }
+}
+
+#[test]
 fn a_strict_build_takes_no_statement_with_nothing_behind_it() {
     let s = Shelf::new("strict");
     for (text, bare) in [

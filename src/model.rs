@@ -266,13 +266,25 @@ pub struct Inverse {
     pub name: String,
     pub says: Names,
 }
+/// The form of a statement that a rule needs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum Needed {
+    /// A conclusion by a rule, with the values its words had: `by reads_more a "?x", b "?y"`.
+    Concluded {
+        by: String,
+        with: IndexMap<String, Value>,
+    },
+    Claim(Box<Entry>),
+}
 /// A step that a book may take many times: when claims of these forms hold, these words may be said. The program does not
 /// prove the rule, which `trust` names; it does check that each conclusion by it has claims of these forms.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Rule {
     /// The forms, in order. A cell that starts with "?" stands for any value, the same one everywhere in the rule.
-    pub when: Vec<Entry>,
+    pub when: Vec<Needed>,
     /// What follows, with `{a}` for the value of "?a".
     pub says: Names,
     pub because: String,

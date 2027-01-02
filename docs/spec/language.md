@@ -388,6 +388,18 @@ concluded busier
 
 `{busier}` prints "North reads more than South". The program checks the step: each statement after `from` has the form that stands in its place after `when`, and `"?a"` is the same value everywhere in the rule. Another form, another number of statements, or a value that would print as a code is refused (`E309`). A form with a size, `is 2 times`, takes that size and no other: for any size write `higher_than` or `lower_than`. The words of a rule have no number. The program does not prove the rule: `psefo trust` names it, with its `because`, once for all its conclusions, and the conclusion still falls with what it is drawn from. A rule may be in a file that several books import.
 
+A rule may need what another rule concludes, by the values of its words, so that steps make a chain:
+
+```psefo
+rule reads_more_through
+  when by reads_more a "?x", b "?y"
+  when by reads_more a "?y", b "?z"
+  says pt "{x} lê mais que {z}" en "{x} reads more than {z}"
+  because "more than more is more"
+```
+
+The middle has to be the same city in both. One false claim brings down every conclusion above it.
+
 A statement that only a conclusion uses needs no place in the text (`E304` does not ask for it).
 
 What another book proves is cited from it: under the source, `proved_in LIBRARY claim north` names the book by its name and the claim by its own. `psefo check … --shelf DIR` and `psefo build DIR --shelf DIR` read that book and refuse this one when it is not in the shelf, when it has no such claim (`E203`), or when the claim is not recorded as true for what it says now, or proves another value (`E210`). A number with decimals may be the other one rounded. The program trusts the answer recorded in the other book and does not read its rows: run `psefo build` there for that.

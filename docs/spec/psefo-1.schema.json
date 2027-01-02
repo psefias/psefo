@@ -3139,7 +3139,7 @@
         "when": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Entry"
+            "$ref": "#/$defs/Needed"
           },
           "description": "The forms, in order. A cell that starts with \"?\" stands for any value, the same one everywhere in the rule."
         },
@@ -3160,6 +3160,31 @@
         "because"
       ],
       "description": "A step that a book may take many times: when claims of these forms hold, these words may be said. The program does not\nprove the rule, which `trust` names; it does check that each conclusion by it has claims of these forms."
+    },
+    "Needed": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "with": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "required": [
+            "by",
+            "with"
+          ],
+          "description": "A conclusion by a rule, with the values its words had: `by reads_more a \"?x\", b \"?y\"`."
+        },
+        {
+          "$ref": "#/$defs/Entry"
+        }
+      ],
+      "description": "The form of a statement that a rule needs."
     },
     "Entry": {
       "type": "object",

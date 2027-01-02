@@ -179,9 +179,10 @@ kind        = "kind" NAME "name" said [ "short" ( STRING | said ) ] [ "number" s
                  before the number in full, "nº"; "of": what goes before it when a part of it is said in full, "da"; "also": other ways to write it, which are read and never printed *)
 relation    = "relation" NAME "from" NAME { "," NAME } "to" NAME { "," NAME } "says" said [ "inverse" NAME said ] ;
               (* NAME after "from" and "to": kinds; after "inverse": the same relation said from its other side *)
-rule        = "rule" NAME "when" statement { "when" statement } "says" said "because" STRING ;
+rule        = "rule" NAME "when" needed { "when" needed } "says" said "because" STRING ;
               (* a step that conclusions take: claims of these forms, in order. A cell "?a" stands for any value, the same one in the
-                 whole rule, and "{a}" in its words prints it. The words have no number: a claim proves one *)
+                 whole rule, and "{a}" in its words prints it. After "by", a conclusion by that rule, with its values. The words have no number: a claim proves one *)
+needed      = statement | "by" NAME NAME STRING { "," NAME STRING } ;
 thing       = "thing" NAME "is" NAME STRING [ "of" NAME ] [ "also" texts ] origin [ "book" NAME ] { NAME other { "," other } } ;
               (* NAME after "is": its kind; after "of": the thing it is a part of, as the law of an article; after "book": the book of
                  the shelf it is, by its name, which `psefo check --shelf` looks for; then a line for each relation it has, once, from its first side *)

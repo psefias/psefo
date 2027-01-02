@@ -4678,7 +4678,13 @@ impl<'a> Parser<'a> {
                 let id = self.name("a name")?;
                 let mut when = vec![];
                 while self.word("when") {
-                    when.push(self.statement()?);
+                    when.push(if self.word("by") {
+                        let by = self.name("a rule")?;
+                        let with = self.filter()?;
+                        Needed::Concluded { by, with: with.into_iter().collect() }
+                    } else {
+                        Needed::Claim(Box::new(self.statement()?))
+                    });
                 }
                 if when.is_empty() {
                     return self.fail("E103", "a rule says what it needs: when CLAIM, with \"?a\" for any value");
