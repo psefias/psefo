@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **Two packages that say one name in two ways**: the second took the place of the first, and a text printed its words. They are refused (`E204`); what is the same in both is one thing.
+
 ## [0.19.0] - 2027-01-02
 
 ### Added

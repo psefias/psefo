@@ -5123,6 +5123,16 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     for (i, r) in crate::thing::undeclared(&blocks, &vocabulary) {
         problems.push(Problem { code: r.code, line: groups[i][0].line, column: groups[i][0].column, message: r.why })
     }
+    // what two packages say of one name is one thing: the second would change the words of the first
+    let mut brought = outer.clone();
+    for (b, g) in blocks.iter().zip(&groups) {
+        let Some(Block { body: Body::Package(x), .. }) = b else { continue };
+        if let Some(name) = crate::pack::clash(&brought, &x.words) {
+            let message = format!("{name} of {} is not the {name} that is already here", x.package.name);
+            problems.push(Problem { code: "E204", line: g[0].line, column: g[0].column, message })
+        }
+        brought.extend(&x.words)
+    }
     // one meaning a name, here and in the dictionary
     let mut seen: HashSet<String> = HashSet::new();
     seen.extend(outer.periods.keys().map(|k| format!("period {k}")));
