@@ -34,6 +34,13 @@ jobs:
 
           VERSION="$(cargo metadata --format-version 1 --no-deps | node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => console.log(JSON.parse(s).packages.find(p => p.name === "psefo").version))')"
 
+          # the core first: psefo needs it there
+          if curl -sSf -A "psefo-ci-publish/1.0" "https://crates.io/api/v1/crates/psefo-core/${VERSION}" >/dev/null 2>&1; then
+            echo "psefo-core ${VERSION} is already published on crates.io."
+          else
+            cargo publish --locked -p psefo-core
+          fi
+
           if curl -sSf -A "psefo-ci-publish/1.0" "https://crates.io/api/v1/crates/psefo/${VERSION}" >/dev/null 2>&1; then
             echo "psefo ${VERSION} is already published on crates.io."
           else

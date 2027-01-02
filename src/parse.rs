@@ -50,8 +50,8 @@ pub(crate) fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) 
         for i in 0..=m {
             dp[i * w] = i;
         }
-        for j in 1..=n {
-            dp[j] = j;
+        for (j, x) in dp.iter_mut().enumerate().take(n + 1).skip(1) {
+            *x = j;
         }
         for i in 1..=m {
             for j in 1..=n {

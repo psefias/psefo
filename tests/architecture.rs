@@ -35,3 +35,24 @@ fn the_core_reads_no_file_and_no_network() {
     }
     assert!(core > 20 && wrong.is_empty(), "{core} files of the core: {wrong:?}");
 }
+
+/// The crate that decides has no door to the outside, and knows no block of a book: the compiler refuses a name of `psefo` in
+/// it, and this refuses one written again there.
+#[test]
+fn what_decides_knows_no_file_and_no_book() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("core/src");
+    let mut all = vec![];
+    files(&root, &mut all);
+    let blocks = ["Table", "Dossier", "Figure", "Video", "Scene", "Passage", "Section", "Front", "Desk", "Document"];
+    let mut wrong = vec![];
+    for path in &all {
+        let text = fs::read_to_string(path).unwrap();
+        for (i, line) in text.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
+            let block = |b: &&&str| line.contains(&format!("struct {b} ")) || line.contains(&format!("enum {b} "));
+            if let Some(w) = OUTSIDE.iter().find(|w| line.contains(**w)).or(blocks.iter().find(block)) {
+                wrong.push(format!("{path}:{}: {w}", i + 1))
+            }
+        }
+    }
+    assert!(all.len() > 10 && wrong.is_empty(), "{wrong:?}");
+}

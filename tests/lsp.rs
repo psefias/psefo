@@ -491,6 +491,7 @@ fn the_editor_knows_the_packages_and_the_things_of_the_other_files() {
     let (of_a, of_b) = (problems("a.psefo", a), problems("b.psefo", b));
     let unknown = problems("c.psefo", "psefo q\n\n  en\n    The {act_9}.\n");
     child.kill().unwrap();
+    child.wait().unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(of_a.is_empty() && of_b.is_empty(), "{of_a:?} {of_b:?}");
     assert!(unknown.iter().any(|d| d.to_string().contains("act_9")), "{unknown:?}");

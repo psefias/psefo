@@ -24,9 +24,10 @@ source = ["dep:csv", "dep:postgres", "dep:rustls", "dep:tokio-postgres-rustls", 
 # columnar frozen datasets in Apache Parquet (Zstd + column pruning), native targets only
 parquet = ["dep:parquet"]
 # makes spec/psefo-1.schema.json again: cargo test --features schema
-schema = ["dep:schemars"]
+schema = ["dep:schemars", "psefo-core/schema"]
 
 [dependencies]
+psefo-core = { version = "0.17.0", path = "core" }
 ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
 fips204 = { version = "0.5", default-features = false, features = ["ml-dsa-65"] }
 fips205 = { version = "0.5", default-features = false, features = ["slh-dsa-sha2-128s"] }
@@ -56,7 +57,7 @@ name = "neural_bench"
 jsonschema = { version = "0.33", default-features = false }
 
 [workspace]
-members = ["wasm"]
+members = ["core", "wasm"]
 exclude = ["fuzz"]
 
 [profile.release]

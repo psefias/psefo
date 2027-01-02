@@ -181,11 +181,12 @@ fn value_of(v: &Vocabulary, scalar: &Scalar, over: &str, key: Value) -> Claim {
 /// The answers of a document's questions, by their ids.
 pub fn answers(doc: &Document, v: &Vocabulary, rows: &dyn Rows) -> IndexMap<String, Answer> {
     let (entries, none) = (doc.questions(), IndexMap::new());
-    let with = Evaluator::new(v, &none, rows);
+    let evaluator = Evaluator::new(v, &none, rows);
+    let with = Asks(&evaluator);
     entries.into_iter().map(|(id, q)| (id.to_owned(), with.ask_many(id, q))).collect()
 }
 pub fn answer(v: &Vocabulary, rows: &dyn Rows, id: &str, question: &Entry) -> Answer {
-    Evaluator::new(v, &IndexMap::new(), rows).ask(id, question)
+    Asks(&Evaluator::new(v, &IndexMap::new(), rows)).ask(id, question)
 }
 
 /// The number that a range prints: with the decimals asked for, or the most that all of the range has in common.
@@ -212,8 +213,16 @@ fn one_number(x: &Interval, stored: Option<&(Rat, u32)>, asked: Option<u32>) -> 
 /// The entities of a set in order: key, name and the value that orders them.
 type Ranking = Vec<(String, String, Interval)>;
 
-impl Evaluator<'_> {
-    pub fn ask_many(&self, id: &str, question: &Question) -> Answer {
+/// What the core measures, for a question to be answered with claims that it proves.
+struct Asks<'e, 'a>(&'e Evaluator<'a>);
+impl<'a> std::ops::Deref for Asks<'_, 'a> {
+    type Target = Evaluator<'a>;
+    fn deref(&self) -> &Evaluator<'a> {
+        self.0
+    }
+}
+impl Asks<'_, '_> {
+    fn ask_many(&self, id: &str, question: &Question) -> Answer {
         let v = self.vocabulary();
         if let Question::One(e) = question {
             return self.ask(id, e);
@@ -326,7 +335,7 @@ impl Evaluator<'_> {
         let who = self.key_value(&set.over, &me.0);
         (position, Claim::Rank { set: set.clone(), by: by.clone(), order, who, position, ties, decimals })
     }
-    pub fn ask(&self, id: &str, question: &Entry) -> Answer {
+    fn ask(&self, id: &str, question: &Entry) -> Answer {
         let v = self.vocabulary();
         let refused = crate::rules::problems(v, &IndexMap::new(), &supposed(v, question));
         let (Some(claim), true) = (&question.claim, refused.is_empty()) else {
