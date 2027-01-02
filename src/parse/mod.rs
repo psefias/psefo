@@ -488,7 +488,8 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     let (mut problems, mut vocabulary) = (vec![], outer.clone());
     let mut catalogue = crate::catalogue::Catalogue::default();
     for step in 0..5 {
-        if step >= 2 && catalogue.is_empty() {
+        // rows that are kept open bring the tables of things
+        if step >= 2 && catalogue.is_empty() && !rows.is_some_and(|r| r.ready().is_some()) {
             catalogue = crate::catalogue::Catalogue::of(&vocabulary)
         }
         let over = rows.map(|r| catalogue.over(r));

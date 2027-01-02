@@ -1628,6 +1628,51 @@ pub fn ask(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::ask::A
     verify_datasets(b, rows)?;
     Ok(crate::ask::answers(&b.all, &b.vocabulary, rows))
 }
+/// A book that stays open: its data are verified once, and what is made of them for one question is there for the next. Many threads
+/// may ask at the same time.
+pub struct Open<R> {
+    book: Book,
+    rows: R,
+    ready: crate::rows::Ready,
+}
+/// The rows of a book that is open, with the tables of things and with what was made of both.
+struct Kept<'a, R>(&'a Open<R>);
+impl<R: Frozen> Rows for Kept<'_, R> {
+    fn rows(&self, data: &str) -> &[Row] {
+        self.0.book.catalogue.own(data).unwrap_or_else(|| self.0.rows.rows(data))
+    }
+    fn document(&self, id: &str) -> Option<&str> {
+        self.0.rows.document(id)
+    }
+    fn has_things(&self) -> bool {
+        true
+    }
+    fn ready(&self) -> Option<&crate::rows::Ready> {
+        Some(&self.0.ready)
+    }
+}
+impl<R: Frozen> Open<R> {
+    /// Refused when the rows are not the frozen ones, as in `ask`.
+    pub fn new(book: Book, rows: R) -> Result<Self, String> {
+        verify_datasets(&book, &rows)?;
+        Ok(Self { book, rows, ready: crate::rows::Ready::default() })
+    }
+    pub fn book(&self) -> &Book {
+        &self.book
+    }
+    /// The answers of the questions of a text that has nothing else: what it may ask about is what the book defines.
+    pub fn ask(&self, text: &str) -> Result<IndexMap<String, crate::ask::Answer>, String> {
+        let (v, rows) = (&self.book.vocabulary, Kept(self));
+        let read = crate::parse::parse(text, v, Some(&rows));
+        if let Some(p) = read.problems.first() {
+            return Err(format!("{}:{} {}: {}", p.line, p.column, p.code, p.message));
+        }
+        if let Some(b) = read.document.blocks.iter().find(|b| !matches!(b.body, Body::Ask(_))) {
+            return Err(format!("{}:1 E003: a question to an open book is an ask, and no other block", b.line));
+        }
+        Ok(crate::ask::answers(&read.document, v, &rows))
+    }
+}
 pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<String>), String> {
     checked(b, rows).map(|(answers, warnings)| (answers, warnings.into_iter().map(|w| w.text).collect()))
 }

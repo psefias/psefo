@@ -4,7 +4,7 @@
 use crate::{
     book::Frozen,
     model::{Thing, Vocabulary},
-    rows::{Row, Rows},
+    rows::{Ready, Row, Rows},
 };
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -67,6 +67,9 @@ impl Catalogue {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+    pub(crate) fn own(&self, data: &str) -> Option<&[Row]> {
+        self.0.get(data).map(Vec::as_slice)
+    }
     /// The rows that came from outside, and these.
     pub fn over<'a, R: Rows + ?Sized>(&'a self, outside: &'a R) -> Over<'a, R> {
         Over { own: self, outside }
@@ -82,6 +85,13 @@ impl<R: Rows + ?Sized> Rows for Over<'_, R> {
     }
     fn document(&self, id: &str) -> Option<&str> {
         self.outside.document(id)
+    }
+    fn has_things(&self) -> bool {
+        true
+    }
+    /// What was made outside has these tables too, or it has none of them.
+    fn ready(&self) -> Option<&Ready> {
+        self.outside.ready()
     }
 }
 impl<R: Frozen + ?Sized> Frozen for Over<'_, R> {

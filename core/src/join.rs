@@ -21,6 +21,16 @@ pub struct JoinProjection {
 /// Join `left` rows onto `right` lookup rows while enforcing strict uniqueness on `right_key`
 /// (preventing quadratic/Cartesian blow-up inside formal verification).
 pub fn join_tables(left: &[Row], right: &[Row], spec: &JoinSpec) -> Result<JoinProjection, String> {
+    let rows = joined(left.to_vec(), right, spec)?;
+    let mut buf = String::new();
+    for row in &rows {
+        buf.push_str(&prints::canonical_json(&serde_json::Value::Object(row.clone())));
+        buf.push('\n');
+    }
+    Ok(JoinProjection { rows, sha256: prints::sha256(buf.as_bytes()) })
+}
+/// The rows alone, when nobody asks for their print.
+pub(crate) fn joined(mut left: Vec<Row>, right: &[Row], spec: &JoinSpec) -> Result<Vec<Row>, String> {
     let mut lookup: HashMap<String, &Row> = HashMap::with_capacity(right.len());
     for (i, r) in right.iter().enumerate() {
         let Some(kval) = r.get(&spec.right_key) else {
@@ -32,30 +42,15 @@ pub fn join_tables(left: &[Row], right: &[Row], spec: &JoinSpec) -> Result<JoinP
         }
     }
 
-    let mut joined = Vec::with_capacity(left.len());
-    let mut buf = String::new();
-    for lrow in left {
-        let mut out_row = lrow.clone();
-        if let Some(lk) = lrow.get(&spec.left_key) {
-            let key = prints::canonical_json(lk);
-            if let Some(rrow) = lookup.get(&key) {
-                for (col, val) in *rrow {
-                    if col == &spec.right_key {
-                        continue;
-                    }
-                    let target_col =
-                        if spec.right_prefix.is_empty() { col.clone() } else { format!("{}{}", spec.right_prefix, col) };
-                    if out_row.contains_key(&target_col) {
-                        return Err(format!("join column collision on {target_col:?} (set right_prefix)"));
-                    }
-                    out_row.insert(target_col, val.clone());
-                }
+    for row in &mut left {
+        let Some(found) = row.get(&spec.left_key).and_then(|k| lookup.get(&prints::canonical_json(k))) else { continue };
+        for (col, val) in found.iter().filter(|(col, _)| *col != &spec.right_key) {
+            let target_col = if spec.right_prefix.is_empty() { col.clone() } else { format!("{}{}", spec.right_prefix, col) };
+            if row.contains_key(&target_col) {
+                return Err(format!("join column collision on {target_col:?} (set right_prefix)"));
             }
+            row.insert(target_col, val.clone());
         }
-        buf.push_str(&prints::canonical_json(&serde_json::Value::Object(out_row.clone())));
-        buf.push('\n');
-        joined.push(out_row);
     }
-
-    Ok(JoinProjection { rows: joined, sha256: prints::sha256(buf.as_bytes()) })
+    Ok(left)
 }

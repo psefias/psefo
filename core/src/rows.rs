@@ -4,6 +4,8 @@ use crate::value::Rat;
 use serde_json::Value;
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::hash::Hash;
+use std::sync::{Arc, PoisonError, RwLock};
 
 pub type Row = serde_json::Map<String, Value>;
 pub trait Rows {
@@ -12,6 +14,67 @@ pub trait Rows {
     /// Archived documentary text by document id (used by `quote`, `absence`, and `reference` claims).
     fn document(&self, _id: &str) -> Option<&str> {
         None
+    }
+    /// Whether the tables of things of the vocabulary are among these rows.
+    fn has_things(&self) -> bool {
+        false
+    }
+    /// What was already made of these rows, when they are kept open for many questions.
+    fn ready(&self) -> Option<&Ready> {
+        None
+    }
+}
+
+type Made<K, T> = RwLock<HashMap<K, Arc<T>>>;
+/// A table: its data, and what is joined to them.
+type Table = (String, Vec<Join>);
+/// The places of the rows by the text of a column. An empty cell is in none.
+pub(crate) type Places = HashMap<String, Vec<usize>>;
+/// What is made once of rows that do not change: the tables joined, the places of each value of a column, and the entities of a
+/// universe. It is of one vocabulary and of one set of rows. A value is never here: what it was rounded from is known only to the
+/// evaluator that read it.
+#[derive(Default)]
+pub struct Ready {
+    tables: Made<Table, Result<Vec<Row>, String>>,
+    places: Made<(Table, String), Places>,
+    sets: Made<(String, String), crate::eval::Members>,
+}
+/// Filters that people write have no end, and the memory has.
+const MOST_SETS: usize = 256;
+fn made<K: Eq + Hash, T>(all: &Made<K, T>, most: usize, key: K, make: impl FnOnce() -> T) -> Arc<T> {
+    if let Some(found) = all.read().unwrap_or_else(PoisonError::into_inner).get(&key) {
+        return found.clone();
+    }
+    let new = Arc::new(make());
+    let mut all = all.write().unwrap_or_else(PoisonError::into_inner);
+    if all.len() >= most {
+        all.clear()
+    }
+    all.entry(key).or_insert(new).clone()
+}
+impl Ready {
+    /// A table with its joins.
+    pub(crate) fn table(&self, rows: &dyn Rows, data: &str, joins: &[Join]) -> Arc<Result<Vec<Row>, String>> {
+        made(&self.tables, usize::MAX, (data.to_owned(), joins.to_vec()), || joined(rows, rows.rows(data).to_vec(), joins))
+    }
+    pub(crate) fn places(&self, table: &[Row], data: &str, joins: &[Join], column: &str) -> Arc<Places> {
+        made(&self.places, usize::MAX, ((data.to_owned(), joins.to_vec()), column.to_owned()), || {
+            let mut all = Places::new();
+            for (i, r) in table.iter().enumerate() {
+                if let Some(k) = r.get(column).filter(|k| !k.is_null()) {
+                    all.entry(text(k)).or_default().push(i)
+                }
+            }
+            all
+        })
+    }
+    pub(crate) fn set(
+        &self,
+        name: &str,
+        scope: String,
+        make: impl FnOnce() -> crate::eval::Members,
+    ) -> Arc<crate::eval::Members> {
+        made(&self.sets, MOST_SETS, (name.to_owned(), scope), make)
     }
 }
 
@@ -115,19 +178,27 @@ pub fn apply_joins<'a>(rows: &'a dyn Rows, base: &str, joins: &[Join]) -> Result
     let base_rows = rows.rows(base);
     if joins.is_empty() { Ok(Cow::Borrowed(base_rows)) } else { joined(rows, base_rows.to_vec(), joins).map(Cow::Owned) }
 }
-/// The rows of a universe where a column is what is looked for: only these are joined, when the column is not of a join. The others
-/// may come too.
-pub(crate) fn rows_where<'a>(
-    rows: &'a dyn Rows,
-    u: &Universe,
-    column: &str,
-    is: impl Fn(&Value) -> bool,
-) -> Result<Cow<'a, [Row]>, String> {
+/// The rows of a universe where the text of a column is one of these: only they are joined, when the column is not of a join. The
+/// others may come too.
+pub(crate) fn rows_where<'a>(rows: &'a dyn Rows, u: &Universe, column: &str, wanted: &[&str]) -> Result<Cow<'a, [Row]>, String> {
     let base = rows.rows(&u.data);
+    if let Some(ready) = rows.ready() {
+        let whole = if u.joins.is_empty() { None } else { Some(ready.table(rows, &u.data, &u.joins)) };
+        let table = match whole.as_deref() {
+            None => base,
+            Some(Ok(t)) => t,
+            Some(Err(why)) => return Err(why.clone()),
+        };
+        let places = ready.places(table, &u.data, &u.joins, column);
+        let mut all: Vec<usize> = wanted.iter().filter_map(|w| places.get(*w)).flatten().copied().collect();
+        all.sort_unstable();
+        all.dedup();
+        return Ok(all.into_iter().map(|i| table[i].clone()).collect());
+    }
     if u.joins.is_empty() || !base.iter().any(|r| r.contains_key(column)) {
         return apply_joins(rows, &u.data, &u.joins);
     }
-    let some = base.iter().filter(|r| r.get(column).is_some_and(&is)).cloned().collect();
+    let some = base.iter().filter(|r| r.get(column).is_some_and(|v| wanted.contains(&text(v).as_str()))).cloned().collect();
     joined(rows, some, &u.joins).map(Cow::Owned)
 }
 fn joined(rows: &dyn Rows, mut current: Vec<Row>, joins: &[Join]) -> Result<Vec<Row>, String> {
@@ -138,7 +209,7 @@ fn joined(rows: &dyn Rows, mut current: Vec<Row>, joins: &[Join]) -> Result<Vec<
         };
         let spec =
             crate::join::JoinSpec { left_key: j.on_left.clone(), right_key: j.on_right.clone(), right_prefix: j.prefix.clone() };
-        current = crate::join::join_tables(&current, &right, &spec)?.rows;
+        current = crate::join::joined(current, &right, &spec)?;
     }
     Ok(current)
 }
@@ -146,7 +217,7 @@ fn joined(rows: &dyn Rows, mut current: Vec<Row>, joins: &[Join]) -> Result<Vec<
 /// The name of an entity, from the rows of its universe.
 pub fn name_of(rows: &dyn Rows, u: &Universe, key: &Value) -> Option<String> {
     let label = u.label.as_ref()?;
-    let joined = rows_where(rows, u, &u.key, |v| cell_is(Some(v), key)).ok()?;
+    let joined = rows_where(rows, u, &u.key, &[&text(key)]).ok()?;
     joined
         .iter()
         .find(|r| matches(r, u.only.as_ref()) && cell_is(r.get(&u.key), key))
@@ -157,12 +228,12 @@ pub fn name_of(rows: &dyn Rows, u: &Universe, key: &Value) -> Option<String> {
 /// Every key with that name, inside the filter when there is one.
 pub fn keys_of(rows: &dyn Rows, u: &Universe, name: &str, within: Option<&Filter>) -> Vec<Value> {
     let Some(label) = &u.label else { return vec![] };
-    let Ok(joined) = rows_where(rows, u, label, |v| text(v) == name) else { return vec![] };
+    let Ok(joined) = rows_where(rows, u, label, &[name]) else { return vec![] };
     let mut out: Vec<Value> = vec![];
     for r in joined.iter() {
         if matches(r, u.only.as_ref())
             && matches(r, within)
-            && r.get(label).is_some_and(|v| text(v) == name)
+            && r.get(label).is_some_and(|v| !v.is_null() && text(v) == name)
             && let Some(k) = r.get(&u.key)
             && !out.contains(k)
         {

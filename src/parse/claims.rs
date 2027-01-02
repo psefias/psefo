@@ -61,7 +61,7 @@ impl<'a> Parser<'a> {
     fn a_thing(&mut self, universe: &str, u: &Universe) -> Read<Value> {
         let (at, id) = (self.token().clone(), self.name("a thing")?);
         let kinds = u.kinds.join(" or ");
-        let Some((_, t)) = typed::things(self.vocabulary, &u.kinds).find(|(i, _)| *i == id) else {
+        let Some((_, t)) = typed::thing(self.vocabulary, &u.kinds, &id) else {
             let other = self.vocabulary.things.get(&id).map(|t| format!(": it is {}", t.kind));
             let near = || hint(nearest(&id, typed::things(self.vocabulary, &u.kinds).map(|(i, _)| i)));
             return Self::fail_at("E203", format!("\"{id}\" is no {kinds}{}", other.unwrap_or_else(near)), &at);

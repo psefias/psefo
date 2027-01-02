@@ -1,33 +1,51 @@
 //! The key of a universe that is a thing: `key code of city` says that each entity is a city of the vocabulary, or of the
 //! package the kind came from. So a code that no city has is refused, in the rows and in a claim.
 use crate::model::{Thing, Universe, Vocabulary};
+use crate::pack::Package;
 use crate::rows::{Rows, apply_joins, matches, rows_where, text};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
+/// The packages that one of these kinds is of.
+fn brought<'a>(v: &'a Vocabulary, kinds: &'a [String]) -> impl Iterator<Item = &'a Package> {
+    let of = |p: &&Package| kinds.iter().any(|k| p.kind(k).is_some_and(|x| v.kinds.get(k) == Some(x)));
+    v.packages.values().map(|p| &**p).filter(of)
+}
 /// The things of these kinds: the ones here, and all the others of the package that a kind is of. Who imports one city may
 /// have a table of all of them.
 pub fn things<'a>(v: &'a Vocabulary, kinds: &'a [String]) -> impl Iterator<Item = (&'a str, &'a Thing)> {
-    let brought = v.packages.values().filter(|p| kinds.iter().any(|k| p.kind(k).is_some_and(|x| v.kinds.get(k) == Some(x))));
-    let others = brought.flat_map(|p| p.own()).filter(|(id, _)| !v.things.contains_key(*id));
+    let others = brought(v, kinds).flat_map(|p| p.own()).filter(|(id, _)| !v.things.contains_key(*id));
     v.things.iter().chain(others).filter(|(_, t)| kinds.contains(&t.kind)).map(|(id, t)| (id.as_str(), t))
 }
 /// What a key may be, for a thing: its name, what it is, or another way to write it.
-fn spellings<'a>(id: &'a str, t: &'a Thing) -> impl Iterator<Item = &'a str> {
+pub(crate) fn spellings<'a>(id: &'a str, t: &'a Thing) -> impl Iterator<Item = &'a str> {
     [id, &t.is].into_iter().chain(t.also.iter().map(String::as_str))
 }
 /// Every thing that this key may be.
 pub fn named<'a>(v: &'a Vocabulary, kinds: &'a [String], key: &str) -> Vec<(&'a str, &'a Thing)> {
-    things(v, kinds).filter(|(id, t)| spellings(id, t).any(|s| s == key)).collect()
+    let of = |(_, t): &(&String, &Thing)| kinds.contains(&t.kind);
+    let here = v.things.iter().filter(of).filter(|(id, t)| spellings(id, t).any(|s| s == key));
+    let others = brought(v, kinds).flat_map(|p| p.spelt(key)).filter(of).filter(|(id, _)| !v.things.contains_key(*id));
+    here.chain(others).map(|(id, t)| (id.as_str(), t)).collect()
+}
+/// The thing of these kinds that has this name.
+pub fn thing<'a>(v: &'a Vocabulary, kinds: &'a [String], id: &str) -> Option<(&'a str, &'a Thing)> {
+    let found = match v.things.get_key_value(id) {
+        Some(here) => Some(here).filter(|(_, t)| kinds.contains(&t.kind)),
+        None => brought(v, kinds)
+            .filter(|p| p.own.contains(id))
+            .find_map(|p| p.words.things.get_key_value(id).filter(|(_, t)| kinds.contains(&t.kind))),
+    };
+    found.map(|(id, t)| (id.as_str(), t))
 }
 /// The keys of a universe that are this thing, as the rows write them.
 pub fn keys(rows: &dyn Rows, u: &Universe, id: &str, t: &Thing) -> Vec<Value> {
-    let own: HashSet<&str> = spellings(id, t).collect();
-    let Ok(joined) = rows_where(rows, u, &u.key, |k| own.contains(text(k).as_str())) else { return vec![] };
+    let own: Vec<&str> = spellings(id, t).collect();
+    let Ok(joined) = rows_where(rows, u, &u.key, &own) else { return vec![] };
     let here = joined.iter().filter(|r| matches(r, u.only.as_ref())).filter_map(|r| r.get(&u.key));
     let mut out: Vec<Value> = vec![];
     for k in here.chain(u.lacks.iter().map(|l| &l.key)) {
-        if own.contains(text(k).as_str()) && !out.iter().any(|o| text(o) == text(k)) {
+        if own.contains(&text(k).as_str()) && !out.iter().any(|o| text(o) == text(k)) {
             out.push(k.clone())
         }
     }
