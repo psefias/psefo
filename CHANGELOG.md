@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+
+### Changed
+- **A human language is one file**, in `src/language`: its dates, numbers and places, and the words that say more than a number does. What is printed and what is warned are the same. For who uses the library, `PublicSource::said` is no longer in the core.
+
 ## [0.19.0] - 2027-01-02
 
 ### Added
