@@ -43,6 +43,8 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 
 A filter may search a piece of a text: `in state "A", name contains "sao"` finds "São João" and "SAO PEDRO", capitals and accents aside. Nobody declares the size of a search: Psefo asks that the set where it looks be whole (the universe, or the rest of the filter, with its declared size), and that each one there has the text to be searched. A search that finds nobody proves nothing, not even "all of them".
 
+Of a set where nobody is, "all", "no" and "most" are `unproven`: of nobody, anything would be so. `except` names who is in the set; one who is not there cannot be left out.
+
 A **time series** is a measure declared `during each year` (where `year` is a data column). Every use must specify a point (`enrolled for year 2021`) or a movement (`rise in` / `fall in` / `change in ... from year 2024 to year 2025`, or `from the previous year` including `%` bounds), unless the universe itself ranges over those time points. Missing series points evaluate to `unproven`, even when `absent is 0`.
 
 ### Things and How They Relate
@@ -77,7 +79,7 @@ thing mp_y is mp "900/2019"
 
 - "MP 900/2019", "Medida Provisória nº 900/2019" and "medida provisória 900/2019" are one thing, in any language, and so is what its `also` says. Two things with one spelling are refused (`E204`).
 - A relation is written once, from its first side; the other side is the same relation, and a language may use either. One that nobody declares, or that is said the wrong way round, is refused (`E303`); one between things of other kinds too (`E209`).
-- Where a kind has things, one typed by hand is refused, with the slot to write (`E307`). A book without things has nothing to change. A name that is no thing, as a street called "Lei 5", is declared with `named`. A number is one of a kind only where the kind has `number` or things that start with one: "um estado 2 vezes maior" is not a state. And a name keeps its capital: "um partido novo" is not the party "Novo".
+- Where a kind has things, one typed by hand is refused, with the slot to write (`E307`). A book without things has nothing to change. A name that is no thing, as a street called "Lei 5", is declared with `named`. A number is one of a kind only where the kind has `number` or things that start with one: "um estado 2 vezes maior" is not a state. And a name keeps its capital: "um partido novo" is not the party "Novo". A number alone, as "art. 5", may be of any law: a part that came with a package is asked for only where its law is in the text.
 - **A part of a thing** says what it is a part of: `thing art_11b is artigo "11-B" of lei_11445`. `{art_11b}` prints "art. 11-B" and `{art_11b in_full}` "artigo 11-B da Lei 11.445", with the word the kind of the law gives: `of pt "da" en "of"`. Two laws may have an article 5; one law has one.
 - **A name that is not its kind and its number**: `thing ibge is orgao "IBGE"`, and under it `full pt "Instituto Brasileiro de Geografia e Estatística" en "…"`. `{ibge}` prints "IBGE" and `{ibge in_full}` the whole name. In a language that `full` does not have, `in_full` is refused (`E301`).
 - **What goes before one name** may be another than what its kind has: `of pt "da"` in Bahia and `of pt "do"` in Paraná. It comes after `full`, and before `also`.

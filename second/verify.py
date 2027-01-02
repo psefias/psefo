@@ -139,12 +139,23 @@ def load(folder, name):
     raise Open(f"no rows of {name}")
 
 
+def folded(s):
+    """A text with no capitals and no accents."""
+    return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c)).lower()
+
+
+def is_search(want):
+    return isinstance(want, dict) and set(want) == {"contains"}
+
+
 def accepts(want, cell):
     """One value, a list of values, or what goes from one to another."""
     if cell is None:
         return False
     if isinstance(want, list):
         return any(accepts(w, cell) for w in want)
+    if is_search(want):
+        return folded(text(want["contains"])) in folded(text(cell))
     if isinstance(want, dict):
         if set(want) - {"from", "to"}:
             raise Skip(f"a filter with {sorted(want)}")
@@ -299,6 +310,9 @@ class Verifier:
         if at in self.sets:
             return self.sets[at]
         u = self.tree["universes"][over]
+        if any(is_search(w) for w in (scope or {}).values()):
+            keys = self.searched(u, over, scope)
+            return self.apart(u, over, at, keys, except_, subset)
         # an entity may have many rows, one for each year or each place: it is counted once
         keys = list(dict.fromkeys(text(r[u["key"]]) for r in self.rows(u, [u.get("for"), scope]) if r.get(u["key"]) is not None))
         lacks = [text(x["key"]) for x in u.get("lacks", []) if not scope or not x.get("in") or x["in"] == scope]
@@ -306,7 +320,28 @@ class Verifier:
         want = self.size(u, scope)
         if want is not None and want != len(keys):
             raise Open(f"{over} has {len(keys)}, not {want}")
+        return self.apart(u, over, at, keys, except_, subset)
+
+    def searched(self, u, over, scope):
+        """Who a search finds: all of them, when the set that is searched is whole and each one has a text there."""
+        rest = {c: w for c, w in scope.items() if not is_search(w)}
+        looked = set(self.members(over, rest or None))
+        rows = [r for r in self.rows(u, [u.get("for"), rest]) if text(r.get(u["key"])) in looked]
+        if looked - {text(r[u["key"]]) for r in rows}:
+            raise Open("one of the set has no row: it cannot be searched")
+        if any(r.get(c) is None for r in rows for c, w in scope.items() if is_search(w)):
+            raise Open("one of the set has no text there: it cannot be searched")
+        keys = list(dict.fromkeys(text(r[u["key"]]) for r in rows if all(accepts(w, r.get(c)) for c, w in scope.items())))
+        if not keys:
+            raise Open("a search that finds nobody proves nothing")
+        return keys
+
+    def apart(self, u, over, at, keys, except_, subset):
+        """A set with no one that the text leaves out, and with only who it keeps."""
         gone = {self.key(u, e) for e in except_}
+        # the size of the set counts each of them out
+        if not gone <= set(keys):
+            raise Open(f"{min(gone - set(keys))} is not in the set")
         keys = [k for k in keys if k not in gone]
         if subset:
             kept = [(k, self.conditions(subset, over, k)) for k in keys]
@@ -649,6 +684,9 @@ class Verifier:
         keys = self.members(over, c.get("in"), c.get("except", []), c.get("subset", []))
         found = [self.conditions(c["where"], over, k) for k in keys]
         yes, perhaps, n = found.count(TRUE), found.count(OPEN), len(keys)
+        # of nobody, "all" and "none" would be so of anything
+        if op in ("every", "none", "most") and not n:
+            raise Open("nobody is in the set")
         if op == "every":
             return both(found)
         if op == "some":

@@ -301,10 +301,40 @@ pub(crate) fn problem(v: &Vocabulary, text: &str, language: &str, claim: impl Fn
         wrong = wrong.take().or(found);
         Some("\u{1}".into())
     });
-    wrong.or_else(|| by_hand(v, &crate::parse::without_names(&plain, &v.named)))
+    wrong.or_else(|| by_hand(v, &crate::parse::without_names(&plain, &v.named), &Said::of(&x, text)))
+}
+/// The things that a text says by their slots, and what each is a part of.
+struct Said<'a>(std::collections::HashSet<&'a str>);
+impl<'a> Said<'a> {
+    fn of(x: &Index<'a>, text: &str) -> Self {
+        let mut said = std::collections::HashSet::new();
+        replace(text, |inside| {
+            for id in parts(inside).0.split('.') {
+                let mut next = x.v.things.get_key_value(id);
+                while let Some((id, t)) = next {
+                    next = match said.insert(id.as_str()) {
+                        true => t.of.as_ref().and_then(|w| x.v.things.get_key_value(x.find(w)?)),
+                        false => None,
+                    }
+                }
+            }
+            None
+        });
+        Self(said)
+    }
+    /// A number alone is not one part of a law: "item I" may be of any. A book that declares the part means it; with a package, which
+    /// has the parts of many, the law has to be in the text too.
+    fn means(&self, x: &Index, id: &str, t: &Thing) -> bool {
+        let Some(whole) = &t.of else { return true };
+        // "I", "7", "caput", and not "Boa Vista"
+        let name = t.is.starts_with(char::is_uppercase) && t.is.contains(char::is_lowercase);
+        let brought = || x.v.packages.values().any(|p| p.words.things.contains_key(id));
+        name || !brought() || x.find(whole).is_some_and(|w| self.0.contains(w))
+    }
 }
 /// A thing typed in the text, by a kind that has things: "MP 900/2019".
-fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
+fn by_hand(v: &Vocabulary, text: &str, said: &Said) -> Option<Refusal> {
+    let x = Index::of(v);
     let mut kinds: Vec<(Vec<char>, &str)> = v
         .kinds
         .iter()
@@ -339,7 +369,7 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
         if NUMBER.contains(&word.as_str()) || v.kinds[*kind].number.values().any(|n| n.to_lowercase() == word) {
             at = blank(end_of_word)
         }
-        let own: Vec<_> = v.things.iter().filter(|(_, t)| t.kind == *kind).collect();
+        let own: Vec<_> = v.things.iter().filter(|(id, t)| t.kind == *kind && said.means(&x, id, t)).collect();
         if own.is_empty() {
             continue;
         }

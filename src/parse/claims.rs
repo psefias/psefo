@@ -717,10 +717,16 @@ impl<'a> Parser<'a> {
         }
         let back = self.at;
         loop {
-            if !self.word("key") && matches!(self.token().kind, T::Name | T::Quoted) && self.is_cell(1) {
+            let named = !self.is_word(0, "key") && matches!(self.token().kind, T::Name | T::Quoted);
+            if named && !self.is_cell(0) && !self.is_cell(1) {
+                // the name of a thing: whose it is, is known after the set
                 self.next();
+            } else {
+                if !self.word("key") && named && self.is_cell(1) {
+                    self.next();
+                }
+                self.cell()?;
             }
-            self.cell()?;
             if !self.mark(",") {
                 break;
             }

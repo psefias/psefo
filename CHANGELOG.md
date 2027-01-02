@@ -16,6 +16,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The index of a package is Psefo too**: `psefo add` reads `a/b/index.psefo`, with `index a.b` and a line `version "1.0.0" sha256 "…"` for each version, and not `index.json` any more. A place that publishes packages needs the new file before its readers take this version, and keeps the old one for who has 0.21.0 or before.
 - **Questions are faster** when they are asked one by one too: a join does not compute a print that nobody reads, a thing of a package is found by its name and not by going through all, and the values of a measure are read once for each list. A set where everyone has an exact value is put in order once, and a place, a tie, a list of places, a median and a percentile are found in that order; with a value that is missing or a range, each one is gone through, as before.
 
+### Fixed
+- **Of nobody, nothing is said**: "all", "no" and "most" of a set that is empty were true or false ("all cities where population > 1000 have …", when there is none so large); now they are `unproven`, with the reason.
+- **Only who is in a set is left out of it**: `except` took one from the size of the set even when the one named was not in it.
+- **`only` reads the names of things**: `only harbor, lake of cities have …`, which is what the answer of "which ones" over a package writes, was refused when it was read again.
+- **A number alone is not a part of a law that the text does not say**: with a package that has the item I of one decree, "item I" of another law was refused, with the decree to write in its place (`E307`). A part that came with a package is asked for only where its law is in the text.
+
 ## [0.21.0] - 2027-01-02
 
 ### Added
