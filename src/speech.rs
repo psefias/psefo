@@ -1,7 +1,7 @@
 //! How the words of a video are spoken: what is written for the voice in place of each name, and no acronym that nobody said
 //! how to read. That a name sounds right is for a person to hear.
 use crate::book::Book;
-use crate::model::{Body, Document, Pronunciation, Vocabulary};
+use crate::model::{Body, Entry, Pronunciation, Vocabulary};
 use crate::thing;
 use indexmap::{IndexMap, IndexSet};
 use serde::Serialize;
@@ -117,8 +117,12 @@ fn spoken<'a>(
 }
 
 /// The caption with the words of its slots, as its reader sees it.
-fn shown(all: &Document, things: &thing::Index, text: &str, language: &str) -> Result<String, String> {
-    let entries = all.entries();
+pub(crate) fn shown(
+    entries: &IndexMap<String, Entry>,
+    things: &thing::Index,
+    text: &str,
+    language: &str,
+) -> Result<String, String> {
     let mut wrong = None;
     let out = thing::replace(text, |inside| {
         // "{=id}" ties the sentence to a claim and prints nothing
@@ -148,6 +152,7 @@ fn shown(all: &Document, things: &thing::Index, text: &str, language: &str) -> R
 pub fn narration(b: &Book, language: &str) -> Result<Narration, String> {
     let v = &b.vocabulary;
     let (videos, scenes, things) = (b.all.videos(), b.all.scenes(), thing::Index::of_book(v, &b.all));
+    let entries = b.all.entries();
     if videos.is_empty() {
         return Err("E203: there is no video in these files, and only a video is narrated".into());
     }
@@ -163,7 +168,7 @@ pub fn narration(b: &Book, language: &str) -> Result<Narration, String> {
                 wrong.push(format!("E103: scene {scene} has no caption in {language}"));
                 continue;
             };
-            let text = shown(&b.all, &things, caption, language).map_err(|e| format!("scene {scene}: {e}"))?;
+            let text = shown(&entries, &things, caption, language).map_err(|e| format!("scene {scene}: {e}"))?;
             let mut unknown = IndexSet::new();
             let say = spoken(&text, language, &names, &mut used, &mut unknown);
             wrong.extend(unknown.iter().map(|u| {

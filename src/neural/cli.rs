@@ -27,7 +27,9 @@ pub const HELP: &str = "psefo neural: pure-Rust neuro-symbolic layers around Pse
   psefo neural train-align ALIGNMENT.jsonl --out MODEL.json [--epochs N]
       Layer 3: train a pure-Rust neural alignment pair classifier from JSONL ({sentence, claim_psefo, label}).
   psefo neural export BOOK_DIR... --out DIR
-      Export autoformalization, alignment (+ hard negatives), and detection JSONL from Psefo books.
+      Export autoformalization, alignment (+ hard negatives), and detection JSONL from Psefo books: the sentences as they are
+      read, the blocks each claim needs, and the verdict of BOOK_DIR/data. Each book is whole in train, validation or test.
+      It exits with 1 when a book was skipped, and says why.
   psefo neural eval [BOOK_DIR...]
       Evaluate Layer 1 (detection) and Layer 3 (alignment / anti-reward-hacking) Precision, Recall, and F1.";
 
@@ -150,7 +152,7 @@ pub fn run(args: &[String]) -> Result<bool, String> {
             }
             let stats = export_corpus(&books, Path::new(&out))?;
             println!("{:#}", json!(stats));
-            Ok(true)
+            Ok(stats.skipped.is_empty())
         }
         "eval" => {
             let books: Vec<PathBuf> = rest.iter().filter(|a| !a.starts_with("--")).map(PathBuf::from).collect();
