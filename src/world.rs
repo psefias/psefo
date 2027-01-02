@@ -177,12 +177,13 @@ pub fn world(dir: &Path, strict: bool) -> Result<World, String> {
                 things.insert(key, (own, id, t));
                 continue;
             };
+            let names = |ends: &[psefo::model::End]| ends.iter().map(|e| e.to.as_str()).collect::<Vec<_>>().join(", ");
             for (relation, ends) in &t.relations {
-                if let Some(x) = was.relations.get(relation).filter(|x| *x != ends) {
+                if let Some(x) = was.relations.get(relation).filter(|x| names(x) != names(ends)) {
                     out.warnings.push(format!(
                         "{other}.{with} and {own}.{id} are one thing, and {relation} is {} in one and {} in the other",
-                        x.join(", "),
-                        ends.join(", ")
+                        names(x),
+                        names(ends)
                     ))
                 }
             }

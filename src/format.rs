@@ -936,10 +936,20 @@ impl Writer<'_> {
             Body::Thing(t) => {
                 let also = (!t.also.is_empty()).then(|| format!("also {}", quotes(&t.also)));
                 let end = |e: &String| if is_plain_name(e) { word(e) } else { quote(e) };
-                let ties = t
-                    .relations
-                    .iter()
-                    .map(|(r, ends)| format!("{} {}", word(r), ends.iter().map(end).collect::<Vec<_>>().join(", ")));
+                // the things of which one thing is said are in one line
+                let ties = t.relations.iter().flat_map(|(r, ends)| {
+                    ends.chunk_by(|a, b| a.tie == b.tie).flat_map(move |all| {
+                        let mut line = format!("{} {}", word(r), all.iter().map(|e| end(&e.to)).collect::<Vec<_>>().join(", "));
+                        let mut below = vec![];
+                        if let Some(tie) = &all[0].tie {
+                            line.extend(tie.role.iter().map(|x| format!(" as {}", quote(x))));
+                            line.extend(tie.from.iter().map(|d| format!(" from {d}")));
+                            line.extend(tie.until.iter().map(|d| format!(" until {d}")));
+                            below.extend(origin(&tie.origin).into_iter().chain(notes(&tie.notes)).map(|l| format!("  {l}")))
+                        }
+                        std::iter::once(line).chain(below)
+                    })
+                });
                 let book = t.book.as_ref().map(|b| format!("book {}", word(b)));
                 // one time is two lines, as it always was; of many, each has its line
                 let days = |(from, until): (Option<&str>, Option<&str>)| {

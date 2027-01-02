@@ -76,7 +76,7 @@ impl<'a> Parser<'a> {
     pub(super) fn relation_block(&mut self) -> Read<(String, Body)> {
         let at = self.token().clone();
         let id = self.name("a name")?;
-        if ["full", "of", "also", "source", "link", "accessed", "book", "from", "until", "deprecated", "note", "image"]
+        if ["full", "of", "also", "source", "link", "accessed", "book", "from", "until", "deprecated", "note", "image", "as"]
             .contains(&id.as_str())
         {
             return Self::fail_at("E003", format!("a relation is not named {id}: a thing has a line with that word"), &at);
@@ -157,7 +157,7 @@ impl<'a> Parser<'a> {
             return Self::fail_at("E003", format!("{id} ends on {last}, before it begins on {first}"), &at);
         }
         let mut again: Vec<Life> = vec![];
-        while self.is_word(0, "from") && self.ahead(1).kind == T::Date {
+        while self.is_word(0, "from") {
             let at = self.token().clone();
             self.need("from")?;
             let first = self.day()?;
@@ -198,13 +198,16 @@ impl<'a> Parser<'a> {
             }
             images.push(image)
         }
-        let mut relations = IndexMap::new();
+        let mut relations: IndexMap<String, Vec<End>> = IndexMap::new();
         while matches!(self.token().kind, T::Name | T::Quoted) {
             let at = self.next();
             let ends = self.list(|p| if p.token().kind == T::String { p.string("a thing") } else { p.name("a thing") })?;
-            if relations.insert(at.text.clone(), ends).is_some() {
+            let tie = self.tie(&at.text)?.map(Box::new);
+            let known: &mut Vec<End> = relations.entry(at.text.clone()).or_default();
+            if tie.is_none() && known.iter().any(|e| e.tie.is_none()) {
                 return Self::fail_at("E204", format!("{} is given twice: one line has all its things", at.text), &at);
             }
+            known.extend(ends.into_iter().map(|to| End { to, tie: tie.clone() }))
         }
         Ok((
             id,
@@ -226,6 +229,20 @@ impl<'a> Parser<'a> {
                 relations,
             }),
         ))
+    }
+    /// What a line of a relation says after its things: as what, when, and where it is read.
+    fn tie(&mut self, relation: &str) -> Read<Option<Bond>> {
+        let role = self.string_after("as", "as what it is")?;
+        let from = if self.word("from") { Some(self.day()?) } else { None };
+        let at = self.token().clone();
+        let until = if self.word("until") { Some(self.day()?) } else { None };
+        if let (Some(first), Some(last)) = (&from, &until)
+            && last < first
+        {
+            return Self::fail_at("E003", format!("{relation} ends on {last}, before it begins on {first}"), &at);
+        }
+        let tie = Bond { role, from, until, origin: self.origin()?, notes: self.notes()? };
+        Ok((tie != Bond::default()).then_some(tie))
     }
     pub(super) fn series_block(&mut self) -> Read<(String, Body)> {
         let id = self.name("a name")?;

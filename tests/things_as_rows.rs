@@ -326,6 +326,8 @@ fn the_times_of_a_thing_are_in_order_and_apart() {
         book(&text, &NoRows).err().unwrap()
     };
     let (first, again) = ("from 2017-01-20 until 2021-01-20", "  from 2025-01-20\n\n");
+    let short = wrong(again, "  from 2025\n\n");
+    assert!(short.contains("E002") && short.contains("expected a whole date"), "{short}");
     for (why, text) in [
         ("did not end before", wrong(first, "from 2017-01-20")),
         ("was there until 2021-01-20", wrong(again, "  from 2021-01-20\n\n")),

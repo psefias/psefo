@@ -3557,7 +3557,7 @@
           "additionalProperties": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/$defs/End"
             }
           }
         }
@@ -3635,6 +3635,68 @@
         "sha256"
       ],
       "description": "A picture kept by who publishes it: who made it, what it may be used for, and the print of the file, so that another picture at\nthe same address is not taken for it."
+    },
+    "End": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string"
+            },
+            "as": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "until": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "link": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "accessed": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "to"
+          ],
+          "description": "What a line of a relation says: as what, when, and where it is read."
+        }
+      ],
+      "description": "The other side of a relation, and what its line says of it. In a tree, one of which nothing is said is its name alone."
     },
     "Front": {
       "type": "object",
