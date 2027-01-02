@@ -38,10 +38,29 @@ impl<'a> Parser<'a> {
         let covers = self.covers()?;
         Ok(Period { covers, data_as_of: if self.word("data_as_of") { Some(self.date()?) } else { None }, name: self.labels()? })
     }
+    /// The name of a dataset, or `things KIND` and `relation NAME` of the packages, and the day they are of.
+    fn data(&mut self, what: &str) -> Read<String> {
+        let Some(of) = ["things", "relation", "paths"].into_iter().find(|w| self.word(w)) else { return self.string(what) };
+        let name = match of {
+            "things" => self.list(|p| p.name("a kind"))?.join(", "),
+            "paths" => self.list(|p| p.name("a relation"))?.join(", "),
+            _ => self.name("a relation")?,
+        };
+        // after the table of a join, "on" says its columns
+        if !(self.is_word(0, "on") && matches!(self.ahead(1).kind, T::Date | T::Number)) {
+            return Ok(format!("{of} {name}"));
+        }
+        self.next();
+        let at = self.token().clone();
+        match self.date()? {
+            day if day.len() == 10 => Ok(format!("{of} {name} on {day}")),
+            _ => Self::fail_at("E003", "things are of a day: on 2024-05-10", &at),
+        }
+    }
     pub(super) fn joins(&mut self) -> Read<Vec<Join>> {
         let mut out = vec![];
         while self.word("join") {
-            let table = self.string("the table to join")?;
+            let table = self.data("the table to join")?;
             self.need("on")?;
             let on_left = self.name("a column of the left table")?;
             self.need_mark("=")?;
@@ -53,7 +72,7 @@ impl<'a> Parser<'a> {
     }
     pub(super) fn universe(&mut self) -> Read<Universe> {
         self.need("from")?;
-        let (data, joins, only) = (self.string("the data")?, self.joins()?, self.filter_after("only")?);
+        let (data, joins, only) = (self.data("the data")?, self.joins()?, self.filter_after("only")?);
         self.need("key")?;
         let key = self.name("a column")?;
         let kinds = if self.word("of") { self.list(|p| p.name("a kind"))? } else { vec![] };
@@ -78,7 +97,7 @@ impl<'a> Parser<'a> {
             u.sizes.insert(column, sizes.into_iter().collect());
         }
         while self.word("key_in") {
-            let data = self.string("the data")?;
+            let data = self.data("the data")?;
             u.key_in.insert(data, self.name("a column")?);
         }
         while self.word("lacks") {
@@ -164,7 +183,7 @@ impl<'a> Parser<'a> {
             });
         }
         self.need("from")?;
-        let data = self.string("the data")?;
+        let data = self.data("the data")?;
         let joins = self.joins()?;
         let mut m = Measure {
             data,

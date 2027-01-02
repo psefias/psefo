@@ -50,6 +50,8 @@ pub struct Book {
     pub read: Vec<Parsed>,
     pub all: Document,
     pub vocabulary: Vocabulary,
+    /// The tables of things that it reads.
+    pub catalogue: crate::catalogue::Catalogue,
 }
 impl Book {
     /// All that came, to be read again: the files of the book first, and in the same order.
@@ -184,7 +186,11 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
     }
     let mut vocabulary = all.vocabulary();
     vocabulary.packages = bare.packages;
-    let b = Book { files, brought, read, all, vocabulary };
+    let catalogue = crate::catalogue::Catalogue::of(&vocabulary);
+    if let Some(why) = catalogue.refused() {
+        return Err(why.to_owned());
+    }
+    let b = Book { files, brought, read, all, vocabulary, catalogue };
     let datasets = b.all.datasets();
     for (id, p) in b.all.psefos() {
         for (what, read) in shown(&b, id, p) {
@@ -1006,6 +1012,7 @@ pub fn published(mut tree: Value) -> Value {
 
 /// What was rounded before it was frozen and is not declared: refused where a claim compares it, else only said.
 pub fn rounding(b: &Book, folder: &dyn Frozen) -> Result<Vec<String>, String> {
+    let folder = &b.catalogue.over(folder);
     let (refused, said): (Vec<_>, Vec<_>) =
         crate::rounding::undeclared(&b.vocabulary, &b.all.entries(), &b.all.datasets(), folder)
             .into_iter()
@@ -1019,6 +1026,7 @@ pub fn rounding(b: &Book, folder: &dyn Frozen) -> Result<Vec<String>, String> {
 
 /// The print of a table: of its rows when the dataset gives it, so a file and a source answer the same; else of its file.
 pub fn table_sha(b: &Book, rows: &dyn Frozen, table: &str) -> Option<String> {
+    let rows = &b.catalogue.over(rows);
     match b.all.datasets().get(table) {
         Some(d) if d.rows_sha256.is_some() => Some(prints::rows(rows.rows(table))),
         _ => rows.sha(table),
@@ -1054,6 +1062,7 @@ pub fn sources(b: &Book) -> Result<Value, String> {
 /// else published for it (`E404`). A wrong total refuses the whole book: what is counted wrong in one table may have been
 /// divided into another.
 pub fn verify_datasets(b: &Book, rows: &dyn Frozen) -> Result<(), String> {
+    let rows = &b.catalogue.over(rows);
     for (id, d) in b.all.datasets() {
         if let (Some(actual), Some(declared)) = (rows.sha(id), &d.sha256)
             && actual != *declared
@@ -1173,6 +1182,7 @@ fn controlled(id: &str, c: &Control, rows: &[Row]) -> Result<Option<String>, Str
 
 /// The rows of the tables of each psefo, in the order they are written, read from the frozen rows.
 pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<TableRow>>>, String> {
+    let rows = &b.catalogue.over(rows);
     verify_datasets(b, rows)?;
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
@@ -1193,6 +1203,7 @@ pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Ta
 
 /// The points of the figures of each psefo, in the order they are written, read from the frozen rows.
 pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Point>>>, String> {
+    let rows = &b.catalogue.over(rows);
     verify_datasets(b, rows)?;
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
@@ -1220,6 +1231,7 @@ pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<P
 
 /// The entity profiles of the dossiers of each psefo, in the order they are written, read from the frozen rows.
 pub fn dossiers(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<DossierItem>>>, String> {
+    let rows = &b.catalogue.over(rows);
     verify_datasets(b, rows)?;
     let entries = b.all.entries();
     let evaluator = Evaluator::new(&b.vocabulary, &entries, rows);
@@ -1612,6 +1624,7 @@ fn cited_as_words(b: &Book) -> impl Iterator<Item = String> + '_ {
 /// The verdict of every claim, in the order of the files.
 /// The answers of the questions (`ask`), each a claim proved over the frozen rows.
 pub fn ask(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::ask::Answer>, String> {
+    let rows = &b.catalogue.over(rows);
     verify_datasets(b, rows)?;
     Ok(crate::ask::answers(&b.all, &b.vocabulary, rows))
 }
@@ -1620,6 +1633,7 @@ pub fn check(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation
 }
 /// The same, with the kind of each warning.
 pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluation>, Vec<Warning>), String> {
+    let rows = &b.catalogue.over(rows);
     verify_datasets(b, rows)?;
     let of = |kind| move |text| Warning::new(kind, text);
     let mut warnings: Vec<Warning> = rounding(b, rows)?.into_iter().map(of("rounded")).collect();
@@ -1786,6 +1800,7 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
 
 /// Evaluate every claim in a book into `Snapshot`s with canonical prints (`claim`, `measures`, `data`).
 fn snapshots(b: &Book, rows: &dyn Frozen) -> IndexMap<String, crate::recheck::Snapshot> {
+    let rows = &b.catalogue.over(rows);
     let entries = b.all.entries();
     let ev = Evaluator::new(&b.vocabulary, &entries, rows);
     let mut out = IndexMap::new();
@@ -1805,6 +1820,7 @@ fn snapshots(b: &Book, rows: &dyn Frozen) -> IndexMap<String, crate::recheck::Sn
 
 /// Level-3 causal recheck comparing archived `record` blocks against fresh verdicts (enforcing strict `E402` dataset sha256).
 pub fn recheck(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, crate::recheck::RecheckResult>, String> {
+    let rows = &b.catalogue.over(rows);
     verify_datasets(b, rows)?;
     let records = b.all.records();
     let fresh = snapshots(b, rows);
@@ -1889,6 +1905,7 @@ pub struct Recorded {
 /// its moment, so recording twice changes nothing. A signature stands while the claim is true and neither it nor what it
 /// measures changed.
 pub fn record(b: &Book, folder: &dyn Frozen, at: &str) -> Result<Recorded, String> {
+    let folder = &b.catalogue.over(folder);
     if let Some(why) = crate::day::moment_problem(at) {
         return Err(why);
     }

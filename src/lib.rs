@@ -10,6 +10,7 @@ pub use psefo_core::{eval, recheck, rounding, rows, typed, value};
 pub mod ask;
 pub mod book;
 mod bound;
+pub mod catalogue;
 pub mod codes;
 pub mod day;
 /// What the people who make a book keep of it, and no reader sees.

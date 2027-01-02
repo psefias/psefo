@@ -1,7 +1,7 @@
 //! The key of a universe that is a thing: `key code of city` says that each entity is a city of the vocabulary, or of the
 //! package the kind came from. So a code that no city has is refused, in the rows and in a claim.
 use crate::model::{Thing, Universe, Vocabulary};
-use crate::rows::{Rows, apply_joins, matches, text};
+use crate::rows::{Rows, apply_joins, matches, rows_where, text};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
@@ -22,8 +22,8 @@ pub fn named<'a>(v: &'a Vocabulary, kinds: &'a [String], key: &str) -> Vec<(&'a 
 }
 /// The keys of a universe that are this thing, as the rows write them.
 pub fn keys(rows: &dyn Rows, u: &Universe, id: &str, t: &Thing) -> Vec<Value> {
-    let Ok(joined) = apply_joins(rows, &u.data, &u.joins) else { return vec![] };
     let own: HashSet<&str> = spellings(id, t).collect();
+    let Ok(joined) = rows_where(rows, u, &u.key, |k| own.contains(text(k).as_str())) else { return vec![] };
     let here = joined.iter().filter(|r| matches(r, u.only.as_ref())).filter_map(|r| r.get(&u.key));
     let mut out: Vec<Value> = vec![];
     for k in here.chain(u.lacks.iter().map(|l| &l.key)) {
