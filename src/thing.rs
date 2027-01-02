@@ -392,12 +392,7 @@ fn kind(id: &str, k: &ThingKind, v: &Vocabulary) -> Vec<Refusal> {
 type Hints<'a> = HashMap<(&'static str, String), Option<&'a str>>;
 const MAX_HINTS: usize = 64;
 
-fn unknown<'a>(
-    what: &'static str,
-    name: &str,
-    known: impl IntoIterator<Item = &'a String>,
-    hints: &mut Hints<'a>,
-) -> Refusal {
+fn unknown<'a>(what: &'static str, name: &str, known: impl IntoIterator<Item = &'a String>, hints: &mut Hints<'a>) -> Refusal {
     let near = match hints.get(&(what, name.to_owned())) {
         Some(&cached) => cached,
         None if hints.len() >= MAX_HINTS => None,
