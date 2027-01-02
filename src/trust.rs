@@ -238,7 +238,11 @@ fn taken(b: &Book, measures: &IndexSet<String>, data: &[String]) -> Vec<String> 
             out.push(format!("the rows of {name}: no dataset declares their print, so they may change unseen"));
             continue;
         };
-        let source = d.origin.source.clone().or_else(|| d.public.iter().find_map(|s| crate::language::cited(s, b.all.original().unwrap_or("en"))));
+        let source = d
+            .origin
+            .source
+            .clone()
+            .or_else(|| d.public.iter().find_map(|s| crate::language::cited(s, b.all.original().unwrap_or("en"))));
         let source = source.map(|s| format!(" ({s})")).unwrap_or_default();
         out.push(if d.controls.is_empty() {
             format!("the rows of {name} are right{source}: no total published elsewhere controls them")

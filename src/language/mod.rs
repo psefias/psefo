@@ -32,7 +32,8 @@ pub(crate) fn known(code: &str) -> Result<&'static Language, String> {
 /// "National Statistics, Census, 2022, table 4709". None when the source does not speak the language.
 pub(crate) fn cited(source: &crate::model::PublicSource, code: &str) -> Option<String> {
     let covers = crate::day::span(&source.covers, code).ok()?;
-    let table = source.table.as_ref().map(|t| Some(format!(", {} {t}", find(code)?.table))).unwrap_or_else(|| Some(String::new()))?;
+    let table =
+        source.table.as_ref().map(|t| Some(format!(", {} {t}", find(code)?.table))).unwrap_or_else(|| Some(String::new()))?;
     Some(format!("{}, {}, {covers}{table}", source.institution.get(code)?, source.survey.get(code)?))
 }
 

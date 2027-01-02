@@ -7,7 +7,6 @@ use crate::{
     value::Rat,
 };
 
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side {
     /// "a third".

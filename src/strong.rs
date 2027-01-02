@@ -1,7 +1,6 @@
 //! Words that state something no reader can check: "for the first time", "the largest", "year after year". A sentence that
 //! has one and no statement behind it is worth a second look. It is a warning: it proves nothing and refuses nothing.
 
-
 /// The sizes said in words, each with its sentence: "more than a third", "almost double".
 pub fn sizes<'a>(text: &'a str, language: &str) -> Vec<(crate::size::Size, &'a str)> {
     sentences(text).into_iter().flat_map(|s| crate::size::find(&words(s), language).into_iter().map(move |x| (x, s))).collect()
