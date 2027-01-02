@@ -891,6 +891,11 @@ impl<'a> Evaluator<'a> {
     pub fn apply_qualifiers(&self, x: &mut Members, over: &str, except: &[Json], subset: &[Condition]) -> Result<(), String> {
         if !except.is_empty() {
             let excl: HashSet<String> = except.iter().map(text).collect();
+            // the size of the set counts each of them out
+            let here = |k: &&String| x.list.iter().any(|m| m.key == **k) || x.lacking.iter().any(|(l, _)| l == *k);
+            if let Some(k) = excl.iter().filter(|k| !here(k)).min() {
+                return Err(format!("{k} is not in the set: it cannot be left out of it"));
+            }
             x.list.retain(|m| !excl.contains(&m.key));
             x.lacking.retain(|(k, _)| !excl.contains(k));
         }
@@ -2079,6 +2084,10 @@ impl<'a> Evaluator<'a> {
                     e.reasons = undecided()
                 }
                 e
+            }
+            // of nobody, "all" and "none" would be so of anything
+            Claim::Every { .. } | Claim::None { .. } | Claim::Most { .. } if total == 0 => {
+                Evaluation::new(None, holds, vec![], vec!["nobody is in the set: nothing is said of anyone".into()])
             }
             Claim::Every { .. } => {
                 let t = settled(!no.is_empty(), false);

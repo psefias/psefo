@@ -258,6 +258,24 @@
       "why": "a search that finds nobody proves nothing, not even \"all of them\""
     },
     {
+      "id": "every.nobody",
+      "kind": "verdict",
+      "claim": "claim t\n  all cities where population > 1000000\n  have population > 300",
+      "verdict": "unproven",
+      "oracle": "select count(*) from city where population > 1000000",
+      "result": 0,
+      "why": "nobody is in the set, and of nobody anything would be so"
+    },
+    {
+      "id": "count.except_stranger",
+      "kind": "verdict",
+      "claim": "claim t\n  3 of cities in state \"X\" except key 4\n  have population > 0",
+      "verdict": "unproven",
+      "oracle": "select count(*) from city where state='X' and id <> 4",
+      "result": 3,
+      "why": "Delta is not in the state: it cannot be left out of it"
+    },
+    {
       "id": "boundary.half",
       "kind": "verdict",
       "claim": "claim t\n  \"Epsilon\" is 1st lowest\n  of 2 cities_with_votes in state \"Y\"\n  by share\n  without_ties",

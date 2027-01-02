@@ -216,3 +216,32 @@ fn the_three_are_written_back_as_they_were_read() {
         assert_eq!(psefo::format(&again.all, &Default::default(), Some(&d)), once);
     }
 }
+#[test]
+fn of_nobody_nothing_is_said() {
+    for q in ["all", "no", "most"] {
+        let a = ask(&open(), &format!("{q} cities where people > 1000 have income > 0"));
+        assert!(a.answer.is_none() && a.reasons.concat().contains("nobody is in the set"), "{q}: {a:?}");
+    }
+    assert_eq!(ask(&open(), "some cities where people > 1000 have people > 0").answer, Some(json!(false)));
+    assert_eq!(proved("? of cities where people > 1000 have people > 0"), json!("0"));
+    // somebody is there, and none of them has it
+    assert_eq!(proved("no cities where people > 20 have people > 1000"), json!(true));
+    assert_eq!(proved("only ? of cities where people > 20 have people > 1000"), json!([]));
+}
+#[test]
+fn only_who_is_there_is_left_out() {
+    let a = ask(&open(), "? of cities in state \"A\" except key 4 have people > 0");
+    assert!(a.answer.is_none() && a.reasons.concat().contains("4 is not in the set"), "{a:?}");
+    assert_eq!(proved("? of cities in state \"A\" except key 3 have people > 0"), json!("2"));
+}
+#[test]
+fn a_piece_may_have_any_sign() {
+    let mut d = data();
+    let rows = d.0.0.get_mut("people").unwrap();
+    rows[0].insert("name".into(), json!("D'Oeste \"Velha\" (50%) a\\b.*"));
+    let o = open_with(BOOK, d);
+    for piece in ["d'oeste", "\\\"velha\\\"", "(50%)", "a\\\\b", ".*"] {
+        let a = ask(&o, &format!("? of cities in name contains \"{piece}\" have people > 0"));
+        assert_eq!(a.answer, Some(json!("1")), "{piece}: {a:?}");
+    }
+}
