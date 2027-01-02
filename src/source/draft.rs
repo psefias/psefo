@@ -19,7 +19,7 @@ const NAMES: &str = " nome name titulo title municipio descricao description ent
 /// The words that Psefo reserves, so the name of a column in a draft may not be one.
 const TAKEN: &str = " psefo defaults import section contains figure shows over period universe measure each term claim cited unchecked gap \
     issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value \
-    ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source \
+    ratio sum count_rows count_distinct leader_of by unit base during rounded absent partial top_by means wording computed_in source \
     written_by of in for have and or not is to all some no most number percent points times more_than less_than share_of \
     higher_than lower_than equal_to change rise fall previous the lowest highest without_ties tied_with tied among one_of \
     row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot \

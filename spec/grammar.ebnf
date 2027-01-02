@@ -17,7 +17,7 @@
    - Canonical backquoted keywords (`format.rs` escapes these with backquotes when used as ordinary identifiers):
      defaults, import, section, contains, psefo, figure, shows, over, period, universe, measure, each, term, claim, cited,
      unchecked, gap, issue, ran_at, columns, fills, prelude, covers, data_as_of, name, from, key, label, only, size, sizes,
-     key_in, lacks, because, value, ratio, sum, count_rows, leader_of, by, unit, base, during, rounded, absent, partial,
+     key_in, lacks, because, value, ratio, sum, count_rows, count_distinct, leader_of, by, unit, base, during, rounded, absent, partial,
      top_by, means, wording, computed_in, source, written_by, of, in, for, have, and, or, not, is, to, all, some, no, most,
      number, percent, points, times, more_than, less_than, share_of, higher_than, lower_than, equal_to, change, rise, fall,
      previous, the, lowest, highest, without_ties, tied_with, tied, among, one_of, row, meets, decimals, exact, printed,
@@ -141,7 +141,7 @@ universe    = "universe" NAME "from" data { "join" data "on" COLUMN "=" COLUMN [
               { "sizes" COLUMN STRING INTEGER { "," STRING INTEGER } } { "key_in" data COLUMN }
               { "lacks" cell STRING [ scope ] "because" STRING } { label } ;
 measure     = "measure" NAME "from" data { "join" data "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ]
-              ( "value" COLUMN | "ratio" columns "/" columns | "sum" COLUMN | "count_rows" | "leader_of" COLUMN "by" COLUMN )
+              ( "value" COLUMN | "ratio" columns "/" columns | "sum" COLUMN | "count_rows" | "count_distinct" COLUMN | "leader_of" COLUMN "by" COLUMN )
               unit [ "base" STRING ] "during" [ "each" ] NAME [ "rounded" INTEGER ] [ "absent" "is" "0" "because" STRING ]
               [ "partial" "because" STRING [ "top_by" COLUMN ] ] { label } ;
 term        = "term" NAME "means" cond_expr { label }
@@ -286,8 +286,9 @@ asked_who   = "?" "is" ORDINAL ranking ;                      (* the answer says
 asked_place = entity "is" "?" ranking ;
 ranking     = ( "lowest" | "highest" ) "of" set "by" ( scalar | "change" "from" scalar "to" scalar ) [ decimals ] ;
 asked_which = "only" "?" "of" set have ;
-asked_places = "?" "are" ORDINAL "to" ORDINAL ranking ;        (* many lines: who is in each place, and the value *)
-asked_each  = scalar "of" "each" NAME [ scope ] [ qualifiers ] "is" asked ;
+asked_places = "?" "are" ORDINAL "to" ORDINAL ranking [ "with" scalar { "and" scalar } ] ;
+              (* many lines: who is in each place, the value, and the other measures asked *)
+asked_each  = scalar { "and" scalar } "of" "each" NAME [ scope ] [ qualifiers ] "is" asked ;
 
 statement   = count | quantified | only | rank | change | moved | quote_claim | absence_claim | reference_claim
             | adjudication_claim | about ;
@@ -327,7 +328,8 @@ set         = [ INTEGER ] NAME [ scope ] [ qualifiers ] ;     (* INTEGER: the si
 qualifiers  = [ "except" entity { "," entity } ] [ "where" cond_expr ] ;
 scope       = "in" filter ;
 filter      = column { "," column } ;
-column      = COLUMN ( cell | "one_of" cell { "," cell } | cell "to" cell ) ;  (* cell to cell: inclusive range *)
+column      = COLUMN ( cell | "one_of" cell { "," cell } | cell "to" cell | "contains" STRING ) ;
+              (* cell to cell: inclusive range; contains: a piece of the text, whatever its accents and capitals *)
 cell        = STRING | NUMBER | "true" | "false" ;
 entity      = [ "key" | COLUMN ] cell | NAME ;                       (* its name, or its key: "Boa Vista", 1400100, key "RR", and year 2021
                                                                  when year is the key of the universe. Where the key is "of" a kind,

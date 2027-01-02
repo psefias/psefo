@@ -313,6 +313,7 @@ fn fuzz_evaluator_random_tables_never_panics_and_is_deterministic() {
             joins: vec![],
             column: Some("val".into()),
             sum: None,
+            distinct: None,
             ratio: None,
             rows: false,
             leader: None,

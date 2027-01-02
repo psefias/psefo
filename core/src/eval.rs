@@ -3,7 +3,7 @@
 //! rounded only to be compared with what is printed.
 use crate::model::*;
 use crate::order::Ordered;
-use crate::rows::{Places, Ready, Row, Rows, cell_is, exact, matches, number, spelt, text};
+use crate::rows::{Places, Ready, Row, Rows, cell_is, exact, is_search, matches, number, spelt, text};
 use crate::value::{AffineRat, Exact, Interval, Rat, Tri, all, any};
 use indexmap::IndexMap;
 use serde::Serialize;
@@ -260,6 +260,17 @@ fn value_of(m: &Measure, rows: &[&Row]) -> Found {
         );
     }
     let n = Rat::from_u64(own.len() as u64);
+    if let Some(c) = &m.distinct {
+        let Some(all) = own.iter().map(|r| r.get(c).filter(|v| !v.is_null()).map(same_text)).collect::<Option<BTreeSet<_>>>()
+        else {
+            return Found::Nothing(format!("{c} is empty in a row"));
+        };
+        if !own.is_empty() || m.partial.is_some() {
+            let n = Exact::Fin(Rat::from_u64(all.len() as u64));
+            let hi = if m.partial.is_some() { Exact::PosInf } else { n.clone() };
+            return Found::Number(Interval { lo: n, hi }, None, None);
+        }
+    }
     if m.rows && m.partial.is_some() {
         return Found::Number(Interval { lo: Exact::Fin(n), hi: Exact::PosInf }, None, None);
     }
@@ -327,6 +338,11 @@ fn value_of(m: &Measure, rows: &[&Row]) -> Found {
     }
 }
 
+/// The text of a cell, for it to be counted once: 5 is 5.0.
+fn same_text(v: &Json) -> String {
+    let s = text(v);
+    if v.is_f64() { s.strip_suffix(".0").map_or(s.clone(), str::to_owned) } else { s }
+}
 /// The value at a percentile of n values, which `value` gives in order.
 pub(crate) fn quantile(n: usize, p: &Rat, value: impl Fn(usize) -> Exact) -> Exact {
     let at = Rat::from_u64((n - 1) as u64).mul(p).div(&Rat::from_u64(100)).unwrap_or_else(Rat::zero);
@@ -578,6 +594,23 @@ impl<'a> Evaluator<'a> {
             Ok(t) => t,
             Err(why) => return Members { list: vec![], lacking: vec![], problem: Some(why) },
         };
+        // what is found is complete when nobody is missing where it is searched, and everyone there can be searched
+        let within = searched(scope);
+        if let Some(rest) = &within {
+            let all = self.members(name, Some(rest).filter(|f| !f.is_empty()));
+            if all.problem.is_some() {
+                return Members { list: vec![], ..all };
+            }
+            let columns = || scope.into_iter().flatten().filter(|(_, v)| is_search(v)).map(|(c, _)| c);
+            let here = table.iter().filter(|r| matches(r, u.only.as_ref()) && matches(r, Some(rest)));
+            for (r, c) in here.flat_map(|r| columns().map(move |c| (r, c))) {
+                if r.get(c).is_none_or(Json::is_null) {
+                    let who = r.get(&u.key).map(text).unwrap_or_default();
+                    let problem = Some(format!("{c} is empty for {who}: it cannot be searched"));
+                    return Members { list: vec![], lacking: vec![], problem };
+                }
+            }
+        }
         let mut found: IndexMap<String, Member> = IndexMap::new();
         for r in table.iter() {
             if !matches(r, u.only.as_ref()) || !matches(r, scope) {
@@ -592,15 +625,25 @@ impl<'a> Evaluator<'a> {
             .iter()
             .filter(|l| {
                 scope.is_none_or(|s| {
-                    s.iter().all(|(c, v)| l.scope.as_ref().and_then(|i| i.get(c)).is_none_or(|x| cell_is(Some(x), v)))
+                    s.iter().all(|(c, v)| match l.scope.as_ref().and_then(|i| i.get(c)) {
+                        Some(x) => cell_is(Some(x), v),
+                        None if u.label.as_ref() == Some(c) => cell_is(Some(&Json::from(l.name.as_str())), v),
+                        None => true,
+                    })
                 })
             })
             .collect();
         let lacking: Vec<(String, String)> =
             lacks.iter().filter(|l| !found.contains_key(&text(&l.key))).map(|l| (text(&l.key), l.name.clone())).collect();
+        if within.is_some() && found.is_empty() && lacking.is_empty() {
+            // "all of them" would be so of nobody
+            let problem =
+                Some(format!("nobody in universe \"{name}\" has{}", scope.map(|s| format!(" {}", json(s))).unwrap_or_default()));
+            return Members { list: vec![], lacking, problem };
+        }
         let expected = u.expected(scope).unwrap_or(0);
         let actual = (found.len() + lacking.len()) as u64;
-        let problem = (actual != expected).then(|| {
+        let problem = (within.is_none() && actual != expected).then(|| {
             format!(
                 "universe \"{name}\"{} has {} entities in {}, expected {expected}{}",
                 scope.map(|s| format!(" in {}", json(s))).unwrap_or_default(),
@@ -909,7 +952,7 @@ impl<'a> Evaluator<'a> {
                 None => table.iter().filter(here).collect(),
             };
             // a place is one row of the data, unless the measure adds up the rows of that place by construction
-            if own.len() > 1 && m.leader.is_none() && !m.rows && m.sum.is_none() {
+            if own.len() > 1 && m.leader.is_none() && !m.rows && m.sum.is_none() && m.distinct.is_none() {
                 return Found::Nothing(format!("{} rows match {}: name one place, or add a universe", own.len(), json(at)));
             }
             return self.value_of(m, &own);

@@ -169,6 +169,7 @@ impl<'a> Parser<'a> {
                 column: None,
                 ratio: None,
                 sum: None,
+                distinct: None,
                 rows: false,
                 leader: None,
                 derived: Some(Derived { left, op, right }),
@@ -192,6 +193,7 @@ impl<'a> Parser<'a> {
             column: None,
             ratio: None,
             sum: None,
+            distinct: None,
             rows: false,
             leader: None,
             derived: None,
@@ -214,6 +216,8 @@ impl<'a> Parser<'a> {
             m.sum = Some(self.name("a column")?)
         } else if self.word("count_rows") {
             m.rows = true
+        } else if self.word("count_distinct") {
+            m.distinct = Some(self.name("a column")?)
         } else if self.word("leader_of") {
             let of = self.name("a column")?;
             self.need("by")?;
@@ -221,7 +225,10 @@ impl<'a> Parser<'a> {
         } else {
             return self.fail(
                 "E002",
-                format!("expected \"value\", \"ratio\", \"sum\", \"count_rows\" or \"leader_of\", found {}", self.seen()),
+                format!(
+                    "expected \"value\", \"ratio\", \"sum\", \"count_rows\", \"count_distinct\" or \"leader_of\", found {}",
+                    self.seen()
+                ),
             );
         }
         self.need("unit")?;

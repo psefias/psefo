@@ -238,6 +238,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "ratio",
     "sum",
     "count_rows",
+    "count_distinct",
     "leader_of",
     "by",
     "unit",
@@ -855,6 +856,8 @@ fn hover_for(doc: &Document, symbol: &str) -> Option<String> {
                     "leader_of"
                 } else if m.rows {
                     "count_rows"
+                } else if m.distinct.is_some() {
+                    "count_distinct"
                 } else {
                     "value"
                 };
