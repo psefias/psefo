@@ -69,10 +69,10 @@ fn names(t: &Thing, v: &Vocabulary) -> Vec<String> {
     let kind = kind.into_iter().map(|k| within(format!("{k} {}", t.is), t));
     kind.chain(t.full.values().cloned()).chain(t.also.iter().cloned()).collect()
 }
-/// One ended before the other began, so they may have one name: a party of 1987 and one of 2011.
+/// Two that may have one name: a city and a country, or a party that ended before the other began.
 fn apart(a: &Thing, b: &Thing) -> bool {
     let before = |a: &Thing, b: &Thing| matches!((&a.until, &b.from), (Some(last), Some(first)) if last <= first);
-    before(a, b) || before(b, a)
+    a.kind != b.kind || before(a, b) || before(b, a)
 }
 /// Its things have numbers, as laws have: "Lei 5" is one of them, and "estado 2 vezes maior" is not.
 fn numbered(kind: &str, v: &Vocabulary) -> bool {
@@ -118,7 +118,19 @@ impl<'a> Index<'a> {
         let own = self.v.things.get_key_value(written).map(|(id, _)| id.as_str());
         own.or_else(|| self.spelt(written).first().copied())
     }
-    /// All that have this spelling: more than one, when they are of other times.
+    /// The things that the end of a relation may be, by their id or by a spelling: of the kinds it goes to, when one is.
+    fn ends(&self, r: Option<&Tie>, written: &str) -> Vec<&'a str> {
+        if let Some((id, _)) = self.v.things.get_key_value(written) {
+            return vec![id];
+        }
+        let all = self.spelt(written);
+        let fits = |id: &&&str| r.is_some_and(|r| r.to.contains(&self.v.things[**id].kind));
+        let good: Vec<&str> = all.iter().filter(fits).copied().collect();
+        if good.is_empty() { all.to_vec() } else { good }
+    }
+    pub fn end(&self, relation: &str, written: &str) -> Option<&'a str> {
+        self.ends(self.v.relations.get(relation), written).first().copied()
+    }
     /// The things that have a spelling another has too.
     fn shared(&self) -> std::collections::HashSet<&'a str> {
         self.by().values().filter(|ids| ids.len() > 1).flatten().copied().collect()
@@ -200,7 +212,7 @@ fn print(x: &Index, id: &str, modifiers: &str, language: &str) -> Result<String,
         return refuse("E303", format!("{{{id} {modifiers}}}: a relation has one way to be said"));
     }
     let declares = |from: &str, relation: &str, to: &str| {
-        v.things[from].relations.get(relation).into_iter().flatten().any(|w| x.find(w) == Some(to))
+        v.things[from].relations.get(relation).into_iter().flatten().any(|w| x.end(relation, w) == Some(to))
     };
     let (forward, words, from, to) = match v.relations.get(r) {
         Some(known) => (r, &known.says, a, b),
@@ -558,13 +570,13 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints
         }
         let mut seen: Vec<&str> = vec![];
         for w in ends {
-            let Some(to) = x.find(w) else {
+            let all = x.ends(Some(r), w);
+            let Some(&to) = all.first() else {
                 out.push(unknown("thing", w, v.things.keys(), hints));
                 continue;
             };
-            let all = x.spelt(w);
-            if all.len() > 1 && !v.things.contains_key(w) {
-                let why = format!("\"{w}\" is {}, of other times: write which, by its name", all.join(" and "));
+            if all.len() > 1 {
+                let why = format!("\"{w}\" is {}: write which, by its name", all.join(" and "));
                 out.push(Refusal { code: "E203", why });
                 continue;
             }
@@ -584,9 +596,11 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints
 /// The things as a tree has them: each end of a relation by its id.
 pub(crate) fn resolved(x: &Index) -> IndexMap<String, Thing> {
     let mut all = x.v.things.clone();
-    for w in all.values_mut().flat_map(|t| t.relations.values_mut()).flatten() {
-        if let Some(id) = x.find(w) {
-            *w = id.to_owned()
+    for (relation, ends) in all.values_mut().flat_map(|t| &mut t.relations) {
+        for w in ends {
+            if let Some(id) = x.end(relation, w) {
+                *w = id.to_owned()
+            }
         }
     }
     all

@@ -175,7 +175,7 @@ struct Command {
 const fn command(name: &'static str, what: &'static str, how: &'static str, example: &'static str) -> Command {
     Command { name, what, how, example }
 }
-const COMMANDS: [(&str, &[Command]); 6] = [
+const COMMANDS: [(&str, &[Command]); 7] = [
     (
         "Prove",
         &[
@@ -236,17 +236,47 @@ FILE... --data DIR --brief [--kind KIND] [--page N] [--json]
                 "ADDRESS --host NAME",
                 "psefo draft https://api.example.org/list.csv --host api.example.org",
             ),
+        ],
+    ),
+    (
+        "Packages",
+        &[
+            command(
+                "packages",
+                "the packages that are here or are published, and what they have",
+                "[WORDS]                                  the ones that are here, or the import of what has these words
+find WORDS [--from PLACE] [--json]       the published packages that have these words
+info NAME [--from PLACE] [--json]        the versions of one, what it has and what it needs
+tree                                     who needs whom
+outdated [--json]                        what is published and is newer
+check                                    whether what is here is what psefo.lock says; opens no connection",
+                "psefo packages find laws",
+            ),
             command(
                 "add",
                 "brings a package and what it needs to packages/, and keeps the print of each in psefo.lock",
                 "[NAME [VERSION]] [--from PLACE]          with no name, brings what the lock has",
                 "psefo add library.acts",
             ),
+            command("remove", "takes a package away, and what came only for it", "NAME...", "psefo remove library.acts"),
             command(
-                "packages",
-                "the packages that are here, and the import of what has these words",
-                "[WORDS]",
-                "psefo packages harbor",
+                "update",
+                "the newest version of each package that breaks nothing",
+                "[NAME]...                                with no name, all of them",
+                "psefo update",
+            ),
+            command("new", "starts the text of a package, in packages/", "NAME", "psefo new library.acts"),
+            command(
+                "publish",
+                "puts a version of a package in a folder that others read; a version does not change",
+                "FILE --to DIR [--from PLACE]             --from: where the packages that it needs are, when not in DIR",
+                "psefo publish packages/library/acts.psefo --to registry",
+            ),
+            command(
+                "withdraw",
+                "says that nobody is to take a version any more; who has it keeps it",
+                "NAME VERSION --to DIR --because WHY",
+                "psefo withdraw library.acts 1.0.0 --to registry --because \"a wrong date\"",
             ),
         ],
     ),

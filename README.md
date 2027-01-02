@@ -68,6 +68,8 @@ psefo world books                 # every book as one context
 psefo trust book.psefo            # what it takes on trust
 psefo add library.acts            # brings a package to packages/, and its print to psefo.lock
 psefo packages 11.445             # the import of what has this number
+psefo packages find laws brazil   # the published packages that have these words
+psefo update                      # the newest version of each that breaks nothing
 psefo narration video.psefo pt    # what to record, with each acronym as it is spoken
 ```
 

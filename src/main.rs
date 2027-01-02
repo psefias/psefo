@@ -431,6 +431,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
         (vec![], None, None, vec![], None, vec![], vec![]);
     let (mut kept, mut shelf, mut by, mut again, mut from) = (None, None, None, vec![], None::<String>);
+    let (mut to, mut because) = (None::<String>, None::<String>);
     let mut asked = warning::Asked::default();
     let (mut new, mut skip, mut database, mut with) = (vec![], vec![], None, None);
     let (mut into, mut like, mut replies, mut words) = (vec![], vec![], vec![], 2200);
@@ -466,6 +467,8 @@ fn run(args: &[String]) -> Result<bool, String> {
             "--by" => by = Some(rest.next().ok_or("--by needs who translated")?.clone()),
             "--again" => again.push(rest.next().ok_or("--again needs the name of a text")?.clone()),
             "--from" => from = Some(rest.next().ok_or("--from needs a folder or an https address with packages")?.clone()),
+            "--to" => to = Some(rest.next().ok_or("--to needs the folder where packages are published")?.clone()),
+            "--because" => because = Some(rest.next().ok_or("--because needs why")?.clone()),
             "--at" => at = Some(rest.next().ok_or("--at needs a moment")?.clone()),
             "--set" => {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--set needs NAME=value")?;
@@ -509,20 +512,44 @@ fn run(args: &[String]) -> Result<bool, String> {
         print!("{}", if flag("--check") { CHECK_SCHEMA } else { SCHEMA });
         return Ok(true);
     }
+    if from.is_some() && !["add", "packages", "publish"].contains(&command) {
+        return Err("--from is of `psefo add`, `psefo packages` and `psefo publish`".into());
+    }
+    if to.is_some() && !["publish", "withdraw"].contains(&command) || because.is_some() && command != "withdraw" {
+        return Err("--to is of `psefo publish` and `psefo withdraw`, and --because of `psefo withdraw`".into());
+    }
+    let folder = || std::env::current_dir().map_err(|e| e.to_string());
     if command == "packages" {
-        let here = std::env::current_dir().map_err(|e| e.to_string())?.join("-").display().to_string();
+        let here = folder()?;
+        if let Some(said) = add::packages(&here, &files, from.as_deref(), flag("--json")) {
+            print!("{}", said?);
+            return Ok(true);
+        }
+        let here = here.join("-").display().to_string();
         // a text that is no package makes the others be read as packages
         let mut texts = vec![(here, String::new())];
         texts.extend(add::beside(&texts)?);
         print!("{}", psefo::pack::list(&files.join(" "), &psefo::pack::apart(texts)?.0));
         return Ok(true);
     }
-    if from.is_some() && command != "add" {
-        return Err("--from is of `psefo add`".into());
-    }
-    if command == "add" {
-        let here = std::env::current_dir().map_err(|e| e.to_string())?;
-        print!("{}", add::add(&here, &files, from.as_deref())?);
+    let to = || to.as_deref().ok_or_else(|| format!("{command} needs the folder where packages are published: --to DIR"));
+    let said = match (command, &files[..]) {
+        ("add", _) => Some(add::add(&folder()?, &files, from.as_deref())?),
+        ("remove", _) => Some(add::remove(&folder()?, &files)?),
+        ("update", _) => Some(add::update(&folder()?, &files)?),
+        ("new", [name]) => Some(add::new(&folder()?, name)?),
+        ("new", _) => return Err("new needs the name of a package: psefo new library.acts".into()),
+        ("publish", [file]) => Some(add::publish(file, to()?, from.as_deref())?),
+        ("publish", _) => return Err("publish needs the text of one package: psefo publish FILE --to DIR".into()),
+        ("withdraw", [name, version]) => {
+            let why = because.as_deref().ok_or("withdraw needs why nobody is to take it: --because WHY")?;
+            Some(add::withdraw(name, version, to()?, why)?)
+        }
+        ("withdraw", _) => return Err("withdraw needs a package and a version: psefo withdraw NAME 1.0.0".into()),
+        _ => None,
+    };
+    if let Some(said) = said {
+        print!("{said}");
         return Ok(true);
     }
     if command == "world" {

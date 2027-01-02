@@ -927,7 +927,7 @@ pub enum Body {
     /// This text is a package.
     Manifest(Manifest),
     /// This text is the index of a package: the SHA-256 of each version that was published.
-    Index(IndexMap<String, String>),
+    Index(IndexMap<String, Release>),
     Section(Section),
     Part(Part),
     Psefo(Passage),

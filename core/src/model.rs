@@ -1253,6 +1253,13 @@ pub struct Vocabulary {
     #[serde(skip)]
     pub packages: crate::pack::Packages,
 }
+/// One version of a package, where it is published.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Release {
+    pub sha256: String,
+    /// Why nobody is to take it any more. Who has it keeps it.
+    pub withdrawn: Option<String>,
+}
 /// What a package says of itself.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Manifest {

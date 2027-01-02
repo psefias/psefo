@@ -24,7 +24,7 @@ impl<'a> Parser<'a> {
         }
         Ok(id)
     }
-    /// `index a.b`: each version that was published, and the print of its text.
+    /// `index a.b`: each version that was published, the print of its text, and whether it was withdrawn.
     pub(super) fn index_block(&mut self) -> Read<(String, Body)> {
         let id = self.package_name()?;
         let mut all = IndexMap::new();
@@ -33,8 +33,14 @@ impl<'a> Parser<'a> {
             let at = self.token().clone();
             let version = self.version()?;
             self.need("sha256")?;
-            let sha = self.print("the print of the version")?;
-            if all.insert(version.clone(), sha).is_some() {
+            let sha256 = self.print("the print of the version")?;
+            let withdrawn = if self.word("withdrawn") {
+                self.need("because")?;
+                Some(self.string("why nobody is to take this version")?)
+            } else {
+                None
+            };
+            if all.insert(version.clone(), Release { sha256, withdrawn }).is_some() {
                 return Self::fail_at("E204", format!("version \"{version}\" is there twice"), &at);
             }
             if !self.word("version") {
