@@ -25,8 +25,8 @@ impl Dice {
         self.0 ^= self.0 << 17;
         self.0 % n
     }
-    fn one<'a, T>(&mut self, all: &'a [T]) -> &'a T {
-        &all[self.roll(all.len() as u64) as usize]
+    fn one<T: Copy>(&mut self, all: &[T]) -> T {
+        all[self.roll(all.len() as u64) as usize]
     }
 }
 #[derive(Clone, Debug)]
@@ -79,7 +79,7 @@ fn cities(d: &mut Dice) -> Vec<City> {
             extra: d.roll(9) as i64,
             mayor: if holes && d.roll(9) == 0 { None } else { Some(d.one(PARTIES)) },
             votes: (0..1 + d.roll(4))
-                .map(|_| (if holes && d.roll(20) == 0 { None } else { Some(*d.one(PARTIES)) }, d.roll(20) as i64))
+                .map(|_| (if holes && d.roll(20) == 0 { None } else { Some(d.one(PARTIES)) }, d.roll(20) as i64))
                 .collect(),
         })
         .collect()
@@ -233,10 +233,10 @@ impl Cond {
                 }
                 _ => Cond::Rate(d.roll(200) as i64),
             },
-            0..=2 => Cond::Limit(*d.one(MEASURES), d.one(&["<", "<=", ">", ">=", "="]), d.roll(20) as i64 - 2),
+            0..=2 => Cond::Limit(d.one(MEASURES), d.one(&["<", "<=", ">", ">=", "="]), d.roll(20) as i64 - 2),
             3 => {
                 let a = d.roll(12) as i64;
-                Cond::Between(*d.one(MEASURES), a, a + 1 + d.roll(10) as i64)
+                Cond::Between(d.one(MEASURES), a, a + 1 + d.roll(10) as i64)
             }
             4 => {
                 if d.roll(2) == 0 {
@@ -356,9 +356,9 @@ impl Set {
         }
         Set {
             keys: None,
-            state: (d.roll(3) == 0).then(|| d.one(all).state),
-            piece: (d.roll(3) == 0).then(|| *d.one(PIECES)),
-            except: if d.roll(5) == 0 { vec![d.one(all).code] } else { vec![] },
+            state: (d.roll(3) == 0).then(|| all[d.roll(all.len() as u64) as usize].state),
+            piece: (d.roll(3) == 0).then(|| d.one(PIECES)),
+            except: if d.roll(5) == 0 { vec![all[d.roll(all.len() as u64) as usize].code] } else { vec![] },
             only: (d.roll(3) == 0).then(|| Cond::draw(d, 1)),
         }
     }
@@ -459,7 +459,7 @@ fn places<'a>(here: &[&'a City], by: impl Fn(&City) -> Option<(i64, i64)>, highe
 fn question(d: &mut Dice, all: &[City]) -> (String, Option<Value>) {
     let set = Set::draw(d, all);
     let here = set.of(all);
-    let (m, cond) = (*d.one(MEASURES), Cond::draw(d, 2));
+    let (m, cond) = (d.one(MEASURES), Cond::draw(d, 2));
     let (high, order) = if d.roll(2) == 0 { (true, "highest") } else { (false, "lowest") };
     let change = d.roll(6) == 0;
     let by = |c: &City| if change { c.people.zip(c.before).map(|(a, b)| (a - b, 1)) } else { m.of(c).map(|x| (x, 1)) };
@@ -507,7 +507,7 @@ fn question(d: &mut Dice, all: &[City]) -> (String, Option<Value>) {
     };
     match d.roll(17) {
         0 => {
-            let c = d.one(all);
+            let c = &all[d.roll(all.len() as u64) as usize];
             (format!("{} of key {} in cities is ?", m.name(), c.code), m.of(c).map(|x| json!(x.to_string())))
         }
         1 => {
@@ -531,7 +531,7 @@ fn question(d: &mut Dice, all: &[City]) -> (String, Option<Value>) {
             let t = t.and_then(|t| {
                 let (yes, no) = (t.iter().filter(|x| **x == Some(true)).count(), t.iter().filter(|x| **x == Some(false)).count());
                 let open = t.len() - yes - no;
-                match *word {
+                match word {
                     "some" if yes > 0 => Some(true),
                     "some" => (open == 0).then_some(false),
                     _ if t.is_empty() => None,
@@ -554,13 +554,13 @@ fn question(d: &mut Dice, all: &[City]) -> (String, Option<Value>) {
             (format!("? is {} {order} of {} by {by_text}", nth(n), set.text()), who)
         }
         9 => {
-            let c = d.one(all);
+            let c = &all[d.roll(all.len() as u64) as usize];
             let p = here.as_ref().and_then(|h| places(h, by, high)).and_then(|p| p.into_iter().find(|x| x.1.code == c.code));
             (format!("key {} is ? {order} of {} by {by_text}", c.code, set.text()), p.map(|p| json!(p.0.to_string())))
         }
         10 | 11 => {
             let (from, more) = (1 + d.roll(3), d.roll(4));
-            let with: Vec<M> = (0..d.roll(3)).map(|_| *d.one(MEASURES)).collect();
+            let with: Vec<M> = (0..d.roll(3)).map(|_| d.one(MEASURES)).collect();
             let to = from + more;
             let list = here.as_ref().and_then(|h| places(h, by, high)).filter(|p| p.len() as u64 >= to);
             let who = list.map(|p| {
@@ -583,7 +583,7 @@ fn question(d: &mut Dice, all: &[City]) -> (String, Option<Value>) {
             (format!("? are {} to {} {order} of {} by {by_text}{more}", nth(from), nth(to), set.text()), answer)
         }
         12 => {
-            let by: Vec<M> = (0..1 + d.roll(3)).map(|_| *d.one(MEASURES)).collect();
+            let by: Vec<M> = (0..1 + d.roll(3)).map(|_| d.one(MEASURES)).collect();
             let said = by.iter().map(|m| m.name()).collect::<Vec<_>>().join(" and ");
             let who = here.filter(|h| !h.is_empty()).map(|h| lines(h.into_iter().map(|c| (None, c)).collect(), &by));
             (format!("{said} of each {} is ?", set.text()), who)
@@ -591,7 +591,7 @@ fn question(d: &mut Dice, all: &[City]) -> (String, Option<Value>) {
         13 => {
             // in all of them together
             let (word, m) =
-                *d.one(&[("sum_people", M::People), ("votes", M::Votes), ("rows_of", M::RowsOf), ("parties", M::Parties)]);
+                d.one(&[("sum_people", M::People), ("votes", M::Votes), ("rows_of", M::RowsOf), ("parties", M::Parties)]);
             let total = here.filter(|h| !h.is_empty()).and_then(|h| match m {
                 M::Parties => distinct(h.into_iter()),
                 m => h.into_iter().map(|c| m.of(c)).sum::<Option<i64>>(),
@@ -599,7 +599,7 @@ fn question(d: &mut Dice, all: &[City]) -> (String, Option<Value>) {
             (format!("total {word} of all {} is ?", set.text()), total.map(|x| json!(x.to_string())))
         }
         14 => {
-            let p = *d.one(&[0, 10, 25, 50, 75, 90, 100]);
+            let p = d.one(&[0, 10, 25, 50, 75, 90, 100]);
             let values = here.filter(|h| !h.is_empty()).map(|h| h.iter().map(|c| m.of(c)).collect::<Vec<_>>());
             let known = values.clone().and_then(|v| v.into_iter().collect::<Option<Vec<_>>>());
             let (word, x) = match d.roll(5) {
@@ -625,7 +625,7 @@ fn question(d: &mut Dice, all: &[City]) -> (String, Option<Value>) {
             (format!("total sum_people of {end} {n} {} by {} is ?", set.text(), m.name()), total.map(|x| json!(x.to_string())))
         }
         _ => {
-            let (c, op, n) = (d.one(all), *d.one(&["<", "<=", ">", ">=", "="]), d.roll(20) as i64);
+            let (c, op, n) = (&all[d.roll(all.len() as u64) as usize], d.one(&["<", "<=", ">", ">=", "="]), d.roll(20) as i64);
             // a limit that nothing could break says nothing
             let empty = op == ">=" && n == 0 && matches!(m, M::RowsOf | M::Parties);
             let t = m.of(c).filter(|_| !empty).map(|x| json!(compare(x, op, n)));
