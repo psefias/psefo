@@ -1824,7 +1824,6 @@ impl<'a> Evaluator<'a> {
         let adj_note = adjudicator.map(|b| format!(", adjudicated by {b}")).unwrap_or_default();
         Evaluation::new(Verdict::True, format!("{decision} ({num}/{den} agreed, {pct_str}%{adj_note})"), evidence, vec![])
     }
-    #[allow(clippy::too_many_arguments)]
     /// The set in order, when everyone in it has an exact value.
     pub fn in_order(&self, set: &Set, by: &By, decimals: Option<u32>) -> Arc<Option<Ordered>> {
         if !set.except.is_empty() || !set.subset.is_empty() {
@@ -1850,6 +1849,7 @@ impl<'a> Evaluator<'a> {
             Summary::Mean | Summary::WeightedMean(_) => None,
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn rank(
         &self,
         set: &Set,
@@ -1865,6 +1865,7 @@ impl<'a> Evaluator<'a> {
         found.unwrap_or_else(|| self.rank_through(set, by, order, who, position, ties, decimals))
     }
     /// The same, through each one of them.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn rank_through(
         &self,
         set: &Set,
