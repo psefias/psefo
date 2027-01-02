@@ -116,7 +116,17 @@ pub(crate) fn unused(b: &Book) -> Vec<String> {
     let own = b.all.blocks.iter().filter(|x| matches!(x.body, Body::Thing(_))).filter_map(|x| things.get(&x.id));
     said.extend(own.flat_map(|t| t.relations.values().flatten().chain(&t.of).cloned()));
     let keys: Vec<&String> = b.vocabulary.universes.values().flat_map(|u| &u.kinds).collect();
+    let tables = || crate::catalogue::named(&b.vocabulary).filter_map(|d| crate::catalogue::read(d));
     let used = |x: &Import| {
+        let of_table = |of| match of {
+            crate::catalogue::Of::Things(all) => {
+                all.iter().any(|k| x.package.kind(k).is_some() && x.thing.as_ref().is_none_or(|n| n == k))
+            }
+            crate::catalogue::Of::Relation(r) => x.package.words.relations.contains_key(&r),
+        };
+        if tables().any(|(of, _)| of_table(of)) {
+            return true;
+        }
         // what is a key may be any of its kind
         if keys.iter().any(|k| x.package.kind(k).is_some() && x.thing.as_ref().is_none_or(|n| n == *k)) {
             return true;

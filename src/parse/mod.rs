@@ -486,7 +486,13 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     }
     let mut blocks: Vec<Option<Block>> = groups.iter().map(|_| None).collect();
     let (mut problems, mut vocabulary) = (vec![], outer.clone());
+    let mut catalogue = crate::catalogue::Catalogue::default();
     for step in 0..5 {
+        if step >= 2 && catalogue.is_empty() {
+            catalogue = crate::catalogue::Catalogue::of(&vocabulary)
+        }
+        let over = rows.map(|r| catalogue.over(r));
+        let rows = if catalogue.is_empty() { rows } else { over.as_ref().map(|o| o as &dyn Rows) };
         if step == 2 {
             // Derived measures may depend on earlier derived measures in the same file; resolve to a fixed point.
             let mut pending: Vec<usize> = groups
@@ -598,6 +604,18 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
                 column: at.column,
                 message: format!("there is no kind \"{k}\"{help}"),
             })
+        }
+    }
+    for (i, b) in blocks.iter().enumerate() {
+        let (data, joins) = match b.as_ref().map(|b| &b.body) {
+            Some(Body::Universe(u)) => (&u.data, &u.joins),
+            Some(Body::Measure(m)) => (&m.data, &m.joins),
+            _ => continue,
+        };
+        for data in [data].into_iter().chain(joins.iter().map(|j| &j.table)) {
+            let Some((name, message)) = crate::catalogue::unknown(&vocabulary, data) else { continue };
+            let at = groups[i].iter().find(|t| t.text == name).unwrap_or(&groups[i][0]);
+            problems.push(Problem { code: "E203", line: at.line, column: at.column, message })
         }
     }
     for (i, message) in crate::speech::twice(&blocks, outer) {

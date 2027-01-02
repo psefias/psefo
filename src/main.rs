@@ -742,6 +742,12 @@ fn run(args: &[String]) -> Result<bool, String> {
         let folder = folder.as_ref().ok_or("refresh needs --data")?;
         return refreshed(texts, folder, fresh, database.as_deref(), &skip, with.as_deref(), flag("--write"), flag("--json"));
     }
+    // what is asked only of the things of packages needs no folder
+    let line = |w: &str| texts.iter().flat_map(|(_, t)| t.lines()).any(|l| l.trim_start().starts_with(w));
+    let of_things = (line("from things ") || line("from relation ")) && !line("from \"");
+    if folder.is_none() && source_folders.is_empty() && of_things {
+        folder = Some(Folder::empty("the packages"))
+    }
     let parse_rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
     let unread = parse_rows.is_none() && ["tree", "sql", "sources", "narration", "missing", "trust", "why"].contains(&command);
     let b = book::book(texts, parse_rows, unread)?;

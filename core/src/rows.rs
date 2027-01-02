@@ -93,26 +93,60 @@ pub fn matches(row: &Row, f: Option<&Filter>) -> bool {
     f.is_none_or(|f| f.iter().all(|(c, want)| cell_is(row.get(c), want)))
 }
 
+/// The things that the rows name. A code is a number in the rows and a text in the thing: 1100015 is "1100015".
+fn things_of(left: &[Row], things: &[Row], j: &Join) -> Vec<Row> {
+    let named: HashMap<String, &Value> =
+        left.iter().filter_map(|r| r.get(&j.on_left)).filter(|v| !v.is_null()).map(|v| (text(v), v)).collect();
+    let of = |t: &Row| {
+        let key = match t.get(&j.on_right)? {
+            Value::Null => None,
+            // any of its spellings
+            Value::Array(all) => all.iter().find_map(|s| named.get(&text(s))),
+            one => named.get(&text(one)),
+        }?;
+        let mut t = t.clone();
+        t.insert(j.on_right.clone(), (*key).clone());
+        Some(t)
+    };
+    things.iter().filter_map(of).collect()
+}
 /// Materialize declarative bounded `N:1` / `1:1` equi-joins sequentially from frozen tables.
 pub fn apply_joins<'a>(rows: &'a dyn Rows, base: &str, joins: &[Join]) -> Result<Cow<'a, [Row]>, String> {
     let base_rows = rows.rows(base);
-    if joins.is_empty() {
-        return Ok(Cow::Borrowed(base_rows));
+    if joins.is_empty() { Ok(Cow::Borrowed(base_rows)) } else { joined(rows, base_rows.to_vec(), joins).map(Cow::Owned) }
+}
+/// The rows of a universe where a column is what is looked for: only these are joined, when the column is not of a join. The others
+/// may come too.
+pub(crate) fn rows_where<'a>(
+    rows: &'a dyn Rows,
+    u: &Universe,
+    column: &str,
+    is: impl Fn(&Value) -> bool,
+) -> Result<Cow<'a, [Row]>, String> {
+    let base = rows.rows(&u.data);
+    if u.joins.is_empty() || !base.iter().any(|r| r.contains_key(column)) {
+        return apply_joins(rows, &u.data, &u.joins);
     }
-    let mut current: Vec<Row> = base_rows.to_vec();
+    let some = base.iter().filter(|r| r.get(column).is_some_and(&is)).cloned().collect();
+    joined(rows, some, &u.joins).map(Cow::Owned)
+}
+fn joined(rows: &dyn Rows, mut current: Vec<Row>, joins: &[Join]) -> Result<Vec<Row>, String> {
     for j in joins {
-        let right = rows.rows(&j.table);
+        let right = match j.table.starts_with("things ") {
+            true => Cow::Owned(things_of(&current, rows.rows(&j.table), j)),
+            false => Cow::Borrowed(rows.rows(&j.table)),
+        };
         let spec =
             crate::join::JoinSpec { left_key: j.on_left.clone(), right_key: j.on_right.clone(), right_prefix: j.prefix.clone() };
-        current = crate::join::join_tables(&current, right, &spec)?.rows;
+        current = crate::join::join_tables(&current, &right, &spec)?.rows;
     }
-    Ok(Cow::Owned(current))
+    Ok(current)
 }
 
 /// The name of an entity, from the rows of its universe.
 pub fn name_of(rows: &dyn Rows, u: &Universe, key: &Value) -> Option<String> {
     let label = u.label.as_ref()?;
-    let joined = apply_joins(rows, &u.data, &u.joins).ok()?;
+    let joined = rows_where(rows, u, &u.key, |v| cell_is(Some(v), key)).ok()?;
     joined
         .iter()
         .find(|r| matches(r, u.only.as_ref()) && cell_is(r.get(&u.key), key))
@@ -123,7 +157,7 @@ pub fn name_of(rows: &dyn Rows, u: &Universe, key: &Value) -> Option<String> {
 /// Every key with that name, inside the filter when there is one.
 pub fn keys_of(rows: &dyn Rows, u: &Universe, name: &str, within: Option<&Filter>) -> Vec<Value> {
     let Some(label) = &u.label else { return vec![] };
-    let Ok(joined) = apply_joins(rows, &u.data, &u.joins) else { return vec![] };
+    let Ok(joined) = rows_where(rows, u, label, |v| text(v) == name) else { return vec![] };
     let mut out: Vec<Value> = vec![];
     for r in joined.iter() {
         if matches(r, u.only.as_ref())
