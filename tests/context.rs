@@ -138,6 +138,78 @@ fn a_conclusion_falls_with_what_it_is_drawn_from() {
     assert!(build(&IDEA.replace("    because \"the north lends the double\"\n", "")).1.contains("E103"));
 }
 
+const RULE: &str = "\nrule reads_more\n  when loans of \"?a\" in cities\n       is higher_than\n       loans of \"?b\" in cities\n  says en \"{a} reads more than {b}\"\n  because \"a loan is a book that was read\"\n";
+const STEP: &str = "\n  claim double\n    loans of \"North\" in cities\n    is higher_than\n    loans of \"South\" in cities\n\n  concluded more\n    by reads_more\n    from double\n";
+
+#[test]
+fn a_conclusion_by_a_rule_has_its_step_checked_and_says_only_what_the_rule_gives() {
+    let s = Shelf::new("rule");
+    let build = |rule: &str, step: &str, text: &str| {
+        s.book("a", step, text);
+        let path = s.0.join("a/psefo/book.psefo");
+        let book = fs::read_to_string(&path).unwrap().replace("\npsefo a_a\n", &format!("{rule}\npsefo a_a\n"));
+        fs::write(path, book).unwrap();
+        s.run(&["build", "a", "--strict"])
+    };
+    let said = "So {more}.";
+    let (code, out, _) = build(RULE, STEP, said);
+    assert_eq!(code, 0, "{out}");
+    let (_, out, tree) = s.run(&["tree", "a/psefo/book.psefo", "--data", "a/data"]);
+    assert!(out.contains("So North reads more than South{=more}."), "{out}");
+    assert_eq!(tree["rules"]["reads_more"]["because"], "a loan is a book that was read");
+    // a reader without the data prints the same words
+    fs::rename(s.0.join("a/data"), s.0.join("a/away")).unwrap();
+    let (_, out, _) = s.run(&["tree", "a/psefo/book.psefo"]);
+    assert!(out.contains("So North reads more than South{=more}."), "{out}");
+    fs::rename(s.0.join("a/away"), s.0.join("a/data")).unwrap();
+    // the rule is taken on trust, once, and the step is not
+    for args in [vec!["trust"], vec!["why", "more"]] {
+        let args: Vec<&str> = args.into_iter().chain(["a/psefo/book.psefo", "--data", "a/data"]).collect();
+        let (_, out, _) = s.run(&args);
+        assert!(out.contains("rule reads_more is taken as true: a loan is a book that was read"), "{out}");
+        assert!(!out.contains("the step is of who wrote it"), "{out}");
+    }
+    let (_, once, _) = s.run(&["fmt", "a/psefo/book.psefo", "--data", "a/data"]);
+    assert!(once.contains("  when loans of city \"?a\"\n") && once.contains("    by reads_more\n"), "{once}");
+    s.write("a/psefo/book.psefo", &once);
+    assert_eq!(s.run(&["fmt", "a/psefo/book.psefo", "--data", "a/data"]).1, once);
+    assert_eq!(s.run(&["build", "a"]).0, 0);
+
+    for (rule, step, why) in [
+        // another form, another rule, another number of statements
+        (
+            RULE.to_owned(),
+            STEP.replace("from double", "from a_north"),
+            "E309: more follows by reads_more, and a_north does not have",
+        ),
+        (RULE.to_owned(), STEP.replace("by reads_more", "by reads_mor"), "E203: more is concluded by reads_mor"),
+        (
+            RULE.to_owned(),
+            STEP.replace("from double", "from double, a_north"),
+            "E309: more is drawn from 2, and the rule reads_more needs 1",
+        ),
+        // the size a form says is a part of it
+        (RULE.replace("is higher_than", "is 2 times"), STEP.replace("is higher_than", "is 3 times"), "E309"),
+        // one name is one value everywhere in the rule
+        (RULE.replace("?b", "?a").replace("{b}", "{a}"), STEP.to_owned(), "E309"),
+        // a rule says nothing that its claims do not give, and no number
+        (RULE.replace("{b}", "{c}"), STEP.to_owned(), "say {c}, in en"),
+        (RULE.replace("reads more", "reads 3 times more"), STEP.to_owned(), "have a number, in en"),
+        (RULE.replace("  because \"a loan is a book that was read\"\n", ""), STEP.to_owned(), "E103"),
+        // a claim written with a key has no name to print
+        (RULE.to_owned(), STEP.replace("\"North\"", "key 1"), "E309: more would print the code 1"),
+        // what it is drawn from still has to hold
+        (
+            RULE.to_owned(),
+            STEP.replace("North", "x").replace("South", "North").replace("x", "South"),
+            "the conclusion more falls: double is false",
+        ),
+    ] {
+        let (code, out, _) = build(&rule, &step, "So {more}. It is double.{=double}");
+        assert!(code != 0 && out.contains(why), "{why}: {out}");
+    }
+}
+
 #[test]
 fn a_strict_build_takes_no_statement_with_nothing_behind_it() {
     let s = Shelf::new("strict");

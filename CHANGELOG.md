@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Rules**: `rule reads_more when … says … because "…"`, and `concluded busier by reads_more from double`. The program checks that the claims have the form the rule needs (`E309`), and `{busier}` prints the words of the rule with their names. `trust` names each rule once; the step is no longer taken on trust.
+
+### Fixed
+- **A claim that only a conclusion uses** is not refused as unused (`E304`).
+
 ## [0.15.0] - 2027-01-01
 
 ### Added

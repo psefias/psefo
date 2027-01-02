@@ -391,6 +391,12 @@ claim c_round
 
         let b_vocab = "period y\n  covers 2022\n\nuniverse cities\n  from \"cities\"\n  key city\n  size 2\n\nmeasure pop\n  from \"cities\"\n  value pop\n  unit \"people\"\n  during y\n";
 
+        // E309: a conclusion by a rule, from what does not have its form
+        let e309 = "rule more\n  when pop of city \"?a\" is higher_than pop of city \"?b\"\n  says en \"{a} has more than {b}\"\n  because \"so\"\n\ncited x 62\n  source \"report\"\n\nconcluded y by more from x\n";
+        let err = psefo::book::book(vec![("v".into(), b_vocab.into()), ("b".into(), e309.into())], None, true).err().unwrap();
+        assert!(err.contains("E309"), "expected E309, got {err}");
+        hit("E309", "E309");
+
         // E306: reference to a table/figure outside chapters (e.g. in presentation)
         let e306 = "book b\n  written_in en\n  contains intro, p1\n\npart p1\n  en \"Part\"\n  contains ch1\n\nsection intro as presentation\n  en \"Intro\"\n  contains a\n\nsection ch1\n  en \"Chapter\"\n  contains c\n\npsefo a\n\n  figure shows pop by city\n    en \"Fig\"\n\n  en\n    Intro.\n\npsefo c\n\n  en\n    See {figure a}.\n";
         let err = psefo::book::book(vec![("v".into(), b_vocab.into()), ("b".into(), e306.into())], None, true).err().unwrap();
