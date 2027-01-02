@@ -343,3 +343,19 @@ fn the_program_looks_for_the_volumes_in_a_shelf() {
     assert!(right.0 && right.1.contains("1 book(s)"), "{right:?}");
     assert!(!wrong.0 && wrong.1.contains("volume 4"), "{wrong:?}");
 }
+
+/// A catalogue of laws that every book imports: it is read once, and not again for each text.
+#[test]
+fn a_catalogue_with_thousands_of_things_is_read_fast() {
+    let laws: String =
+        (0..3000).map(|i| format!("thing law_{i} is lei \"{}\"\n  source \"Diário Oficial\"\n\n", 20_000 + i)).collect();
+    let texts: String =
+        (0..300).map(|i| format!("psefo p{i}\n\n  pt\n    A lei que vale, a lei de hoje, é a {{law_{i}}}.\n\n")).collect();
+    let before = std::time::Instant::now();
+    let found = codes(&format!("{ACTS}\n{laws}{texts}"));
+    assert!(found.is_empty(), "{:?}", found.first());
+    // about 1 s in a debug build; it was minutes
+    assert!(before.elapsed().as_secs() < 30, "{:?}", before.elapsed());
+    let typed = format!("{ACTS}\n{laws}psefo p\n\n  pt\n    A Lei nº 22.999 vale.\n");
+    refused(&typed, "E307", "{law_2999}");
+}

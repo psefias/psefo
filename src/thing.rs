@@ -19,9 +19,16 @@ fn small(c: char) -> char {
 }
 /// One spelling for all: small letters, single blanks, no "nº", and 1.000 is 1000.
 fn same(written: &str, v: &Vocabulary) -> String {
+    alike(written, &marks(v))
+}
+/// What may stand before a number, in every kind: "nº", "No.".
+fn marks(v: &Vocabulary) -> Vec<String> {
+    v.kinds.values().flat_map(|k| k.number.values()).map(|n| n.to_lowercase()).collect()
+}
+fn alike(written: &str, marks: &[String]) -> String {
     let words: Vec<String> = written.split_whitespace().map(|w| w.chars().map(small).collect()).collect();
     let last = words.len().saturating_sub(1);
-    let marks = |w: &str| NUMBER.contains(&w) || v.kinds.values().flat_map(|k| k.number.values()).any(|n| n.to_lowercase() == w);
+    let marks = |w: &str| NUMBER.contains(&w) || marks.iter().any(|n| n == w);
     let kept = words.iter().enumerate().filter(|(i, w)| *i == 0 || *i == last || !marks(w)).map(|(_, w)| w.as_str());
     let c: Vec<char> = kept.collect::<Vec<_>>().join(" ").chars().collect();
     let digit = |i: usize| c.get(i).is_some_and(char::is_ascii_digit);
@@ -60,7 +67,8 @@ fn within(name: String, t: &Thing) -> String {
 pub(crate) struct Index<'a> {
     v: &'a Vocabulary,
     chapters: HashMap<&'a str, usize>,
-    by: HashMap<String, Vec<&'a str>>,
+    /// Made when it is first asked: most texts say a thing by its id, and a catalogue has thousands.
+    by: std::cell::OnceCell<HashMap<String, Vec<&'a str>>>,
     /// What each conclusion by a rule says.
     concluded: IndexMap<String, Names>,
 }
@@ -69,22 +77,29 @@ impl<'a> Index<'a> {
         Index { chapters: chapters(doc), concluded: crate::reason::said(doc, v).unwrap_or_default(), ..Self::of(v) }
     }
     pub fn of(v: &'a Vocabulary) -> Self {
+        Index { v, chapters: HashMap::new(), by: std::cell::OnceCell::new(), concluded: IndexMap::new() }
+    }
+    fn by(&self) -> &HashMap<String, Vec<&'a str>> {
+        self.by.get_or_init(|| Self::spelled(self.v))
+    }
+    fn spelled(v: &'a Vocabulary) -> HashMap<String, Vec<&'a str>> {
         let mut by: HashMap<String, Vec<&str>> = HashMap::new();
+        let marks = marks(v);
         for (id, t) in &v.things {
             let kind = v.kinds.get(&t.kind).map(spellings).unwrap_or_default();
             for s in kind.into_iter().map(|k| within(format!("{k} {}", t.is), t)).chain(t.also.iter().cloned()) {
-                let ids = by.entry(same(&s, v)).or_default();
+                let ids = by.entry(alike(&s, &marks)).or_default();
                 if !ids.contains(&id.as_str()) {
                     ids.push(id)
                 }
             }
         }
-        Index { v, chapters: HashMap::new(), by, concluded: IndexMap::new() }
+        by
     }
     /// The thing a text names, by its id or by any of its spellings.
     pub fn find(&self, written: &str) -> Option<&'a str> {
         let own = self.v.things.get_key_value(written).map(|(id, _)| id.as_str());
-        own.or_else(|| self.by.get(&same(written, self.v)).map(|ids| ids[0]))
+        own.or_else(|| self.by().get(&same(written, self.v)).map(|ids| ids[0]))
     }
 }
 
@@ -303,15 +318,25 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
         let breaks = |c: &char| !(c.is_alphanumeric() || matches!(c, '.' | ',' | '/' | '-' | '_'));
         let rest = &low[at..];
         let long = own.iter().find(|(_, t)| {
+            if !t.is.contains(' ') {
+                return false;
+            }
             let is: Vec<char> = t.is.chars().map(small).collect();
-            is.contains(&' ') && rest.starts_with(&is) && rest.get(is.len()).is_none_or(|c| !c.is_alphanumeric())
+            rest.starts_with(&is) && rest.get(is.len()).is_none_or(|c| !c.is_alphanumeric())
         });
         let end = at + rest.iter().position(breaks).unwrap_or(rest.len());
         let number: String = text[at..end].iter().collect();
         let number = number.trim_end_matches(['.', ',', '/', '-', '_']);
         let known: Vec<String> = match long {
             Some((id, _)) => vec![format!("{{{id}}}")],
-            None => own.iter().filter(|(_, t)| same(&t.is, v) == same(number, v)).map(|(id, _)| format!("{{{id}}}")).collect(),
+            None => {
+                // one spelling keeps the first letter: that is enough to pass by most of a catalogue
+                let first = |s: &str| s.trim_start().chars().next().map(small);
+                let (marks, start) = (marks(v), first(number));
+                let typed = alike(number, &marks);
+                let those = own.iter().filter(|(_, t)| first(&t.is) == start && alike(&t.is, &marks) == typed);
+                those.map(|(id, _)| format!("{{{id}}}")).collect()
+            }
         };
         let typed: String = text[from..at].iter().collect::<String>() + number;
         if !known.is_empty() {
@@ -382,7 +407,7 @@ fn thing(id: &str, t: &Thing, x: &Index) -> Vec<Refusal> {
         return vec![unknown("kind", &t.kind, v.kinds.keys())];
     }
     let own = spellings(&v.kinds[&t.kind]).into_iter().map(|k| within(format!("{k} {}", t.is), t)).chain(t.also.iter().cloned());
-    let twice = own.filter_map(|s| x.by.get(&same(&s, v))?.iter().find(|o| **o != id).map(|o| (s, *o))).next();
+    let twice = own.filter_map(|s| x.by().get(&same(&s, v))?.iter().find(|o| **o != id).map(|o| (s, *o))).next();
     if let Some((s, o)) = twice {
         out.push(Refusal { code: "E204", why: format!("\"{s}\" is thing {id} and thing {o}: one thing has one name here") })
     }
