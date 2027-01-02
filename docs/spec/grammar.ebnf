@@ -132,10 +132,13 @@ scene_prop  = "duration" NUMBER
 said        = LANGUAGE STRING { LANGUAGE STRING } ;
 
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
-universe    = "universe" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ] "key" COLUMN [ "of" NAME { "," NAME } ] [ "label" COLUMN ] "size" INTEGER
-              { "sizes" COLUMN STRING INTEGER { "," STRING INTEGER } } { "key_in" STRING COLUMN }
+(* A dataset by its name, or the things of the book and of its packages as rows: "things" has a row a thing of these kinds, and
+   "relation" a row for each two that it joins. With a day, what was on that day *)
+data        = STRING | "things" NAME { "," NAME } [ "on" DAY ] | "relation" NAME [ "on" DAY ] ;
+universe    = "universe" NAME "from" data { "join" data "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ] "key" COLUMN [ "of" NAME { "," NAME } ] [ "label" COLUMN ] "size" INTEGER
+              { "sizes" COLUMN STRING INTEGER { "," STRING INTEGER } } { "key_in" data COLUMN }
               { "lacks" cell STRING [ scope ] "because" STRING } { label } ;
-measure     = "measure" NAME "from" STRING { "join" STRING "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ]
+measure     = "measure" NAME "from" data { "join" data "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ]
               ( "value" COLUMN | "ratio" columns "/" columns | "sum" COLUMN | "count_rows" | "leader_of" COLUMN "by" COLUMN )
               unit [ "base" STRING ] "during" [ "each" ] NAME [ "rounded" INTEGER ] [ "absent" "is" "0" "because" STRING ]
               [ "partial" "because" STRING [ "top_by" COLUMN ] ] { label } ;

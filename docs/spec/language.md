@@ -113,6 +113,54 @@ claim busy
 - A value of a time when the thing was not there yet, or no more, is refused (`E202`): the thing has `from` and `until`.
 - Without `of`, a key is what it was: any word or number.
 
+### Questions About Things
+
+What a package says can be asked, with no table of data. `from things KIND` is a table with a row for each thing of the kind, and every claim and question of the language may read it:
+
+```psefo
+import library.club.membership
+
+universe members
+  from things membership
+  key who of person
+  label who.is
+  size 2
+
+measure team
+  from things membership
+  value in_team.is
+  unit "text"
+  during always
+
+measure team_then
+  from things membership on 2020-05-10
+  value in_team.is
+  unit "text"
+  during that_day
+
+ask who_was_in_blue
+  only ? of 2 members
+  have some row (team is "Blue")
+
+ask where_was_ana
+  team_then of ana in members
+  is ?
+```
+
+| Column | What it has |
+|---|---|
+| `id`, `is` | the name of the thing, and what it is |
+| `also` | its other spellings; a code of the rows is joined by any of them |
+| `from`, `until` | its first day and its last |
+| `of`, `of.is` | what it is a part of: the name, and what that is |
+| `RELATION`, `RELATION.is` | the other end, where no thing of the kind has more than one |
+
+- **`on DAY`** keeps what was on that day, the first and the last included. A thing that does not say when it began is there, and so is one that does not say when it ended.
+- **`from relation NAME`** is a row for each two things that it joins, with `from`, `from.is`, `to` and `to.is`. It is for a relation that one thing has with many, as a law that amends three.
+- **A table of data takes what the things say**: `join things city, capital on code = also prefix "city."` gives each row the thing that its code names, and `join things state on city.of = id prefix "state."` goes one step more. The largest cities of a region are asked so, of rows that have no region. Many kinds have "," between.
+- The print of a record is of these rows too: it changes when the package does.
+- A question of this kind only needs no `--data`. The answer is what the catalogue says, and not that nobody else was there: that is for its source.
+
 The program proves that the place exists and that the row is of it. That the number of the row is right is for its source.
 
 ### How a name is spoken
