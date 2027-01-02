@@ -68,12 +68,16 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
     };
     let mut read: Vec<Parsed> = files.iter().map(|(_, t)| one(t, &bare, rows)).collect();
     for _ in 0..if files.len() > 1 { 2 } else { 0 } {
-        let own: Vec<Vocabulary> = read.iter().map(|p| p.document.vocabulary()).collect();
+        // what the texts import, once, and then what each of the others declares
+        let own: Vec<Vocabulary> = read.iter().map(|p| p.document.declared()).collect();
+        let imports = read.iter().flat_map(|p| &p.document.blocks).filter(|b| matches!(b.body, Body::Package(_)));
+        let mut brought = bare.clone();
+        crate::model::define(&mut brought, imports);
         read = files
             .iter()
             .enumerate()
             .map(|(i, (_, t))| {
-                let mut outer = bare.clone();
+                let mut outer = brought.clone();
                 for (k, v) in own.iter().enumerate() {
                     if k != i {
                         outer.extend(v)

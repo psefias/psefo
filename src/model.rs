@@ -984,6 +984,7 @@ pub struct Document {
 }
 /// What blocks define, put in a vocabulary.
 pub(crate) fn define<'a>(v: &mut Vocabulary, blocks: impl IntoIterator<Item = &'a Block>) {
+    let mut taken: Vec<*const Vocabulary> = vec![];
     for b in blocks {
         match &b.body {
             Body::Period(x) => {
@@ -998,7 +999,14 @@ pub(crate) fn define<'a>(v: &mut Vocabulary, blocks: impl IntoIterator<Item = &'
             Body::Term(x) => {
                 v.terms.insert(b.id.clone(), x.clone());
             }
-            Body::Package(x) => v.extend(&x.words),
+            // the same import of another text brings nothing new
+            Body::Package(x) => {
+                let words = std::sync::Arc::as_ptr(&x.words);
+                if !taken.contains(&words) {
+                    taken.push(words);
+                    v.extend(&x.words)
+                }
+            }
             Body::Kind(x) => {
                 v.kinds.insert(b.id.clone(), x.clone());
             }
@@ -1009,7 +1017,7 @@ pub(crate) fn define<'a>(v: &mut Vocabulary, blocks: impl IntoIterator<Item = &'
                 v.pronunciations.insert(b.id.clone(), x.clone());
             }
             Body::Thing(x) => {
-                v.things.insert(b.id.clone(), x.clone());
+                v.things.insert(b.id.clone(), std::sync::Arc::new(x.clone()));
             }
             Body::Series(x) => v.add_series(&b.id, x.clone()),
             Body::Rule(x) => {
@@ -1024,6 +1032,12 @@ impl Document {
     pub fn vocabulary(&self) -> Vocabulary {
         let mut v = Vocabulary::default();
         define(&mut v, &self.blocks);
+        v
+    }
+    /// What it declares, without what it imports.
+    pub(crate) fn declared(&self) -> Vocabulary {
+        let mut v = Vocabulary::default();
+        define(&mut v, self.blocks.iter().filter(|b| !matches!(b.body, Body::Package(_))));
         v
     }
     /// The language the book or video was written in.

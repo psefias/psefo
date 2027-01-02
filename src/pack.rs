@@ -55,6 +55,7 @@ pub fn read(file: &str, text: &str, known: &Packages) -> Result<Package, String>
         words: read.document.vocabulary(),
         own,
         spelt: Default::default(),
+        taken: Default::default(),
     })
 }
 
@@ -91,7 +92,11 @@ pub(crate) fn clash(a: &Vocabulary, b: &Vocabulary) -> Option<String> {
     }
     of("kind", &a.kinds, &b.kinds)
         .or_else(|| of("relation", &a.relations, &b.relations))
-        .or_else(|| of("thing", &a.things, &b.things))
+        .or_else(|| {
+            let same = |x: &Arc<_>, y: &Arc<_>| Arc::ptr_eq(x, y) || x == y;
+            let other = b.things.iter().find(|(k, t)| a.things.get(*k).is_some_and(|x| !same(x, t)));
+            other.map(|(k, _)| format!("thing {k}"))
+        })
         .or_else(|| of("series", &a.series, &b.series))
         .or_else(|| of("pronunciation", &a.pronunciations, &b.pronunciations))
 }

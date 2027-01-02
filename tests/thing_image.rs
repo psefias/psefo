@@ -27,7 +27,7 @@ fn a_thing_has_its_pictures() {
     let tree = serde_json::to_value(north).unwrap();
     assert_eq!(tree["images"][0]["sha256"], PRINT);
     assert!(serde_json::to_value(&read.document.vocabulary().things["south"]).unwrap().get("images").is_none());
-    assert_eq!(serde_json::from_value::<psefo::model::Thing>(tree).unwrap(), *north);
+    assert_eq!(serde_json::from_value::<psefo::model::Thing>(tree).unwrap(), **north);
 }
 
 #[test]

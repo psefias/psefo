@@ -8,6 +8,7 @@ use crate::{
 };
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 /// The most rows that the ways between things may have.
 const MOST: usize = 2_000_000;
@@ -46,7 +47,7 @@ pub(crate) fn named(v: &Vocabulary) -> impl Iterator<Item = &String> {
 
 /// The tables of things that a vocabulary reads.
 #[derive(Default)]
-pub struct Catalogue(HashMap<String, Vec<Row>>, Option<String>);
+pub struct Catalogue(HashMap<String, Arc<Vec<Row>>>, Option<String>);
 impl Catalogue {
     pub fn of(v: &Vocabulary) -> Self {
         let (mut all, mut refused) = (HashMap::new(), None);
@@ -54,7 +55,7 @@ impl Catalogue {
             if let Some((of, day)) = read(data)
                 && !all.contains_key(data)
             {
-                let found = rows(v, of, day);
+                let found = table(v, of, day);
                 if found.len() > MOST {
                     refused = Some(format!("E401: {data} has more than {MOST} rows"))
                 }
@@ -65,7 +66,7 @@ impl Catalogue {
     }
     /// One table.
     pub(crate) fn only(v: &Vocabulary, data: &str) -> Self {
-        let found = read(data).map(|(of, day)| (data.to_owned(), rows(v, of, day)));
+        let found = read(data).map(|(of, day)| (data.to_owned(), table(v, of, day)));
         Self(found.into_iter().collect(), None)
     }
     /// Why a table is not read: it is of everything with everything.
@@ -76,7 +77,7 @@ impl Catalogue {
         self.0.is_empty()
     }
     pub(crate) fn own(&self, data: &str) -> Option<&[Row]> {
-        self.0.get(data).map(Vec::as_slice)
+        self.0.get(data).map(|rows| rows.as_slice())
     }
     /// The rows that came from outside, and these.
     pub fn over<'a, R: Rows + ?Sized>(&'a self, outside: &'a R) -> Over<'a, R> {
@@ -89,7 +90,7 @@ pub struct Over<'a, R: ?Sized> {
 }
 impl<R: Rows + ?Sized> Rows for Over<'_, R> {
     fn rows(&self, data: &str) -> &[Row] {
-        self.own.0.get(data).map_or_else(|| self.outside.rows(data), Vec::as_slice)
+        self.own.0.get(data).map_or_else(|| self.outside.rows(data), |rows| rows.as_slice())
     }
     fn document(&self, id: &str) -> Option<&str> {
         self.outside.document(id)
@@ -111,6 +112,16 @@ impl<R: Frozen + ?Sized> Frozen for Over<'_, R> {
     }
 }
 
+/// The rows of a table: those of a series of a package are made once, whoever reads it.
+fn table(v: &Vocabulary, of: Of, day: Option<&str>) -> Arc<Vec<Row>> {
+    if let Of::Series(id) = &of
+        && let Some(s) = v.series.get(id)
+        && let Some(made) = v.packages.values().find_map(|p| p.rows(id, s))
+    {
+        return made;
+    }
+    Arc::new(rows(v, of, day))
+}
 fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
     // the relations of a book may say a thing by any of its spellings, and a package is read with its own
     let index = crate::thing::Index::of(v);
@@ -182,11 +193,7 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
             }
             out
         }
-        Of::Series(s) => {
-            let Some(s) = v.series.get(&s) else { return vec![] };
-            let kind = std::slice::from_ref(&s.of);
-            s.rows(|id| psefo_core::typed::thing(v, kind, id).map_or(Value::Null, |(_, t)| json!(t.is))).collect()
-        }
+        Of::Series(s) => v.series.get(&s).map_or_else(Vec::new, |s| psefo_core::series::rows(v, s)),
         Of::Relation(r) => {
             let kinds = v.relations.get(&r).map_or(&[][..], |r| &r.from);
             let mut out = vec![];

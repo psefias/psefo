@@ -1,8 +1,9 @@
 //! What a package has, and which version of it serves. A text is read as a package by who reads texts.
-use crate::model::{Thing, Vocabulary};
+use crate::model::{Series, Thing, Vocabulary};
+use crate::rows::Row;
 use indexmap::{IndexMap, IndexSet};
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// A package that was read.
 #[derive(Clone, Debug, PartialEq)]
@@ -17,6 +18,29 @@ pub struct Package {
     /// The things it declares; the others in `words` are of the packages it imports.
     pub own: IndexSet<String>,
     pub spelt: Spelt,
+    pub taken: Taken,
+}
+/// What each import takes of a package, and the rows of its series, made once. As `Spelt`, it follows from the package.
+#[derive(Default)]
+pub struct Taken {
+    words: Mutex<HashMap<Option<String>, Arc<Vocabulary>>>,
+    /// The rows of each series.
+    series: Mutex<HashMap<String, Arc<Vec<Row>>>>,
+}
+impl Clone for Taken {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+impl PartialEq for Taken {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+impl std::fmt::Debug for Taken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Taken")
+    }
 }
 /// The things of a package by each way to write them, made when somebody first asks. It follows from the package, and so two
 /// packages do not differ by it.
@@ -45,7 +69,7 @@ pub struct Import {
     pub package: Arc<Package>,
     /// The thing it names; none when it takes all.
     pub thing: Option<String>,
-    pub words: Vocabulary,
+    pub words: Arc<Vocabulary>,
 }
 
 /// The three numbers of a version.
@@ -85,7 +109,11 @@ impl Package {
     /// The kinds, relations and pronunciations, and the things it declares, or the one named with its parts; and what these name in turn. So
     /// no relation is left with one side.
     /// A name that is of a kind brings no thing.
-    pub fn take(&self, name: Option<&str>) -> Vocabulary {
+    pub fn take(&self, name: Option<&str>) -> Arc<Vocabulary> {
+        let mut made = self.taken.words.lock().unwrap_or_else(|e| e.into_inner());
+        made.entry(name.map(str::to_owned)).or_insert_with(|| Arc::new(self.part(name))).clone()
+    }
+    fn part(&self, name: Option<&str>) -> Vocabulary {
         let all = &self.words.things;
         let mut next: Vec<&str> =
             self.own.iter().map(String::as_str).filter(|id| name.is_none_or(|n| self.inside(id, n))).collect();
@@ -109,8 +137,14 @@ impl Package {
         }
         out
     }
+    /// The rows of a series of it. None: this series is not the one it has.
+    pub fn rows(&self, id: &str, series: &Arc<Series>) -> Option<Arc<Vec<Row>>> {
+        self.words.series.get(id).filter(|s| Arc::ptr_eq(s, series))?;
+        let mut made = self.taken.series.lock().unwrap_or_else(|e| e.into_inner());
+        Some(made.entry(id.to_owned()).or_insert_with(|| Arc::new(crate::series::rows(&self.words, series))).clone())
+    }
     /// The things it declares that are written so, in their order.
-    pub fn spelt(&self, key: &str) -> impl Iterator<Item = (&String, &Thing)> {
+    pub fn spelt(&self, key: &str) -> impl Iterator<Item = (&String, &Arc<Thing>)> {
         let all = self.spelt.0.get_or_init(|| {
             let mut all: HashMap<String, Vec<usize>> = HashMap::new();
             for (i, id) in self.own.iter().enumerate() {
@@ -127,7 +161,7 @@ impl Package {
         let ids = all.get(key).into_iter().flatten().filter_map(|i| self.own.get_index(*i));
         ids.filter_map(|id| self.words.things.get_key_value(id))
     }
-    pub fn own(&self) -> impl Iterator<Item = (&String, &Thing)> {
+    pub fn own(&self) -> impl Iterator<Item = (&String, &Arc<Thing>)> {
         self.own.iter().filter_map(|id| self.words.things.get_key_value(id))
     }
 }

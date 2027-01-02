@@ -1282,7 +1282,8 @@ pub struct Vocabulary {
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub relations: IndexMap<String, Tie>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
-    pub things: IndexMap<String, Thing>,
+    /// Shared: every text that imports a package has the same ones.
+    pub things: IndexMap<String, std::sync::Arc<Thing>>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub rules: IndexMap<String, Rule>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]

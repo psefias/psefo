@@ -207,3 +207,23 @@ fn nobody_gives_data_to_a_series() {
     let (answers, _) = book::check(&b, &NoRows).unwrap();
     assert!(answers.values().all(|a| json!(a.verdict) == "true"), "{answers:?}");
 }
+
+#[test]
+fn many_texts_share_what_a_package_brings() {
+    let package = "package demo.club\n  version \"1.0.0\"\n\nkind city\n  name en \"city\"\n\nthing harbor is city \"Harbor\"\n  source \"List\"\n\n\
+                   series population of city\n  unit en \"people\"\n  each year\n  source \"Census\"\n\n  harbor\n    2022 1250\n";
+    let text = |n: u8| {
+        format!(
+            "import demo.club\n\npsefo p{n}\n  en \"It had {{c{n}}}.\"\n\n  claim c{n}\n    population for year 2022 of harbor is 1250\n"
+        )
+    };
+    let mut files = vec![("demo/club.psefo".to_owned(), package.to_owned())];
+    files.extend((1..4).map(|n| (format!("{n}.psefo"), text(n))));
+    let b = psefo::book::book(files, Some(&psefo::book::NoRows), false).unwrap();
+    let p = &b.vocabulary.packages["demo.club"];
+    assert!(std::sync::Arc::ptr_eq(&b.vocabulary.things["harbor"], &p.words.things["harbor"]));
+    let series = &b.vocabulary.series["population"];
+    let rows = || p.rows("population", series).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&rows(), &rows()));
+    assert_eq!(rows().len(), 1);
+}

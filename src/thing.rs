@@ -4,6 +4,7 @@ use crate::model::{Body, Document, Names, Short, Thing, ThingKind, Tie, Vocabula
 use crate::slot::Refusal;
 use indexmap::IndexMap;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Written before a number in any language, and no part of it.
 const NUMBER: [&str; 6] = ["nº", "n°", "n.º", "n.°", "no.", "n."];
@@ -594,12 +595,18 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints
     out
 }
 /// The things as a tree has them: each end of a relation by its id.
-pub(crate) fn resolved(x: &Index) -> IndexMap<String, Thing> {
+pub(crate) fn resolved(x: &Index) -> IndexMap<String, Arc<Thing>> {
     let mut all = x.v.things.clone();
-    for (relation, ends) in all.values_mut().flat_map(|t| &mut t.relations) {
-        for w in ends {
-            if let Some(id) = x.end(relation, w) {
-                *w = id.to_owned()
+    for t in all.values_mut() {
+        // one that says the ids already, as most of a package, stays shared
+        let other = |relation: &String, w: &String| x.end(relation, w).is_some_and(|id| id != w);
+        if t.relations.iter().any(|(r, ends)| ends.iter().any(|w| other(r, w))) {
+            for (relation, ends) in &mut Arc::make_mut(t).relations {
+                for w in ends {
+                    if let Some(id) = x.end(relation, w) {
+                        *w = id.to_owned()
+                    }
+                }
             }
         }
     }

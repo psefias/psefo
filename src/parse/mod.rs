@@ -652,10 +652,11 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
         problems.push(Problem { code: "E204", line: groups[i][0].line, column: groups[i][0].column, message })
     }
     // what two packages say of one name is one thing: the second would change the words of the first
-    let mut brought = outer.clone();
+    let mut brought = None;
     for (b, g) in blocks.iter().zip(&groups) {
         let Some(Block { body: Body::Package(x), .. }) = b else { continue };
-        if let Some(name) = crate::pack::clash(&brought, &x.words) {
+        let brought = brought.get_or_insert_with(|| outer.clone());
+        if let Some(name) = crate::pack::clash(brought, &x.words) {
             let message = format!("{name} of {} is not the {name} that is already here", x.package.name);
             problems.push(Problem { code: "E204", line: g[0].line, column: g[0].column, message })
         }
@@ -664,29 +665,29 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     // a series is a measure and a universe too
     let of_series = |k: &str| ["series", "measure", "universe"].map(|what| format!("{what} {k}"));
     // one meaning a name, here and in the dictionary
+    let packages: Vec<&Vocabulary> =
+        blocks.iter().flatten().filter_map(|b| if let Body::Package(x) = &b.body { Some(&*x.words) } else { None }).collect();
+    let elsewhere = |key: &str| {
+        let Some((what, k)) = key.split_once(' ') else { return false };
+        let here = |v: &Vocabulary| match what {
+            "period" => v.periods.contains_key(k),
+            "universe" => v.universes.contains_key(k),
+            "measure" => v.measures.contains_key(k),
+            "term" => v.terms.contains_key(k),
+            "kind" => v.kinds.contains_key(k),
+            "rule" => v.rules.contains_key(k),
+            "relation" => v.relations.contains_key(k),
+            "pronunciation" => v.pronunciations.contains_key(k),
+            "thing" => v.things.contains_key(k),
+            _ => false,
+        };
+        here(outer) || packages.iter().any(|v| here(v) || what == "series" && v.series.contains_key(k))
+    };
     let mut seen: HashSet<String> = HashSet::new();
-    seen.extend(outer.periods.keys().map(|k| format!("period {k}")));
-    seen.extend(outer.universes.keys().map(|k| format!("universe {k}")));
-    seen.extend(outer.measures.keys().map(|k| format!("measure {k}")));
-    seen.extend(outer.terms.keys().map(|k| format!("term {k}")));
-    seen.extend(outer.kinds.keys().map(|k| format!("kind {k}")));
-    seen.extend(outer.rules.keys().map(|k| format!("rule {k}")));
-    seen.extend(outer.relations.keys().map(|k| format!("relation {k}")));
-    seen.extend(outer.pronunciations.keys().map(|k| format!("pronunciation {k}")));
-    seen.extend(outer.things.keys().map(|k| format!("thing {k}")));
-    for b in blocks.iter().flatten() {
-        let Body::Package(x) = &b.body else { continue };
-        let v = &x.words;
-        seen.extend(v.kinds.keys().map(|k| format!("kind {k}")));
-        seen.extend(v.relations.keys().map(|k| format!("relation {k}")));
-        seen.extend(v.pronunciations.keys().map(|k| format!("pronunciation {k}")));
-        seen.extend(v.things.keys().map(|k| format!("thing {k}")));
-        seen.extend(v.series.keys().flat_map(|k| of_series(k)));
-    }
     for (b, g) in blocks.iter().zip(&groups) {
         let Some(b) = b else { continue };
         if let Body::Series(_) = b.body {
-            if let Some(key) = of_series(&b.id).iter().find(|k| seen.contains(*k)) {
+            if let Some(key) = of_series(&b.id).iter().find(|k| seen.contains(*k) || elsewhere(k)) {
                 problems.push(Problem {
                     code: "E204",
                     line: g[0].line,
@@ -704,7 +705,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             _ => g[0].text.as_str(),
         };
         let key = format!("{kind} {}", b.id);
-        if seen.contains(&key) {
+        if seen.contains(&key) || elsewhere(&key) {
             problems.push(Problem {
                 code: "E204",
                 line: g[0].line,
