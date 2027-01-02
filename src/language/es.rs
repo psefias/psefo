@@ -118,8 +118,8 @@ pub const ES: Language = Language {
         almost: &["casi"],
         near: &["cerca de", "cerca del", "alrededor de", "en torno a", "aproximadamente"],
         not: &["primera", "segunda", "otra", "cada"],
-        after: &["de siglo", "del siglo"],
-        articles: &["el", "la", "un", "una"],
+        after: &["de siglo", "del siglo", "de hora"],
+        articles: &["el", "la", "un", "una", "a"],
     },
     bound: Bound {
         words: &[

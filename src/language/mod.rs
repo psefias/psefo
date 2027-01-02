@@ -114,7 +114,7 @@ pub(crate) struct Sizes {
     pub not: List,
     /// What makes it an amount or a length of time: "half a million".
     pub after: List,
-    /// An article between "more than" and the size says nothing.
+    /// What may stand between "almost" and the size, and says nothing: "casi a la mitad", "fast um die Hälfte".
     pub articles: List,
 }
 

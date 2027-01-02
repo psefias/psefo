@@ -116,7 +116,7 @@ pub const DE: Language = Language {
         near: &["etwa", "rund", "ungefähr", "circa"],
         not: &["erste", "ersten", "zweite", "zweiten", "andere", "anderen"],
         after: &["jahrhundert"],
-        articles: &["die", "der", "das", "den", "dem", "zur"],
+        articles: &["die", "der", "das", "den", "dem", "zur", "um"],
     },
     bound: Bound {
         words: &[
