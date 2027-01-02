@@ -417,3 +417,28 @@ fn a_thing_has_a_whole_name_and_shares_one_with_another_time() {
     let why = wrong(old, &format!("{tie}  follows \"Partido PSD\"\n"));
     assert!(why.contains("E203") && why.contains("psd_1987 and psd"), "{why}");
 }
+
+#[test]
+fn two_packages_that_say_one_name_in_two_ways_are_refused() {
+    let one = |name: &str, says: &str| {
+        format!(
+            "package demo.{name}\n  version \"1.0.0\"\n  about en \"{name}\"\n\nkind k\n  name en \"K\"\n\nrelation follows\n  from k to k\n  says en \"{says}\"\n\n\
+             thing first_{name} is k \"First {name}\"\n  source \"S\"\n  link \"https://example.org/1\"\n\n\
+             thing next_{name} is k \"Next {name}\"\n  source \"S\"\n  link \"https://example.org/2\"\n  follows first_{name}\n"
+        )
+    };
+    let text = "import demo.a\nimport demo.b\n\npsefo p\n\n  en\n    {next_a.follows.first_a} {next_b.follows.first_b}.\n";
+    let tree = |a: &str, b: &str, files_of: &[(&str, &str)]| {
+        let mut all = files(&[("a.psefo", a), ("b.psefo", b)]);
+        all.extend(files(files_of));
+        psefo::book::tree(&psefo::book::book(all, None, false)?)
+    };
+    let (a, b, same) = (one("a", "follows"), one("b", "obeys"), one("b", "follows"));
+    assert!(tree(&a, &same, &[("t.psefo", text)]).is_ok());
+    let why = tree(&a, &b, &[("t.psefo", text)]).unwrap_err();
+    assert!(why.contains("E204") && why.contains("relation follows of demo.b"), "{why}");
+    // the two imports may be in two files of the book
+    let apart = [("t.psefo", "import demo.a\n"), ("u.psefo", "import demo.b\n")];
+    let why = tree(&a, &b, &apart).unwrap_err();
+    assert!(why.contains("E204"), "{why}");
+}
