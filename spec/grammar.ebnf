@@ -30,13 +30,13 @@
      canonical form groups integers with 5+ digits. *)
 
 text        = { block } ;
-block       = import | package | part | period | universe | measure | derived | term | defaults | named | kind | relation | thing | rule | claim | ask | cited
+block       = import | package | part | period | universe | measure | derived | term | defaults | named | kind | relation | thing | pronunciation | rule | claim | ask | cited
             | unchecked | concluded | section | psefo | video | scene | database | source | dataset | record | book | queried
             | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
             | listing | jacket | collection | agenda | house | script | file | asset ;
 import      = "import" ( STRING | NAME ) ;   (* a file, or a package: "a.b" is all of it, and "a.b.c" its thing c with the parts of it *)
 package     = "package" NAME "version" STRING [ "about" said ] { "needs" NAME STRING } ;   (* the text is a package: it has
-                                                kinds, relations and things. A version is three numbers *)
+                                                kinds, relations, things and pronunciations. A version is three numbers *)
 
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements, figures, tables, panels,
    editorial blocks, dossiers, and texts are indented by two spaces and may appear in any order. *)
@@ -181,6 +181,9 @@ kind        = "kind" NAME "name" said [ "short" ( STRING | said ) ] [ "number" s
                  before the number in full, "nº"; "of": what goes before it when a part of it is said in full, "da"; "also": other ways to write it, which are read and never printed *)
 relation    = "relation" NAME "from" NAME { "," NAME } "to" NAME { "," NAME } "says" said [ "inverse" NAME said ] ;
               (* NAME after "from" and "to": kinds; after "inverse": the same relation said from its other side *)
+pronunciation = "pronunciation" NAME "say" said [ "also" texts ] ( "by" NAME | "proposed" ) "because" STRING ;
+              (* how a name is spoken. NAME: as a text writes it; "say": what is written for the voice, where "~" joins the pieces
+                 of one spoken word; "also": other spellings; "by": who heard it and approved *)
 rule        = "rule" NAME "when" needed { "when" needed } "says" said "because" STRING ;
               (* a step that conclusions take: claims of these forms, in order. A cell "?a" stands for any value, the same one in the
                  whole rule, and "{a}" in its words prints it. After "by", a conclusion by that rule, with its values. The words have no number: a claim proves one *)

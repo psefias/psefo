@@ -459,7 +459,8 @@ impl<'a> Parser<'a> {
     }
 }
 
-const VOCABULARY: [&str; 10] = ["period", "universe", "measure", "term", "named", "dataset", "kind", "relation", "thing", "rule"];
+const VOCABULARY: [&str; 11] =
+    ["period", "universe", "measure", "term", "named", "dataset", "kind", "relation", "pronunciation", "thing", "rule"];
 
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document
 /// holds the blocks without problems; a caller that finds problems does not use it.
@@ -551,7 +552,8 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let kind = g[0].text.as_str();
             let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
             let mine = match step {
-                0 => ["import", "period", "universe", "named", "dataset", "kind", "relation", "thing"].contains(&kind),
+                0 => ["import", "period", "universe", "named", "dataset", "kind", "relation", "pronunciation", "thing"]
+                    .contains(&kind),
                 1 => kind == "measure" && !is_derived,
                 3 => kind == "term" || kind == "rule",
                 _ => !VOCABULARY.contains(&kind),
@@ -583,6 +585,9 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     for (i, r) in crate::thing::undeclared(&blocks, &vocabulary) {
         problems.push(Problem { code: r.code, line: groups[i][0].line, column: groups[i][0].column, message: r.why })
     }
+    for (i, message) in crate::speech::twice(&blocks, outer) {
+        problems.push(Problem { code: "E204", line: groups[i][0].line, column: groups[i][0].column, message })
+    }
     // what two packages say of one name is one thing: the second would change the words of the first
     let mut brought = outer.clone();
     for (b, g) in blocks.iter().zip(&groups) {
@@ -602,12 +607,14 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     seen.extend(outer.kinds.keys().map(|k| format!("kind {k}")));
     seen.extend(outer.rules.keys().map(|k| format!("rule {k}")));
     seen.extend(outer.relations.keys().map(|k| format!("relation {k}")));
+    seen.extend(outer.pronunciations.keys().map(|k| format!("pronunciation {k}")));
     seen.extend(outer.things.keys().map(|k| format!("thing {k}")));
     for b in blocks.iter().flatten() {
         let Body::Package(x) = &b.body else { continue };
         let v = &x.words;
         seen.extend(v.kinds.keys().map(|k| format!("kind {k}")));
         seen.extend(v.relations.keys().map(|k| format!("relation {k}")));
+        seen.extend(v.pronunciations.keys().map(|k| format!("pronunciation {k}")));
         seen.extend(v.things.keys().map(|k| format!("thing {k}")));
     }
     for (b, g) in blocks.iter().zip(&groups) {

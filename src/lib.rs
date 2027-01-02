@@ -46,6 +46,8 @@ pub mod slot;
 /// Rows from where they are kept: BigQuery, PostgreSQL, or a file of the web. The only part that opens a connection.
 #[cfg(all(feature = "source", not(target_arch = "wasm32")))]
 pub mod source;
+/// How the words of a video are spoken.
+pub mod speech;
 pub mod strong;
 mod thing;
 /// What a book does not say yet in another language, and the answers of a translator put in their places.

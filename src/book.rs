@@ -930,6 +930,9 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     if !v.relations.is_empty() {
         tree["relations"] = json!(v.relations)
     }
+    if !v.pronunciations.is_empty() {
+        tree["pronunciations"] = json!(v.pronunciations)
+    }
     if !v.rules.is_empty() {
         tree["rules"] = json!(v.rules)
     }
@@ -978,6 +981,7 @@ pub fn tree(b: &Book) -> Result<Value, String> {
 pub fn published(mut tree: Value) -> Value {
     if let Some(t) = tree.as_object_mut() {
         t.shift_remove("desk");
+        t.shift_remove("pronunciations");
     }
     for e in tree["numbers"].as_object_mut().into_iter().flat_map(|n| n.values_mut()).filter_map(Value::as_object_mut) {
         e.shift_remove("by");

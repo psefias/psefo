@@ -67,6 +67,20 @@ impl<'a> Parser<'a> {
         };
         Ok((id, Body::Relation(Tie { from, to, says, inverse })))
     }
+    pub(super) fn pronunciation_block(&mut self) -> Read<(String, Body)> {
+        let id = self.name("the name, as a text writes it")?;
+        self.need("say")?;
+        let say = self.in_languages("what is written for the voice")?;
+        let also = self.also()?;
+        let by = if self.word("by") {
+            Some(self.name("who heard it and approved")?)
+        } else {
+            self.need_or("proposed", "E103", "say who heard it and approved, by NAME, or that it is only proposed")?;
+            None
+        };
+        self.need("because")?;
+        Ok((id, Body::Pronunciation(Pronunciation { say, also, by, because: self.string("how it sounds, for people")? })))
+    }
     pub(super) fn rule_block(&mut self) -> Read<(String, Body)> {
         let id = self.name("a name")?;
         let mut when = vec![];

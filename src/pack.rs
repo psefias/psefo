@@ -24,9 +24,12 @@ pub fn read(file: &str, text: &str, known: &Packages) -> Result<Package, String>
                 own.insert(b.id.clone());
             }
             Body::Package(x) => imports.push((b.line, x.package.name.clone(), x.package.version.clone())),
-            Body::Kind(_) | Body::Relation(_) => {}
+            Body::Kind(_) | Body::Relation(_) | Body::Pronunciation(_) => {}
             _ => {
-                return Err(format!("{file}:{} E003: a package has kinds, relations and things, and no other block", b.line));
+                return Err(format!(
+                    "{file}:{} E003: a package has kinds, relations, things and pronunciations, and no other block",
+                    b.line
+                ));
             }
         }
     }
@@ -74,6 +77,7 @@ pub(crate) fn clash(a: &Vocabulary, b: &Vocabulary) -> Option<String> {
     of("kind", &a.kinds, &b.kinds)
         .or_else(|| of("relation", &a.relations, &b.relations))
         .or_else(|| of("thing", &a.things, &b.things))
+        .or_else(|| of("pronunciation", &a.pronunciations, &b.pronunciations))
 }
 /// For a name that a text says and nothing declares: the import that brings it.
 pub(crate) fn offer(said: &str, v: &Vocabulary) -> Option<String> {
@@ -108,7 +112,8 @@ pub(crate) fn unused(b: &Book) -> Vec<String> {
     said.extend(own.flat_map(|t| t.relations.values().flatten().chain(&t.of).cloned()));
     let used = |x: &Import| {
         let of = |s: &String| x.package.own.contains(s) && x.thing.as_ref().is_none_or(|n| x.package.inside(s, n));
-        said.iter().any(of)
+        let spoken = &x.package.words.pronunciations;
+        said.iter().any(of) || b.files.iter().any(|(_, t)| crate::speech::said(spoken, t))
     };
     all.into_iter().filter(|(_, x)| !used(x)).map(|(i, _)| format!("import {i} is of no use: no text says it")).collect()
 }

@@ -939,6 +939,7 @@ pub enum Body {
     Named(Vec<String>),
     Kind(ThingKind),
     Relation(Tie),
+    Pronunciation(Pronunciation),
     Thing(Thing),
     Rule(Rule),
     Entry(Entry),
@@ -1001,6 +1002,9 @@ impl Document {
                 }
                 Body::Relation(x) => {
                     v.relations.insert(b.id.clone(), x.clone());
+                }
+                Body::Pronunciation(x) => {
+                    v.pronunciations.insert(b.id.clone(), x.clone());
                 }
                 Body::Thing(x) => {
                     v.things.insert(b.id.clone(), x.clone());

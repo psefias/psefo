@@ -65,6 +65,7 @@ Read, as JSON
   psefo tree FILE... --published             the same without who wrote and who checked: what a reader of the package gets
   psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
   psefo tables | figures | dossiers FILE... --data DIR   what each psefo shows, read from the data
+  psefo narration FILE... LANGUAGE [--json]  what to record of a video: each name as its `pronunciation` says it
   psefo schema [--check]                     the JSON Schema of the tree, or of the answer of check --json
 
 Where the rows are kept
@@ -642,6 +643,13 @@ fn run(args: &[String]) -> Result<bool, String> {
         return Ok(true);
     }
     let name = if ["sql", "why"].contains(&command) && !files.is_empty() { files.remove(0) } else { String::new() };
+    let language = if command == "narration" { files.pop().unwrap_or_default() } else { String::new() };
+    if command == "narration" && !(psefo::day::LANGUAGES.contains(&language.as_str()) && !files.is_empty()) {
+        return Err(format!(
+            "narration ends with a language, {}: psefo narration video.psefo pt",
+            psefo::day::LANGUAGES.join(", ")
+        ));
+    }
     if ![
         "check",
         "ask",
@@ -659,6 +667,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         "merge",
         "sql",
         "sources",
+        "narration",
         "coverage",
         "trust",
         "why",
@@ -734,7 +743,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         return refreshed(texts, folder, fresh, database.as_deref(), &skip, with.as_deref(), flag("--write"), flag("--json"));
     }
     let parse_rows = folder.as_ref().or_else(|| source_folders.first().map(|(_, f)| f)).map(|f| f as &dyn Rows);
-    let unread = parse_rows.is_none() && ["tree", "sql", "sources", "missing", "trust", "why"].contains(&command);
+    let unread = parse_rows.is_none() && ["tree", "sql", "sources", "narration", "missing", "trust", "why"].contains(&command);
     let b = book::book(texts, parse_rows, unread)?;
     if let Some(f) = &mut folder {
         let datasets = b.all.datasets();
@@ -766,6 +775,17 @@ fn run(args: &[String]) -> Result<bool, String> {
     match command {
         "sql" => println!("{}", book::sql(&b, &name, flag("--setup"), &set)?),
         "sources" => println!("{:#}", book::sources(&b)?),
+        "narration" => {
+            let n = psefo::speech::narration(&b, &language)?;
+            if !n.proposed.is_empty() {
+                eprintln!("warning: nobody heard these and approved, they are only proposed: {}", n.proposed.join(", "))
+            }
+            if flag("--json") {
+                println!("{:#}", json!(n))
+            } else {
+                println!("{}", n.scenes.iter().map(|s| s.say.as_str()).collect::<Vec<_>>().join("\n\n"))
+            }
+        }
         "coverage" => {
             let folder = data_folder.ok_or("coverage needs --data: a claim proves a sentence when the rows say so")?;
             let c = trust::coverage(&b, &book::checked(&b, folder)?.0);
