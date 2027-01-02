@@ -43,6 +43,8 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 
 A filter may search a piece of a text: `in state "A", name contains "sao"` finds "São João" and "SAO PEDRO", capitals and accents aside. Nobody declares the size of a search: Psefo asks that the set where it looks be whole (the universe, or the rest of the filter, with its declared size), and that each one there has the text to be searched. A search that finds nobody proves nothing, not even "all of them".
 
+Of a set where nobody is, "all", "no" and "most" are `unproven`: of nobody, anything would be so. `except` names who is in the set; one who is not there cannot be left out.
+
 A **time series** is a measure declared `during each year` (where `year` is a data column). Every use must specify a point (`enrolled for year 2021`) or a movement (`rise in` / `fall in` / `change in ... from year 2024 to year 2025`, or `from the previous year` including `%` bounds), unless the universe itself ranges over those time points. Missing series points evaluate to `unproven`, even when `absent is 0`.
 
 ### Things and How They Relate
