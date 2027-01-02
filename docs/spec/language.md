@@ -171,6 +171,44 @@ ask where_was_ana
 
 The program proves that the place exists and that the row is of it. That the number of the row is right is for its source.
 
+### An Indicator Over Time
+
+`series` gives the things of a kind a value at each date, and each value may have a source of its own:
+
+```psefo
+series population of city
+  unit pt "habitantes" en "people"
+  each year
+  source "Census"
+  link "https://example.org/census" accessed 2026-12-01
+
+  harbor
+    2010 1000
+    2022 1250
+    2025 1300
+      source "Estimates of 2025"
+      link "https://example.org/2025" accessed 2027-01-02
+      note "an estimate, and not a count"
+
+psefo how_it_grew
+  en "There were {harbor.population.2022} people, {growth}% more than in 2010."
+
+  claim growth
+    rise in percent
+    from population for year 2010 of harbor
+    to population for year 2022 of harbor
+    is 25%
+```
+
+- **`{harbor.population.2022}`** in a text is the value, and takes what a number takes: `{harbor.population.2022 in_millions 1}`. In the tree it is a number that is `cited`, with the source, the link, the day it was read and the notes of that point.
+- **A series is a measure and a universe with its name**, and every claim and question may read it. Of one thing there is no need to say `in`: `population for year 2022 of harbor`. `from series population` gives its rows to a universe or a measure of the book, with `id`, `is`, the date, `value`, `source` and `link`.
+- **`each`** is `year`, `month` or `day`, and the dates are written so: `2022`, `2022-03`, `2022-03-01`. An indicator with one value is a series with one date. A unit in `%` says its `base`.
+- **A point with no source** has the one of the series. With none in either, it is refused (`E103`). A date that is not there is not decided, and a text that says it is refused (`E203`).
+- **What is computed of a series cites where its values are**: the source of the two points, each once. When they are two, as a count and an estimate, `check` warns, and a `note` in the claim says why they may be put side by side.
+- **In a package**, a series is imported by its name, with the things it is of: `import library.city.population`. A version with a value that was revised is a new version; one that loses a date or changes the unit breaks who reads it, and changes its first number.
+
+The values are in the text, so a series is for what people read and check by hand. A table with thousands of rows is a dataset. The program proves what is computed of the values. That a value is right is for its source.
+
 ### How a name is spoken
 
 A voice reads "IPCA" wrong if nobody says how it is read. `pronunciation` says what is written for the voice, in each language:
@@ -532,7 +570,7 @@ A file that several books share, such as their laws or their measures, is import
 
 ### Packages
 
-What many books share is a package: a text that says `package`, with kinds, relations, things and pronunciations, and nothing else. It has what a thing is and where it is published, and no rows.
+What many books share is a package: a text that says `package`, with kinds, relations, things, series and pronunciations, and nothing else. It has what a thing is, how an indicator of it changed and where each is published, and no table of data.
 
 ```psefo
 package library.acts

@@ -106,6 +106,8 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
             + &format!("{} problem(s) in the text", problems.len()));
     }
     let all = Document { blocks: read.iter().flat_map(|p| p.document.blocks.clone()).collect(), trailing: vec![] };
+    let mut all = all;
+    points(&mut all, &files, &bare.packages);
     let mut seen = HashMap::new();
     for ((f, _), p) in files.iter().zip(&read) {
         for b in &p.document.blocks {
@@ -208,7 +210,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         let read = scene_use(&b, s);
         let tables = prints::tables_of(&b.vocabulary, read);
         if s.kind.is_data_scene() {
-            for name in &tables {
+            for name in tables.iter().filter(|n| !of_series(n)) {
                 let public = datasets.get(name.as_str()).map_or(&[][..], |d| &d.public);
                 if public.is_empty() {
                     return Err(format!("E613: data scene {sid} reads dataset \"{name}\" which has no `public` source"));
@@ -238,6 +240,46 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
     }
     crate::desk::names(&b)?;
     Ok(b)
+}
+
+/// Each value of a series that a text says is a number it cites, from where the value is read: `{harbor.population.2022}`.
+fn points(all: &mut Document, files: &[(String, String)], packages: &crate::pack::Packages) {
+    let mut v = all.vocabulary();
+    if v.series.is_empty() {
+        return;
+    }
+    v.packages = packages.clone();
+    let part = |c: char| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.'));
+    let (own, mut found) = (all.entries(), IndexMap::new());
+    for id in files.iter().flat_map(|(_, t)| t.split(part)).map(|w| w.trim_end_matches('.')) {
+        if !found.contains_key(id)
+            && !own.contains_key(id)
+            && let Some(e) = psefo_core::series::entry(&v, id)
+        {
+            found.insert(id.to_owned(), e);
+        }
+    }
+    all.blocks.extend(found.into_iter().map(|(id, e)| crate::model::Block {
+        id,
+        body: Body::Entry(e),
+        comments: vec![],
+        line: 0,
+        written: None,
+        entities: IndexMap::new(),
+        inside: IndexMap::new(),
+    }))
+}
+/// The claims that put side by side two values of a series from two sources, which may not count the same. A note says why they do.
+fn two_sources(b: &Book) -> Vec<String> {
+    let of = |(id, e): (String, Entry)| {
+        let all = psefo_core::series::read(&b.vocabulary, e.claim.as_ref()?);
+        let [(a, x), (c, y)] = all[..] else { return None };
+        let (x, y) = (x.source.as_ref()?, y.source.as_ref()?);
+        (x != y && e.notes.is_empty()).then(|| {
+            format!("{id} compares {a} ({x}) with {c} ({y}): two sources may not count the same. Say why they do in a note")
+        })
+    };
+    b.all.entries().into_iter().filter_map(of).collect()
 }
 
 /// A book that says what it contains contains all that is written, once, and speaks every language from the title of a part
@@ -617,11 +659,21 @@ pub struct Credited<T> {
     #[serde(skip_serializing_if = "IndexMap::is_empty")]
     pub source: Names,
 }
+/// The name of some rows that are a series: each has its source.
+fn of_series(data: &str) -> bool {
+    matches!(crate::catalogue::read(data), Some((crate::catalogue::Of::Series(_), _)))
+}
 /// The public source of some datasets in each language; the first of them that has none.
 fn credit<'a>(b: &'a Book, read: Use, languages: impl Iterator<Item = &'a String>) -> Result<Names, String> {
     let datasets = b.all.datasets();
     let mut sources: Vec<&PublicSource> = vec![];
+    let mut of_points: Vec<&str> = vec![];
     for name in prints::tables_of(&b.vocabulary, read) {
+        if let Some((crate::catalogue::Of::Series(s), _)) = crate::catalogue::read(&name) {
+            let all = b.vocabulary.series.get(&s).map(|s| s.sources()).unwrap_or_default();
+            of_points.extend(all.into_iter().filter(|x| !of_points.contains(x)).collect::<Vec<_>>());
+            continue;
+        }
         let Some(d) = datasets.get(name.as_str()) else { continue };
         if d.public.is_empty() {
             return Err(name);
@@ -632,12 +684,14 @@ fn credit<'a>(b: &'a Book, read: Use, languages: impl Iterator<Item = &'a String
             }
         }
     }
-    if sources.is_empty() {
+    if sources.is_empty() && of_points.is_empty() {
         return Ok(Names::new());
     }
     Ok(languages
         .filter_map(|l| {
-            Some((l.clone(), sources.iter().map(|s| crate::language::cited(s, l)).collect::<Option<Vec<_>>>()?.join("; ")))
+            let mut all = sources.iter().map(|s| crate::language::cited(s, l)).collect::<Option<Vec<_>>>()?;
+            all.extend(of_points.iter().map(|s| s.to_string()));
+            Some((l.clone(), all.join("; ")))
         })
         .collect())
 }
@@ -891,6 +945,20 @@ pub fn tree(b: &Book) -> Result<Value, String> {
             continue;
         }
         let Some(claim) = &entries[id].claim else { continue };
+        // what is computed of a series is read where its values are
+        let read = psefo_core::series::read(&b.vocabulary, claim);
+        if let (None, [(_, one), rest @ ..]) = (&entries[id].origin.source, &read[..]) {
+            if rest.iter().all(|(_, o)| o == one) {
+                for (key, x) in [("source", &one.source), ("link", &one.link), ("accessed", &one.accessed)] {
+                    if let Some(x) = x {
+                        e[key] = json!(x)
+                    }
+                }
+            } else {
+                let all: indexmap::IndexSet<&str> = read.iter().filter_map(|(_, o)| o.source.as_deref()).collect();
+                e["source"] = all.into_iter().collect::<Vec<_>>().join("; ").into()
+            }
+        }
         let now = |k: &str| match k {
             "written" => written.get(id.as_str()).map(|w| w.to_string()),
             "measures" => Some(prints::measures(&b.vocabulary, claim)),
@@ -941,6 +1009,9 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     }
     if !v.rules.is_empty() {
         tree["rules"] = json!(v.rules)
+    }
+    if !v.series.is_empty() {
+        tree["series"] = json!(v.series)
     }
     if !v.things.is_empty() {
         tree["things"] = json!(crate::thing::resolved(&things))
@@ -1685,6 +1756,7 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
     warnings.extend(controls(b, rows).filter_map(Result::ok).flatten().map(of("control")));
     warnings.extend(strong_words(b));
     warnings.extend(own_queries(b).map(of("query")));
+    warnings.extend(two_sources(b).into_iter().map(of("series")));
     warnings.extend(ties(b, rows).into_iter().map(of("tie")));
     warnings.extend(crate::desk::warned(b));
     warnings.extend(crate::pack::unused(b).into_iter().map(of("import")));

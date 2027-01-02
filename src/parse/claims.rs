@@ -172,7 +172,10 @@ impl<'a> Parser<'a> {
         if summary.is_some() {
             return self.fail("E101", "a mean, a median or a percentile is of many: \"of all <universe>\"");
         }
-        let thing = self.token().kind == T::Name && self.is_word(1, "in");
+        // a measure that is a series says of whom it is: "population for year 2022 of harbor"
+        let alone = self.vocabulary.series.contains_key(&scalar.measure)
+            && (self.token().kind == T::Name && !self.is_cell(1) || self.token().kind == T::String && !self.is_word(1, "in"));
+        let thing = self.token().kind == T::Name && self.is_word(1, "in") || alone;
         if self.token().kind != T::String && !self.is_word(0, "key") && !thing {
             return Ok(Quantity {
                 summary,
@@ -191,8 +194,12 @@ impl<'a> Parser<'a> {
         if self.is_cell(0) {
             self.next();
         }
-        self.need_or("in", "E101", "Say where the name is: \"Beta\" in cities")?;
-        let universe = self.a_universe()?;
+        let universe = if alone && !self.is_word(0, "in") {
+            scalar.measure.clone()
+        } else {
+            self.need_or("in", "E101", "Say where the name is: \"Beta\" in cities")?;
+            self.a_universe()?
+        };
         let rest = if self.mark(",") { self.filter()? } else { Filter::new() };
         let after = std::mem::replace(&mut self.at, back);
         // of two places with one name, the rest of the place may say which: "Springfield" in cities, region "North"

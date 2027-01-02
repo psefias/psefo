@@ -234,6 +234,11 @@ fn unproved(id: &str, e: &Entry) -> Option<String> {
 fn taken(b: &Book, measures: &IndexSet<String>, data: &[String]) -> Vec<String> {
     let (known, mut out) = (b.all.datasets(), vec![]);
     for name in data {
+        if let Some((crate::catalogue::Of::Series(s), _)) = crate::catalogue::read(name) {
+            let all = b.vocabulary.series.get(&s).map(|s| s.sources().join("; ")).unwrap_or_default();
+            out.push(format!("the values of series {s} are what their sources say ({all})"));
+            continue;
+        }
         let Some(d) = known.get(name.as_str()) else {
             out.push(format!("the rows of {name}: no dataset declares their print, so they may change unseen"));
             continue;

@@ -943,6 +943,7 @@ pub enum Body {
     Relation(Tie),
     Pronunciation(Pronunciation),
     Thing(Thing),
+    Series(std::sync::Arc<Series>),
     Rule(Rule),
     Entry(Entry),
     Ask(Question),
@@ -1010,6 +1011,7 @@ pub(crate) fn define<'a>(v: &mut Vocabulary, blocks: impl IntoIterator<Item = &'
             Body::Thing(x) => {
                 v.things.insert(b.id.clone(), x.clone());
             }
+            Body::Series(x) => v.add_series(&b.id, x.clone()),
             Body::Rule(x) => {
                 v.rules.insert(b.id.clone(), x.clone());
             }

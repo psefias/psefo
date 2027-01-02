@@ -69,6 +69,10 @@ impl Package {
     pub fn kind(&self, name: &str) -> Option<&crate::model::ThingKind> {
         self.words.kinds.get(name)
     }
+    /// The series that an import takes: all, or the one it names.
+    fn series_of(&self, name: Option<&str>) -> impl Iterator<Item = (&String, &Arc<crate::model::Series>)> {
+        self.words.series.iter().filter(move |(id, _)| name.is_none_or(|n| n == id.as_str()))
+    }
     /// The thing, what it is a part of, and so on.
     pub fn wholes<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a str> {
         let things = &self.words.things;
@@ -85,6 +89,7 @@ impl Package {
         let all = &self.words.things;
         let mut next: Vec<&str> =
             self.own.iter().map(String::as_str).filter(|id| name.is_none_or(|n| self.inside(id, n))).collect();
+        next.extend(self.series_of(name).flat_map(|(_, s)| s.points.keys()).map(String::as_str));
         let mut taken: IndexSet<&str> = IndexSet::new();
         while let Some(id) = next.pop() {
             if let Some(t) = all.get(id).filter(|_| taken.insert(id)) {
@@ -92,13 +97,17 @@ impl Package {
             }
         }
         let things = all.iter().filter(|(id, _)| taken.contains(id.as_str())).map(|(id, t)| (id.clone(), t.clone())).collect();
-        Vocabulary {
+        let mut out = Vocabulary {
             kinds: self.words.kinds.clone(),
             relations: self.words.relations.clone(),
             pronunciations: self.words.pronunciations.clone(),
             things,
             ..Default::default()
+        };
+        for (id, s) in self.series_of(name) {
+            out.add_series(id, s.clone())
         }
+        out
     }
     /// The things it declares that are written so, in their order.
     pub fn spelt(&self, key: &str) -> impl Iterator<Item = (&String, &Thing)> {

@@ -19,6 +19,8 @@ pub enum Of {
     Relation(String),
     /// What these relations join in any number of steps.
     Paths(Vec<String>),
+    /// The values of a series, with where each is read.
+    Series(String),
 }
 /// What the name of some data says, when it is a table of things, and the day it is of.
 pub fn read(data: &str) -> Option<(Of, Option<&str>)> {
@@ -31,6 +33,7 @@ pub fn read(data: &str) -> Option<(Of, Option<&str>)> {
     match (what, &names[..]) {
         ("things", _) => Some((Of::Things(names), day)),
         ("paths", _) => Some((Of::Paths(names), day)),
+        ("series", [one]) if day.is_none() => Some((Of::Series(one.clone()), None)),
         ("relation", [one]) => Some((Of::Relation(one.clone()), day)),
         _ => None,
     }
@@ -174,6 +177,11 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
             }
             out
         }
+        Of::Series(s) => {
+            let Some(s) = v.series.get(&s) else { return vec![] };
+            let kind = std::slice::from_ref(&s.of);
+            s.rows(|id| psefo_core::typed::thing(v, kind, id).map_or(Value::Null, |(_, t)| json!(t.is))).collect()
+        }
         Of::Relation(r) => {
             let kinds = v.relations.get(&r).map_or(&[][..], |r| &r.from);
             let mut out = vec![];
@@ -201,6 +209,12 @@ pub(crate) fn unknown(v: &Vocabulary, data: &str) -> Option<(String, String)> {
             let help = crate::pack::offer_kind(&k, v).unwrap_or_else(|| near(&k, v.kinds.keys().collect()));
             let why = format!("there is no kind \"{k}\"{help}");
             Some((k, why))
+        }
+        Of::Series(s) => {
+            let why = (!v.series.contains_key(&s)).then(|| near(&s, v.series.keys().collect()))?;
+            let help = crate::pack::offer_series(&s, v).unwrap_or(why);
+            let why = format!("there is no series \"{s}\"{help}");
+            Some((s, why))
         }
         Of::Relation(r) => relation(r),
         Of::Paths(all) => all.into_iter().find_map(relation),

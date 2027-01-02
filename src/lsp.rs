@@ -173,6 +173,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "proposed",
     "rule",
     "thing",
+    "series",
     "database",
     "frozen_on",
     "snapshot",
@@ -636,6 +637,7 @@ fn document_symbols_for(doc: &Document, text: &str) -> Vec<Value> {
                 Body::Pronunciation(_) => (14, "pronunciation"),
                 Body::Rule(_) => (12, "rule"),
                 Body::Thing(t) => (13, t.kind.as_str()),
+                Body::Series(s) => (7, s.unit.as_str()),
                 Body::Entry(_) => (12, "claim"),
                 Body::Ask(_) => (12, "ask"),
                 Body::Psefo(_) => (2, "psefo"),
@@ -873,6 +875,9 @@ fn hover_for(doc: &Document, symbol: &str) -> Option<String> {
                 format!("**measure** `{symbol}` ({kind}) — unit `\"{}\"`{base}{joins}", m.unit)
             }
             Body::Thing(t) => format!("**thing** `{symbol}` — {} `\"{}\"`", t.kind, t.is),
+            Body::Series(s) => {
+                format!("**series** `{symbol}` of {} each {} — unit `\"{}\"`, {} of them", s.of, s.each, s.unit, s.points.len())
+            }
             Body::Term(t) => format!("**term** `{symbol}` — {} condition(s)", t.conditions.len()),
             Body::Entry(e) => {
                 let op = e.claim.as_ref().map(|c| c.op()).unwrap_or("entry");
@@ -902,6 +907,7 @@ fn completions_for(docs: &[&Document]) -> Vec<Value> {
                 Body::Relation(_) => (18, "relation".into()),
                 Body::Pronunciation(_) => (21, "pronunciation".into()),
                 Body::Rule(_) => (12, "rule".into()),
+                Body::Series(s) => (6, format!("series of {} (unit \"{}\")", s.of, s.unit)),
                 Body::Thing(t) => (21, format!("{} {}", t.kind, t.is)),
                 Body::Entry(_) => (21, "claim".into()),
                 _ => continue,

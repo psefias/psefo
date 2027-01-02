@@ -468,8 +468,8 @@ impl<'a> Parser<'a> {
     }
 }
 
-const VOCABULARY: [&str; 11] =
-    ["period", "universe", "measure", "term", "named", "dataset", "kind", "relation", "pronunciation", "thing", "rule"];
+const VOCABULARY: [&str; 12] =
+    ["period", "universe", "measure", "term", "named", "dataset", "kind", "relation", "pronunciation", "thing", "series", "rule"];
 
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document
 /// holds the blocks without problems; a caller that finds problems does not use it.
@@ -565,7 +565,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let kind = g[0].text.as_str();
             let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
             let mine = match step {
-                0 => ["import", "period", "universe", "named", "dataset", "kind", "relation", "pronunciation", "thing"]
+                0 => ["import", "period", "universe", "named", "dataset", "kind", "relation", "pronunciation", "thing", "series"]
                     .contains(&kind),
                 1 => kind == "measure" && !is_derived,
                 3 => kind == "term" || kind == "rule",
@@ -616,6 +616,27 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
         }
     }
     for (i, b) in blocks.iter().enumerate() {
+        let Some(Block { body: Body::Series(s), .. }) = b else { continue };
+        let of = std::slice::from_ref(&s.of);
+        let wrong = if vocabulary.kinds.contains_key(&s.of) {
+            let other = s.points.keys().find(|t| typed::thing(&vocabulary, of, t).is_none());
+            other.map(|t| {
+                let near = || hint(nearest(t, typed::things(&vocabulary, of).map(|(i, _)| i)));
+                let is = vocabulary.things.get(t).map(|x| format!(": it is {}", x.kind));
+                let help = crate::pack::offer(t, &vocabulary).or(is).unwrap_or_else(near);
+                (t, format!("\"{t}\" is no {}{help}", s.of))
+            })
+        } else {
+            let near = || hint(nearest(&s.of, vocabulary.kinds.keys().map(String::as_str)));
+            let help = crate::pack::offer_kind(&s.of, &vocabulary).unwrap_or_else(near);
+            Some((&s.of, format!("there is no kind \"{}\"{help}", s.of)))
+        };
+        if let Some((name, message)) = wrong {
+            let at = groups[i].iter().skip(2).find(|t| t.text == *name).unwrap_or(&groups[i][0]);
+            problems.push(Problem { code: "E203", line: at.line, column: at.column, message })
+        }
+    }
+    for (i, b) in blocks.iter().enumerate() {
         let (data, joins) = match b.as_ref().map(|b| &b.body) {
             Some(Body::Universe(u)) => (&u.data, &u.joins),
             Some(Body::Measure(m)) => (&m.data, &m.joins),
@@ -640,6 +661,8 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
         }
         brought.extend(&x.words)
     }
+    // a series is a measure and a universe too
+    let of_series = |k: &str| ["series", "measure", "universe"].map(|what| format!("{what} {k}"));
     // one meaning a name, here and in the dictionary
     let mut seen: HashSet<String> = HashSet::new();
     seen.extend(outer.periods.keys().map(|k| format!("period {k}")));
@@ -658,9 +681,22 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
         seen.extend(v.relations.keys().map(|k| format!("relation {k}")));
         seen.extend(v.pronunciations.keys().map(|k| format!("pronunciation {k}")));
         seen.extend(v.things.keys().map(|k| format!("thing {k}")));
+        seen.extend(v.series.keys().flat_map(|k| of_series(k)));
     }
     for (b, g) in blocks.iter().zip(&groups) {
         let Some(b) = b else { continue };
+        if let Body::Series(_) = b.body {
+            if let Some(key) = of_series(&b.id).iter().find(|k| seen.contains(*k)) {
+                problems.push(Problem {
+                    code: "E204",
+                    line: g[0].line,
+                    column: g[0].column,
+                    message: format!("{key} is defined twice: a series is a measure and a universe with its name"),
+                })
+            }
+            seen.extend(of_series(&b.id));
+            continue;
+        }
         let kind = match b.body {
             Body::Defaults { .. } | Body::Import { .. } | Body::Package(_) | Body::Named(_) => continue,
             Body::Entry(_) => "claim",

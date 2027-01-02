@@ -30,14 +30,14 @@
      canonical form groups integers with 5+ digits. *)
 
 text        = { block } ;
-block       = import | package | part | period | universe | measure | derived | term | defaults | named | kind | relation | thing | pronunciation | rule | claim | ask | cited
+block       = import | package | part | period | universe | measure | derived | term | defaults | named | kind | relation | thing | series | pronunciation | rule | claim | ask | cited
             | unchecked | concluded | section | psefo | video | scene | database | source | dataset | record | book | queried
             | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
             | index | listing | jacket | collection | agenda | house | script | file | asset ;
 import      = "import" ( STRING | NAME ) ;   (* a file, or a package: "a.b" is all of it, and "a.b.c" its thing c with the parts of it,
-                                                or its kind c with no thing *)
+                                                or its kind c with no thing, or its series c with the things it is of *)
 package     = "package" NAME "version" STRING [ "about" said ] { "needs" NAME STRING } ;   (* the text is a package: it has
-                                                kinds, relations, things and pronunciations. A version is three numbers *)
+                                                kinds, relations, things, series and pronunciations. A version is three numbers *)
 index       = "index" NAME release { release } ;   (* where a package is published. It is a text of its own *)
 release     = "version" STRING "sha256" PRINT [ "withdrawn" "because" STRING ] ;   (* nobody takes it any more, and who has it
                                                 keeps it *)
@@ -137,7 +137,7 @@ said        = LANGUAGE STRING { LANGUAGE STRING } ;
 period      = "period" NAME "covers" DATE [ "to" DATE ] [ "data_as_of" DATE ] { label } ;
 (* A dataset by its name, or the things of the book and of its packages as rows: "things" has a row a thing of these kinds, and
    "relation" a row for each two that it joins, and "paths" one for each two that these join in any number of steps. With a day, what was on that day *)
-data        = STRING | "things" NAME { "," NAME } [ "on" DAY ] | "relation" NAME [ "on" DAY ] | "paths" NAME { "," NAME } [ "on" DAY ] ;
+data        = STRING | "series" NAME | "things" NAME { "," NAME } [ "on" DAY ] | "relation" NAME [ "on" DAY ] | "paths" NAME { "," NAME } [ "on" DAY ] ;
 universe    = "universe" NAME "from" data { "join" data "on" COLUMN "=" COLUMN [ "prefix" STRING ] } [ "only" filter ] "key" COLUMN [ "of" NAME { "," NAME } ] [ "label" COLUMN ] "size" INTEGER
               { "sizes" COLUMN STRING INTEGER { "," STRING INTEGER } } { "key_in" data COLUMN }
               { "lacks" cell STRING [ scope ] "because" STRING } { label } ;
@@ -203,6 +203,12 @@ thing       = "thing" NAME "is" NAME STRING [ "of" NAME ] [ "full" said ] [ "of"
                  "deprecated": the name is not to be used, and the thing after "use" is; "note": for who reads the catalogue; then a line for each relation it has, once, from its first side *)
 image       = "image" STRING "credit" STRING "license" STRING "sha256" PRINT [ "shows" said ] ;
               (* an address of the web, who made it, what it may be used for, and the print of the file; "shows": for who does not see it *)
+series      = "series" NAME "of" NAME "unit" ( STRING [ said ] | said ) [ "base" STRING ] "each" ( "year" | "month" | "day" )
+              origin { "note" STRING } [ "name" said ] { NAME { point } } ;
+              (* an indicator of the things of a kind. It is a measure and a universe with its name: "population for year 2022 of
+                 harbor", with no "in"; "%" needs "base". In a TEXT, "{harbor.population.2022}" is the value, as a number cited from its source *)
+point       = DATE NUMBER origin { "note" STRING } ;
+              (* DATE as long as "each" says: 2022, 2022-03 or 2022-03-01. A point with no source has the one of the series, and one of them is there *)
 other       = NAME | STRING ;              (* a thing by its name, or by any spelling: "Medida Provisória nº 900/2019" *)
 (* In a TEXT, "{mp_x}" prints the short name of a thing and its number, "{mp_x in_full}" the whole name, and
    "{mp_x.amended.mp_y}" what the relation says, from either side. A thing typed by hand is refused (E307).

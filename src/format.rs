@@ -486,10 +486,14 @@ impl Writer<'_> {
                 .map(|(c, v)| (c.clone(), v.clone()))
                 .collect();
             let Some(name) = self.named(id, key, Some(&within)) else { continue };
+            let place = if *id == q.scalar.measure && self.v.series.contains_key(id) {
+                String::new()
+            } else {
+                format!(" in {}", word(id))
+            };
             return format!(
-                "{} of {name} in {}{}",
+                "{} of {name}{place}{}",
                 scalar(&q.scalar),
-                word(id),
                 if rest.is_empty() { String::new() } else { format!(", {}", filter(&rest)) }
             );
         }
@@ -960,6 +964,33 @@ impl Writer<'_> {
                     format!("image {} credit {credit} license {license} sha256 {}{shows}", quote(&i.address), quote(&i.sha256))
                 });
                 lines.chain(notes(&t.notes)).chain(images).chain(ties).collect()
+            }
+            Body::Series(s) => {
+                let unit = match s.unit_names.values().next() {
+                    Some(first) if *first == s.unit => format!("unit{}", said(&s.unit_names)),
+                    _ => format!("unit {}{}", quote(&s.unit), said(&s.unit_names)),
+                };
+                let mut out = vec![unit];
+                out.extend(given("base", &s.base));
+                out.push(format!("each {}", s.each));
+                out.extend(origin(&s.origin));
+                out.extend(notes(&s.notes));
+                out.extend((!s.name.is_empty()).then(|| format!("name{}", said(&s.name))));
+                for (thing, all) in &s.points {
+                    out.push(String::new());
+                    out.push(word(thing));
+                    for (date, p) in all {
+                        let n = Entry {
+                            value: Some(serde_json::json!(p.value)),
+                            exact: p.exact.clone(),
+                            decimals: p.decimals,
+                            ..Entry::default()
+                        };
+                        out.push(format!("  {date} {}", Self::printed(&n, "").unwrap_or_default()));
+                        out.extend(origin(&p.origin).into_iter().chain(notes(&p.notes)).map(|l| format!("    {l}")))
+                    }
+                }
+                out
             }
             Body::Video(v) => {
                 let mut out = vec![format!("written_in {}", word(&v.written_in)), format!("format {}", quote(&v.format))];
@@ -1672,6 +1703,7 @@ impl Writer<'_> {
             Body::Relation(_) => "relation",
             Body::Pronunciation(_) => "pronunciation",
             Body::Thing(_) => "thing",
+            Body::Series(_) => "series",
             Body::Rule(_) => "rule",
             Body::Ask(_) => "ask",
             Body::Entry(e) => match e.kind {
@@ -1718,13 +1750,14 @@ impl Writer<'_> {
                     let of = t.of.as_ref().map(|o| format!(" of {}", word(o))).unwrap_or_default();
                     format!("{kind} {} is {} {}{of}", word(&b.id), word(&t.kind), quote(&t.is))
                 }
+                Body::Series(s) => format!("{kind} {} of {}", word(&b.id), word(&s.of)),
                 Body::Section(Section { role: Some(role), .. }) => format!("{kind} {} as {}", word(&b.id), role.word()),
                 _ => format!("{kind} {}", word(&b.id)),
             }
         };
         comments(&b.comments)
             .chain([head])
-            .chain(self.body(&b.body).into_iter().map(|l| format!("  {l}")))
+            .chain(self.body(&b.body).into_iter().map(|l| if l.is_empty() { l } else { format!("  {l}") }))
             .collect::<Vec<_>>()
             .join("\n")
     }
