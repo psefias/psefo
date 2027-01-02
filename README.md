@@ -99,7 +99,7 @@ All full documentation, interactive verifiers, and the scientific paper are main
 
 | Command | In Rust | Role |
 |---|---|---|
-| `psefo check`, `ask`, `record`, `recheck`, `tree`, `fmt`, … | `psefo` | Level-3 compiler, exact-rational + `AffineRat` kernel, `join` projection, Belnap $\mathcal{FOUR}$ `--source` |
+| `psefo check`, `ask`, `record`, `recheck`, `tree`, `fmt`, `show`, `help`, … | `psefo` | Level-3 compiler, exact-rational + `AffineRat` kernel, `join` projection, Belnap $\mathcal{FOUR}$ `--source` |
 | `psefo build`, `world`, `coverage`, `why`, `trust` | `psefo::trust`, `psefo::reason` | What a book proves, and what it takes on trust |
 | `psefo draft`, `compare`, `fetch`, `check --host` | `psefo::source` | Rows from BigQuery, PostgreSQL and CSV or JSON files of the web, only from the hosts you name ([docs/source.md](docs/source.md)) |
 | `psefo ledger` | `psefo::ledger` | RFC 6962 Merkle + Ed25519 + hybrid PQC ledger, offline receipts, PROV-DM/C2PA/Sigstore export ([docs/ledger.md](docs/ledger.md)) |

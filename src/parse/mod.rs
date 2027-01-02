@@ -46,7 +46,7 @@ struct Stated {
 }
 
 /// The nearest known name (Damerau-Levenshtein), when it is near enough to be a slip.
-pub(crate) fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+pub fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let a: Vec<char> = name.chars().collect();
     let (m, mut best, mut least) = (a.len(), None, (a.len() / 3).max(1) + 1);
     let (mut b, mut dp) = (Vec::new(), Vec::new());
