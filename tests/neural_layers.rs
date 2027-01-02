@@ -407,9 +407,7 @@ fn an_export_says_what_the_book_says_and_no_verdict_that_nobody_gave() {
                  measure unused\n  from \"t\"\n  value w\n  unit \"points\"\n  during y\n\n\
                  universe cities\n  from \"t\"\n  key id\n  size 2\n\n";
     let text = |n: u8| {
-        format!(
-            "{words}psefo p\n  en \"Nothing here. Beta read {{b}} points.\"\n\n  claim b\n    reading of id 1\n    is {n}\n"
-        )
+        format!("{words}psefo p\n  en \"Nothing here. Beta read {{b}} points.\"\n\n  claim b\n    reading of id 1\n    is {n}\n")
     };
     let book = |name: &str, text: &str, data: bool| {
         let dir = top.join(name);
