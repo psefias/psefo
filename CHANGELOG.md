@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.17.0] - 2027-01-02
+
 ### Added
 - **Packages that come with the language**: `import br.leis.lei_11445` brings a law with its articles and the acts it names, and `import br.leis` brings all of them. Nothing is fetched: a package is inside the program, and the tree has its print in `packages`. `psefo packages` lists them, and `psefo packages 11.445` finds the import of a law. A name that is not in the package is refused with the nearest one (`E203`), a law that is said and not imported is told its import (`E303`, `E307`), a name that the book also declares is refused (`E204`), and an import that no text says is warned.
 - **`br.leis`**: 790 Brazilian acts and parts of them, with the number, the official source and the address of each.
