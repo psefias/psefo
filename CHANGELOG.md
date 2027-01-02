@@ -6,7 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.20.0] - 2027-01-02
+
+### Added
+- **`pronunciation`**: how a name is spoken, in each language, and who heard it and approved, or that it is only `proposed`. A package may have them.
+- **`psefo narration FILE... LANGUAGE`**: what to record of a video, with each name as its pronunciation says it. An acronym with none is refused (`E203`), and two of one spelling are too (`E204`). Nothing changes for a text that is not narrated.
+
 ### Changed
+- **What decides is a crate of its own**, `psefo-core`: claims, measures, rules and verdicts. `psefo` has it inside, and who uses `psefo` changes nothing.
 - **A human language is one file**, in `src/language`: its dates, numbers and places, and the words that say more than a number does. What is printed and what is warned are the same. For who uses the library, `PublicSource::said` is no longer in the core.
 
 ### Fixed

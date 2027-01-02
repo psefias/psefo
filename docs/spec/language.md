@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.19.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.20.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -36,6 +36,7 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 | `database` / `dataset` | Frozen snapshot metadata, extraction SQL (`psefo sql`), row count, table SHA-256, the `control total` somebody else published, and the `public` source the reader is told |
 | `named` | Names that carry a number of their own (`named "BR-101", "covid-19"`), which the texts say without a claim |
 | `kind` / `relation` / `thing` | Things with a name of their own, as a law or a party, how one relates to another, and the source that says so ([below](#things-and-how-they-relate)) |
+| `pronunciation` | How a name is spoken in a video ([below](#how-a-name-is-spoken)) |
 | `book` / `part` / `section` | The order of a book, its parts, and the title and the question that open each chapter |
 | `psefo` / `figure` / `table` / `panel` | Multilingual editorial passages binding `{claim_id}` slots to verified claims across languages |
 
@@ -86,6 +87,36 @@ thing mp_y is mp "900/2019"
 - **A chapter of this book** needs no declaration: `{chapter SECTION}` prints its number, counted in the order of the book, and the words around it are of the text: "os capítulos {chapter solo} e {chapter agua}". A section that is not there is refused (`E303`), and one in no part too, which has no number (`E306`).
 - `psefo tree` has the words in place of these slots, and the things, with each end of a relation by its name, under `things`. A program in Rust that prints the book from its document, and not from the tree, asks `psefo::book::words` for it.
 - The compiler proves that the text says what is declared, and not that the law says it: that is for the source, and for who reads it.
+
+### How a name is spoken
+
+A voice reads "IPCA" wrong if nobody says how it is read. `pronunciation` says what is written for the voice, in each language:
+
+```psefo
+pronunciation IPCA
+  say pt "i~pê~cê~á" en "I-P-C-A"
+  by author
+  because "letter by letter"
+
+pronunciation Ideb
+  say pt "idéb"
+  also "IDEB"
+  proposed
+  because "as a word"
+```
+
+The name is found as it is written, and by the spellings after `also`: "SIM" is an acronym and "Sim" is a word. `~` joins the pieces of one spoken word. `by NAME` is who heard it and approved; `proposed` is that nobody did yet.
+
+`psefo narration FILE... LANGUAGE` gives what to record of each `video`: the caption of each scene, in the order of `contains`, with the numbers of its claims and each name as it is spoken. `--json` has the text beside what is said.
+
+| Case | What the program says |
+|---|---|
+| a word in capitals, of two letters or more, with no pronunciation in the language | `E203`, with what to write |
+| two pronunciations of one spelling | `E204` |
+| a pronunciation that is `proposed` | a warning, and the text is given |
+| a scene with no caption in the language | `E103` |
+
+Only `narration` asks for them: a book, and a video that nobody narrates, compile without any. A number stays in digits. The pronunciations are in `psefo tree`, and not in a published tree. The program proves that the text for the voice follows what was approved. That it sounds right is for a person to hear.
 
 ---
 
@@ -415,7 +446,7 @@ A file that several books share, such as their laws or their measures, is import
 
 ### Packages
 
-What many books share is a package: a text that says `package`, with kinds, relations and things, and nothing else. It has what a thing is and where it is published, and no rows.
+What many books share is a package: a text that says `package`, with kinds, relations, things and pronunciations, and nothing else. It has what a thing is and where it is published, and no rows.
 
 ```psefo
 package library.acts
@@ -446,7 +477,7 @@ psefo first
     O {act_1} vale.
 ```
 
-`import library.acts.act_1` brings that thing, its parts, and the things that these name. `import library.acts` brings the whole package. The kinds and the relations come with either. One import serves every file of the book, and the same one twice is one.
+`import library.acts.act_1` brings that thing, its parts, and the things that these name. `import library.acts` brings the whole package. The kinds, the relations and the pronunciations come with either. One import serves every file of the book, and the same one twice is one.
 
 | Case | What the program says |
 |---|---|
@@ -454,7 +485,7 @@ psefo first
 | `{act_1}` with no import | `E303`, with the import to write |
 | "ato nº 1.001" typed by hand | `E307`, with the import and the slot |
 | a thing, a kind or a relation that the book also declares | `E204` |
-| a kind, a relation or a thing that two packages have and do not say the same of | `E204` |
+| a kind, a relation, a thing or a pronunciation that two packages have and do not say the same of | `E204` |
 | a package that imports another and does not say `needs`, or needs another version | `E203` |
 | a package that `psefo add` brought and somebody changed | `E402` |
 | an import that no text says | a warning, of the kind `import` |

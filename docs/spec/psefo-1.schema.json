@@ -100,6 +100,16 @@
         "$ref": "#/$defs/Tie"
       }
     },
+    "pronunciations": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Pronunciation"
+      },
+      "description": "How names are spoken. It is not in a published tree."
+    },
     "rules": {
       "type": [
         "object",
@@ -3142,6 +3152,40 @@
         "says"
       ],
       "description": "The same relation said from its other side."
+    },
+    "Pronunciation": {
+      "type": "object",
+      "properties": {
+        "say": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "\"~\" joins the pieces of one spoken word."
+        },
+        "also": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Other ways to write the name."
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who heard it and approved. Without it, it is only proposed."
+        },
+        "because": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "say",
+        "because"
+      ],
+      "description": "How a name is spoken: what is written for the voice, in each language."
     },
     "Rule": {
       "type": "object",

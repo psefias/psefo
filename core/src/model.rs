@@ -249,6 +249,20 @@ pub enum Short {
     One(String),
     Each(Names),
 }
+/// How a name is spoken: what is written for the voice, in each language.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Pronunciation {
+    /// "~" joins the pieces of one spoken word.
+    pub say: Names,
+    /// Other ways to write the name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
+    /// Who heard it and approved. Without it, it is only proposed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    pub because: String,
+}
 /// How a thing may relate to another, and the verb that says it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1201,6 +1215,8 @@ pub struct Vocabulary {
     pub things: IndexMap<String, Thing>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub rules: IndexMap<String, Rule>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub pronunciations: IndexMap<String, Pronunciation>,
     /// The packages that came with the texts, for an import to name.
     #[serde(skip)]
     pub packages: crate::pack::Packages,
@@ -1224,6 +1240,7 @@ impl Vocabulary {
         self.relations.extend(other.relations.clone());
         self.things.extend(other.things.clone());
         self.rules.extend(other.rules.clone());
+        self.pronunciations.extend(other.pronunciations.clone());
         self.packages.extend(other.packages.clone());
         self.named.extend(other.named.iter().filter(|n| !self.named.contains(n)).cloned().collect::<Vec<_>>());
     }

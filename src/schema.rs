@@ -32,6 +32,9 @@ pub struct Tree {
     kinds: Option<IndexMap<String, ThingKind>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     relations: Option<IndexMap<String, Tie>>,
+    /// How names are spoken. It is not in a published tree.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pronunciations: Option<IndexMap<String, Pronunciation>>,
     /// The steps a conclusion may take, with what they need and what follows.
     #[serde(skip_serializing_if = "Option::is_none")]
     rules: Option<IndexMap<String, Rule>>,

@@ -53,7 +53,7 @@ impl Package {
     pub fn inside(&self, id: &str, name: &str) -> bool {
         self.wholes(id).any(|i| i == name)
     }
-    /// The kinds and relations, and the things it declares, or the one named with its parts; and what these name in turn. So
+    /// The kinds, relations and pronunciations, and the things it declares, or the one named with its parts; and what these name in turn. So
     /// no relation is left with one side.
     pub fn take(&self, name: Option<&str>) -> Vocabulary {
         let all = &self.words.things;
@@ -66,7 +66,13 @@ impl Package {
             }
         }
         let things = all.iter().filter(|(id, _)| taken.contains(id.as_str())).map(|(id, t)| (id.clone(), t.clone())).collect();
-        Vocabulary { kinds: self.words.kinds.clone(), relations: self.words.relations.clone(), things, ..Default::default() }
+        Vocabulary {
+            kinds: self.words.kinds.clone(),
+            relations: self.words.relations.clone(),
+            pronunciations: self.words.pronunciations.clone(),
+            things,
+            ..Default::default()
+        }
     }
     pub fn own(&self) -> impl Iterator<Item = (&String, &Thing)> {
         self.own.iter().filter_map(|id| self.words.things.get_key_value(id))

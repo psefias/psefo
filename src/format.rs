@@ -863,6 +863,15 @@ impl Writer<'_> {
                 }
                 out
             }
+            Body::Pronunciation(p) => {
+                let mut out = vec![format!("say{}", said(&p.say))];
+                if !p.also.is_empty() {
+                    out.push(format!("also {}", quotes(&p.also)))
+                }
+                out.push(p.by.as_ref().map_or("proposed".into(), |b| format!("by {}", word(b))));
+                out.push(format!("because {}", quote(&p.because)));
+                out
+            }
             Body::Relation(r) => {
                 let list = |k: &[String]| k.iter().map(|k| word(k)).collect::<Vec<_>>().join(", ");
                 let mut out = vec![format!("from {} to {}", list(&r.from), list(&r.to)), format!("says{}", said(&r.says))];
@@ -1614,6 +1623,7 @@ impl Writer<'_> {
             Body::Term(_) => "term",
             Body::Kind(_) => "kind",
             Body::Relation(_) => "relation",
+            Body::Pronunciation(_) => "pronunciation",
             Body::Thing(_) => "thing",
             Body::Rule(_) => "rule",
             Body::Ask(_) => "ask",

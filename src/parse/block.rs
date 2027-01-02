@@ -124,6 +124,10 @@ impl<'a> Parser<'a> {
                 let (id, body) = self.relation_block()?;
                 block(id, body)
             }
+            "pronunciation" => {
+                let (id, body) = self.pronunciation_block()?;
+                block(id, body)
+            }
             "rule" => {
                 let (id, body) = self.rule_block()?;
                 block(id, body)
@@ -205,6 +209,7 @@ impl<'a> Parser<'a> {
                         "term",
                         "kind",
                         "relation",
+                        "pronunciation",
                         "thing",
                         "rule",
                         "prelude",
