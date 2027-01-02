@@ -120,6 +120,16 @@
       },
       "description": "The things the texts name; the texts of the tree already have their words."
     },
+    "packages": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "The packages the texts import, with the SHA-256 of each: which version of them the words came from."
+    },
     "front": {
       "anyOf": [
         {

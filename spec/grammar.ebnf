@@ -34,7 +34,8 @@ block       = import | part | period | universe | measure | derived | term | def
             | unchecked | concluded | section | psefo | video | scene | database | source | dataset | record | book | queried
             | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
             | listing | jacket | collection | agenda | house | script | file | asset ;
-import      = "import" STRING ;
+import      = "import" ( STRING | NAME ) ;   (* a file, or a package that comes with the language: "br.leis" is all of it, and
+                                                "br.leis.lei_11445" one thing with what is inside it *)
 
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements, figures, tables, panels,
    editorial blocks, dossiers, and texts are indented by two spaces and may appear in any order. *)

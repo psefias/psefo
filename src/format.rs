@@ -837,7 +837,7 @@ impl Writer<'_> {
         match body {
             Body::Defaults { source, by } => given("source", source).into_iter().chain(given("written_by", by)).collect(),
             Body::Named(n) => vec![quotes(n)],
-            Body::Import { .. } => vec![],
+            Body::Import { .. } | Body::Package => vec![],
             Body::Kind(k) => {
                 let mut out = vec![format!("name{}", said(&k.name))];
                 out.extend(k.short.as_ref().map(|s| match s {
@@ -1576,7 +1576,7 @@ impl Writer<'_> {
         let kind = match &b.body {
             Body::Defaults { .. } => "defaults",
             Body::Named(_) => "named",
-            Body::Import { .. } => "import",
+            Body::Import { .. } | Body::Package => "import",
             Body::Section(_) => "section",
             Body::Part(_) => "part",
             Body::Psefo(_) => "psefo",

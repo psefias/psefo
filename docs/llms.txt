@@ -43,6 +43,7 @@
 - Questions (`ask`, a claim with a `?`, answered with a proved claim): https://psefo.psefia.com/docs.html#questions
 - Time Series, Passages & Dates: https://psefo.psefia.com/docs.html#series-passages
 - Books & Videos Authoring (Books, Videos, Scenes, Figures, Tables, Editorial Blocks, Slot Modifiers & Dossiers): https://psefo.psefia.com/docs.html#books
+- Packages that come with the language (`import br.leis.lei_11445`, `psefo packages`): https://psefo.psefia.com/docs.html#packages
 - Proofs, Speech & Conclusions (`{claim: words}`, `quote … said_by`, `concluded … from`, `rule … when … says`, `build`, `world`, `trust`): https://psefo.psefia.com/docs.html#proofs
 - Normative Standard (RFC): https://psefo.psefia.com/docs.html#standard
 - All 46 Diagnostic Codes (`#e001`–`#e613`): https://psefo.psefia.com/docs.html#diagnostics

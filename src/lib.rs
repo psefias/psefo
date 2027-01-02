@@ -21,6 +21,8 @@ pub mod model;
 pub mod multi;
 /// What finds claims in prose and scores what a model writes. It never gives a verdict.
 pub mod neural;
+/// What the language brings with it, for a text to import by name.
+pub mod pack;
 /// Columnar frozen datasets in Apache Parquet (Zstd compression, `psefo:*` footer metadata, and column pruning).
 #[cfg(all(feature = "parquet", not(target_arch = "wasm32")))]
 pub mod parquet;

@@ -33,6 +33,7 @@ Check
   psefo world DIR [--strict] [--json]               every book of a folder as one context: each is built, and what one says of
                                                     another, or two of one thing, is compared
   psefo coverage FILE... --data DIR [--json]        which sentences have a proof, a source, or nothing behind them
+  psefo packages [WORDS]                            what a text may import by name, and the import of what has these words
   psefo why CLAIM FILE... [--data DIR] [--json]     what the proof of a claim rests on, and what it takes on trust
   psefo trust FILE... [--json]                      all that the book takes on trust
   psefo check FILE... --data DIR [--json]           the verdict of every claim; DIR holds one <name>.parquet a dataset
@@ -552,6 +553,10 @@ fn run(args: &[String]) -> Result<bool, String> {
     }
     if command == "schema" {
         print!("{}", if flag("--check") { CHECK_SCHEMA } else { SCHEMA });
+        return Ok(true);
+    }
+    if command == "packages" {
+        print!("{}", psefo::pack::list(&files.join(" ")));
         return Ok(true);
     }
     if command == "world" {
