@@ -15,13 +15,35 @@ impl<'a> Parser<'a> {
             }
         }
     }
-    pub(super) fn package_block(&mut self) -> Read<(String, Body)> {
+    fn package_name(&mut self) -> Read<String> {
         let at = self.token().clone();
         let id = self.name("the name of the package")?;
         if !crate::pack::is_name(&id) {
             let why = "a package is named with small letters, digits and \"_\", with dots between";
             return Self::fail_at("E003", why, &at);
         }
+        Ok(id)
+    }
+    /// `index a.b`: each version that was published, and the print of its text.
+    pub(super) fn index_block(&mut self) -> Read<(String, Body)> {
+        let id = self.package_name()?;
+        let mut all = IndexMap::new();
+        self.need("version")?;
+        loop {
+            let at = self.token().clone();
+            let version = self.version()?;
+            self.need("sha256")?;
+            let sha = self.print("the print of the version")?;
+            if all.insert(version.clone(), sha).is_some() {
+                return Self::fail_at("E204", format!("version \"{version}\" is there twice"), &at);
+            }
+            if !self.word("version") {
+                return Ok((id, Body::Index(all)));
+            }
+        }
+    }
+    pub(super) fn package_block(&mut self) -> Read<(String, Body)> {
+        let id = self.package_name()?;
         self.need("version")?;
         let version = self.version()?;
         let about = if self.word("about") { self.in_languages("what the package has")? } else { Names::new() };

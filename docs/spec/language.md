@@ -568,7 +568,15 @@ psefo first
 | a package that `psefo add` brought and somebody changed | `E402` |
 | an import that no text says | a warning, of the kind `import` |
 
-`psefo add library.acts` brings the newest version, and the packages it needs, to `packages/`, and keeps in `psefo.lock` the version, the SHA-256 and the place it came from. Keep both with the book: to compile opens no connection. `psefo add` with no name brings again what the lock has. A text that is not the one of its print is refused, a package that you wrote is not written over, and nothing that comes is executed. `--from` names another place: a folder, or an https address, where `library/acts/index.json` has the SHA-256 of each version and `library/acts/1.2.0.psefo` is its text. A version that was published does not change.
+`psefo add library.acts` brings the newest version, and the packages it needs, to `packages/`, and keeps in `psefo.lock` the version, the SHA-256 and the place it came from. Keep both with the book: to compile opens no connection. `psefo add` with no name brings again what the lock has. A text that is not the one of its print is refused, a package that you wrote is not written over, and nothing that comes is executed. `--from` names another place: a folder, or an https address, where `library/acts/index.psefo` has the SHA-256 of each version and `library/acts/1.2.0.psefo` is its text. A version that was published does not change.
+
+```psefo
+index library.acts
+  version "1.0.0" sha256 "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  version "1.2.0" sha256 "89abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567"
+```
+
+The index is a text of its own, with no other block. A version that is there twice is refused (`E204`), and so is a print that is not a SHA-256 (`E003`).
 
 The tree of a book has the SHA-256 of each package it imports, in `packages`. `psefo packages` lists the ones that are here, and `psefo packages WORDS` looks in their names, numbers and sources. A library, which opens no file, takes the texts of the packages together with the texts of the book.
 

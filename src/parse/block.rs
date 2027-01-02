@@ -40,6 +40,10 @@ impl<'a> Parser<'a> {
                 let (id, body) = self.package_block()?;
                 block(id, body)
             }
+            "index" => {
+                let (id, body) = self.index_block()?;
+                block(id, body)
+            }
             "section" => {
                 let id = self.name("a section")?;
                 block(id, Body::Section(self.section()?))
@@ -198,6 +202,8 @@ impl<'a> Parser<'a> {
                         "defaults",
                         "named",
                         "import",
+                        "package",
+                        "index",
                         "section",
                         "part",
                         "psefo",

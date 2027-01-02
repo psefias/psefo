@@ -646,6 +646,7 @@ fn document_symbols_for(doc: &Document, text: &str) -> Vec<Value> {
                 Body::Part(_) => (3, "part"),
                 Body::Import { .. } | Body::Package(_) => (2, "import"),
                 Body::Manifest(_) => (4, "package"),
+                Body::Index(_) => (4, "index"),
                 Body::Prelude { .. } => (12, "prelude"),
                 Body::Defaults { .. } => (13, "defaults"),
                 Body::Named(_) => (13, "named"),

@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **The index of a package is Psefo too**: `psefo add` reads `a/b/index.psefo`, with `index a.b` and a line `version "1.0.0" sha256 "…"` for each version, and not `index.json` any more. A place that publishes packages needs the new file before its readers take this version, and keeps the old one for who has 0.21.0 or before.
+
 ## [0.21.0] - 2027-01-02
 
 ### Added
