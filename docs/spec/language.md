@@ -79,6 +79,10 @@ thing mp_y is mp "900/2019"
 
 - "MP 900/2019", "Medida Provisória nº 900/2019" and "medida provisória 900/2019" are one thing, in any language, and so is what its `also` says. Two things with one spelling are refused (`E204`).
 - A relation is written once, from its first side; the other side is the same relation, and a language may use either. One that nobody declares, or that is said the wrong way round, is refused (`E303`); one between things of other kinds too (`E209`).
+- **What a relation says of itself** comes last in it, in this order. Things that do not keep it are refused, with the two that do not agree:
+  - `symmetric`: a border is written from one side, and is there from both, in the slots and in the tables. It has the same kinds on both sides, and no `inverse`.
+  - `one_at_a_time`: a thing has at most one on a day (`E204`). Each ends before the next one begins, so a line with no dates is the only one.
+  - `no_cycle`: nothing comes back to itself by it (`E003`).
 - **What a line of a relation says** comes after its things, in this order: `as "observer"`, `from 1973-01-01`, `until 2020-01-31`, and under it `source`, `link`, `accessed` and `note`. A membership, a currency and a capital change, and each has its own act:
 
   ```text

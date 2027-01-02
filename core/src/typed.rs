@@ -7,13 +7,13 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 /// The packages that one of these kinds is of.
-fn brought<'a>(v: &'a Vocabulary, kinds: &'a [String]) -> impl Iterator<Item = &'a Package> {
+fn brought<'a>(v: &'a Vocabulary, kinds: &[String]) -> impl Iterator<Item = &'a Package> {
     let of = |p: &&Package| kinds.iter().any(|k| p.kind(k).is_some_and(|x| v.kinds.get(k) == Some(x)));
     v.packages.values().map(|p| &**p).filter(of)
 }
 /// The things of these kinds: the ones here, and all the others of the package that a kind is of. Who imports one city may
 /// have a table of all of them.
-pub fn things<'a>(v: &'a Vocabulary, kinds: &'a [String]) -> impl Iterator<Item = (&'a str, &'a Thing)> {
+pub fn things<'a, 'k>(v: &'a Vocabulary, kinds: &'k [String]) -> impl Iterator<Item = (&'a str, &'a Thing)> + use<'a, 'k> {
     let others = brought(v, kinds).flat_map(|p| p.own()).filter(|(id, _)| !v.things.contains_key(*id));
     v.things.iter().chain(others).filter(|(_, t)| kinds.contains(&t.kind)).map(|(id, t)| (id.as_str(), &**t))
 }

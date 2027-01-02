@@ -288,6 +288,15 @@ pub struct Tie {
     pub says: Names,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inverse: Option<Inverse>,
+    /// It is said from one side, and is there from both: a border.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub symmetric: bool,
+    /// A thing has at most one at a time: a spouse, a capital.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub one_at_a_time: bool,
+    /// Nothing comes back to itself by it: who came after whom.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_cycle: bool,
 }
 /// The same relation said from its other side.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

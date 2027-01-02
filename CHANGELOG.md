@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - **A thing that was, stopped and was again**: a line `from 2017-01-20 until 2021-01-20` for each time, in order. Who held an office twice was there on the days of the other between, and `from things … on DAY` gave two.
 - **A line of a relation says as what, when and by which source**: `member_of union from 1973-01-01 until 2020-01-31`, and its `source` under it. `on DAY` keeps what was joined on that day, in `from things`, `from relation` and `from paths`; `from relation` has `as`, `since`, `until` and `source`. In the tree such an end is an object, with its name in `to`; the others are a name, as before.
+- **What a relation says of itself**: `symmetric`, `one_at_a_time` and `no_cycle`, as the last lines of a `relation`. A border is written once and is there from both sides; two capitals on one day, and a line of succession that comes back to where it began, are refused.
 
 ## [0.22.0] - 2027-01-02
 

@@ -911,6 +911,8 @@ impl Writer<'_> {
                 let list = |k: &[String]| k.iter().map(|k| word(k)).collect::<Vec<_>>().join(", ");
                 let mut out = vec![format!("from {} to {}", list(&r.from), list(&r.to)), format!("says{}", said(&r.says))];
                 out.extend(r.inverse.as_ref().map(|i| format!("inverse {}{}", word(&i.name), said(&i.says))));
+                let rules = [(r.symmetric, "symmetric"), (r.one_at_a_time, "one_at_a_time"), (r.no_cycle, "no_cycle")];
+                out.extend(rules.into_iter().filter(|(is, _)| *is).map(|(_, w)| w.to_owned()));
                 out
             }
             Body::Rule(r) => {

@@ -3139,6 +3139,18 @@
               "type": "null"
             }
           ]
+        },
+        "symmetric": {
+          "type": "boolean",
+          "description": "It is said from one side, and is there from both: a border."
+        },
+        "one_at_a_time": {
+          "type": "boolean",
+          "description": "A thing has at most one at a time: a spouse, a capital."
+        },
+        "no_cycle": {
+          "type": "boolean",
+          "description": "Nothing comes back to itself by it: who came after whom."
         }
       },
       "required": [

@@ -142,6 +142,51 @@ impl<'a> Index<'a> {
     }
 }
 
+/// Who a thing is joined to, and the line that says it.
+pub(crate) type Link<'a> = (&'a str, &'a End);
+/// What the lines of the others say of a thing, by relation and by thing, where a relation is there from both sides.
+pub(crate) fn from_the_others<'a>(x: &Index<'a>) -> HashMap<(&'a str, &'a str), Vec<Link<'a>>> {
+    let mut out: HashMap<_, Vec<_>> = HashMap::new();
+    for (name, r) in x.v.relations.iter().filter(|(_, r)| r.symmetric) {
+        for (id, t) in psefo_core::typed::things(x.v, &r.from) {
+            for e in t.relations.get(name).into_iter().flatten() {
+                out.entry((name.as_str(), x.end(name, &e.to).unwrap_or(&e.to))).or_default().push((id, e))
+            }
+        }
+    }
+    out
+}
+/// Two lines with no day in common.
+fn on_other_days(a: &End, b: &End) -> bool {
+    let before = |a: &End, b: &End| matches!((a.days().1, b.days().0), (Some(last), Some(first)) if last < first);
+    before(a, b) || before(b, a)
+}
+/// The things that come back to where they began by a relation, the first one again at the end.
+fn cycle<'a>(x: &Index<'a>, relation: &str) -> Option<Vec<&'a str>> {
+    let ends = |t: &'a Thing| t.relations.get(relation).into_iter().flatten().filter_map(|e| x.end(relation, &e.to));
+    let next: HashMap<&str, Vec<&str>> = x.v.things.iter().map(|(id, t)| (id.as_str(), ends(t).collect())).collect();
+    // false while the way goes by it, and true when all that comes after it was followed
+    let mut seen: HashMap<&str, bool> = HashMap::new();
+    for start in x.v.things.keys() {
+        let mut way: Vec<(&str, usize)> = if seen.contains_key(start.as_str()) { vec![] } else { vec![(start, 0)] };
+        while let Some((at, n)) = way.last_mut() {
+            seen.entry(at).or_insert(false);
+            let Some(&to) = next.get(at).and_then(|all| all.get(*n)) else {
+                seen.insert(at, true);
+                way.pop();
+                continue;
+            };
+            *n += 1;
+            match seen.get(to) {
+                None => way.push((to, 0)),
+                Some(true) => {}
+                Some(false) => return Some(way.iter().map(|(id, _)| *id).skip_while(|id| *id != to).chain([to]).collect()),
+            }
+        }
+    }
+    None
+}
+
 /// `a.relation.b`, where a and b are things.
 fn tie<'a>(v: &Vocabulary, id: &'a str) -> Option<(&'a str, &'a str, &'a str)> {
     let dots: Vec<usize> = id.match_indices('.').map(|(i, _)| i).collect();
@@ -224,7 +269,8 @@ fn print(x: &Index, id: &str, modifiers: &str, language: &str) -> Result<String,
             (n.as_str(), says, b, a)
         }
     };
-    if !declares(from, forward, to) {
+    let both = v.relations.get(r).is_some_and(|r| r.symmetric);
+    if !declares(from, forward, to) && !(both && declares(to, forward, from)) {
         return refuse(
             "E303",
             if declares(to, forward, from) {
@@ -463,11 +509,19 @@ pub(crate) fn undeclared(blocks: &[Option<crate::model::Block>], v: &Vocabulary)
     let x = Index::of(v);
     let shared = if blocks.iter().flatten().any(|b| matches!(b.body, Body::Thing(_))) { x.shared() } else { Default::default() };
     let mut hints = HashMap::new();
+    let back = from_the_others(&x);
+    for (name, _) in v.relations.iter().filter(|(_, r)| r.no_cycle) {
+        let Some(way) = cycle(&x, name) else { continue };
+        let here = |b: &Option<crate::model::Block>| b.as_ref().is_some_and(|b| way.contains(&b.id.as_str()));
+        if let Some(i) = blocks.iter().position(here) {
+            out.push((i, Refusal { code: "E003", why: format!("{name} comes back to where it began: {}", way.join(", ")) }))
+        }
+    }
     for (i, b) in blocks.iter().enumerate().filter_map(|(i, b)| Some((i, b.as_ref()?))) {
         let wrong = match &b.body {
             Body::Kind(k) => kind(&b.id, k, v),
             Body::Relation(r) => relation(&b.id, r, v, &mut hints),
-            Body::Thing(t) => thing(&b.id, t, &x, shared.contains(b.id.as_str()), &mut hints),
+            Body::Thing(t) => thing(&b.id, t, &x, shared.contains(b.id.as_str()), &back, &mut hints),
             Body::Entry(_) => v.things.contains_key(&b.id).then_some(&b.id).into_iter().cloned().map(taken).collect(),
             _ => b.inside.keys().filter(|id| v.things.contains_key(*id)).cloned().map(taken).collect(),
         };
@@ -520,7 +574,14 @@ fn relation<'a>(id: &str, r: &Tie, v: &'a Vocabulary, hints: &mut Hints<'a>) -> 
     }
     out
 }
-fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints<'a>) -> Vec<Refusal> {
+fn thing<'a>(
+    id: &str,
+    t: &Thing,
+    x: &Index<'a>,
+    shared: bool,
+    back: &HashMap<(&'a str, &'a str), Vec<Link<'a>>>,
+    hints: &mut Hints<'a>,
+) -> Vec<Refusal> {
     let v = x.v;
     let mut out = vec![];
     if !v.kinds.contains_key(&t.kind) {
@@ -572,10 +633,8 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints
         }
         let mut seen: Vec<(&str, &End)> = vec![];
         // the same two again: at another time, or as something else
-        let again = |a: &End, b: &End| {
-            let before = |a: &End, b: &End| matches!((a.days().1, b.days().0), (Some(last), Some(first)) if last < first);
-            a.role() == b.role() && !before(a, b) && !before(b, a)
-        };
+        let again = |a: &End, b: &End| a.role() == b.role() && !on_other_days(a, b);
+        let others = back.get(&(name.as_str(), id)).map_or(&[][..], Vec::as_slice);
         for e in ends {
             let w = &e.to;
             let all = x.ends(Some(r), w);
@@ -596,7 +655,19 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints
             } else if !r.to.contains(kind) {
                 out.push(Refusal { code: "E209", why: format!("relation {name} is to {}, and {to} is {kind}", r.to.join(", ")) })
             }
+            if others.iter().any(|(other, x)| *other == to && again(x, e)) {
+                let why = format!("{name} is there from both sides, and {to} says it of {id} already");
+                out.push(Refusal { code: "E204", why })
+            }
             seen.push((to, e))
+        }
+        if r.one_at_a_time {
+            let all: Vec<&Link> = seen.iter().chain(others).collect();
+            let two = all.iter().enumerate().find_map(|(i, a)| Some((a, all[..i].iter().find(|b| !on_other_days(a.1, b.1))?)));
+            if let Some(((b, _), (a, _))) = two.filter(|((b, _), (a, _))| a != b) {
+                let why = format!("{id} has {name} {a} and {name} {b} on one day: each ends before the next one begins");
+                out.push(Refusal { code: "E204", why })
+            }
         }
     }
     out

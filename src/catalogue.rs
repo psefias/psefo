@@ -122,7 +122,7 @@ fn table(v: &Vocabulary, of: Of, day: Option<&str>) -> Arc<Vec<Row>> {
     }
     Arc::new(rows(v, of, day))
 }
-fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
+fn rows<'a>(v: &'a Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
     // the relations of a book may say a thing by any of its spellings, and a package is read with its own
     let index = crate::thing::Index::of(v);
     let end = |w: &str, relation: &str| {
@@ -131,10 +131,13 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
         Some((id.as_str(), t))
     };
     let was = |t: &Thing| day.is_none_or(|d| t.life_on(d).is_some());
-    // what a relation joins on the day, or ever
-    fn on<'a>(t: &'a Thing, r: &str, day: Option<&'a str>) -> impl Iterator<Item = &'a crate::model::End> {
-        t.relations.get(r).into_iter().flatten().filter(move |e| day.is_none_or(|d| e.was_on(d)))
-    }
+    // who a relation joins a thing to, on the day or ever: by its own lines, and by those of the others where it is symmetric
+    let back = crate::thing::from_the_others(&index);
+    let on = |id: &str, t: &'a Thing, r: &str| -> Vec<crate::thing::Link<'a>> {
+        let own = t.relations.get(r).into_iter().flatten().map(|e| (e.to.as_str(), e));
+        let others = if back.is_empty() { None } else { back.get(&(r, id)) };
+        own.chain(others.into_iter().flatten().copied()).filter(|(_, e)| day.is_none_or(|d| e.was_on(d))).collect()
+    };
     // the time that has the day, or from the first day of all to the last
     let life = |t: &Thing| match day.and_then(|d| t.life_on(d)) {
         Some((from, until)) => (json!(from), json!(until)),
@@ -146,10 +149,10 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
         Of::Things(kinds) => {
             let all: Vec<(&str, &Thing)> = psefo_core::typed::things(v, &kinds).collect();
             // one cell has one thing: a relation that a thing has with many is asked with `from relation`
-            let one = |r: &str| all.iter().all(|(_, t)| on(t, r, day).nth(1).is_none());
+            let one = |r: &str| all.iter().all(|(id, t)| on(id, t, r).len() < 2);
             let from = v.relations.iter().filter(|(_, r)| r.from.iter().any(|k| kinds.contains(k)));
             let relations: Vec<&String> = from.map(|(name, _)| name).filter(|r| one(r)).collect();
-            let row = |(id, t): &(&str, &Thing)| {
+            let row = |(id, t): &(&'a str, &'a Thing)| {
                 let mut out = Row::new();
                 out.insert("id".into(), json!(id));
                 out.insert("is".into(), json!(t.is));
@@ -164,8 +167,8 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
                 let (from, until) = life(t);
                 out.insert("from".into(), from);
                 out.insert("until".into(), until);
-                let ends = relations.iter().map(|r| (r.as_str(), on(t, r, day).next().map(|e| &e.to)));
-                for (column, end) in [("of", t.of.as_ref())].into_iter().chain(ends) {
+                let ends = relations.iter().map(|r| (r.as_str(), on(id, t, r).first().map(|(to, _)| *to)));
+                for (column, end) in [("of", t.of.as_deref())].into_iter().chain(ends) {
                     out.insert(column.into(), end.map_or(Value::Null, |w| name(w, column)));
                     out.insert(format!("{column}.is"), end.map_or(Value::Null, |w| is(w, column)));
                 }
@@ -180,7 +183,7 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
             let next: HashMap<&str, Vec<&str>> = all
                 .iter()
                 .map(|(id, t)| {
-                    let ends = names.iter().flat_map(|n| on(t, n, day).filter_map(|e| end(&e.to, n)));
+                    let ends = names.iter().flat_map(|n| on(id, t, n).into_iter().filter_map(|(to, _)| end(to, n)));
                     (*id, ends.filter(|(_, t)| was(t)).map(|(id, _)| id).collect())
                 })
                 .collect();
@@ -210,8 +213,7 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
             let more = all().any(|(_, t)| t.relations.get(&r).into_iter().flatten().any(|e| e.tie.is_some()));
             let mut out = vec![];
             for (id, t) in all().filter(|(_, t)| was(t)) {
-                for e in on(t, &r, day).filter(|e| end(&e.to, &r).is_none_or(|(_, t)| was(t))) {
-                    let w = &e.to;
+                for (w, e) in on(id, t, &r).into_iter().filter(|(w, _)| end(w, &r).is_none_or(|(_, t)| was(t))) {
                     let cells = [("from", json!(id)), ("from.is", json!(t.is)), ("to", name(w, &r)), ("to.is", is(w, &r))];
                     let ((since, until), source) = (e.days(), e.tie.as_ref().and_then(|t| t.origin.source.as_ref()));
                     let said =

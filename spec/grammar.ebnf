@@ -186,8 +186,11 @@ named       = "named" STRING { "," STRING } ;
 kind        = "kind" NAME "name" said [ "short" ( STRING | said ) ] [ "number" said ] [ "of" said ] [ "also" texts ] ;
               (* a sort of things with a name of their own. "short": "MP", in every language, or one in each; "number": what goes
                  before the number in full, "nº"; "of": what goes before it when a part of it is said in full, "da"; "also": other ways to write it, which are read and never printed *)
-relation    = "relation" NAME "from" NAME { "," NAME } "to" NAME { "," NAME } "says" said [ "inverse" NAME said ] ;
-              (* NAME after "from" and "to": kinds; after "inverse": the same relation said from its other side *)
+relation    = "relation" NAME "from" NAME { "," NAME } "to" NAME { "," NAME } "says" said [ "inverse" NAME said ]
+              [ "symmetric" ] [ "one_at_a_time" ] [ "no_cycle" ] ;
+              (* NAME after "from" and "to": kinds; after "inverse": the same relation said from its other side;
+                 "symmetric": it is written from one side and is there from both; "one_at_a_time": a thing has at most one on a day;
+                 "no_cycle": nothing comes back to itself by it *)
 pronunciation = "pronunciation" NAME "say" said [ "also" texts ] ( "by" NAME | "proposed" ) "because" STRING ;
               (* how a name is spoken. NAME: as a text writes it; "say": what is written for the voice, where "~" joins the pieces
                  of one spoken word; "also": other spellings; "by": who heard it and approved *)

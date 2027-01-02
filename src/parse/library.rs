@@ -93,7 +93,25 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        Ok((id, Body::Relation(Tie { from, to, says, inverse })))
+        let at = self.token().clone();
+        let symmetric = self.word("symmetric");
+        if symmetric && inverse.is_some() {
+            return Self::fail_at("E003", format!("relation {id} is the same from both sides: it has no inverse"), &at);
+        }
+        if symmetric && (from.iter().any(|k| !to.contains(k)) || to.iter().any(|k| !from.contains(k))) {
+            return Self::fail_at(
+                "E003",
+                format!("relation {id} is the same from both sides: from and to have the same kinds"),
+                &at,
+            );
+        }
+        let one_at_a_time = self.word("one_at_a_time");
+        let at = self.token().clone();
+        let no_cycle = self.word("no_cycle");
+        if symmetric && no_cycle {
+            return Self::fail_at("E003", format!("relation {id} is there from both sides, and so it always comes back"), &at);
+        }
+        Ok((id, Body::Relation(Tie { from, to, says, inverse, symmetric, one_at_a_time, no_cycle })))
     }
     pub(super) fn pronunciation_block(&mut self) -> Read<(String, Body)> {
         let id = self.name("the name, as a text writes it")?;
