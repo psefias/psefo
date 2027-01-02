@@ -1,6 +1,7 @@
 //! What a slot of the text prints: `{revenue in_billions 1}` in each language, from the claim it names. Exact arithmetic, and
 //! a refusal where the claim does not decide the digits.
 use crate::day;
+use crate::language::{self, Language};
 use crate::model::{Bounds, Claim, Entry, Kind, OneOrMore, Operand, Sign, Vocabulary};
 use crate::value::Rat;
 use serde_json::Value;
@@ -147,9 +148,9 @@ struct Known {
 /// Prints what a slot says: the claim with that id, the words after the id, and the language of the text.
 /// `{id}` alone, `modifiers` empty, prints the value with the decimals the claim proves.
 pub fn print(entry: &Entry, modifiers: &str, language: &str) -> Result<String, Refusal> {
-    let language = match day::LANGUAGES.iter().find(|l| Some(**l) == language.split('-').next()) {
-        Some(l) => *l,
-        None => return refuse(format!("\"{language}\" is not a language of the text: {}", day::LANGUAGES.join(", "))),
+    let language = match language::known(language.split('-').next().unwrap_or_default()) {
+        Ok(l) => l,
+        Err(why) => return refuse(why),
     };
     let a = asked(modifiers)?;
     // a claim that says one name (`is "Roraima"`) prints that name: it is what the claim proves
@@ -161,7 +162,7 @@ pub fn print(entry: &Entry, modifiers: &str, language: &str) -> Result<String, R
     let known = match a.what {
         What::Day => {
             let Some(d) = date else { return refuse("this is not a day: only a day is written in_full") };
-            return day::long(d, language).or_else(refuse);
+            return day::long(d, language.code).or_else(refuse);
         }
         What::Place => {
             let Some(Claim::Rank { position, .. }) = &entry.claim else {
@@ -175,7 +176,7 @@ pub fn print(entry: &Entry, modifiers: &str, language: &str) -> Result<String, R
                 if !modifiers.trim().is_empty() {
                     return refuse("this is not numeric: numeric slot modifiers only apply to numeric claims");
                 }
-                return date.map_or(Ok(w.to_owned()), |d| day::print(d, language).or_else(refuse));
+                return date.map_or(Ok(w.to_owned()), |d| day::print(d, language.code).or_else(refuse));
             }
             let Some(value) = entry.exact_rat() else {
                 return refuse("this is not numeric: it states a fact and prints no value");
@@ -229,7 +230,7 @@ fn limit(e: &Entry, upper: bool) -> Result<Known, Refusal> {
 }
 
 /// The number, or the reason its digits are not decided.
-fn number(k: &Known, a: &Asked, language: &str) -> Result<String, Refusal> {
+fn number(k: &Known, a: &Asked, language: &Language) -> Result<String, Refusal> {
     if a.abs && !k.value.is_neg() {
         return refuse(
             "abs drops a minus, and this value has none: a text that says a fall over a rise would pass. State the fall: \"fall in …\"",
@@ -294,91 +295,49 @@ fn places(x: &Rat) -> u32 {
     (0..crate::rules::MAX_DECIMALS).find(|d| x.round(*d) == *x).unwrap_or(crate::rules::MAX_DECIMALS)
 }
 
-/// The word of a scale, and whether one of it is said without the figure. Portuguese, Spanish, French and German name the
-/// scales in their own way: 10^9 is "bilhão", "mil millones", "milliard", "Milliarde"; 10^12 is "trilhão", "billón".
-fn unit(power: u32, n: &Rat, language: &str) -> Option<(&'static str, bool)> {
-    let at = [3, 6, 9, 12].iter().position(|p| *p == power)?;
+/// The word of a scale, and whether one of it is said without the figure. Each language names the scales in its own way:
+/// 10^9 is "bilhão", "mil millones", "milliard", "Milliarde"; 10^12 is "trilhão", "billón".
+fn unit(power: u32, n: &Rat, language: &Language) -> Option<(&'static str, bool)> {
+    let (at, of) = ([3, 6, 9, 12].iter().position(|p| *p == power)?, &language.numbers);
     let one = *n == Rat::one();
-    // Portuguese and French: the plural starts at two (1,9 milhão); Spanish and German: at anything but one
-    let single = match language {
-        "pt" | "fr" => *n < Rat::from_u64(2),
-        _ => one,
-    };
-    let pick = |s: [&'static str; 4], p: [&'static str; 4]| if single { s[at] } else { p[at] };
-    let word = match language {
-        "pt" => pick(["mil", "milhão", "bilhão", "trilhão"], ["mil", "milhões", "bilhões", "trilhões"]),
-        "es" => pick(["mil", "millón", "mil millones", "billón"], ["mil", "millones", "mil millones", "billones"]),
-        "fr" => pick(["mille", "million", "milliard", "billion"], ["mille", "millions", "milliards", "billions"]),
-        "de" => pick(["Tausend", "Million", "Milliarde", "Billion"], ["Tausend", "Millionen", "Milliarden", "Billionen"]),
-        _ => ["thousand", "million", "billion", "trillion"][at],
-    };
-    Some((word, one && (matches!((language, power), ("pt" | "es" | "fr", 3) | ("es", 9)))))
+    let single = if of.plural_from_two { *n < Rat::from_u64(2) } else { one };
+    Some((if single { of.scale[at] } else { of.scales[at] }, one && of.alone[at]))
 }
 
-/// Digits written "-1234.50" as each language writes them. Spanish follows the Real Academia Española: a thin space from
-/// five digits on, and the point as the decimal mark.
-fn digits(plain: &str, language: &str) -> String {
+/// Digits written "-1234.50" as each language writes them.
+fn digits(plain: &str, language: &Language) -> String {
     let (whole, tail) = plain.split_once('.').map_or((plain, None), |(w, t)| (w, Some(t)));
-    let (group, mark, from) = match language {
-        "pt" | "de" => ('.', ',', 4),
-        "fr" => ('\u{202f}', ',', 4),
-        "es" => ('\u{202f}', '.', 5),
-        _ => (',', '.', 4),
-    };
+    let of = &language.numbers;
     let mut out = String::new();
     for (i, c) in whole.chars().enumerate() {
-        if i > 0 && whole.len() >= from && (whole.len() - i).is_multiple_of(3) {
-            out.push(group)
+        if i > 0 && whole.len() >= of.group_from && (whole.len() - i).is_multiple_of(3) {
+            out.push(of.group)
         }
         out.push(c)
     }
     if let Some(t) = tail {
-        out.push(mark);
+        out.push(of.mark);
         out.push_str(t)
     }
     out
 }
 
-/// The masculine words of the first ten places.
-const PLACES: [(&str, [&str; 10]); 4] = [
-    ("pt", ["primeiro", "segundo", "terceiro", "quarto", "quinto", "sexto", "sétimo", "oitavo", "nono", "décimo"]),
-    ("es", ["primero", "segundo", "tercero", "cuarto", "quinto", "sexto", "séptimo", "octavo", "noveno", "décimo"]),
-    (
-        "fr",
-        ["premier", "deuxième", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième", "neuvième", "dixième"],
-    ),
-    ("en", ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]),
-];
-fn place(n: u64, feminine: bool, words: bool, language: &str) -> Result<String, Refusal> {
+fn place(n: u64, feminine: bool, words: bool, language: &Language) -> Result<String, Refusal> {
+    let of = &language.places;
     if !words {
-        return Ok(match (language, feminine) {
-            ("pt", false) => format!("{n}º"),
-            ("pt", true) => format!("{n}ª"),
-            ("es", false) => format!("{n}.º"),
-            ("es", true) => format!("{n}.ª"),
-            ("fr", false) if n == 1 => "1er".into(),
-            ("fr", true) if n == 1 => "1re".into(),
-            ("fr", _) => format!("{n}e"),
-            ("de", _) => format!("{n}."),
-            _ => crate::format::ordinal(n),
-        });
+        return Ok((of.figures)(n, feminine));
     }
-    let Some((_, list)) = PLACES.iter().find(|(l, _)| *l == language) else {
-        return refuse("a German place changes its ending with the sentence: print it in figures, without in_words");
-    };
+    let list = of.words.or_else(refuse)?;
     let Some(word) = usize::try_from(n).ok().and_then(|n| list.get(n.wrapping_sub(1))) else {
         return refuse(format!("the places written in words go to ten: print {n} in figures"));
     };
-    if language == "es" && !feminine && (n == 1 || n == 3) {
+    if !feminine && of.shortened.contains(&n) {
         return refuse(format!(
-            "Spanish writes \"{word}\" alone and shortens it before a noun: print it in figures, without in_words"
+            "{} writes \"{word}\" alone and shortens it before a noun: print it in figures, without in_words",
+            language.name
         ));
     }
-    Ok(match (language, feminine) {
-        ("pt" | "es", true) => format!("{}a", &word[..word.len() - 1]),
-        ("fr", true) if n == 1 => "première".into(),
-        _ => (*word).to_owned(),
-    })
+    Ok(if feminine { (of.feminine)(n, word) } else { (*word).to_owned() })
 }
 
 /// The slots of a text: the id and the words after it.
@@ -424,7 +383,7 @@ pub(crate) fn problem<'e>(
             }
             // a language the engine has no words for: the modifiers are still read against the claim
             Some(e) => {
-                let known = day::LANGUAGES.iter().any(|l| Some(*l) == language.split('-').next());
+                let known = language.split('-').next().is_some_and(language::is);
                 print(e, m, if known { language } else { "en" }).err().map(named)
             }
         }

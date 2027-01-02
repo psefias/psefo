@@ -66,7 +66,7 @@ impl Desk {
     }
 }
 
-pub const LANGUAGES: &[&str] = &["pt", "en", "es", "fr", "de"];
+pub const LANGUAGES: &[&str] = &crate::language::CODES;
 const fn may(word: &'static str, takes: Takes) -> Then {
     Then { word, takes, needed: false }
 }

@@ -3127,7 +3127,7 @@ impl<'a> Parser<'a> {
                 inside: IndexMap::new(),
             };
             match kind {
-                "pt" | "en" | "es" | "fr" | "de" => {
+                _ if crate::language::is(kind) => {
                     let lang_tok = sub.next();
                     let body = sub.string("the passage text")?;
                     if sub.token().kind != T::End {
