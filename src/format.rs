@@ -897,7 +897,24 @@ impl Writer<'_> {
                     .iter()
                     .map(|(r, ends)| format!("{} {}", word(r), ends.iter().map(end).collect::<Vec<_>>().join(", ")));
                 let book = t.book.as_ref().map(|b| format!("book {}", word(b)));
-                also.into_iter().chain(origin(&t.origin)).chain(book).chain(ties).collect()
+                let from = t.from.as_ref().map(|d| format!("from {d}"));
+                let until = t.until.as_ref().map(|d| format!("until {d}"));
+                let deprecated = t.deprecated.as_ref().map(|d| {
+                    let instead = d.instead.as_ref().map(|i| format!("use {} ", word(i))).unwrap_or_default();
+                    format!("deprecated {instead}because {}", quote(&d.because))
+                });
+                let full = (!t.full.is_empty()).then(|| format!("full{}", said(&t.full)));
+                let before = (!t.before.is_empty()).then(|| format!("of{}", said(&t.before)));
+                let lines = full
+                    .into_iter()
+                    .chain(before)
+                    .chain(also)
+                    .chain(origin(&t.origin))
+                    .chain(book)
+                    .chain(from)
+                    .chain(until)
+                    .chain(deprecated);
+                lines.chain(notes(&t.notes)).chain(ties).collect()
             }
             Body::Video(v) => {
                 let mut out = vec![format!("written_in {}", word(&v.written_in)), format!("format {}", quote(&v.format))];

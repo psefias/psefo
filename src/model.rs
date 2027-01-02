@@ -299,6 +299,12 @@ pub struct Thing {
     /// The thing it is a part of: the law of an article.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub of: Option<String>,
+    /// Its whole name, where it is not its kind and `is`: "Instituto Brasileiro de Geografia e Estatística".
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub full: Names,
+    /// What goes before it, where it is not what its kind has: "da" Bahia, "do" Paraná.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub before: Names,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<String>,
     #[serde(flatten)]
@@ -306,8 +312,27 @@ pub struct Thing {
     /// The book of Psefo it is, by its name: a volume of the shelf.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub book: Option<String>,
+    /// The first day it was, and the last. With no last day, it still is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deprecated: Option<Deprecated>,
+    /// What who reads the catalogue has to know. No text prints it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub relations: IndexMap<String, Vec<String>>,
+}
+/// A name that texts stop using. It is of the name, and not of what it names: a party that ended has `until`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Deprecated {
+    /// The thing to say in its place.
+    #[serde(rename = "use", default, skip_serializing_if = "Option::is_none")]
+    pub instead: Option<String>,
+    pub because: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -4707,7 +4707,9 @@ impl<'a> Parser<'a> {
             "relation" => {
                 let at = self.token().clone();
                 let id = self.name("a name")?;
-                if ["also", "source", "link", "accessed", "book"].contains(&id.as_str()) {
+                if ["full", "of", "also", "source", "link", "accessed", "book", "from", "until", "deprecated", "note"]
+                    .contains(&id.as_str())
+                {
                     return Self::fail_at(
                         "E003",
                         format!("a relation is not named {id}: a thing has a line with that word"),
@@ -4756,13 +4758,33 @@ impl<'a> Parser<'a> {
                 self.need("is")?;
                 let kind = self.name("a kind")?;
                 let is = self.string("its number or its name")?;
-                let of = if self.word("of") { Some(self.name("the thing it is a part of")?) } else { None };
+                // `of lei_1` is the whole it is in, and `of pt "da"` is what goes before its name
+                let whole = self.is_word(0, "of") && self.ahead(2).kind != T::String;
+                let of = if whole && self.word("of") { Some(self.name("the thing it is a part of")?) } else { None };
+                let full = if self.word("full") { self.in_languages("its whole name")? } else { Names::new() };
+                let before = if self.word("of") { self.in_languages("what goes before it")? } else { Names::new() };
                 let also = self.also()?;
                 let origin = self.origin()?;
                 if origin.source.is_none() {
                     return self.fail("E103", "a thing says where it is read: source \"…\"");
                 }
                 let book = if self.word("book") { Some(self.name("the name of a book")?) } else { None };
+                let from = if self.word("from") { Some(self.day()?) } else { None };
+                let at = self.token().clone();
+                let until = if self.word("until") { Some(self.day()?) } else { None };
+                if let (Some(first), Some(last)) = (&from, &until)
+                    && last < first
+                {
+                    return Self::fail_at("E003", format!("{id} ends on {last}, before it begins on {first}"), &at);
+                }
+                let deprecated = if self.word("deprecated") {
+                    let instead = if self.word("use") { Some(self.name("the thing to say in its place")?) } else { None };
+                    self.need("because")?;
+                    Some(Deprecated { instead, because: self.string("why no text says it any more")? })
+                } else {
+                    None
+                };
+                let notes = self.notes()?;
                 let mut relations = IndexMap::new();
                 while matches!(self.token().kind, T::Name | T::Quoted) {
                     let at = self.next();
@@ -4772,7 +4794,24 @@ impl<'a> Parser<'a> {
                         return Self::fail_at("E204", format!("{} is given twice: one line has all its things", at.text), &at);
                     }
                 }
-                block(id, Body::Thing(Thing { kind, is, of, also, origin, book, relations }))
+                block(
+                    id,
+                    Body::Thing(Thing {
+                        kind,
+                        is,
+                        of,
+                        full,
+                        before,
+                        also,
+                        origin,
+                        book,
+                        from,
+                        until,
+                        deprecated,
+                        notes,
+                        relations,
+                    }),
+                )
             }
             "queried" => {
                 let id = self.name("an id")?;
