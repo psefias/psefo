@@ -15,6 +15,9 @@ impl<'a> Parser<'a> {
             self.next();
             return self.cell();
         }
+        if at.kind == T::Name && !u.kinds.is_empty() && !self.is_cell(0) {
+            return self.a_thing(universe, u);
+        }
         // any entity, in the form of a rule
         if u.label.is_none() || at.kind != T::String || at.text.starts_with('?') {
             return self.cell();
@@ -38,12 +41,52 @@ impl<'a> Parser<'a> {
                 Ok(key)
             }
             0 => Self::fail_at("E211", format!("no \"{name}\" in {universe}"), &at),
+            n => {
+                let ids: Vec<&str> = match u.kinds.is_empty() {
+                    true => vec![],
+                    false => keys
+                        .iter()
+                        .filter_map(|k| typed::named(self.vocabulary, &u.kinds, &text(k)).first().map(|t| t.0))
+                        .collect(),
+                };
+                let which = match ids.len() == n {
+                    true => ids.join(" or "),
+                    false => format!("key {}", keys.iter().map(text).collect::<Vec<_>>().join(" or ")),
+                };
+                Self::fail_at("E211", format!("\"{name}\" is the name of {n} {universe}: write {which}"), &at)
+            }
+        }
+    }
+    /// An entity by the name of the thing it is: `harbor` in cities.
+    fn a_thing(&mut self, universe: &str, u: &Universe) -> Read<Value> {
+        let (at, id) = (self.token().clone(), self.name("a thing")?);
+        let kinds = u.kinds.join(" or ");
+        let Some((_, t)) = typed::things(self.vocabulary, &u.kinds).find(|(i, _)| *i == id) else {
+            let other = self.vocabulary.things.get(&id).map(|t| format!(": it is {}", t.kind));
+            let near = || hint(nearest(&id, typed::things(self.vocabulary, &u.kinds).map(|(i, _)| i)));
+            return Self::fail_at("E203", format!("\"{id}\" is no {kinds}{}", other.unwrap_or_else(near)), &at);
+        };
+        if self.unread {
+            return Ok(serde_json::json!({ "name": id, "in": universe }));
+        }
+        let Some(rows) = self.rows else {
+            return Self::fail_at(
+                "E211",
+                format!("the rows of \"{universe}\" are needed to read the name {id}: write its key"),
+                &at,
+            );
+        };
+        let mut keys = typed::keys(rows, u, &id, t);
+        match keys.len() {
+            1 => {
+                let key = keys.remove(0);
+                self.entities.entry(universe.to_owned()).or_default().insert(id, key.clone());
+                Ok(key)
+            }
+            0 => Self::fail_at("E211", format!("{universe} has no {id}: no key of its rows is one of its names"), &at),
             n => Self::fail_at(
                 "E211",
-                format!(
-                    "\"{name}\" is the name of {n} {universe}: write key {}",
-                    keys.iter().map(text).collect::<Vec<_>>().join(" or ")
-                ),
+                format!("{id} is {n} keys of {universe}: write key {}", keys.iter().map(text).collect::<Vec<_>>().join(" or ")),
                 &at,
             ),
         }
@@ -129,7 +172,8 @@ impl<'a> Parser<'a> {
         if summary.is_some() {
             return self.fail("E101", "a mean, a median or a percentile is of many: \"of all <universe>\"");
         }
-        if self.token().kind != T::String && !self.is_word(0, "key") {
+        let thing = self.token().kind == T::Name && self.is_word(1, "in");
+        if self.token().kind != T::String && !self.is_word(0, "key") && !thing {
             return Ok(Quantity {
                 summary,
                 scalar,
@@ -164,7 +208,11 @@ impl<'a> Parser<'a> {
         let data = self.vocabulary.measures.get(&scalar.measure).map_or("", |m| &m.data);
         let mut at = Filter::from_iter([(self.vocabulary.universes[&universe].key_in(data).to_owned(), key)]);
         at.extend(rest);
-        Ok(Quantity { summary, scalar, at: Some(at), over: None, scope: None, except: vec![], subset: vec![], top: None })
+        let q = Quantity { summary, scalar, at: Some(at), over: None, scope: None, except: vec![], subset: vec![], top: None };
+        match crate::rules::at_entity(self.vocabulary, &universe, &q) {
+            Some(d) => Self::fail_at(d.code, d.message, &self.list[back]),
+            None => Ok(q),
+        }
     }
     pub(super) fn operand(&mut self) -> Read<(Operand, bool)> {
         if self.mark("(") {
@@ -881,6 +929,9 @@ impl<'a> Parser<'a> {
         }
         if kind == T::String
             || self.is_word(0, "key")
+            || (kind == T::Name
+                && self.is_word(1, "is")
+                && (self.ahead(2).kind == T::Ordinal || self.asking && self.is_mark(2, "?")))
             || (matches!(kind, T::Name | T::Quoted)
                 && self.is_cell(1)
                 && self.is_word(2, "is")

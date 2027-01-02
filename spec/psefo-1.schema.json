@@ -1323,6 +1323,13 @@
         "key": {
           "type": "string"
         },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The kinds of thing that an entity may be: `key code of city`."
+        },
         "label": {
           "type": [
             "string",

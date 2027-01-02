@@ -490,6 +490,26 @@ claim c_round
         assert!(err.contains("E405"), "expected E405, got {err}");
         hit("E405", "E405");
 
+        // E406: a key of the rows that is no thing of its kind
+        let e406 = "kind city\n  name en \"city\"\n\nuniverse u\n  from \"cities\"\n  key code of city\n  size 1\n";
+        let mut rows = MemoryRows::default();
+        rows.0.insert("cities".into(), vec![serde_json::from_value(serde_json::json!({ "code": 9 })).unwrap()]);
+        struct Kept(MemoryRows);
+        impl psefo::rows::Rows for Kept {
+            fn rows(&self, data: &str) -> &[psefo::rows::Row] {
+                self.0.rows(data)
+            }
+        }
+        impl psefo::book::Frozen for Kept {
+            fn sha(&self, _: &str) -> Option<String> {
+                None
+            }
+        }
+        let b = psefo::book::book(vec![("v406".into(), e406.into())], None, true).unwrap();
+        let err = psefo::book::verify_datasets(&b, &Kept(rows)).unwrap_err();
+        assert!(err.contains("E406"), "expected E406, got {err}");
+        hit("E406", "E406");
+
         // E701: a text prints a word its house never prints
         let e701 = "psefo p\n  en \"We delve.\"\n\nhouse h\n  never \"delve\" because \"Nobody says it.\"\n";
         let err = psefo::book::book(vec![("v701".into(), e701.into())], None, true).err().unwrap();

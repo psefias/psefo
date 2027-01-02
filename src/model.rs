@@ -979,43 +979,47 @@ pub struct Document {
     pub blocks: Vec<Block>,
     pub trailing: Vec<String>,
 }
+/// What blocks define, put in a vocabulary.
+pub(crate) fn define<'a>(v: &mut Vocabulary, blocks: impl IntoIterator<Item = &'a Block>) {
+    for b in blocks {
+        match &b.body {
+            Body::Period(x) => {
+                v.periods.insert(b.id.clone(), x.clone());
+            }
+            Body::Universe(x) => {
+                v.universes.insert(b.id.clone(), x.clone());
+            }
+            Body::Measure(x) => {
+                v.measures.insert(b.id.clone(), x.clone());
+            }
+            Body::Term(x) => {
+                v.terms.insert(b.id.clone(), x.clone());
+            }
+            Body::Package(x) => v.extend(&x.words),
+            Body::Kind(x) => {
+                v.kinds.insert(b.id.clone(), x.clone());
+            }
+            Body::Relation(x) => {
+                v.relations.insert(b.id.clone(), x.clone());
+            }
+            Body::Pronunciation(x) => {
+                v.pronunciations.insert(b.id.clone(), x.clone());
+            }
+            Body::Thing(x) => {
+                v.things.insert(b.id.clone(), x.clone());
+            }
+            Body::Rule(x) => {
+                v.rules.insert(b.id.clone(), x.clone());
+            }
+            Body::Named(x) => v.named.extend(x.iter().filter(|n| !v.named.contains(n)).cloned().collect::<Vec<_>>()),
+            _ => {}
+        }
+    }
+}
 impl Document {
     pub fn vocabulary(&self) -> Vocabulary {
         let mut v = Vocabulary::default();
-        for b in &self.blocks {
-            match &b.body {
-                Body::Period(x) => {
-                    v.periods.insert(b.id.clone(), x.clone());
-                }
-                Body::Universe(x) => {
-                    v.universes.insert(b.id.clone(), x.clone());
-                }
-                Body::Measure(x) => {
-                    v.measures.insert(b.id.clone(), x.clone());
-                }
-                Body::Term(x) => {
-                    v.terms.insert(b.id.clone(), x.clone());
-                }
-                Body::Package(x) => v.extend(&x.words),
-                Body::Kind(x) => {
-                    v.kinds.insert(b.id.clone(), x.clone());
-                }
-                Body::Relation(x) => {
-                    v.relations.insert(b.id.clone(), x.clone());
-                }
-                Body::Pronunciation(x) => {
-                    v.pronunciations.insert(b.id.clone(), x.clone());
-                }
-                Body::Thing(x) => {
-                    v.things.insert(b.id.clone(), x.clone());
-                }
-                Body::Rule(x) => {
-                    v.rules.insert(b.id.clone(), x.clone());
-                }
-                Body::Named(x) => v.named.extend(x.iter().filter(|n| !v.named.contains(n)).cloned().collect::<Vec<_>>()),
-                _ => {}
-            }
-        }
+        define(&mut v, &self.blocks);
         v
     }
     /// The language the book or video was written in.

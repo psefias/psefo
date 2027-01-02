@@ -218,6 +218,7 @@ fn join_static_guards_chaining_and_row_consistency() {
         joins: vec![Join { table: String::new(), on_left: "id".into(), on_right: "id".into(), prefix: String::new() }],
         only: None,
         key: "id".into(),
+        kinds: vec![],
         label: None,
         size: 1,
         sizes: Default::default(),

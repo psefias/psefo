@@ -1,0 +1,111 @@
+//! The key of a universe that is a thing: `key code of city` says that each entity is a city of the vocabulary, or of the
+//! package the kind came from. So a code that no city has is refused, in the rows and in a claim.
+use crate::model::{Thing, Universe, Vocabulary};
+use crate::rows::{Rows, apply_joins, matches, text};
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+
+/// The things of these kinds: the ones here, and all the others of the package that a kind is of. Who imports one city may
+/// have a table of all of them.
+pub fn things<'a>(v: &'a Vocabulary, kinds: &'a [String]) -> impl Iterator<Item = (&'a str, &'a Thing)> {
+    let brought = v.packages.values().filter(|p| kinds.iter().any(|k| p.kind(k).is_some_and(|x| v.kinds.get(k) == Some(x))));
+    let others = brought.flat_map(|p| p.own()).filter(|(id, _)| !v.things.contains_key(*id));
+    v.things.iter().chain(others).filter(|(_, t)| kinds.contains(&t.kind)).map(|(id, t)| (id.as_str(), t))
+}
+/// What a key may be, for a thing: its name, what it is, or another way to write it.
+fn spellings<'a>(id: &'a str, t: &'a Thing) -> impl Iterator<Item = &'a str> {
+    [id, &t.is].into_iter().chain(t.also.iter().map(String::as_str))
+}
+/// Every thing that this key may be.
+pub fn named<'a>(v: &'a Vocabulary, kinds: &'a [String], key: &str) -> Vec<(&'a str, &'a Thing)> {
+    things(v, kinds).filter(|(id, t)| spellings(id, t).any(|s| s == key)).collect()
+}
+/// The keys of a universe that are this thing, as the rows write them.
+pub fn keys(rows: &dyn Rows, u: &Universe, id: &str, t: &Thing) -> Vec<Value> {
+    let Ok(joined) = apply_joins(rows, &u.data, &u.joins) else { return vec![] };
+    let own: HashSet<&str> = spellings(id, t).collect();
+    let here = joined.iter().filter(|r| matches(r, u.only.as_ref())).filter_map(|r| r.get(&u.key));
+    let mut out: Vec<Value> = vec![];
+    for k in here.chain(u.lacks.iter().map(|l| &l.key)) {
+        if own.contains(text(k).as_str()) && !out.iter().any(|o| text(o) == text(k)) {
+            out.push(k.clone())
+        }
+    }
+    out
+}
+
+/// Whether the days a value speaks of are out of the life of a thing: "2018", "2018/2022", "2018-05".
+pub fn out_of_time(t: &Thing, covers: &str) -> Option<String> {
+    let (first, last) = covers.split_once('/').unwrap_or((covers, covers));
+    let day = |d: &str| {
+        d.len() >= 4 && d.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() })
+    };
+    if !day(first) || !day(last) {
+        return None;
+    }
+    // a year is before a day when it is before the year of that day
+    let before = |a: &str, b: &str| {
+        let n = a.len().min(b.len());
+        a[..n] < b[..n]
+    };
+    if let Some(from) = t.from.as_ref().filter(|f| before(last, f)) {
+        return Some(format!("it began on {from}"));
+    }
+    t.until.as_ref().filter(|u| before(u, first)).map(|u| format!("it ended on {u}"))
+}
+
+/// The keys of the rows that are no thing, or are not the one that the label of their row names.
+pub fn wrong(v: &Vocabulary, name: &str, u: &Universe, rows: &dyn Rows) -> Option<String> {
+    const SHOWN: usize = 3;
+    if u.kinds.is_empty() {
+        return None;
+    }
+    let joined = apply_joins(rows, &u.data, &u.joins).ok()?;
+    let mut by: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut called: HashMap<String, Vec<&str>> = HashMap::new();
+    for (id, t) in things(v, &u.kinds) {
+        for s in spellings(id, t) {
+            let all = by.entry(s).or_default();
+            if all.last() != Some(&id) {
+                all.push(id)
+            }
+        }
+        for s in spellings(id, t).chain(t.full.values().map(String::as_str)) {
+            called.entry(s.to_lowercase()).or_default().push(id)
+        }
+    }
+    let kinds = u.kinds.join(" or ");
+    let (mut seen, mut out) = (HashSet::new(), vec![]);
+    let here = joined.iter().filter(|r| matches(r, u.only.as_ref()));
+    let here = here.filter_map(|r| Some((r.get(&u.key)?, u.label.as_ref().and_then(|l| r.get(l)))));
+    for (key, label) in here.chain(u.lacks.iter().map(|l| (&l.key, None))).filter(|(k, _)| !k.is_null()) {
+        let key = text(key);
+        if seen.contains(&key) {
+            continue;
+        }
+        let label = label.filter(|l| !l.is_null()).map(text);
+        match by.get(key.as_str()) {
+            None => {
+                let who = label.map(|l| format!(" ({l})")).unwrap_or_default();
+                out.push(format!("no {kinds} is \"{key}\"{who}"))
+            }
+            Some(ids) => {
+                // a name of the rows may be written in another way; the name of another thing is another thing
+                let other =
+                    label.as_ref().and_then(|l| called.get(&l.to_lowercase())).filter(|o| !o.iter().any(|i| ids.contains(i)));
+                if let (Some(other), Some(label)) = (other, &label) {
+                    out.push(format!(
+                        "\"{key}\" is {} and its row says \"{label}\", which is {}",
+                        ids.join(" or "),
+                        other.join(" or ")
+                    ))
+                }
+            }
+        }
+        seen.insert(key);
+    }
+    let more = out.len().saturating_sub(SHOWN);
+    out.truncate(SHOWN);
+    let more = if more > 0 { format!("; and {more} more") } else { String::new() };
+    (!out.is_empty()).then(|| format!("E406: {}, the rows of universe {name}: {}{more}", u.data, out.join("; ")))
+}

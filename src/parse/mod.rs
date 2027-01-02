@@ -18,6 +18,7 @@ mod words;
 use crate::lexer::{Kind as T, Problem, Token, tokens};
 use crate::model::*;
 use crate::rows::{Rows, keys_of, text};
+use crate::typed;
 use crate::value::Rat;
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -495,7 +496,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
                     (g[0].text == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is")).then_some(i)
                 })
                 .collect();
-            loop {
+            while !pending.is_empty() {
                 let reading = vocabulary.clone();
                 let mut next_pending = vec![];
                 let mut round_problems = vec![];
@@ -541,13 +542,10 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
                     break;
                 }
                 pending = next_pending;
-                if pending.is_empty() {
-                    break;
-                }
             }
             continue;
         }
-        let reading = vocabulary.clone();
+        let mut now = vec![];
         for (i, g) in groups.iter().enumerate() {
             let kind = g[0].text.as_str();
             let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
@@ -567,7 +565,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             match (Parser {
                 list,
                 at: 0,
-                vocabulary: &reading,
+                vocabulary: &vocabulary,
                 rows,
                 unread,
                 entities: IndexMap::new(),
@@ -576,14 +574,31 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             })
             .block()
             {
-                Ok(b) => blocks[i] = Some(b),
+                Ok(b) => {
+                    blocks[i] = Some(b);
+                    now.push(i)
+                }
                 Err(p) => problems.push(p),
             }
         }
-        vocabulary.extend(&Document { blocks: blocks.iter().flatten().cloned().collect(), trailing: vec![] }.vocabulary());
+        define(&mut vocabulary, now.iter().filter_map(|i| blocks[*i].as_ref()));
     }
     for (i, r) in crate::thing::undeclared(&blocks, &vocabulary) {
         problems.push(Problem { code: r.code, line: groups[i][0].line, column: groups[i][0].column, message: r.why })
+    }
+    for (i, b) in blocks.iter().enumerate() {
+        let Some(Block { body: Body::Universe(u), .. }) = b else { continue };
+        for k in u.kinds.iter().filter(|k| !vocabulary.kinds.contains_key(*k)) {
+            let near = || hint(nearest(k, vocabulary.kinds.keys().map(String::as_str)));
+            let help = crate::pack::offer_kind(k, &vocabulary).unwrap_or_else(near);
+            let at = groups[i].iter().rfind(|t| t.text == *k).unwrap_or(&groups[i][0]);
+            problems.push(Problem {
+                code: "E203",
+                line: at.line,
+                column: at.column,
+                message: format!("there is no kind \"{k}\"{help}"),
+            })
+        }
     }
     for (i, message) in crate::speech::twice(&blocks, outer) {
         problems.push(Problem { code: "E204", line: groups[i][0].line, column: groups[i][0].column, message })

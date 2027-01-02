@@ -250,6 +250,52 @@ impl<'a> Check<'a> {
             )
         }
     }
+    /// An entity of a universe whose keys are things: one of them, and one that was there at the time of the value.
+    fn who(&mut self, over: &str, key: &serde_json::Value, covers: Option<&str>) {
+        let u = &self.v.universes[over];
+        if u.kinds.is_empty() || key.is_object() || key.is_null() {
+            return;
+        }
+        if let Some(all) = key.as_array() {
+            all.iter().for_each(|k| self.who(over, k, covers));
+            return;
+        }
+        let key = crate::rows::text(key);
+        if key.starts_with('?') {
+            return;
+        }
+        let kinds = u.kinds.join(" or ");
+        let all = crate::typed::named(self.v, &u.kinds, &key);
+        if all.is_empty() {
+            return self.bad("E203", format!("no {kinds} is \"{key}\", and the keys of {over} are of that kind"));
+        }
+        let then: Vec<_> = all.iter().map(|(id, t)| (id, covers.and_then(|c| crate::typed::out_of_time(t, c)))).collect();
+        let here: Vec<&str> = then.iter().filter(|(_, out)| out.is_none()).map(|(id, _)| **id).collect();
+        match (&here[..], &then[0]) {
+            ([], (id, Some(why))) => self.bad("E202", format!("{id} was not there in {}: {why}", covers.unwrap_or_default())),
+            ([_, _, ..], _) => self.bad("E211", format!("\"{key}\" is {} of {kinds}: write {}", here.len(), here.join(" or "))),
+            _ => {}
+        }
+    }
+    /// The entity of a place, when a universe says that the column of the place is its key.
+    fn someone(&mut self, q: &Quantity, of: Option<&str>) {
+        let (v, data) = (self.v, self.measure(&q.scalar).data.clone());
+        let covers = match self.time(Site::of(q)) {
+            Ok(Time::Fixed { covers, .. }) => Some(covers),
+            _ => None,
+        };
+        // a column with the same name in another table may be of anything
+        for (id, u) in v.universes.iter().filter(|(_, u)| !u.kinds.is_empty()) {
+            if of.map_or(u.data != data && !u.key_in.contains_key(&data), |o| o != id) {
+                continue;
+            }
+            for f in [q.at.as_ref(), q.scalar.only.as_ref()].into_iter().flatten() {
+                if let Some(key) = f.get(u.key_in(&data)) {
+                    self.who(id, key, covers.as_deref())
+                }
+            }
+        }
+    }
     fn forward(&mut self, a: Site, b: Site, what: &str) {
         self.pair(a, b, what, false);
         let (Ok(Time::Fixed { covers: x, .. }), Ok(Time::Fixed { covers: y, .. })) = (self.time(a), self.time(b)) else { return };
@@ -578,6 +624,34 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
         k.condition(c)
     }
 
+    for q in claim.quantities() {
+        k.someone(q, None)
+    }
+    for (_, o) in claim.limits().into_iter().flat_map(Bounds::given) {
+        if let Operand::Quantity(q) = o {
+            k.someone(q, None)
+        }
+    }
+    if let Some(s) = claim.set() {
+        s.except.iter().for_each(|e| k.who(&s.over, e, None));
+        match claim {
+            Claim::Only { who, .. } => who.iter().for_each(|w| k.who(&s.over, w, None)),
+            Claim::Rank { who, ties, by, .. } => {
+                let covers = match by {
+                    By::Value(x) => match k.time(Site::each(x, Some(&s.over))) {
+                        Ok(Time::Fixed { covers, .. }) => Some(covers),
+                        _ => None,
+                    },
+                    By::Change { .. } => None,
+                };
+                for w in ties.iter().chain([who]) {
+                    k.who(&s.over, w, covers.as_deref())
+                }
+            }
+            _ => {}
+        }
+    }
+
     let gives = matches!(
         claim,
         Claim::Value { .. }
@@ -870,6 +944,12 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
     k.out.into_iter().collect()
 }
 
+/// Why a quantity at an entity of this universe is refused: the entity was not there at the time of the value.
+pub fn at_entity(v: &Vocabulary, universe: &str, q: &Quantity) -> Option<Diagnostic> {
+    let mut k = Check { set: None, v, out: IndexSet::new() };
+    k.someone(q, Some(universe));
+    k.out.pop()
+}
 /// Why a claim is refused, one line each (`CODE: message`); empty when it may be evaluated.
 pub fn problems(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry) -> Vec<String> {
     diagnose(v, entries, entry).into_iter().map(|d| format!("{}: {}", d.code, d.message)).collect()

@@ -44,6 +44,10 @@ pub fn is_name(name: &str) -> bool {
 }
 
 impl Package {
+    /// A kind that a text may ask it for.
+    pub fn kind(&self, name: &str) -> Option<&crate::model::ThingKind> {
+        self.words.kinds.get(name)
+    }
     /// The thing, what it is a part of, and so on.
     pub fn wholes<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a str> {
         let things = &self.words.things;
@@ -55,6 +59,7 @@ impl Package {
     }
     /// The kinds, relations and pronunciations, and the things it declares, or the one named with its parts; and what these name in turn. So
     /// no relation is left with one side.
+    /// A name that is of a kind brings no thing.
     pub fn take(&self, name: Option<&str>) -> Vocabulary {
         let all = &self.words.things;
         let mut next: Vec<&str> =
