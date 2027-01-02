@@ -454,6 +454,7 @@ psefo first
 | `{act_1}` with no import | `E303`, with the import to write |
 | "ato nº 1.001" typed by hand | `E307`, with the import and the slot |
 | a thing, a kind or a relation that the book also declares | `E204` |
+| a kind, a relation or a thing that two packages have and do not say the same of | `E204` |
 | a package that imports another and does not say `needs`, or needs another version | `E203` |
 | a package that `psefo add` brought and somebody changed | `E402` |
 | an import that no text says | a warning, of the kind `import` |
