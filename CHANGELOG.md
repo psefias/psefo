@@ -10,8 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **A table says what its rows are**: `key code of city` in a `universe`. A key that is no thing of that kind is refused, and so is one whose label is the name of another thing (`E406`). Without `of`, nothing changes.
 - **An entity by the name of its thing**: `population of harbor_s in cities`. A name that is not there is refused with the nearest one, a name that two have asks which, and a value of a time when the thing was not there is refused (`E202`).
 - **`import package.KIND`** brings a kind, and none of its things.
+- **`psefo help COMMAND`**: how a command is written, and one to try. `psefo help` has each command in one line, by what it is for; `psefo help rows` has the options of a source, and `psefo help all` everything.
+- **`psefo show FILE...`**: a text with its colors and the number of each line.
+- **In a terminal**, a problem has its line and a mark under its place, and verdicts have a color. A program that reads the output gets the same text as before; `NO_COLOR` and `CLICOLOR_FORCE` are respected. A text cannot control the terminal it is shown in.
 
 ### Changed
+- **A command that is not there** is refused with the nearest one, and not with the whole help; `psefo` alone gives the help, with exit code 0.
 - **A package is read in less than half of the time**: 5,571 things in 0.06 s, from 0.145 s on the same machine.
 
 ## [0.20.0] - 2027-01-02

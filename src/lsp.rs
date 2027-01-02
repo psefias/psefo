@@ -668,7 +668,7 @@ fn document_symbols_for(doc: &Document, text: &str) -> Vec<Value> {
         .collect()
 }
 
-fn semantic_tokens_for(text: &str) -> Vec<u32> {
+pub(crate) fn semantic_tokens_for(text: &str) -> Vec<u32> {
     let kw_set: HashSet<&str> = COMPLETION_KEYWORDS.iter().copied().chain(psefo::desk::words()).collect();
     let mut data: Vec<u32> = Vec::new();
     let mut prev_line = 0u32;

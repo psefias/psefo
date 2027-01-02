@@ -3,6 +3,7 @@ mod add;
 mod lsp;
 mod mcp;
 mod package;
+mod term;
 mod world;
 
 #[cfg(feature = "source")]
@@ -26,68 +27,6 @@ use std::{
     sync::Mutex,
 };
 
-const HELP: &str = "psefo: claims checked against frozen data
-
-Check
-  psefo build DIR [--shelf DIR] [--strict] [--json] whether the folder of a book compiles, with every error at once; writes nothing.
-                                                    --strict: also an error, a sentence that states something with nothing behind it
-  psefo world DIR [--strict] [--json]               every book of a folder as one context: each is built, and what one says of
-                                                    another, or two of one thing, is compared
-  psefo coverage FILE... --data DIR [--json]        which sentences have a proof, a source, or nothing behind them
-  psefo add [NAME [VERSION]] [--from PLACE]         brings a package and what it needs to packages/, and keeps the print of each in
-                                                    psefo.lock; with no name, brings what the lock has
-  psefo packages [WORDS]                            the packages that are here, and the import of what has these words
-  psefo why CLAIM FILE... [--data DIR] [--json]     what the proof of a claim rests on, and what it takes on trust
-  psefo trust FILE... [--json]                      all that the book takes on trust
-  psefo check FILE... --data DIR [--json]           the verdict of every claim; DIR holds one <name>.parquet a dataset
-  psefo check FILE... --host NAME [--json]          the same, over rows read now from the `source` each dataset declares
-  psefo check FILE... --source NAME=DIR... [--json] each claim over rival folders: true, false, unproven, or both
-  psefo check FILE... --data DIR --files DIR        also the pictures and source files the book names, by their print
-  psefo check FILE... --data DIR --shelf DIR        also the volumes the book names and the claims it takes from them, in that folder
-  psefo check FILE... --data DIR --brief [--kind KIND] [--page N] [--json]   counts, what is wrong, then warnings by kind
-  psefo ask FILE... --data DIR [--json]             the answer of every `ask`, each as a claim proved over the rows
-  psefo record FILE... --data DIR [--at MOMENT]     writes the answers and their prints into the files
-  psefo translated FILE... --data DIR [--by NAME] [--again TEXT]...   writes what each translation was made from
-  psefo missing FILE... [--into LANGUAGE]... [--like FILE]... [--words N] [--page N]   what is not translated, or was before its words changed
-  psefo merge FILE... --data DIR --answer FILE|-... [--into LANGUAGE]... [--by NAME] [--write]   the translations in their places
-  psefo refresh FILE... --data DIR --new DIR... [--database NAME] [--run COMMAND] [--skip DATASET]... [--write] [--json]
-                                                 new rows: what changed, what is computed from them, the statements that moved
-  psefo recheck FILE... --data DIR [--json]         compares the recorded answers with the ones of now, and says what changed
-
-Write
-  psefo draft ADDRESS --host NAME            a .psefo drafted from a CSV or JSON file of the web, with a ? where a person writes
-  psefo pack FILE... --data DIR [--write]    moves every dataset to Zstd Parquet and removes old JSONL files
-  psefo fmt FILE... [--data DIR] [--write]   the canonical text
-  psefo lsp                                  the language in an editor (LSP, over the standard input and output)
-
-Read, as JSON
-  psefo tree FILE... [--data DIR]            the tree; without --data, values and verdicts come from the records
-  psefo tree FILE... --published             the same without who wrote and who checked: what a reader of the package gets
-  psefo tree --batch                         the same for many books: {\"book\": {\"file\": \"text\"}} in, {\"book\": tree} out
-  psefo tables | figures | dossiers FILE... --data DIR   what each psefo shows, read from the data
-  psefo narration FILE... LANGUAGE [--json]  what to record of a video: each name as its `pronunciation` says it
-  psefo schema [--check]                     the JSON Schema of the tree, or of the answer of check --json
-
-Where the rows are kept
-  psefo sources FILE...                      the datasets kept outside the files: source and query
-  psefo sql NAME FILE... [--set REGION=NORTH]...  the query of a dataset, ready to run; --setup: what the database runs before it
-  psefo compare FILE... --host NAME          the declared print of each dataset beside the one its source gives now
-  psefo fetch FILE... --host NAME            the rows, one JSON object a line, for `psefo check FILE... --rows -`
-
-  Any command with --data also takes --rows FILE|-, or these, which read each source now:
-  --host NAME         a host of the web, or a PostgreSQL server, that may be read; may be repeated. Without it, none is
-  --allow DATASET     a BigQuery dataset that may be read, as data or project.data; may be repeated
-  --project NAME      the BigQuery project that pays; or GOOGLE_CLOUD_PROJECT
-  --max-bytes N (1000000000), --max-rows N (100000), --max-pages N (100)     refuse a source that gives more
-  Who reads is GOOGLE_ACCESS_TOKEN or the service account of the machine; PGUSER, PGPASSWORD and PGSSLROOTCERT.
-
-Around it
-  psefo mcp [--host NAME] [--allow DATASET]  the tools for an agent (MCP); with a source, also psefo_query
-  psefo ledger ...                           a signed record of what was checked, and its receipts: psefo ledger --help
-  psefo neural ...                           finds claims in prose and scores what a model writes: psefo neural --help
-  psefo --version
-
-The definitions of all the files are read together. Exit code: 0 all true, 1 something is not, 2 the text or the data cannot be read.";
 /// A part of the program that was left out when it was built.
 #[allow(dead_code)]
 fn left_out(part: &str) -> String {
@@ -559,6 +498,13 @@ fn run(args: &[String]) -> Result<bool, String> {
         lsp::serve()?;
         return Ok(true);
     }
+    if command == "show" && !files.is_empty() {
+        for f in &files {
+            let text = if f == "-" { stdin()? } else { fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))? };
+            print!("{}", term::show(&text))
+        }
+        return Ok(true);
+    }
     if command == "schema" {
         print!("{}", if flag("--check") { CHECK_SCHEMA } else { SCHEMA });
         return Ok(true);
@@ -608,7 +554,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         if flag("--json") {
             println!("{:#}", built.json())
         } else {
-            built.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
+            built.warnings.iter().for_each(|w| eprintln!("{} {w}", term::paint(term::To::Err, term::Ink::Doubt, "warning:")));
             built.errors.iter().for_each(|e| println!("error: {e}"));
             match built.errors.len() {
                 0 => println!("{dir} compiles: {}; {} warning(s)", built.said, built.warnings.len()),
@@ -677,7 +623,12 @@ fn run(args: &[String]) -> Result<bool, String> {
     .contains(&command)
         || files.is_empty()
     {
-        return Err(HELP.into());
+        let known = term::is_command(command);
+        return Err(if known {
+            format!("{command} needs a file\n\n{}", term::help_of(term::To::Err, command)?)
+        } else {
+            term::unknown(command)
+        });
     }
     let outside = ["compare", "fetch"].contains(&command);
     if outside && !access.any() {
@@ -886,7 +837,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             let r = book::record(&b, folder, &at.unwrap_or_else(now))?;
             folder.whole()?;
             for w in r.warnings {
-                eprintln!("warning: {w}")
+                eprintln!("{} {w}", term::paint(term::To::Err, term::Ink::Doubt, "warning:"))
             }
             for (f, text) in r.changed {
                 fs::write(&f, text).map_err(|e| format!("{f}: {e}"))?
@@ -1026,7 +977,7 @@ fn run(args: &[String]) -> Result<bool, String> {
                 return Ok(brief.ok);
             }
             for w in warnings {
-                eprintln!("warning: {w}")
+                eprintln!("{} {w}", term::paint(term::To::Err, term::Ink::Doubt, "warning:"))
             }
             let count = |v| answers.values().filter(|a| a.verdict == v).count();
             if flag("--json") {
@@ -1035,12 +986,19 @@ fn run(args: &[String]) -> Result<bool, String> {
                 for (id, a) in answers.iter().filter(|(_, a)| a.verdict != Verdict::True) {
                     println!(
                         "{} {id}: {}{}",
-                        if a.verdict == Verdict::False { "false   " } else { "unproven" },
+                        if a.verdict == Verdict::False {
+                            term::paint(term::To::Out, term::Ink::Bad, "false   ")
+                        } else {
+                            term::paint(term::To::Out, term::Ink::Doubt, "unproven")
+                        },
                         a.result,
                         a.reasons.iter().chain(&a.evidence).map(|r| format!("\n           {r}")).collect::<String>()
                     )
                 }
-                println!("{} true, {} false, {} unproven", count(Verdict::True), count(Verdict::False), count(Verdict::Unproven));
+                let all = count(Verdict::True) == answers.len();
+                let said = format!("{} true", count(Verdict::True));
+                let said = if all { term::paint(term::To::Out, term::Ink::Good, &said) } else { said };
+                println!("{said}, {} false, {} unproven", count(Verdict::False), count(Verdict::Unproven));
                 if let Some(rest) = book::not_checked(&b) {
                     println!("{rest}")
                 }
@@ -1059,9 +1017,14 @@ fn main() -> ExitCode {
         println!("psefo {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    if args.iter().any(|a| a == "--help" || a == "-h" || a == "help") {
-        println!("{HELP}");
-        return ExitCode::SUCCESS;
+    let asks = |a: &String| a == "--help" || a == "-h";
+    if args.is_empty() || args[0] == "help" || args.iter().any(asks) {
+        let about = args.iter().find(|a| *a != "help" && !a.starts_with('-'));
+        let help = about.map_or_else(|| Ok(term::help(term::To::Out)), |name| term::help_of(term::To::Out, name));
+        return exit(help.map(|h| {
+            println!("{h}");
+            true
+        }));
     }
     exit(run(&args))
 }
@@ -1084,7 +1047,7 @@ fn exit(done: Result<bool, String>) -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(why) => {
-            eprintln!("{why}");
+            eprintln!("{}", term::refusal(&why));
             ExitCode::from(2)
         }
     }

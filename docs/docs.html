@@ -998,7 +998,8 @@ claim beta.first
 psefo record  book.psefo chapter.psefo --data data
 psefo recheck book.psefo chapter.psefo --data data
 psefo ask     book.psefo questions.psefo --data data
-psefo fmt     chapter.psefo --write</code></pre>
+psefo fmt     chapter.psefo --write
+psefo help    check</code></pre>
         </div>
         <div class="callout ok">
           <strong>Actionable counterexamples on failure</strong>
@@ -1587,6 +1588,8 @@ psefo trust book.psefo</code></pre>
               <tr id="cli-tables"><td><code>psefo tables</code><a class="row-anchor" href="#cli-tables">#</a></td><td>Read all rows (and computed <code>with total</code> summaries) of every <code>table</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-figures"><td><code>psefo figures</code><a class="row-anchor" href="#cli-figures">#</a></td><td>Compute all exact points (and 5-number <code>box</code> quartiles) of every <code>figure</code> block from frozen JSONL data.</td></tr>
               <tr id="cli-dossiers"><td><code>psefo dossiers</code><a class="row-anchor" href="#cli-dossiers">#</a></td><td>Instantiate every entity profile (fields + per-entity filtered figures) of every <code>dossier</code> block from frozen JSONL data.</td></tr>
+              <tr id="cli-help"><td><code>psefo help</code><a class="row-anchor" href="#cli-help">#</a></td><td>Every command by what it is for; <code>psefo help COMMAND</code> says how one is written and gives one to try.</td></tr>
+              <tr id="cli-show"><td><code>psefo show</code><a class="row-anchor" href="#cli-show">#</a></td><td>A text with its colors and the number of each line (plain when it does not go to a terminal, or with <code>NO_COLOR</code>).</td></tr>
               <tr id="cli-fmt"><td><code>psefo fmt</code><a class="row-anchor" href="#cli-fmt">#</a></td><td>Canonical 2-space formatter (<code>--write</code> changes the files).</td></tr>
               <tr id="cli-sql"><td><code>psefo sql</code><a class="row-anchor" href="#cli-sql">#</a></td><td>Print frozen dataset SQL query with <code>{{PARAMETERS}}</code> substituted.</td></tr>
               <tr id="cli-build"><td><code>psefo build</code><a class="row-anchor" href="#cli-build">#</a></td><td>Whether the folder of a book compiles, with every error at once: text, files, claims, tables and figures. Writes nothing. <code>--strict</code>: also a sentence that states something with nothing behind it.</td></tr>
