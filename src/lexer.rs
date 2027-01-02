@@ -183,7 +183,7 @@ pub fn tokens(source: &str) -> Result<(Vec<Token>, Vec<Comment>), Problem> {
             .ok_or_else(|| fail(format!("unexpected \"{c}\"")))?;
             (kind, n, rest[..n].iter().collect())
         };
-        let is_lang = matches!(text.as_str(), "pt" | "en" | "es" | "fr" | "de");
+        let is_lang = crate::language::is(&text);
         let opens = kind == Kind::Name
             && ((matches!(text.as_str(), "sql" | "query" | "rows" | "code") && column == 3)
                 || (is_lang && (column == 3 || column == 5)))

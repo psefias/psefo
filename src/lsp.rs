@@ -693,8 +693,8 @@ fn semantic_tokens_for(text: &str) -> Vec<u32> {
         let trimmed = line.trim();
         let leading_spaces = line.len() - line.trim_start_matches(' ').len();
         let is_raw_opener = (leading_spaces == 2
-            && matches!(trimmed, "sql" | "query" | "rows" | "pt" | "en" | "es" | "fr" | "de"))
-            || (leading_spaces == 4 && matches!(trimmed, "pt" | "en" | "es" | "fr" | "de"));
+            && (matches!(trimmed, "sql" | "query" | "rows") || psefo::language::is(trimmed)))
+            || (leading_spaces == 4 && psefo::language::is(trimmed));
         let chars: Vec<char> = line.chars().collect();
         let mut i = 0usize;
         let mut u16_pos = 0u32;

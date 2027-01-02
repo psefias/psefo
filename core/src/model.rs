@@ -986,21 +986,6 @@ pub struct PublicSource {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<String>,
 }
-impl PublicSource {
-    /// "National Statistics, Census, 2022, table 4709". None when it does not speak the language.
-    pub fn said(&self, language: &str) -> Option<String> {
-        let covers = crate::day::span(&self.covers, language).ok()?;
-        let table = match language {
-            "pt" => "tabela",
-            "en" => "table",
-            "es" => "tabla",
-            "fr" => "tableau",
-            _ => "Tabelle",
-        };
-        let table = self.table.as_ref().map(|t| format!(", {table} {t}")).unwrap_or_default();
-        Some(format!("{}, {}, {covers}{table}", self.institution.get(language)?, self.survey.get(language)?))
-    }
-}
 /// What a source outside the data says of a column: its total, `control total people for year 2022 is 203_080_756`, or a
 /// limit of every row, `control every price <= 200_000`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

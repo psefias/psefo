@@ -5,15 +5,18 @@
 //! Native-only features `source` (BigQuery/PostgreSQL/HTTP allowlist readers) and `parquet` (Zstd Parquet storage with
 //! column pruning) are enabled by default; `default-features = false` leaves the pure offline compiler, ledger, and neural
 //! layers portable to `wasm32`.
-pub use psefo_core::{day, eval, recheck, rounding, rows, value};
+pub use psefo_core::{eval, recheck, rounding, rows, value};
 
 pub mod ask;
 pub mod book;
 mod bound;
 pub mod codes;
+pub mod day;
 /// What the people who make a book keep of it, and no reader sees.
 pub mod desk;
 pub mod format;
+/// The human languages a text is written in, one file each.
+pub mod language;
 /// An append-only record of what was checked, signed, with receipts that a reader verifies alone.
 pub mod ledger;
 pub mod lexer;

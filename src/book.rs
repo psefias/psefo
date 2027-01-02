@@ -190,7 +190,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         for (what, read) in shown(&b, id, p) {
             for name in prints::tables_of(&b.vocabulary, read) {
                 let public = datasets.get(name.as_str()).map_or(&[][..], |d| &d.public);
-                if let Some(l) = languages(p).into_iter().find(|l| public.iter().any(|s| s.said(l).is_none())) {
+                if let Some(l) = languages(p).into_iter().find(|l| public.iter().any(|s| crate::language::cited(s, l).is_none())) {
                     return Err(format!("E301: {what} speaks \"{l}\" and the public source of dataset \"{name}\" does not"));
                 }
             }
@@ -207,7 +207,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
                     return Err(format!("E613: data scene {sid} reads dataset \"{name}\" which has no `public` source"));
                 }
                 for l in s.captions.keys() {
-                    if public.iter().any(|ps| ps.said(l).is_none()) {
+                    if public.iter().any(|s| crate::language::cited(s, l).is_none()) {
                         return Err(format!(
                             "E613: data scene {sid} speaks \"{l}\" and the public source of dataset \"{name}\" does not"
                         ));
@@ -629,7 +629,7 @@ fn credit<'a>(b: &'a Book, read: Use, languages: impl Iterator<Item = &'a String
         return Ok(Names::new());
     }
     Ok(languages
-        .filter_map(|l| Some((l.clone(), sources.iter().map(|s| s.said(l)).collect::<Option<Vec<_>>>()?.join("; "))))
+        .filter_map(|l| Some((l.clone(), sources.iter().map(|s| crate::language::cited(s, l)).collect::<Option<Vec<_>>>()?.join("; "))))
         .collect())
 }
 /// What the claims a panel shows (or cites in its note) read.

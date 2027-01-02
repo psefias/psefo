@@ -56,3 +56,26 @@ fn what_decides_knows_no_file_and_no_book() {
     }
     assert!(all.len() > 10 && wrong.is_empty(), "{wrong:?}");
 }
+
+/// A human language is one file in `src/language`: a list of them written again elsewhere is a language that is half there.
+#[test]
+fn a_language_is_named_in_one_place() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut all = vec![];
+    files(&root.join("src"), &mut all);
+    files(&root.join("core/src"), &mut all);
+    let codes = psefo::language::CODES;
+    let mut wrong = vec![];
+    for path in all.iter().filter(|p| !p.contains("/language/")) {
+        let text = fs::read_to_string(path).unwrap();
+        for (i, line) in text.lines().enumerate() {
+            let arm = |c: &&str| line.contains(&format!("\"{c}\" |")) || line.contains(&format!("\"{c}\" =>"));
+            if let Some(c) = codes.iter().find(arm) {
+                wrong.push(format!("{path}:{}: {c}", i + 1))
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+    let grammar = codes.map(|c| format!("\"{c}\"")).join(" | ");
+    assert!(psefo::GRAMMAR.contains(&format!("LANGUAGE    = {grammar} ;")), "{grammar}");
+}

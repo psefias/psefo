@@ -103,7 +103,7 @@ fn extract_blocks(text: &str) -> (Vec<String>, IndexMap<String, String>, Vec<Str
                             if let Some(id) = sp.next() {
                                 claims.insert(id.to_owned(), dedent_two(&block_lines[sub_start..j]));
                             }
-                        } else if matches!(skw, "en" | "pt" | "es" | "fr" | "de" | "ja" | "zh") {
+                        } else if crate::language::is(skw) || matches!(skw, "ja" | "zh") {
                             for pl in &block_lines[sub_start + 1..j] {
                                 let t = pl.trim();
                                 if !t.is_empty() && !t.starts_with('#') {
