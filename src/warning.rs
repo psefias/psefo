@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::fmt;
 
 /// The kinds, in the order they are read: what may make a number wrong first, then the words, then what is left to do.
-pub const KINDS: [(&str, &str); 19] = [
+pub const KINDS: [(&str, &str); 20] = [
     ("lost", "a cell that prints empty although the data have its value"),
     ("premise", "a conclusion drawn from what does not hold"),
     ("rounded", "a column that was rounded before it was frozen"),
@@ -26,6 +26,7 @@ pub const KINDS: [(&str, &str); 19] = [
     ("question", "a question with no answer"),
     ("review", "a review with something open"),
     ("import", "something of a package that no text says"),
+    ("deprecated", "a thing said by a name that texts stop using"),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]

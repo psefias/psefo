@@ -3405,6 +3405,20 @@
           ],
           "description": "The thing it is a part of: the law of an article."
         },
+        "full": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Its whole name, where it is not its kind and `is`: \"Instituto Brasileiro de Geografia e Estatística\"."
+        },
+        "before": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What goes before it, where it is not what its kind has: \"da\" Bahia, \"do\" Paraná."
+        },
         "also": {
           "type": "array",
           "items": {
@@ -3436,6 +3450,36 @@
           ],
           "description": "The book of Psefo it is, by its name: a volume of the shelf."
         },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The first day it was, and the last. With no last day, it still is."
+        },
+        "until": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "deprecated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Deprecated"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What who reads the catalogue has to know. No text prints it."
+        },
         "relations": {
           "type": "object",
           "additionalProperties": {
@@ -3451,6 +3495,25 @@
         "is"
       ],
       "description": "A thing with a name of its own, where it is read, and the others it relates to."
+    },
+    "Deprecated": {
+      "type": "object",
+      "properties": {
+        "use": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The thing to say in its place."
+        },
+        "because": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "because"
+      ],
+      "description": "A name that texts stop using. It is of the name, and not of what it names: a party that ended has `until`."
     },
     "Front": {
       "type": "object",

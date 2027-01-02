@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.19.0] - 2027-01-02
+
+### Added
+- **A thing says when it was**: `from DAY` and `until DAY`, the first day and the last. A last day before the first is refused (`E003`).
+- **`deprecated use NAME because "…"`**: a name of a catalogue that texts stop using. A text that says it has a warning of the new kind `deprecated`, and compiles.
+- **`note` in a thing**: for who reads the catalogue. No text prints it.
+- **`full` in a thing**: its whole name in each language, which `{ibge in_full}` prints.
+- **`of pt "da"` in a thing**: what goes before its name, where it is not what its kind has.
+
+### Changed
+- **Two things of other times may have one name**: a party that ended and a later one with the same letters. Their days say so; with no days they are still refused (`E204`).
+
+### Fixed
+- **"um estado 2 vezes maior" is not a state typed by hand**: a number after the name of a kind is taken for a thing (`E307`) only where the things of that kind have numbers. It still needs a claim (`E305`). "um partido novo" is not the party "Novo" either.
+
 ## [0.18.0] - 2027-01-02
 
 ### Added

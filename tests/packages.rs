@@ -281,3 +281,139 @@ fn a_package_of_the_author_is_found_and_never_written_over() {
     p.write("packages/demo/acts.psefo", CITIES);
     assert!(p.run(&["tree", "psefo/a.psefo"]).unwrap_err().contains("does not say package demo.acts"));
 }
+
+const PARTIES: &str = r#"kind party
+  name en "party"
+
+relation follows
+  from party to party
+  says en "follows"
+
+thing old is party "Old"
+  source "Court"
+  from 1980-06-30
+  until 2017-12-19
+  note "It took back the name it had before 1980."
+
+thing wrong is party "Wrong"
+  source "Court"
+  deprecated use new because "the name was of another party"
+
+thing new is party "New"
+  source "Court"
+  from 2017-12-19
+  follows old
+"#;
+
+#[test]
+fn a_thing_says_when_it_was_and_what_to_say_in_its_place() {
+    let read = parse(PARTIES, &Vocabulary::default(), None);
+    assert!(read.problems.is_empty(), "{:?}", read.problems);
+    assert_eq!(format(&read.document, &Vocabulary::default(), None), PARTIES);
+
+    let book = |text: &str| {
+        psefo::book::book(files(&[("a.psefo", &format!("{PARTIES}\npsefo p\n\n  en\n    {text}\n"))]), None, false).unwrap()
+    };
+    let warned = |text: &str| {
+        let (_, all) = psefo::book::checked(&book(text), &psefo::book::NoRows).unwrap();
+        all.into_iter().filter(|w| w.kind == "deprecated").map(|w| w.text).collect::<Vec<_>>()
+    };
+    // what ended is history, and nothing is wrong in saying it
+    assert!(warned("{old} and {new}.").is_empty());
+    let all = warned("{wrong} and {wrong}.");
+    assert_eq!(all.len(), 1, "{all:?}");
+    assert!(all[0].contains("wrong is deprecated, say new: the name was of another party"), "{all:?}");
+
+    let tree = psefo::book::tree(&book("{old}.")).unwrap();
+    assert_eq!(tree["things"]["old"]["until"], "2017-12-19");
+
+    for (a, b, says) in [
+        ("until 2017-12-19", "until 1979-01-01", "before it begins"),
+        ("use new", "use nothing", "no thing \"nothing\""),
+        ("use new", "use wrong", "is to be used"),
+        ("until 2017-12-19", "until 2017-02-30", "2017-02-30"),
+        ("relation follows", "relation until", "is not named until"),
+    ] {
+        let read = parse(&PARTIES.replacen(a, b, 1), &Vocabulary::default(), None);
+        assert!(read.problems.iter().any(|p| p.message.contains(says)), "{says}: {:?}", read.problems);
+    }
+}
+
+const PLACES: &str = r#"kind state
+  name pt "Estado" en "State"
+  of pt "de" en "of"
+
+kind city
+  name pt "Município" en "City"
+
+kind party
+  name pt "Partido" en "Party"
+
+kind office
+  name pt "Órgão" en "Office"
+
+thing ba is state "Bahia"
+  of pt "da"
+  source "Census office"
+
+thing domingos is city "São Domingos" of ba
+  source "Census office"
+
+thing ibge is office "IBGE"
+  full pt "Instituto Brasileiro de Geografia e Estatística" en "Brazilian Institute of Geography and Statistics"
+  source "Census office"
+
+thing novo is party "NOVO"
+  source "Court"
+
+thing psd_1987 is party "PSD"
+  source "Court"
+  from 1987-07-17
+  until 2003-02-11
+
+thing psd is party "PSD"
+  source "Court"
+  from 2011-09-27
+"#;
+
+#[test]
+fn a_thing_has_a_whole_name_and_shares_one_with_another_time() {
+    let read = parse(PLACES, &Vocabulary::default(), None);
+    assert!(read.problems.is_empty(), "{:?}", read.problems);
+    assert_eq!(format(&read.document, &Vocabulary::default(), None), PLACES);
+    let print = |places: &str, pt: &str, en: &str| {
+        let text = format!("{places}\npsefo p\n\n  pt\n    {pt}\n\n  en\n    {en}\n");
+        psefo::book::tree(&psefo::book::book(files(&[("a.psefo", &text)]), None, false)?).map(|t| t.to_string())
+    };
+    let both = |x: &str| print(PLACES, x, x).unwrap();
+    assert!(both("{ibge}.").contains("\"IBGE.\""));
+    let full = both("{ibge in_full}.");
+    assert!(full.contains("\"Instituto Brasileiro de Geografia e Estatística.\""), "{full}");
+    assert!(full.contains("\"Brazilian Institute of Geography and Statistics.\""), "{full}");
+    let city = both("{domingos in_full}.");
+    assert!(city.contains("Município São Domingos da Bahia."), "{city}");
+    assert!(city.contains("City São Domingos of Bahia."), "{city}");
+    assert!(both("{psd_1987} {psd}.").contains("\"PSD PSD.\""));
+
+    // common words are not things, and a name typed by hand still is
+    let pt = |x: &str| print(PLACES, &format!("{x} {{ibge}}."), "{ibge}.");
+    pt("É um partido novo, e um estado.").unwrap();
+    for x in ["Um estado 2 vezes maior.", "No município 100% urbano.", "Um partido 3 vezes menor."] {
+        // the number still needs a claim, and it is not the name of a thing
+        let why = pt(x).unwrap_err();
+        assert!(why.contains("E305") && !why.contains("E307"), "{x}: {why}");
+    }
+    for (x, says) in [("O Partido Novo.", "{novo}"), ("O Partido PSD.", "{psd_1987} or {psd}"), ("O Estado Bahia.", "{ba}")] {
+        let why = pt(x).unwrap_err();
+        assert!(why.contains("E307") && why.contains(says), "{x}: {why}");
+    }
+
+    let wrong = |a: &str, b: &str| print(&PLACES.replacen(a, b, 1), "{ibge in_full}.", "{ibge in_full}.").unwrap_err();
+    assert!(wrong("until 2003-02-11", "until 2012-01-01").contains("E204"));
+    assert!(wrong("  until 2003-02-11\n", "").contains("E204"));
+    assert!(wrong(" en \"Brazilian Institute of Geography and Statistics\"", "").contains("E301"));
+    let tie = "relation follows\n  from party to party\n  says pt \"veio de\" en \"follows\"\n\nthing novo is party \"NOVO\"\n  source \"Court\"\n";
+    let old = "thing novo is party \"NOVO\"\n  source \"Court\"\n";
+    let why = wrong(old, &format!("{tie}  follows \"Partido PSD\"\n"));
+    assert!(why.contains("E203") && why.contains("psd_1987 and psd"), "{why}");
+}
