@@ -61,10 +61,12 @@ pub(crate) struct Index<'a> {
     v: &'a Vocabulary,
     chapters: HashMap<&'a str, usize>,
     by: HashMap<String, Vec<&'a str>>,
+    /// What each conclusion by a rule says.
+    concluded: IndexMap<String, Names>,
 }
 impl<'a> Index<'a> {
     pub fn of_book(v: &'a Vocabulary, doc: &'a Document) -> Self {
-        Index { chapters: chapters(doc), ..Self::of(v) }
+        Index { chapters: chapters(doc), concluded: crate::reason::said(doc, v).unwrap_or_default(), ..Self::of(v) }
     }
     pub fn of(v: &'a Vocabulary) -> Self {
         let mut by: HashMap<String, Vec<&str>> = HashMap::new();
@@ -77,7 +79,7 @@ impl<'a> Index<'a> {
                 }
             }
         }
-        Index { v, chapters: HashMap::new(), by }
+        Index { v, chapters: HashMap::new(), by, concluded: IndexMap::new() }
     }
     /// The thing a text names, by its id or by any of its spellings.
     pub fn find(&self, written: &str) -> Option<&'a str> {
@@ -179,7 +181,7 @@ fn print(x: &Index, id: &str, modifiers: &str, language: &str) -> Result<String,
 }
 
 /// A text with each slot that says a thing in the hands of `put`, which gives the words for it or leaves it there.
-fn replace(text: &str, mut put: impl FnMut(&str) -> Option<String>) -> String {
+pub(crate) fn replace(text: &str, mut put: impl FnMut(&str) -> Option<String>) -> String {
     let (mut out, mut rest) = (String::with_capacity(text.len()), text);
     while let Some(i) = rest.find(['{', '}']) {
         out.push_str(&rest[..i]);
@@ -204,6 +206,9 @@ pub(crate) fn words(x: &Index, text: &str, language: &str, claim: impl Fn(&str) 
     replace(text, |inside| {
         if let Some((id, said)) = crate::bound::bound(inside) {
             return Some(format!("{said}{{={id}}}"));
+        }
+        if let Some(said) = x.concluded.get(inside) {
+            return said.get(language).map(|w| format!("{w}{{={inside}}}"));
         }
         if let Some(section) = chapter(inside) {
             return x.chapters.get(section).map(usize::to_string);

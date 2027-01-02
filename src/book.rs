@@ -161,7 +161,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
         }
     }
     whole(&all)?;
-    crate::reason::sound(&all)?;
+    crate::reason::sound(&all, &all.vocabulary())?;
     let preludes = all.preludes();
     for ((f, _), p) in files.iter().zip(&read) {
         for b in &p.document.blocks {
@@ -737,7 +737,9 @@ fn claims_of(x: &Block) -> impl Iterator<Item = (&String, &String, &IndexMap<Str
 
 /// A text says a thing or a chapter by its name, or binds words to a claim, and does not only print claims.
 fn names_things(b: &Book) -> bool {
-    !b.vocabulary.things.is_empty() || b.files.iter().any(|(_, t)| t.contains("{chapter ") || crate::bound::any(t))
+    !b.vocabulary.things.is_empty()
+        || !b.vocabulary.rules.is_empty()
+        || b.files.iter().any(|(_, t)| t.contains("{chapter ") || crate::bound::any(t))
 }
 /// The document with the words of its things and the numbers of its chapters in the place of their slots, as the tree has
 /// them: for who prints the book from the document.
@@ -903,6 +905,9 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     }
     if !v.relations.is_empty() {
         tree["relations"] = json!(v.relations)
+    }
+    if !v.rules.is_empty() {
+        tree["rules"] = json!(v.rules)
     }
     if !v.things.is_empty() {
         tree["things"] = json!(crate::thing::resolved(&things))

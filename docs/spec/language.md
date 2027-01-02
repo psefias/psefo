@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.15.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.16.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -121,6 +121,7 @@ north.psefo:3 E101: "lowest" of which set? Write: of 40 districts in region "Nor
 | `E306` | Passage Integrity | A `{table}`, `{figure}` or `{chapter}` reference points outside chapters, which has no chapter number |
 | `E307` | Passage Integrity | A `thing` that is declared, a law for one, is typed by hand in a text instead of said by its slot |
 | `E308` | Passage Integrity | Words bound to a claim, `{growth: almost tripled}`, say what the claim does not prove, or what no claim can |
+| `E309` | Passage Integrity | A conclusion by a rule, `concluded ID by RULE from a, b`, and its statements do not have the form that the rule needs |
 | `E401` | Bounds | Numeric literal, percentile, window, fps, or decimal exponent exceeds supported safe bounds |
 | `E402` | Snapshot Integrity | Frozen dataset or documentary artifact SHA-256 mismatch (`check`, `recheck`, `record`, `recheck_diff`) |
 | `E403` | Tables & Figures | A `table`, `figure`, or `dossier` cannot be read from the frozen rows (missing column, cut on a tie, missing `decimals`) |
@@ -367,6 +368,39 @@ concluded closer
 ```
 
 `{=closer}` ties it to its sentence. It falls when a statement after `from` is false, unproven, unchecked or missing, or is a conclusion that falls, and when one after `unless` holds: `check` warns (`premise`) and `build` refuses the book. A conclusion is never called proved: the step is of who wrote it, and `psefo trust` and `psefo why` say so. One that names an unknown statement, or itself, is refused (`E203`).
+
+**A rule** is a step that a book takes more than once. It is written once, with the form of the claims it needs and the words that follow:
+
+```psefo
+rule reads_more
+  when loans of city "?a"
+    is higher_than
+    loans of city "?b"
+  says pt "{a} lê mais que {b}" en "{a} reads more than {b}"
+  because "a loan is a book that was read"
+```
+
+```psefo
+concluded busier
+  by reads_more
+  from north_over_south
+```
+
+`{busier}` prints "North reads more than South". The program checks the step: each statement after `from` has the form that stands in its place after `when`, and `"?a"` is the same value everywhere in the rule. Another form, another number of statements, or a value that would print as a code is refused (`E309`). A form with a size, `is 2 times`, takes that size and no other: for any size write `higher_than` or `lower_than`. The words of a rule have no number. The program does not prove the rule: `psefo trust` names it, with its `because`, once for all its conclusions, and the conclusion still falls with what it is drawn from. A rule may be in a file that several books import.
+
+A rule may need what another rule concludes, by the values of its words, so that steps make a chain:
+
+```psefo
+rule reads_more_through
+  when by reads_more a "?x", b "?y"
+  when by reads_more a "?y", b "?z"
+  says pt "{x} lê mais que {z}" en "{x} reads more than {z}"
+  because "more than more is more"
+```
+
+The middle has to be the same city in both. One false claim brings down every conclusion above it.
+
+A statement that only a conclusion uses needs no place in the text (`E304` does not ask for it).
 
 What another book proves is cited from it: under the source, `proved_in LIBRARY claim north` names the book by its name and the claim by its own. `psefo check … --shelf DIR` and `psefo build DIR --shelf DIR` read that book and refuse this one when it is not in the shelf, when it has no such claim (`E203`), or when the claim is not recorded as true for what it says now, or proves another value (`E210`). A number with decimals may be the other one rounded. The program trusts the answer recorded in the other book and does not read its rows: run `psefo build` there for that.
 

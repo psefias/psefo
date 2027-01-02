@@ -266,6 +266,29 @@ pub struct Inverse {
     pub name: String,
     pub says: Names,
 }
+/// The form of a statement that a rule needs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum Needed {
+    /// A conclusion by a rule, with the values its words had: `by reads_more a "?x", b "?y"`.
+    Concluded {
+        by: String,
+        with: IndexMap<String, Value>,
+    },
+    Claim(Box<Entry>),
+}
+/// A step that a book may take many times: when claims of these forms hold, these words may be said. The program does not
+/// prove the rule, which `trust` names; it does check that each conclusion by it has claims of these forms.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Rule {
+    /// The forms, in order. A cell that starts with "?" stands for any value, the same one everywhere in the rule.
+    pub when: Vec<Needed>,
+    /// What follows, with `{a}` for the value of "?a".
+    pub says: Names,
+    pub because: String,
+}
 /// A thing with a name of its own, where it is read, and the others it relates to.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1117,6 +1140,9 @@ pub struct Entry {
     /// The claim of another book that proves what is cited: the shelf says whether it still does.
     #[serde(default, rename = "provedIn", skip_serializing_if = "Option::is_none")]
     pub proved_in: Option<ProvedIn>,
+    /// The rule a conclusion follows by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
     /// The statements a conclusion is drawn from.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub premises: Vec<String>,
@@ -1163,6 +1189,8 @@ pub struct Vocabulary {
     pub relations: IndexMap<String, Tie>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub things: IndexMap<String, Thing>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub rules: IndexMap<String, Rule>,
 }
 impl Vocabulary {
     pub fn extend(&mut self, other: &Self) {
@@ -1173,6 +1201,7 @@ impl Vocabulary {
         self.kinds.extend(other.kinds.clone());
         self.relations.extend(other.relations.clone());
         self.things.extend(other.things.clone());
+        self.rules.extend(other.rules.clone());
         self.named.extend(other.named.iter().filter(|n| !self.named.contains(n)).cloned().collect::<Vec<_>>());
     }
 }
@@ -2109,6 +2138,7 @@ pub enum Body {
     Kind(ThingKind),
     Relation(Tie),
     Thing(Thing),
+    Rule(Rule),
     Entry(Entry),
     Ask(Question),
     Database(Database),
@@ -2171,6 +2201,9 @@ impl Document {
                 }
                 Body::Thing(x) => {
                     v.things.insert(b.id.clone(), x.clone());
+                }
+                Body::Rule(x) => {
+                    v.rules.insert(b.id.clone(), x.clone());
                 }
                 Body::Named(x) => v.named.extend(x.iter().filter(|n| !v.named.contains(n)).cloned().collect::<Vec<_>>()),
                 _ => {}

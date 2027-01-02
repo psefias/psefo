@@ -100,6 +100,16 @@
         "$ref": "#/$defs/Tie"
       }
     },
+    "rules": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Rule"
+      },
+      "description": "The steps a conclusion may take, with what they need and what follows."
+    },
     "things": {
       "type": [
         "object",
@@ -1868,6 +1878,13 @@
           ],
           "description": "The claim of another book that proves what is cited: the shelf says whether it still does."
         },
+        "rule": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The rule a conclusion follows by."
+        },
         "premises": {
           "type": "array",
           "items": {
@@ -3115,6 +3132,251 @@
         "says"
       ],
       "description": "The same relation said from its other side."
+    },
+    "Rule": {
+      "type": "object",
+      "properties": {
+        "when": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Needed"
+          },
+          "description": "The forms, in order. A cell that starts with \"?\" stands for any value, the same one everywhere in the rule."
+        },
+        "says": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What follows, with `{a}` for the value of \"?a\"."
+        },
+        "because": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "when",
+        "says",
+        "because"
+      ],
+      "description": "A step that a book may take many times: when claims of these forms hold, these words may be said. The program does not\nprove the rule, which `trust` names; it does check that each conclusion by it has claims of these forms."
+    },
+    "Needed": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "with": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "required": [
+            "by",
+            "with"
+          ],
+          "description": "A conclusion by a rule, with the values its words had: `by reads_more a \"?x\", b \"?y\"`."
+        },
+        {
+          "$ref": "#/$defs/Entry"
+        }
+      ],
+      "description": "The form of a statement that a rule needs."
+    },
+    "Entry": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "value": true,
+        "exact": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Exact decimal string when a numeric literal exceeds IEEE-754 f64 exactness (e.g. 20-digit accounting amounts)."
+        },
+        "decimals": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "claim": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accessed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "printed": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the text shows when it is not the value: a name in the place of its code, a year without grouping."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the number is, in a few words: \"% das cadeiras\". A limit of its reading is a note."
+        },
+        "query": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A number that still has a query of its own instead of a claim."
+        },
+        "ranAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When who wrote the entry ran its query. The checker's moment is in the record."
+        },
+        "rows": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": true
+          },
+          "description": "The table the query answers, when the book prints it whole; the value is then how many rows it has."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tables of the book these rows go to."
+        },
+        "prelude": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What a share or a rate is counted in: \"valid votes\". A claim has it in its measure."
+        },
+        "period": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "editorial": {
+          "type": "boolean",
+          "description": "A number of the text that no data gives: the year of the election before."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why a sentence is unchecked, or what is missing in a gap."
+        },
+        "issue": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where a gap is being solved, for the people who make the book."
+        },
+        "provedIn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProvedIn"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The claim of another book that proves what is cited: the shelf says whether it still does."
+        },
+        "rule": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The rule a conclusion follows by."
+        },
+        "premises": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The statements a conclusion is drawn from."
+        },
+        "unless": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The statements that undo a conclusion when they hold."
+        }
+      },
+      "description": "A source outside the data: who says it, where and when it was read."
     },
     "Thing": {
       "type": "object",
@@ -5107,191 +5369,6 @@
         "closing"
       ],
       "description": "All 18 video scene kinds (1:1 parity with `SCENE_TYPES`)."
-    },
-    "Entry": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "$ref": "#/$defs/Kind"
-        },
-        "value": true,
-        "exact": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Exact decimal string when a numeric literal exceeds IEEE-754 f64 exactness (e.g. 20-digit accounting amounts)."
-        },
-        "decimals": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
-        },
-        "claim": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Claim"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "source": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "link": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "accessed": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "notes": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "by": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "printed": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "What the text shows when it is not the value: a name in the place of its code, a year without grouping."
-        },
-        "label": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "What the number is, in a few words: \"% das cadeiras\". A limit of its reading is a note."
-        },
-        "query": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "A number that still has a query of its own instead of a claim."
-        },
-        "ranAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "When who wrote the entry ran its query. The checker's moment is in the record."
-        },
-        "rows": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "items": {
-            "type": "array",
-            "items": true
-          },
-          "description": "The table the query answers, when the book prints it whole; the value is then how many rows it has."
-        },
-        "columns": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "fills": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "The tables of the book these rows go to."
-        },
-        "prelude": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "unit": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "base": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "What a share or a rate is counted in: \"valid votes\". A claim has it in its measure."
-        },
-        "period": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "editorial": {
-          "type": "boolean",
-          "description": "A number of the text that no data gives: the year of the election before."
-        },
-        "reason": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Why a sentence is unchecked, or what is missing in a gap."
-        },
-        "issue": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Where a gap is being solved, for the people who make the book."
-        },
-        "provedIn": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ProvedIn"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The claim of another book that proves what is cited: the shelf says whether it still does."
-        },
-        "premises": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "The statements a conclusion is drawn from."
-        },
-        "unless": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "The statements that undo a conclusion when they hold."
-        }
-      },
-      "description": "A source outside the data: who says it, where and when it was read."
     },
     "Panel": {
       "type": "object",

@@ -215,6 +215,8 @@ fn unproved(id: &str, e: &Entry) -> Option<String> {
             format!("{id}: {}", all.join("; "))
         }
         (Some(_), _) => return None,
+        // the rule is what is taken on trust: the program checked the step
+        (None, Kind::Concluded) if e.rule.is_some() => return None,
         (None, Kind::Concluded) => {
             format!("{id} follows from {}: the step is of who wrote it{}", e.premises.join(", "), of(&e.reason))
         }
@@ -261,6 +263,12 @@ fn taken(b: &Book, measures: &IndexSet<String>, data: &[String]) -> Vec<String> 
     }
     out
 }
+/// The rule a conclusion follows by.
+fn rule(b: &Book, e: &Entry) -> Option<String> {
+    let id = e.rule.as_ref()?;
+    let r = b.vocabulary.rules.get(id)?;
+    Some(format!("rule {id} is taken as true: {}", r.because))
+}
 /// What the proof of one statement rests on; none when there is no such statement.
 pub fn rests(b: &Book, id: &str, answers: &IndexMap<String, Evaluation>) -> Option<Rests> {
     let entries = b.all.entries();
@@ -272,6 +280,7 @@ pub fn rests(b: &Book, id: &str, answers: &IndexMap<String, Evaluation>) -> Opti
     let (mut data, mut trusts): (IndexSet<String>, Vec<String>) = (IndexSet::new(), vec![]);
     for (id, e) in all.iter().filter_map(|id| entries.get_key_value(id)) {
         trusts.extend(unproved(id, e));
+        trusts.extend(rule(b, e));
         if let Some(c) = &e.claim {
             used.add(Use::of(c, &b.vocabulary.terms));
             data.extend(prints::tables(&b.vocabulary, c))
@@ -295,6 +304,7 @@ pub fn rests(b: &Book, id: &str, answers: &IndexMap<String, Evaluation>) -> Opti
 pub fn trusts(b: &Book) -> Vec<String> {
     let entries = b.all.entries();
     let mut out: Vec<String> = entries.iter().filter_map(|(id, e)| unproved(id, e)).collect();
+    out.extend(entries.values().filter_map(|e| rule(b, e)).collect::<IndexSet<_>>());
     let data: Vec<String> = b.all.datasets().keys().map(|d| (*d).to_owned()).collect();
     out.extend(taken(b, &b.vocabulary.measures.keys().cloned().collect(), &data));
     out

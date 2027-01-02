@@ -212,6 +212,9 @@ impl Writer<'_> {
         (keys_of(rows, u, &name, within) == [key.clone()]).then(|| quote(&name))
     }
     fn entity(&self, set: &Set, key: &Value) -> String {
+        if key.as_str().is_some_and(|k| k.starts_with('?')) {
+            return cell(key);
+        }
         if let Some(u) = self.v.universes.get(&set.over) {
             if u.label.is_none() {
                 return if key.is_number() { format!("{} {}", column(&u.key), cell(key)) } else { cell(key) };
@@ -858,6 +861,26 @@ impl Writer<'_> {
                 out.extend(r.inverse.as_ref().map(|i| format!("inverse {}{}", word(&i.name), said(&i.says))));
                 out
             }
+            Body::Rule(r) => {
+                let mut out: Vec<String> = vec![];
+                for n in &r.when {
+                    let e = match n {
+                        Needed::Concluded { by, with } => {
+                            let with = with.iter().map(|(k, x)| format!("{} {}", column(k), cell(x))).collect::<Vec<_>>();
+                            out.push(format!("when by {} {}", word(by), with.join(", ")));
+                            continue;
+                        }
+                        Needed::Claim(e) => e,
+                    };
+                    let Some(c) = &e.claim else { continue };
+                    let mut lines = self.statement(e, c).0.into_iter();
+                    out.extend(lines.next().map(|l| format!("when {l}")));
+                    out.extend(lines.map(|l| format!("  {l}")))
+                }
+                out.push(format!("says{}", said(&r.says)));
+                out.push(format!("because {}", quote(&r.because)));
+                out
+            }
             Body::Thing(t) => {
                 let also = (!t.also.is_empty()).then(|| format!("also {}", quotes(&t.also)));
                 let end = |e: &String| if is_plain_name(e) { word(e) } else { quote(e) };
@@ -1172,6 +1195,7 @@ impl Writer<'_> {
                     };
                     return origin(&e.origin)
                         .into_iter()
+                        .chain(e.rule.iter().map(|r| format!("by {}", word(r))))
                         .chain(names("from", &e.premises))
                         .chain(names("unless", &e.unless))
                         .chain(e.proved_in.iter().map(|p| format!("proved_in {} claim {}", word(&p.book), word(&p.claim))))
@@ -1565,6 +1589,7 @@ impl Writer<'_> {
             Body::Kind(_) => "kind",
             Body::Relation(_) => "relation",
             Body::Thing(_) => "thing",
+            Body::Rule(_) => "rule",
             Body::Ask(_) => "ask",
             Body::Entry(e) => match e.kind {
                 Kind::Cited => "cited",

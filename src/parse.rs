@@ -351,7 +351,8 @@ impl<'a> Parser<'a> {
             self.next();
             return self.cell();
         }
-        if u.label.is_none() || at.kind != T::String {
+        // any entity, in the form of a rule
+        if u.label.is_none() || at.kind != T::String || at.text.starts_with('?') {
             return self.cell();
         }
         let name = self.string("a name")?;
@@ -3442,6 +3443,12 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+        // what a conclusion of the text is drawn from is there for it, to the last one
+        let mut drawn: Vec<String> = all_used.iter().cloned().collect();
+        while let Some(id) = drawn.pop() {
+            let Some(e) = passage.entries.get(&id) else { continue };
+            drawn.extend(e.premises.iter().chain(&e.unless).filter(|p| all_used.insert((*p).clone())).cloned())
+        }
         for id in passage.entries.keys() {
             if !all_used.contains(id) {
                 let first_tok = text_lines.values().next().unwrap();
@@ -4587,6 +4594,7 @@ impl<'a> Parser<'a> {
             }
             "concluded" => {
                 let id = self.name("an id")?;
+                let rule = if self.word("by") { Some(self.name("a rule")?) } else { None };
                 self.need_or(
                     "from",
                     "E103",
@@ -4595,11 +4603,11 @@ impl<'a> Parser<'a> {
                 let premises = self.list(|p| p.name("a statement"))?;
                 let unless = if self.word("unless") { self.list(|p| p.name("a statement"))? } else { vec![] };
                 let reason = self.string_after("because", "how it follows")?;
-                if reason.as_ref().is_none_or(|r| r.trim().is_empty()) {
-                    return self.fail("E103", "a conclusion says how it follows: because \"…\"");
+                if rule.is_none() && reason.as_ref().is_none_or(|r| r.trim().is_empty()) {
+                    return self.fail("E103", "a conclusion says how it follows: by RULE, or because \"…\"");
                 }
                 let notes = self.notes()?;
-                block(id, Body::Entry(Entry { kind: Kind::Concluded, premises, unless, reason, notes, ..Entry::default() }))
+                block(id, Body::Entry(Entry { kind: Kind::Concluded, rule, premises, unless, reason, notes, ..Entry::default() }))
             }
             "gap" => {
                 let id = self.name("an id")?;
@@ -4665,6 +4673,29 @@ impl<'a> Parser<'a> {
                     None
                 };
                 block(id, Body::Relation(Tie { from, to, says, inverse }))
+            }
+            "rule" => {
+                let id = self.name("a name")?;
+                let mut when = vec![];
+                while self.word("when") {
+                    when.push(if self.word("by") {
+                        let by = self.name("a rule")?;
+                        let with = self.filter()?;
+                        Needed::Concluded { by, with: with.into_iter().collect() }
+                    } else {
+                        Needed::Claim(Box::new(self.statement()?))
+                    });
+                }
+                if when.is_empty() {
+                    return self.fail("E103", "a rule says what it needs: when CLAIM, with \"?a\" for any value");
+                }
+                self.need("says")?;
+                let says = self.in_languages("what follows")?;
+                let because = self.string_after("because", "why it follows")?.filter(|b| !b.trim().is_empty());
+                let Some(because) = because else {
+                    return self.fail("E103", "a rule says why it is taken as true: because \"…\"");
+                };
+                block(id, Body::Rule(Rule { when, says, because }))
             }
             "thing" => {
                 let id = self.name("a name")?;
@@ -4823,6 +4854,7 @@ impl<'a> Parser<'a> {
                         "kind",
                         "relation",
                         "thing",
+                        "rule",
                         "prelude",
                         "database",
                         "source",
@@ -4838,7 +4870,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, kind, relation, thing, prelude, database, source, dataset, record, queried, editorial, book, {}, not {}{}",
+                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, kind, relation, thing, rule, prelude, database, source, dataset, record, queried, editorial, book, {}, not {}{}",
                         desk.collect::<Vec<_>>().join(", "),
                         Self::describe(&head),
                         hint(near)
@@ -4874,7 +4906,7 @@ impl<'a> Parser<'a> {
     }
 }
 
-const VOCABULARY: [&str; 9] = ["period", "universe", "measure", "term", "named", "dataset", "kind", "relation", "thing"];
+const VOCABULARY: [&str; 10] = ["period", "universe", "measure", "term", "named", "dataset", "kind", "relation", "thing", "rule"];
 
 /// Reads a text. `outer`: definitions from other texts. `rows`: without them a text names entities by key. The document
 /// holds the blocks without problems; a caller that finds problems does not use it.
@@ -4968,7 +5000,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let mine = match step {
                 0 => ["period", "universe", "named", "dataset", "kind", "relation", "thing"].contains(&kind),
                 1 => kind == "measure" && !is_derived,
-                3 => kind == "term",
+                3 => kind == "term" || kind == "rule",
                 _ => !VOCABULARY.contains(&kind),
             };
             if !mine {
@@ -5005,6 +5037,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     seen.extend(outer.measures.keys().map(|k| format!("measure {k}")));
     seen.extend(outer.terms.keys().map(|k| format!("term {k}")));
     seen.extend(outer.kinds.keys().map(|k| format!("kind {k}")));
+    seen.extend(outer.rules.keys().map(|k| format!("rule {k}")));
     seen.extend(outer.relations.keys().map(|k| format!("relation {k}")));
     seen.extend(outer.things.keys().map(|k| format!("thing {k}")));
     for (b, g) in blocks.iter().zip(&groups) {

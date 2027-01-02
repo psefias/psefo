@@ -6,8 +6,8 @@ What it does not do is read a .psefo: the tree comes from `psefo tree`, so an er
 A claim that it does not know how to prove is counted and named, never passed over in silence.
 
     psefo tree book/*.psefo > tree.json
-    psefo check book/*.psefo --data data --json > answers.json
-    python3 second/verify.py tree.json data --against answers.json
+    psefo check book/*.psefo --data data --json > answers.json 2> warnings.txt
+    python3 second/verify.py tree.json data --against answers.json --told warnings.txt
 """
 import argparse
 import collections
@@ -15,6 +15,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import sys
 import unicodedata
 from fractions import Fraction as F
@@ -763,9 +764,73 @@ def answers_of(tree, folder):
     return out
 
 
+def fits(form, got, given):
+    """Whether two parts of a tree are the same, when "?a" in the form stands for one value, any."""
+    if isinstance(form, str) and len(form) > 1 and form[0] == "?":
+        return given.setdefault(form[1:], got) == got
+    if isinstance(form, list) and isinstance(got, list):
+        return len(form) == len(got) and all(fits(f, g, given) for f, g in zip(form, got))
+    if isinstance(form, dict) and isinstance(got, dict):
+        return form.keys() == got.keys() and all(fits(form[k], got[k], given) for k in form)
+    return type(form) is type(got) and form == got
+
+
+def conclusions(tree, answers):
+    """Each conclusion of a tree: "holds", "falls", "not known", or "no step" when its rule does not give it."""
+    entries, rules, out, values = tree["numbers"], tree.get("rules", {}), {}, {}
+
+    def step(id_, e):
+        rule = rules.get(e["rule"])
+        if rule is None or len(rule["when"]) != len(e["premises"]):
+            return None
+        given = {}
+        for name, needed in zip(e["premises"], rule["when"]):
+            other = entries.get(name, {})
+            if "by" in needed and "with" in needed:
+                of = values.get(name) if other.get("rule") == needed["by"] else None
+                if of is None or not all(k in of and fits(f, of[k], given) for k, f in needed["with"].items()):
+                    return None
+            else:
+                if "claim" not in other or not fits(needed["claim"], other["claim"], given):
+                    return None
+                # a size that the form says is a part of it
+                if "value" in needed and needed["value"] != other.get("value"):
+                    return None
+        return given
+
+    def state(name, path):
+        e = entries.get(name)
+        if e is None or name in path:
+            return "no step"
+        if "claim" in e:
+            return {"true": "holds", "false": "falls", "unproven": "falls"}.get(answers.get(name), "not known")
+        if e.get("kind") in ("unchecked", "gap"):
+            return "falls"
+        if e.get("kind") != "concluded":
+            return "holds"
+        if name not in out:
+            below = [state(p, path + [name]) for p in e["premises"]]
+            against = [state(p, path + [name]) for p in e.get("unless", [])]
+            if e.get("rule") is not None:
+                values[name] = step(name, e)
+            if "no step" in below + against or values.get(name, {}) is None:
+                out[name] = "no step"
+            elif "falls" in below or "holds" in against:
+                out[name] = "falls"
+            else:
+                out[name] = "not known" if "not known" in below + against else "holds"
+        return out[name]
+
+    for name, e in entries.items():
+        if e.get("kind") == "concluded":
+            state(name, [])
+    return out
+
+
 def main():
     a = argparse.ArgumentParser(description="Prove the claims of a Psefo tree again, with code of its own.")
     a.add_argument("tree"), a.add_argument("data"), a.add_argument("--against", help="the answer of `psefo check --json`")
+    a.add_argument("--told", help="the warnings of the same check, for its conclusions")
     a = a.parse_args()
     with open(a.tree, encoding="utf-8") as f:
         tree = json.load(f)
@@ -774,15 +839,26 @@ def main():
     print(json.dumps(collections.Counter(known.values())), f"{len(known)} of {len(own)} claims proved again")
     for why, n in collections.Counter(v for v in own.values() if v.startswith("not known")).most_common():
         print(f"{n:>6} {why}")
+    steps = conclusions(tree, own)
+    if steps:
+        print(f"{sum(v == 'holds' for v in steps.values())} of {len(steps)} conclusions hold")
     if not a.against:
-        return 0
+        return 1 if "no step" in steps.values() else 0
     with open(a.against, encoding="utf-8") as f:
         other = json.load(f)
+    # the answer has claims only: a conclusion that falls is in the warnings
+    told = open(a.told, encoding="utf-8").read() if a.told else None
+    fallen = None if told is None else set(re.findall(r"the conclusion (\S+) falls:", told))
     other = {k: v["verdict"] for k, v in other.get("numbers", other.get("answers", other)).items()}
     wrong = [(k, v, other.get(k)) for k, v in known.items() if other.get(k) != v]
+    same = len(known) - len(wrong)
+    for k, mine in steps.items():
+        its = mine if fallen is None else "falls" if k in fallen else "holds"
+        if mine == "no step" or mine != "not known" and mine != its:
+            wrong.append((k, mine, its))
     for k, mine, its in wrong:
         print(f"DIFFERENT {k}: here {mine}, there {its}")
-    print(f"{len(known) - len(wrong)} the same, {len(wrong)} different")
+    print(f"{same} the same, {len(wrong)} different")
     return 1 if wrong else 0
 
 

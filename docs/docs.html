@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Psefo Documentation — Complete psefo/1 Reference</title>
-<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, whole-book and video grammar (figures, tables, panels, promise, verdict, limits, dossiers, scenes, print_slot), all 45 diagnostic codes (E001–E701), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo neural, and psefo ledger.">
+<meta name="description" content="Complete multi-page Tailwind-style documentation for Psefo (psefo/1): installation, whole-book and video grammar (figures, tables, panels, promise, verdict, limits, dossiers, scenes, print_slot), all 46 diagnostic codes (E001–E701), exact rational &amp; Kleene K3 semantics, EBNF grammar, CLI, MCP, LSP, WASM, psefo neural, and psefo ledger.">
 <link rel="canonical" href="https://psefo.psefia.com/docs.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Psefo">
@@ -715,7 +715,7 @@ td { color: var(--ty-ink-2); }
         <img src="logo-mark.svg" alt="Psefo" width="26" height="26">
         <span>psefo</span>
       </a>
-      <span class="ver-pill">v0.15.0</span>
+      <span class="ver-pill">v0.16.0</span>
     </div>
 
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
@@ -833,7 +833,7 @@ td { color: var(--ty-ink-2); }
             <div class="doc-card-desc">Author complete multilingual books and data videos with <code>book</code>, <code>video</code>, 18 <code>scene</code> kinds, <code>figure</code>, <code>table</code>, <code>verdict</code>, and <code>dossier</code>s.</div>
           </a>
           <a class="doc-card" href="#diagnostics">
-            <div class="doc-card-title">45 Diagnostic Codes <span>→</span></div>
+            <div class="doc-card-title">46 Diagnostic Codes <span>→</span></div>
             <div class="doc-card-desc">Every code from <code>#e001</code> to <code>#e613</code> with filters, rules, and repair examples.</div>
           </a>
           <a class="doc-card" href="index.html">
@@ -849,10 +849,10 @@ td { color: var(--ty-ink-2); }
         <h2 id="overview-guarantees">Five Structural Guarantees</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.15.0</code></th></tr></thead>
+            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.16.0</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
-              <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>45 stable diagnostic codes (<code>E001</code>–<code>E701</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
+              <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>46 stable diagnostic codes (<code>E001</code>–<code>E701</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
               <tr id="guarantee-rational"><td><strong>3. Exact Rationals &amp; Intervals</strong><a class="row-anchor" href="#guarantee-rational">#</a></td><td>Zero IEEE-754 <code>f64</code>: arbitrary-precision reduced rationals (<code>BigUint</code>/<code>Rat</code> in base 2³² limbs) + exact pre-rounded intervals <code>± 1/(2·10^N)</code>.</td></tr>
               <tr id="guarantee-kleene"><td><strong>4. Strong Kleene K3 Logic</strong><a class="row-anchor" href="#guarantee-kleene">#</a></td><td>Every claim evaluates to <code>true</code>, <code>false</code>, or <code>unproven</code>. Missing rows and zero denominators never coerce silently to zero.</td></tr>
               <tr id="guarantee-provenance"><td><strong>5. Level-3 Provenance &amp; Ledger</strong><a class="row-anchor" href="#guarantee-provenance">#</a></td><td>Four canonical SHA-256 prints + composite <code>proof</code> print + 10-status causal <code>recheck</code> + offline RFC 6962/Ed25519 receipts via <code>psefo ledger</code>.</td></tr>
@@ -891,7 +891,7 @@ td { color: var(--ty-ink-2); }
         <p>That is the whole of Psefo: one crate and one program with the compiler, the readers of outside sources, the signed ledger (<code>psefo::ledger</code>), the neural layers (<code>psefo::neural</code>), and the MCP and LSP servers built directly into <code>psefo</code>.</p>
 
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
-        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.15.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.16.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
@@ -909,7 +909,7 @@ td { color: var(--ty-ink-2); }
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
-psefo = { version = "0.15.0", default-features = false }   # the language and the verifier alone</code></pre>
+psefo = { version = "0.16.0", default-features = false }   # the language and the verifier alone</code></pre>
         </div>
         <p>Three parts are optional, and on by default:</p>
         <div class="table-wrap">
@@ -1281,6 +1281,7 @@ psefo p1
               <tr><td>A size or a movement in words</td><td><code>{growth: almost tripled}</code></td><td>The claim proves the words, in each language (<a href="#e308"><code>E308</code></a>).</td></tr>
               <tr><td>What somebody said</td><td><code>quote … said_by</code></td><td>The archived text has the words and the name.</td></tr>
               <tr><td>An idea drawn from others</td><td><code>concluded … from</code></td><td>Every statement it is drawn from holds.</td></tr>
+              <tr><td>An idea by a rule</td><td><code>concluded … by RULE from</code></td><td>The same, and its statements have the form that the rule needs.</td></tr>
               <tr><td>What another book proves</td><td><code>proved_in BOOK claim ID</code></td><td>The other book still proves it, with this value.</td></tr>
               <tr><td>What a source says</td><td><code>cited</code></td><td>A source is named. Nobody computed it.</td></tr>
               <tr><td>What nobody checked, or is missing</td><td><code>unchecked</code>, <code>gap</code></td><td>The text says so, with the reason.</td></tr>
@@ -1311,6 +1312,31 @@ psefo p1
         </div>
         <p><code>{=busier}</code> ties it to its sentence. It falls when a statement after <code>from</code> is false, unproven, unchecked or missing, or when one after <code>unless</code> holds. It is never called proved: the step is of who wrote it.</p>
 
+        <h2 id="proofs-rules">A Rule: the Step Is Checked Too</h2>
+        <p>A rule is a step written once, for every conclusion that takes it: the form of the claims it needs, and the words that follow.</p>
+        <div class="code-block">
+          <div class="code-hd"><span>book.psefo</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">rule reads_more
+  when loans of city "?a"
+    is higher_than
+    loans of city "?b"
+  says pt "{a} lê mais que {b}" en "{a} reads more than {b}"
+  because "a loan is a book that was read"
+
+rule reads_more_through
+  when by reads_more a "?x", b "?y"
+  when by reads_more a "?y", b "?z"
+  says pt "{x} lê mais que {z}" en "{x} reads more than {z}"
+  because "more than more is more"</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-hd"><span>book.psefo</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">concluded north_south
+  by reads_more
+  from north_over_south</code></pre>
+        </div>
+        <p><code>{north_south}</code> prints "North reads more than South": nobody writes the conclusion by hand. Each statement after <code>from</code> has to have the form in its place after <code>when</code>, and <code>"?a"</code> is one value in the whole rule; another form is refused (<a href="#e309"><code>E309</code></a>). The second rule needs what the first one concludes, so steps make a chain, and one false claim brings down every conclusion above it. The rule itself is not proved: <code>psefo trust</code> names it with its <code>because</code>.</p>
+
         <h2 id="proofs-commands">Ask the Whole Book, or All of Them</h2>
         <div class="code-block">
           <div class="code-hd"><span>shell</span><button type="button" class="copy-btn">Copy</button></div>
@@ -1327,7 +1353,7 @@ psefo trust book.psefo</code></pre>
         <ul>
           <li>That a sentence speaks of what its claim measures.</li>
           <li>That a quote is of the person whose name is in the same text, its day, or that a translation is right.</li>
-          <li>That a conclusion follows from its premises, or that a cause is a cause.</li>
+          <li>That a rule is right, that a conclusion without a rule follows from its premises, or that a cause is a cause.</li>
           <li>That the frozen rows are right.</li>
           <li><code>coverage</code> and <code>--strict</code> know words and not meaning: a statement without a number, a size, a strong word or a quote is read as prose.</li>
         </ul>
@@ -1373,7 +1399,7 @@ psefo trust book.psefo</code></pre>
       <!-- PAGE 8: DIAGNOSTIC CODES (E001-E701) -->
       <section class="doc-page" id="diagnostics" data-group="Formal Specification" data-title="Diagnostic Codes (E001–E701)">
         <div class="breadcrumb">Formal Specification <span>/</span> Diagnostic Codes</div>
-        <h1 id="diagnostics-top">All 45 Diagnostic Codes (<code>E001</code>–<code>E701</code>)</h1>
+        <h1 id="diagnostics-top">All 46 Diagnostic Codes (<code>E001</code>–<code>E701</code>)</h1>
         <p class="lead">Static checks (<code>E001</code>–<code>E401</code>, <code>E601</code>–<code>E602</code>, <code>E610</code>, <code>E612</code>–<code>E613</code>) execute <strong>before reading a single data row</strong>; <code>E402</code>–<code>E404</code>, <code>E604</code>–<code>E607</code>, and <code>E611</code> verify frozen digests, dataset controls, chart invariants, map keys, editorial verdicts, and video scene semantics. Click any <code>#</code> link beside a code (e.g. <code>#e101</code>, <code>#e213</code>, <code>#e305</code>, <code>#e402</code>, <code>#e501</code>, <code>#e607</code>, <code>#e612</code>) to copy its direct permanent anchor URL.</p>
 
         <h2 id="diag-table">Complete Filterable Reference</h2>
@@ -1592,7 +1618,7 @@ psefo trust book.psefo</code></pre>
               <tr id="mcp-psefo_fmt"><td><code>psefo_fmt</code><a class="row-anchor" href="#mcp-psefo_fmt">#</a></td><td>Format <code>.psefo</code> source into lossless canonical form.</td></tr>
               <tr id="mcp-psefo_sql"><td><code>psefo_sql</code><a class="row-anchor" href="#mcp-psefo_sql">#</a></td><td>Render parameterized frozen dataset SQL query.</td></tr>
               <tr id="mcp-psefo_standard"><td><code>psefo_standard</code><a class="row-anchor" href="#mcp-psefo_standard">#</a></td><td>Return the standard, the language reference, the grammar or a JSON Schema.</td></tr>
-              <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 45 stable diagnostic codes and descriptions.</td></tr>
+              <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 46 stable diagnostic codes and descriptions.</td></tr>
               <tr id="mcp-psefo_day"><td><code>psefo_day</code><a class="row-anchor" href="#mcp-psefo_day">#</a></td><td>Format ISO-8601 calendar dates into locale strings.</td></tr>
               <tr id="mcp-psefo_query"><td><code>psefo_query</code><a class="row-anchor" href="#mcp-psefo_query">#</a></td><td>Only when <code>psefo mcp</code> starts with <code>--host</code> or <code>--allow</code>: read rows from an allowed source. They are kept by their <code>rows_sha256</code>, and <code>psefo_check</code> verifies claims over them without the rows passing through the agent again.</td></tr>
             </tbody>
@@ -1822,6 +1848,7 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
     ['E306', 'Passage', 'A table, figure or chapter reference points outside the chapters, where nothing has a chapter number.'],
     ['E307', 'Passage', 'A thing that is declared, a law for one, is typed by hand in a text instead of said by its slot.'],
     ['E308', 'Passage', 'Words bound to a claim say what the claim does not prove, or what no claim can.'],
+    ['E309', 'Passage', 'A conclusion by a rule, and its statements do not have the form that the rule needs.'],
     ['E401', 'Runtime', 'Numeric literal or decimal exponent exceeds supported safe rational bounds.'],
     ['E402', 'Runtime', 'Dataset or documentary artifact SHA-256 mismatch: frozen bytes do not match declared sha256.'],
     ['E403', 'Runtime', 'A table, figure or dossier of a psefo cannot be read from the frozen rows.'],
@@ -1871,7 +1898,7 @@ psefo ledger export  receipt.json --format prov-dm      # or c2pa, sigstore</cod
   }
 
   function highlightPsefo(src) {
-    const kw = /\b(said_by|translated|concluded|unless|proved_in|on|import|book|video|scene|caption|fps|narration|written_in|part|section|question|presentation|method|appendix|kind|cover_art|cover_alt|fact|audience|named|classes|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|ask|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|choropleth|symbol_map|bubble_map|spike_map|cartogram|race|beeswarm|histogram|dot_plot|donut|pie|marimekko|sankey|horizon|calendar_heatmap|scatter|difference|ridgeline|pyramid|pack|partition|parallel_sets|hexbin|table|order|asc|desc|lookup|ranking|first|with|column|columns|labels|row|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|less_than|share_of|higher_than|lower_than|equal_to|different_from|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|database|frozen_on|snapshot|dataset|storage|rows|sha256|rows_sha256|sql|query|source|address|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|quote|text_sha256|normalize|offset|absence|not_informed|searched|url|reason|reference|doi|snapshot_sha256|adjudication|coders|verdicts|decision|agreed|min_agreement|en|pt|es|fr|de)\b/g;
+    const kw = /\b(rule|when|says|said_by|translated|concluded|unless|proved_in|on|import|book|video|scene|caption|fps|narration|written_in|part|section|question|presentation|method|appendix|kind|cover_art|cover_alt|fact|audience|named|classes|outputs|format|style|accent|period|covers|to|data_as_of|name|universe|join|prefix|from|only|key|label|size|measure|value|ratio|sum|count_rows|leader_of|by|unit|base|during|each|rounded|absent|is|because|term|means|and|or|not|ask|claim|cited|unchecked|gap|psefo|contains|figure|shows|over|as|line|area|stacked_bars|normalized|diverging|slope|box|waffle|treemap|map|choropleth|symbol_map|bubble_map|spike_map|cartogram|race|beeswarm|histogram|dot_plot|donut|pie|marimekko|sankey|horizon|calendar_heatmap|scatter|difference|ridgeline|pyramid|pack|partition|parallel_sets|hexbin|table|order|asc|desc|lookup|ranking|first|with|column|columns|labels|row|words|says|highlight|panel|promise|norm|text|scope|urn|verdict|statement|state|proved|refuted|pending|not_disclosed|detail|rule|delta|limits|steps|badge|item|cue|dossier|field|of|in|for|have|all|some|no|most|number|percent|points|times|more_than|less_than|share_of|higher_than|lower_than|equal_to|different_from|change|rise|fall|previous|the|lowest|highest|without_ties|tied_with|exact|decimals|top|bottom|except|where|simple|mean|weighted_by|median|percentile|total|database|frozen_on|snapshot|dataset|storage|rows|sha256|rows_sha256|sql|query|source|address|control|every|within|public|institution|survey|record|at|engine|result|print|signed|true|false|unproven|quote|text_sha256|normalize|offset|absence|not_informed|searched|url|reason|reference|doi|snapshot_sha256|adjudication|coders|verdicts|decision|agreed|min_agreement|en|pt|es|fr|de)\b/g;
     return src.split('\n').map(function (line) {
       if (/^\s*#/.test(line)) return '<span class="tok-cmt">' + escHtml(line) + '</span>';
       return outsideStrings(line, function (part) { return part
