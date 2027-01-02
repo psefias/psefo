@@ -367,7 +367,36 @@ pub fn generate_hard_negatives(claim_psefo: &str) -> Vec<HardNegative> {
         }
     }
 
+    // 9. Move to the next year
+    let year = text.match_indices("year ").map(|(i, w)| i + w.len());
+    let year = year.filter_map(|i| Some((i, text.get(i..i + 4)?.parse::<u32>().ok()?))).last();
+    if let Some((i, y)) = year {
+        out.push(HardNegative {
+            mutation: "shift_year".into(),
+            psefo: format!("{}{}{}", &text[..i], y + 1, &text[i + 4..]),
+            reason: format!("Another year ({y} -> {})", y + 1),
+        });
+    }
+
     out
+}
+
+/// The claim about another measure of the same unit, which a sentence may be taken for.
+pub(crate) fn swap_measure(claim: &str, v: &crate::model::Vocabulary) -> Option<HardNegative> {
+    let word = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '.');
+    let places = |id: &str| {
+        let alone = |i: &usize| {
+            !claim[..*i].ends_with(word) && !claim[*i + id.len()..].starts_with(word) && claim[..*i].matches('"').count() % 2 == 0
+        };
+        claim.match_indices(id).map(|(i, _)| i).find(alone)
+    };
+    let (at, id, m) = v.measures.iter().filter_map(|(id, m)| Some((places(id)?, id, m))).min_by_key(|(at, ..)| *at)?;
+    let (other, _) = v.measures.iter().find(|(o, x)| *o != id && x.unit == m.unit && !claim.contains(o.as_str()))?;
+    Some(HardNegative {
+        mutation: "swap_measure".into(),
+        psefo: format!("{}{other}{}", &claim[..at], &claim[at + id.len()..]),
+        reason: format!("Another measure ({id} -> {other})"),
+    })
 }
 
 fn find_ordinal(text: &str) -> Option<(usize, usize, u64)> {

@@ -57,9 +57,15 @@ impl FrozenData {
         let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         for entry in entries.flatten() {
             let path = entry.path();
-            let Some(name) = path.file_name().and_then(|n| n.to_str()).and_then(|s| s.strip_suffix(".jsonl")) else {
+            let Some(file) = path.file_name().and_then(|n| n.to_str()) else { continue };
+            #[cfg(feature = "parquet")]
+            if let Some(name) = file.strip_suffix(".parquet") {
+                let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                shas.insert(name.to_owned(), prints::sha256(&bytes));
+                tables.insert(name.to_owned(), crate::parquet::read_file(&path, None)?);
                 continue;
-            };
+            }
+            let Some(name) = file.strip_suffix(".jsonl") else { continue };
             let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let text = std::str::from_utf8(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
             let mut rows = Vec::new();

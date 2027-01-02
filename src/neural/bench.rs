@@ -218,21 +218,22 @@ pub fn evaluate_corpus(book_dirs: &[PathBuf]) -> Result<BenchmarkSuiteReport, St
 
     // Alignment 80/20 split grouped by claim index so positive + its hard negatives stay in the same fold (no leakage)
     let align_raw = fs::read_to_string(tmp.join("alignment.jsonl")).unwrap_or_default();
-    let mut align_groups: Vec<(String, String, bool)> = Vec::new();
+    let mut align_groups: Vec<(String, String, bool, String)> = Vec::new();
     for line in align_raw.lines().filter(|l| !l.trim().is_empty()) {
         if let Ok(v) = serde_json::from_str::<Value>(line)
             && let (Some(s), Some(c), Some(y)) = (v["sentence"].as_str(), v["claim_psefo"].as_str(), v["label"].as_i64())
         {
-            align_groups.push((s.to_owned(), c.to_owned(), y == 1));
+            align_groups.push((s.to_owned(), c.to_owned(), y == 1, format!("{} {}", v["book"], v["claim_id"])));
         }
     }
     if align_groups.len() >= 10 {
-        // Assign fold by claim group: start a new group index whenever label == true (`positive` row).
+        // Assign fold by claim: its sentences in all languages and their negatives stay together.
         let mut train = Vec::new();
         let mut test = Vec::new();
         let mut grp_idx = 0usize;
-        for (s, c, y) in &align_groups {
-            if *y {
+        let mut last = None;
+        for (s, c, y, of) in &align_groups {
+            if last.replace(of) != Some(of) {
                 grp_idx += 1;
             }
             if grp_idx.is_multiple_of(5) {
@@ -265,7 +266,7 @@ pub fn evaluate_corpus(book_dirs: &[PathBuf]) -> Result<BenchmarkSuiteReport, St
 
     let _ = fs::remove_dir_all(&tmp);
     Ok(BenchmarkSuiteReport {
-        corpus_books_passed: usize::from(stats.autoformalization > 0) * book_dirs.len(),
+        corpus_books_passed: book_dirs.len() - stats.skipped.len(),
         corpus_claims: stats.autoformalization,
         corpus_alignment_pairs: stats.alignment,
         corpus_detection_samples: stats.detection,

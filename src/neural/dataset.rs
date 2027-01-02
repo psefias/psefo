@@ -1,15 +1,20 @@
 //! Dataset flywheel: export JSONL training sets for all 3 neuro-symbolic layers directly from `.psefo` books.
-use crate::book;
+//! What a model learns from is what the book says: the sentence with its numbers, the blocks that its claim reads, and the
+//! verdict that the data give. What is not known is null, and never true.
+use crate::book::{self, Book};
 use crate::neural::{
-    alignment::{canonical_reading, generate_hard_negatives},
+    alignment::{HardNegative, canonical_reading, generate_hard_negatives, swap_measure},
     detector::{ClaimDetector, split_sentences},
+    reward::FrozenData,
 };
-use indexmap::IndexMap;
+use crate::{Verdict, pack, speech, thing};
+use indexmap::{IndexMap, IndexSet};
 use serde::Serialize;
 use serde_json::json;
 use std::{
+    collections::HashMap,
     fs,
-    io::Write,
+    io::{BufWriter, Write},
     path::{Path, PathBuf},
 };
 
@@ -18,6 +23,19 @@ pub struct ExportStats {
     pub autoformalization: usize,
     pub alignment: usize,
     pub detection: usize,
+    /// Claims that no sentence says, or whose sentence does not print: they have a reading made by the program.
+    pub without_sentence: usize,
+    /// Lines with no verdict, neither of the data nor recorded.
+    pub without_verdict: usize,
+    /// Books that gave nothing, and why.
+    pub skipped: Vec<Problem>,
+    /// Books whose data were not read, and why: their verdicts are the recorded ones.
+    pub unchecked: Vec<Problem>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Problem {
+    pub book: String,
+    pub why: String,
 }
 
 fn collect_psefo_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -68,7 +86,8 @@ fn extract_blocks(text: &str) -> (Vec<String>, IndexMap<String, String>, Vec<Str
         let mut parts = trimmed.split_whitespace();
         let kw = parts.next().unwrap_or("");
         match kw {
-            "book" | "database" | "dataset" | "period" | "universe" | "measure" | "term" => {
+            // where the rows come from is long, and says nothing of what a claim may say
+            "period" | "universe" | "measure" | "term" | "kind" | "relation" | "thing" | "series" | "import" => {
                 vocab.push(block);
             }
             "claim" => {
@@ -122,111 +141,248 @@ fn extract_blocks(text: &str) -> (Vec<String>, IndexMap<String, String>, Vec<Str
     (vocab, claims, prose_lines)
 }
 
+/// The names in a block: words out of the texts for people, and the names of data, which are written as texts.
+fn names(block: &str) -> impl Iterator<Item = &str> {
+    block.split('"').enumerate().flat_map(|(i, part)| {
+        let whole = i % 2 == 1;
+        part.split(move |c: char| !whole && !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))).filter(|w| !w.is_empty())
+    })
+}
+/// The blocks that a claim needs to be read, in the order of the book.
+struct Words<'a> {
+    blocks: &'a [String],
+    by_name: HashMap<&'a str, Vec<usize>>,
+    imports: Vec<usize>,
+}
+impl<'a> Words<'a> {
+    fn of(blocks: &'a [String]) -> Self {
+        let (mut by_name, mut imports): (HashMap<&str, Vec<usize>>, _) = (HashMap::new(), vec![]);
+        for (i, b) in blocks.iter().enumerate() {
+            match b.split_whitespace().nth(1) {
+                Some(name) if b.starts_with("import ") => {
+                    if !imports.iter().any(|x: &usize| blocks[*x] == *b) && !name.starts_with('"') {
+                        imports.push(i)
+                    }
+                }
+                Some(_) => {
+                    let id = names(b).nth(1).unwrap_or_default();
+                    by_name.entry(id).or_default().push(i)
+                }
+                None => {}
+            }
+        }
+        Self { blocks, by_name, imports }
+    }
+    fn needed(&self, claim: &str) -> String {
+        let mut taken: IndexSet<usize> = self.imports.iter().copied().collect();
+        let mut next: Vec<&str> = vec![claim];
+        while let Some(block) = next.pop() {
+            for i in names(block).filter_map(|n| self.by_name.get(n)).flatten() {
+                if taken.insert(*i) {
+                    next.push(&self.blocks[*i])
+                }
+            }
+        }
+        taken.sort_unstable();
+        taken.iter().map(|i| self.blocks[*i].as_str()).collect::<Vec<_>>().join("\n\n")
+    }
+}
+
+/// A sentence of the book as its reader sees it, with what its slots print.
+struct Said {
+    language: String,
+    sentence: String,
+    /// The words of the slot of the claim: a sentence may say many.
+    says: String,
+}
+/// The sentences that say each claim.
+fn sentences(b: &Book) -> HashMap<String, Vec<Said>> {
+    let things = thing::Index::of_book(&b.vocabulary, &b.all);
+    let mut out: HashMap<String, Vec<Said>> = HashMap::new();
+    let (psefos, scenes, entries) = (b.all.psefos(), b.all.scenes(), b.all.entries());
+    for (language, text) in psefos.values().flat_map(|p| &p.texts).chain(scenes.values().flat_map(|s| &s.captions)) {
+        for (raw, ..) in split_sentences(text) {
+            let Ok(sentence) = speech::shown(&entries, &things, &raw, language) else { continue };
+            for slot in raw.split('{').skip(1).filter_map(|x| x.split('}').next()) {
+                let id = slot.trim().trim_start_matches('=').split_whitespace().next().unwrap_or_default();
+                let all = out.entry(id.to_owned()).or_default();
+                if all.iter().any(|s| s.language == *language && s.sentence == sentence) {
+                    continue;
+                }
+                let says = speech::shown(&entries, &things, &format!("{{{slot}}}"), language).unwrap_or_default();
+                all.push(Said { language: language.clone(), sentence: sentence.clone(), says })
+            }
+        }
+    }
+    out
+}
+
+/// One book is whole in one part, so that no model is tried on a book it has read.
+fn part(book: &str) -> &'static str {
+    match crate::prints::sha256(book.as_bytes()).bytes().next() {
+        Some(b'0' | b'1') => "test",
+        Some(b'2') => "validation",
+        _ => "train",
+    }
+}
+
+struct Lines(BufWriter<fs::File>, PathBuf, usize);
+impl Lines {
+    fn new(path: PathBuf) -> Result<Self, String> {
+        let file = fs::File::create(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Self(BufWriter::new(file), path, 0))
+    }
+    fn push(&mut self, line: &serde_json::Value) -> Result<(), String> {
+        self.2 += 1;
+        writeln!(self.0, "{line}").map_err(|e| format!("{}: {e}", self.1.display()))
+    }
+    fn end(mut self) -> Result<usize, String> {
+        self.0.flush().map_err(|e| format!("{}: {e}", self.1.display()))?;
+        Ok(self.2)
+    }
+}
+
+/// The verdict of each claim by the data. None: there are none.
+fn verdicts(texts: &[(String, String)], dir: &Path) -> Option<Result<HashMap<String, Verdict>, String>> {
+    dir.is_dir().then(|| {
+        let data = FrozenData::from_dir(dir)?;
+        let b = book::book(texts.to_vec(), Some(&data), false)?;
+        book::verify_datasets(&b, &data)?;
+        Ok(book::check(&b, &data)?.0.into_iter().map(|(id, e)| (id, e.verdict)).collect())
+    })
+}
+
 pub fn export_corpus(book_dirs: &[PathBuf], out_dir: &Path) -> Result<ExportStats, String> {
     fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
-    let mut auto_lines = Vec::new();
-    let mut align_lines = Vec::new();
-    let mut detect_lines = Vec::new();
+    let mut auto = Lines::new(out_dir.join("autoformalization.jsonl"))?;
+    let mut align = Lines::new(out_dir.join("alignment.jsonl"))?;
+    let mut detect = Lines::new(out_dir.join("detection.jsonl"))?;
+    let (mut without_sentence, mut without_verdict, mut skipped, mut unchecked) = (0, 0, vec![], vec![]);
+    let detector = ClaimDetector::baseline();
 
     for bdir in book_dirs {
-        let psefo_root = if bdir.join("psefo").is_dir() { bdir.join("psefo") } else { bdir.clone() };
-        let mut pfiles = Vec::new();
-        collect_psefo_files(&psefo_root, &mut pfiles);
-        if pfiles.is_empty() {
+        let name = bdir.file_name().and_then(|n| n.to_str()).unwrap_or("book").to_owned();
+        let split = part(&name);
+        let mut skip = |why: String| skipped.push(Problem { book: name.clone(), why });
+        let own = bdir.join("psefo").is_dir();
+        let mut files = Vec::new();
+        collect_psefo_files(&if own { bdir.join("psefo") } else { bdir.clone() }, &mut files);
+        if own {
+            collect_psefo_files(&bdir.join("packages"), &mut files)
+        }
+        if files.is_empty() {
+            skip("it has no .psefo file".into());
             continue;
         }
-        let mut texts = Vec::new();
-        let mut vocab_parts = Vec::new();
-        let mut claim_blocks = IndexMap::new();
-        let mut prose_lines = Vec::new();
-        for p in &pfiles {
+        let (mut texts, mut blocks, mut claims, mut prose) = (vec![], vec![], IndexMap::new(), vec![]);
+        for p in &files {
             let src = fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            let (v, c, pl) = extract_blocks(&src);
-            vocab_parts.extend(v);
-            claim_blocks.extend(c);
-            prose_lines.extend(pl);
+            if pack::named(&src).is_none() {
+                let (v, c, pl) = extract_blocks(&src);
+                blocks.extend(v);
+                claims.extend(c);
+                prose.extend(pl)
+            }
             texts.push((p.display().to_string(), src));
         }
-        let Ok(parsed) = book::book(texts, None, true) else { continue };
-        let Ok(tree) = book::tree(&parsed) else { continue };
-        let Some(numbers) = tree["numbers"].as_object() else { continue };
-
-        let vocab_text = vocab_parts.join("\n\n");
-        let book_name = bdir.file_name().and_then(|n| n.to_str()).unwrap_or("book");
-        let data_dir = bdir.join("data").is_dir().then(|| bdir.join("data").display().to_string());
-
-        for (cid, entry) in numbers {
-            if entry.get("claim").is_none() {
+        let b = match book::book(texts.clone(), None, true) {
+            Ok(b) => b,
+            Err(why) => {
+                skip(why);
                 continue;
             }
-            let Some(block) = claim_blocks.get(cid) else { continue };
-            let reading = canonical_reading(entry);
-            let verdict = entry["evaluation"]["verdict"].as_str().unwrap_or("true");
-
-            auto_lines.push(
-                json!({
-                    "book": book_name,
-                    "claim_id": cid,
-                    "prompt": format!("Vocabulary:\n```psefo\n{vocab_text}\n```\n\nFormalize as claim `{cid}`:\n\"{reading}\""),
-                    "vocabulary": vocab_text,
-                    "completion": block,
-                    "expected_verdict": verdict,
-                    "data_dir": data_dir,
-                })
-                .to_string(),
-            );
-
-            align_lines.push(
-                json!({
-                    "book": book_name,
-                    "claim_id": cid,
-                    "sentence": reading,
-                    "claim_psefo": block,
-                    "label": 1,
-                    "mutation": "positive",
-                })
-                .to_string(),
-            );
-            for neg in generate_hard_negatives(block) {
-                align_lines.push(
-                    json!({
-                        "book": book_name,
-                        "claim_id": cid,
-                        "sentence": reading,
-                        "claim_psefo": neg.psefo,
-                        "label": 0,
-                        "mutation": neg.mutation,
-                        "reason": neg.reason,
-                    })
-                    .to_string(),
-                );
+        };
+        let tree = match book::tree(&b) {
+            Ok(t) => t,
+            Err(why) => {
+                skip(why);
+                continue;
             }
+        };
+        let Some(numbers) = tree["numbers"].as_object() else { continue };
+        let data_dir = bdir.join("data");
+        let by_data = match verdicts(&texts, &data_dir) {
+            Some(Err(why)) => {
+                unchecked.push(Problem { book: name.clone(), why });
+                None
+            }
+            x => x.and_then(Result::ok),
+        };
+        let (words, said) = (Words::of(&blocks), sentences(&b));
+        let ids: Vec<&String> = numbers.iter().filter(|(_, e)| e.get("claim").is_some()).map(|(id, _)| id).collect();
 
-            detect_lines.push(json!({ "text": reading, "label": 1, "source": format!("{book_name}:{cid}") }).to_string());
+        for (at, id) in ids.iter().enumerate() {
+            let (id, entry) = (id.as_str(), &numbers[id.as_str()]);
+            let Some(block) = claims.get(id) else { continue };
+            let reading = canonical_reading(entry);
+            let of_data = by_data.as_ref().and_then(|v| v.get(id)).map(|v| json!(v));
+            let recorded = entry["evaluation"].get("verdict").filter(|v| v.is_string()).cloned();
+            let from = if of_data.is_some() { Some("data") } else { recorded.as_ref().map(|_| "record") };
+            let verdict = of_data.or(recorded);
+            let made = [Said { language: "en".into(), sentence: reading.clone(), says: String::new() }];
+            let (all, sentence_from) = match said.get(id) {
+                Some(all) => (&all[..], "book"),
+                None => {
+                    without_sentence += 1;
+                    (&made[..], "reading")
+                }
+            };
+            let vocabulary = words.needed(block);
+            let mut negatives = generate_hard_negatives(block);
+            negatives.extend(swap_measure(block, &b.vocabulary));
+            // another claim of the book, true or not, is not what the sentence says
+            let other = (1..ids.len()).map(|n| ids[(at + n) % ids.len()]);
+            let other =
+                other.filter_map(|o| Some((o, claims.get(o)?))).find(|(o, _)| canonical_reading(&numbers[o.as_str()]) != reading);
+            negatives.extend(other.map(|(o, psefo)| HardNegative {
+                mutation: "other_claim".into(),
+                psefo: psefo.clone(),
+                reason: format!("It is the claim {o}"),
+            }));
+            for s in all {
+                without_verdict += usize::from(verdict.is_none());
+                auto.push(&json!({
+                    "book": name, "split": split, "claim_id": id, "language": s.language,
+                    "prompt": format!("Formalize as claim `{id}`:\n\"{}\"", s.sentence),
+                    "sentence": s.sentence, "sentence_from": sentence_from, "says": s.says, "reading": reading,
+                    "vocabulary": vocabulary,
+                    "completion": block,
+                    "expected_verdict": verdict, "verdict_from": from,
+                    "data_dir": data_dir.is_dir().then(|| data_dir.display().to_string()),
+                }))?;
+                let mut pair = |psefo: &str, label: u8, mutation: &str, reason: Option<&str>| {
+                    align.push(&json!({
+                        "book": name, "split": split, "claim_id": id, "language": s.language, "sentence": s.sentence,
+                        "sentence_from": sentence_from, "claim_psefo": psefo, "label": label, "mutation": mutation, "reason": reason,
+                    }))
+                };
+                pair(block, 1, "positive", None)?;
+                for n in &negatives {
+                    pair(&n.psefo, 0, &n.mutation, Some(&n.reason))?
+                }
+                if sentence_from == "book" {
+                    detect.push(&json!({
+                        "text": s.sentence, "label": 1, "split": split, "language": s.language, "source": format!("{name}:{id}"),
+                    }))?
+                }
+            }
         }
-
-        // Emit negative (non-claim prose) samples from prose lines lacking claim spans and structural triggers.
-        let det = ClaimDetector::baseline();
-        for line in prose_lines {
-            for (sent, _, _) in split_sentences(&line) {
-                if !sent.contains('{') && det.detect(&sent).is_empty() {
-                    detect_lines.push(json!({ "text": sent, "label": 0, "source": format!("{book_name}:prose") }).to_string());
+        // prose with no claim, and with nothing that looks like one
+        for line in prose {
+            for (text, _, _) in split_sentences(&line) {
+                if !text.contains('{') && detector.detect(&text).is_empty() {
+                    detect.push(&json!({ "text": text, "label": 0, "split": split, "source": format!("{name}:prose") }))?
                 }
             }
         }
     }
-
-    write_lines(&out_dir.join("autoformalization.jsonl"), &auto_lines)?;
-    write_lines(&out_dir.join("alignment.jsonl"), &align_lines)?;
-    write_lines(&out_dir.join("detection.jsonl"), &detect_lines)?;
-
-    Ok(ExportStats { autoformalization: auto_lines.len(), alignment: align_lines.len(), detection: detect_lines.len() })
-}
-
-fn write_lines(path: &Path, lines: &[String]) -> Result<(), String> {
-    let mut f = fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    for line in lines {
-        writeln!(f, "{line}").map_err(|e| format!("{}: {e}", path.display()))?;
-    }
-    Ok(())
+    Ok(ExportStats {
+        autoformalization: auto.end()?,
+        alignment: align.end()?,
+        detection: detect.end()?,
+        without_sentence,
+        without_verdict,
+        skipped,
+        unchecked,
+    })
 }

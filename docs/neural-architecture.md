@@ -71,7 +71,7 @@ Writing `.psefo` claims by hand for hundreds of pages is slow, and checking whet
 ### Layer 3: Prose ↔ Claim Semantic Alignment Checker
 
 - **Task:** Catch claims that are *data-true* (`true` against frozen rows) yet **semantically misaligned** with the prose sentence (e.g., prose says "rose by `{drop}`" while the claim evaluates a fall, or swapped comparison sides).
-- **Implementation:** `psefo::neural::alignment` and `psefo::neural::dataset` provide canonical reading synthesis directly from `psefo/1` ASTs, a 5-way semantic-drift hard-negative generator, structural + trainable pure-Rust neural pair scoring (`psefo neural train-align` / `psefo neural align`), and JSONL corpus export (`psefo neural export`).
+- **Implementation:** `psefo::neural::alignment` and `psefo::neural::dataset` provide canonical reading synthesis directly from `psefo/1` ASTs, a semantic-drift hard-negative generator, structural + trainable pure-Rust neural pair scoring (`psefo neural train-align` / `psefo neural align`), and JSONL corpus export (`psefo neural export`).
 
 ---
 

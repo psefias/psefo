@@ -398,3 +398,52 @@ fn benchmark_eval_computes_precision_recall_f1() {
     assert!(report.curated_cross_domain_l1_baseline.f1 >= 0.90, "l1={:?}", report.curated_cross_domain_l1_baseline);
     assert!(report.curated_cross_domain_l3_structural.f1 >= 0.95, "l3={:?}", report.curated_cross_domain_l3_structural);
 }
+
+#[test]
+fn an_export_says_what_the_book_says_and_no_verdict_that_nobody_gave() {
+    let top = std::env::temp_dir().join(format!("psefo-export-honest-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&top);
+    let words = "period y\n  covers 2024\n\nmeasure reading\n  from \"t\"\n  value v\n  unit \"points\"\n  during y\n\n\
+                 measure unused\n  from \"t\"\n  value w\n  unit \"points\"\n  during y\n\n\
+                 universe cities\n  from \"t\"\n  key id\n  size 2\n\n";
+    let text = |n: u8| {
+        format!("{words}psefo p\n  en \"Nothing here. Beta read {{b}} points.\"\n\n  claim b\n    reading of id 1\n    is {n}\n")
+    };
+    let book = |name: &str, text: &str, data: bool| {
+        let dir = top.join(name);
+        fs::create_dir_all(dir.join("psefo")).unwrap();
+        fs::write(dir.join("psefo/a.psefo"), text).unwrap();
+        if data {
+            fs::create_dir_all(dir.join("data")).unwrap();
+            fs::write(dir.join("data/t.jsonl"), "{\"id\":1,\"v\":5,\"w\":1}\n{\"id\":2,\"v\":6,\"w\":2}\n").unwrap();
+        }
+        dir
+    };
+    let books = [
+        book("right", &text(5), true),
+        book("wrong", &text(7), true),
+        book("no_data", &text(5), false),
+        book("broken", "claim", false),
+    ];
+    let stats = export_corpus(&books, &top.join("out")).unwrap();
+    assert_eq!((stats.autoformalization, stats.without_verdict, stats.without_sentence), (3, 1, 0), "{stats:?}");
+    assert_eq!(stats.skipped.iter().map(|p| p.book.as_str()).collect::<Vec<_>>(), ["broken"]);
+    assert!(stats.skipped[0].why.contains("broken") && stats.unchecked.is_empty(), "{stats:?}");
+
+    let raw = fs::read_to_string(top.join("out/autoformalization.jsonl")).unwrap();
+    let lines: Vec<serde_json::Value> = raw.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let verdicts: Vec<_> = lines.iter().map(|l| (l["expected_verdict"].as_str(), l["verdict_from"].as_str())).collect();
+    assert_eq!(verdicts, [(Some("true"), Some("data")), (Some("false"), Some("data")), (None, None)]);
+    for l in &lines {
+        assert_eq!(l["sentence_from"], "book");
+        assert!(l["sentence"].as_str().unwrap().starts_with("Beta read ") && !l["sentence"].as_str().unwrap().contains('{'));
+        let words = l["vocabulary"].as_str().unwrap();
+        assert!(words.contains("measure reading") && words.contains("period y") && !words.contains("unused"), "{words}");
+        // a line is enough to read its claim
+        let files = vec![("v.psefo".into(), words.to_owned()), ("c.psefo".into(), l["completion"].as_str().unwrap().to_owned())];
+        PsefoOracle.tree(files).unwrap();
+    }
+    let pairs = fs::read_to_string(top.join("out/alignment.jsonl")).unwrap();
+    assert!(pairs.contains("swap_measure") && pairs.contains("perturb_value"));
+    let _ = fs::remove_dir_all(&top);
+}
