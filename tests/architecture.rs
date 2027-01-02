@@ -69,7 +69,7 @@ fn a_language_is_named_in_one_place() {
     for path in all.iter().filter(|p| !p.contains("/language/")) {
         let text = fs::read_to_string(path).unwrap();
         for (i, line) in text.lines().enumerate() {
-            let arm = |c: &&str| line.contains(&format!("\"{c}\" |")) || line.contains(&format!("\"{c}\" =>"));
+            let arm = |c: &&&str| line.contains(&format!("\"{c}\" |")) || line.contains(&format!("\"{c}\" =>"));
             if let Some(c) = codes.iter().find(arm) {
                 wrong.push(format!("{path}:{}: {c}", i + 1))
             }
