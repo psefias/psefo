@@ -478,7 +478,7 @@ pub fn merge(b: &Book, rows: &dyn Rows, into: &[String], answers: &Answers, by: 
     if by.is_none() && !again.is_empty() {
         return Err("these texts say who translated them, and from which words: say who translated them again, with --by".into());
     }
-    let mut files = b.files.clone();
+    let mut files = b.texts();
     for (((_, text), doc), p) in files.iter_mut().zip(&read).zip(&b.read) {
         if *doc != p.document {
             *text = crate::format(doc, &b.vocabulary, Some(rows))

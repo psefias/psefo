@@ -1,6 +1,6 @@
 # Psefo/1 Standard
 
-**Version:** `psefo/1` (`v0.17.0`)
+**Version:** `psefo/1` (`v0.18.0`)
 **Status:** Open Specification  
 **License:** Apache-2.0
 
@@ -111,11 +111,11 @@ An implementation may claim conformance at one of three levels:
 - **Level 1 — Syntax & Tree:** passes all `format` and parser `refused` cases in `conformance/cases.json` and emits trees valid under `spec/psefo-1.schema.json`.
 - **Level 2 — Verifier:** satisfies Level 1 and passes all `189/189` cases in `conformance/cases.json`, matching `spec/psefo-check-1.schema.json`.
 - **Questions (optional):** an engine that answers `ask` passes `conformance/ask.json`. Every answer it gives is a claim that Level 2 finds `true`; without one it gives no answer, and says whether the question is `false` in what it supposes or `unproven`.
-- **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 pinning, `record` generation, staleness detection, and all `42/42` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust compiler (`psefo 0.17.0`) conforms at **Level 3**.
+- **Level 3 — Full Engine:** satisfies Level 2, implements frozen-dataset SHA-256 pinning, `record` generation, staleness detection, and all `42/42` cases in `conformance/recheck.json` (including `E501` drift detection). The reference Rust compiler (`psefo 0.18.0`) conforms at **Level 3**.
 
 ---
 
-## 9. Companion Protocols & Reference Implementation (`v0.17.0`)
+## 9. Companion Protocols & Reference Implementation (`v0.18.0`)
 
 Around the normative `psefo/1` core, the reference implementation is one program, `psefo`, whose parts are optional features of one Rust crate:
 

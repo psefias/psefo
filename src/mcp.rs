@@ -159,6 +159,10 @@ fn read_inputs(args: &Map<String, Value>) -> Result<Vec<(String, String)>, Strin
     if texts.is_empty() {
         return Err("provide at least one .psefo input via \"files\" or \"paths\"".into());
     }
+    if args.contains_key("paths") {
+        let packages = crate::add::beside(&texts)?;
+        texts.extend(packages);
+    }
     Ok(texts)
 }
 

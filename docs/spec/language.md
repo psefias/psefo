@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.17.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.18.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -43,7 +43,7 @@ A **time series** is a measure declared `during each year` (where `year` is a da
 
 ### Things and How They Relate
 
-A law has many spellings and is one law. `kind` says how a sort of things is written, `relation` how one may relate to another, and `thing` names one of them, with its source. They may be in a file that every book imports, or in a [package](#packages) that comes with the language.
+A law has many spellings and is one law. `kind` says how a sort of things is written, `relation` how one may relate to another, and `thing` names one of them, with its source. They may be in a file that every book imports, or in a [package](#packages).
 
 ```psefo
 kind mp
@@ -408,28 +408,52 @@ A file that several books share, such as their laws or their measures, is import
 
 ### Packages
 
-What many books share comes with the language, in packages. An import with no quotes names one:
+What many books share is a package: a text that says `package`, with kinds, relations and things, and nothing else. It has what a thing is and where it is published, and no rows.
 
 ```psefo
-import br.leis.lei_11445
+package library.acts
+  version "1.2.0"
+  about pt "Atos" en "Acts"
+  needs library.offices "1.0.0"
 
-psefo sanitation
+import library.offices
 
-  pt
-    A {lei_11445} vale.
+kind act
+  name pt "ato" en "act"
+
+thing act_1 is act "1.001"
+  source "Gazette"
+  link "https://example.org/1"
 ```
 
-`import br.leis.lei_11445` brings that law, the articles that are inside it, and the acts that these name. `import br.leis` brings the whole package. The kinds and the relations of the package come with either. One import serves every file of the book, and the same one twice is one.
+The name has small letters, digits and "_", with dots between, and it is the place of the text: `packages/library/acts.psefo`, in the folder of the book or in one above it. A version is three numbers. `needs` names each package that this one imports, with the least version: a version serves when it is not older and its first number is the same.
+
+An import with no quotes names a package, or one thing of it:
+
+```psefo
+import library.acts.act_1
+
+psefo first
+
+  pt
+    O {act_1} vale.
+```
+
+`import library.acts.act_1` brings that thing, its parts, and the things that these name. `import library.acts` brings the whole package. The kinds and the relations come with either. One import serves every file of the book, and the same one twice is one.
 
 | Case | What the program says |
 |---|---|
-| a package or a name that is not there | `E203`, with the nearest name |
-| `{lei_11445}` with no import | `E303`, with the import to write |
-| "Lei nº 14.026" typed by hand, when laws are imported | `E307`, with the import and the slot |
+| a package that is not here, or a name that is not in it | `E203`, with the nearest name |
+| `{act_1}` with no import | `E303`, with the import to write |
+| "ato nº 1.001" typed by hand | `E307`, with the import and the slot |
 | a thing, a kind or a relation that the book also declares | `E204` |
+| a package that imports another and does not say `needs`, or needs another version | `E203` |
+| a package that `psefo add` brought and somebody changed | `E402` |
 | an import that no text says | a warning, of the kind `import` |
 
-A package is inside the program: nothing is fetched, and one version of Psefo has one version of each package. The tree of a book has the SHA-256 of each package it imports, in `packages`. `psefo packages` lists them, and `psefo packages WORDS` looks in their names, numbers and sources. A package has what a thing is and where it is published; it has no rows, and not the text of a law.
+`psefo add library.acts` brings the newest version, and the packages it needs, to `packages/`, and keeps in `psefo.lock` the version, the SHA-256 and the place it came from. Keep both with the book: to compile opens no connection. `psefo add` with no name brings again what the lock has. A text that is not the one of its print is refused, a package that you wrote is not written over, and nothing that comes is executed. `--from` names another place: a folder, or an https address, where `library/acts/index.json` has the SHA-256 of each version and `library/acts/1.2.0.psefo` is its text. A version that was published does not change.
+
+The tree of a book has the SHA-256 of each package it imports, in `packages`. `psefo packages` lists the ones that are here, and `psefo packages WORDS` looks in their names, numbers and sources. A library, which opens no file, takes the texts of the packages together with the texts of the book.
 
 ---
 

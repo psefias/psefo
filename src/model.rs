@@ -1191,6 +1191,18 @@ pub struct Vocabulary {
     pub things: IndexMap<String, Thing>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub rules: IndexMap<String, Rule>,
+    /// The packages that came with the texts, for an import to name.
+    #[serde(skip)]
+    pub packages: crate::pack::Packages,
+}
+/// What a package says of itself.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Manifest {
+    /// Three numbers: "1.0.0".
+    pub version: String,
+    pub about: Names,
+    /// The packages it imports, with the least version of each.
+    pub needs: IndexMap<String, String>,
 }
 impl Vocabulary {
     pub fn extend(&mut self, other: &Self) {
@@ -1202,6 +1214,7 @@ impl Vocabulary {
         self.relations.extend(other.relations.clone());
         self.things.extend(other.things.clone());
         self.rules.extend(other.rules.clone());
+        self.packages.extend(other.packages.clone());
         self.named.extend(other.named.iter().filter(|n| !self.named.contains(n)).cloned().collect::<Vec<_>>());
     }
 }
@@ -2124,8 +2137,10 @@ pub enum Body {
     Import {
         path: String,
     },
-    /// `import br.leis.lei_11445`: of a package that comes with the language. The block has its name.
-    Package,
+    /// An import of a package, by its name; the block has it.
+    Package(std::sync::Arc<crate::pack::Import>),
+    /// This text is a package.
+    Manifest(Manifest),
     Section(Section),
     Part(Part),
     Psefo(Passage),
@@ -2195,7 +2210,7 @@ impl Document {
                 Body::Term(x) => {
                     v.terms.insert(b.id.clone(), x.clone());
                 }
-                Body::Package => v.extend(&crate::pack::vocabulary(&b.id)),
+                Body::Package(x) => v.extend(&x.words),
                 Body::Kind(x) => {
                     v.kinds.insert(b.id.clone(), x.clone());
                 }

@@ -1,4 +1,5 @@
 //! psefo: the one program of the language: the command line, MCP and LSP (stdio JSON-RPC 2.0), the ledger and the neural part.
+mod add;
 mod lsp;
 mod mcp;
 mod package;
@@ -33,7 +34,9 @@ Check
   psefo world DIR [--strict] [--json]               every book of a folder as one context: each is built, and what one says of
                                                     another, or two of one thing, is compared
   psefo coverage FILE... --data DIR [--json]        which sentences have a proof, a source, or nothing behind them
-  psefo packages [WORDS]                            what a text may import by name, and the import of what has these words
+  psefo add [NAME [VERSION]] [--from PLACE]         brings a package and what it needs to packages/, and keeps the print of each in
+                                                    psefo.lock; with no name, brings what the lock has
+  psefo packages [WORDS]                            the packages that are here, and the import of what has these words
   psefo why CLAIM FILE... [--data DIR] [--json]     what the proof of a claim rests on, and what it takes on trust
   psefo trust FILE... [--json]                      all that the book takes on trust
   psefo check FILE... --data DIR [--json]           the verdict of every claim; DIR holds one <name>.parquet a dataset
@@ -455,6 +458,8 @@ pub(crate) fn with_imports(
         }
         texts.push((f, t));
     }
+    let packages = add::beside(&texts)?;
+    texts.extend(packages);
     Ok(texts)
 }
 
@@ -478,13 +483,14 @@ fn with_batch_imports(texts: indexmap::IndexMap<String, String>) -> Result<Vec<(
         }
         at += 1
     }
+    out.extend(add::beside(&out)?);
     Ok(out)
 }
 
 fn run(args: &[String]) -> Result<bool, String> {
     let (mut files, mut data, mut brought, mut sources, mut at, mut set, mut flags) =
         (vec![], None, None, vec![], None, vec![], vec![]);
-    let (mut kept, mut shelf, mut by, mut again) = (None, None, None, vec![]);
+    let (mut kept, mut shelf, mut by, mut again, mut from) = (None, None, None, vec![], None::<String>);
     let mut asked = warning::Asked::default();
     let (mut new, mut skip, mut database, mut with) = (vec![], vec![], None, None);
     let (mut into, mut like, mut replies, mut words) = (vec![], vec![], vec![], 2200);
@@ -519,6 +525,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             }
             "--by" => by = Some(rest.next().ok_or("--by needs who translated")?.clone()),
             "--again" => again.push(rest.next().ok_or("--again needs the name of a text")?.clone()),
+            "--from" => from = Some(rest.next().ok_or("--from needs a folder or an https address with packages")?.clone()),
             "--at" => at = Some(rest.next().ok_or("--at needs a moment")?.clone()),
             "--set" => {
                 let (k, v) = rest.next().and_then(|s| s.split_once('=')).ok_or("--set needs NAME=value")?;
@@ -556,7 +563,19 @@ fn run(args: &[String]) -> Result<bool, String> {
         return Ok(true);
     }
     if command == "packages" {
-        print!("{}", psefo::pack::list(&files.join(" ")));
+        let here = std::env::current_dir().map_err(|e| e.to_string())?.join("-").display().to_string();
+        // a text that is no package makes the others be read as packages
+        let mut texts = vec![(here, String::new())];
+        texts.extend(add::beside(&texts)?);
+        print!("{}", psefo::pack::list(&files.join(" "), &psefo::pack::apart(texts)?.0));
+        return Ok(true);
+    }
+    if from.is_some() && command != "add" {
+        return Err("--from is of `psefo add`".into());
+    }
+    if command == "add" {
+        let here = std::env::current_dir().map_err(|e| e.to_string())?;
+        print!("{}", add::add(&here, &files, from.as_deref())?);
         return Ok(true);
     }
     if command == "world" {

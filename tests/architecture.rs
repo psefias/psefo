@@ -3,8 +3,8 @@
 use std::{fs, path::Path};
 
 /// The program, the readers of sources and of Parquet, and the folder of the ledger.
-const AROUND: [&str; 9] =
-    ["main.rs", "lsp.rs", "mcp.rs", "package.rs", "world.rs", "parquet.rs", "source/", "ledger/", "neural/"];
+const AROUND: [&str; 10] =
+    ["add.rs", "main.rs", "lsp.rs", "mcp.rs", "package.rs", "world.rs", "parquet.rs", "source/", "ledger/", "neural/"];
 const OUTSIDE: [&str; 9] =
     ["fs::", "{fs", "fs}", " fs,", "std::net", "std::env", "process::Command", "File::open", "crate::source"];
 

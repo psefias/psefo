@@ -412,10 +412,7 @@ fn scan_workspace_psefo(dir: &Path, out: &mut HashMap<String, String>) {
 }
 
 fn merge_vocab(dst: &mut Vocabulary, src: Vocabulary) {
-    dst.periods.extend(src.periods);
-    dst.universes.extend(src.universes);
-    dst.measures.extend(src.measures);
-    dst.terms.extend(src.terms);
+    dst.extend(&src)
 }
 
 struct Workspace {
@@ -475,11 +472,24 @@ impl Workspace {
         }
 
         // 2. Also include other workspace `.psefo` files (book.psefo / vocabulary files first)
-        let mut rest: Vec<String> = all.keys().filter(|u| u.as_str() != target_uri && !seen.contains(*u)).cloned().collect();
+        let mut rest: Vec<String> = all
+            .iter()
+            .filter(|(u, t)| u.as_str() != target_uri && !seen.contains(*u) && psefo::pack::named(t).is_none())
+            .map(|(u, _)| u.clone())
+            .collect();
         rest.sort();
         ordered_uris.extend(rest);
 
         let mut vocab = Vocabulary::default();
+        let path = uri_to_path(target_uri).map(|p| p.display().to_string());
+        if let (Some(path), Some(text)) = (path, all.get(target_uri)) {
+            let mut texts = vec![(path, text.clone())];
+            if let Ok(packages) = crate::add::beside(&texts) {
+                texts[0].1.clear();
+                texts.extend(packages);
+                vocab.packages = psefo::pack::apart(texts).map(|(p, ..)| p).unwrap_or_default();
+            }
+        }
         let mut parsed_docs = Vec::new();
         for u in ordered_uris {
             let text = all.get(&u).cloned().or_else(|| uri_to_path(&u).and_then(|p| fs::read_to_string(p).ok()));
@@ -626,7 +636,8 @@ fn document_symbols_for(doc: &Document, text: &str) -> Vec<Value> {
                 Body::Source(_) => (6, "source"),
                 Body::Section(_) => (3, "section"),
                 Body::Part(_) => (3, "part"),
-                Body::Import { .. } | Body::Package => (2, "import"),
+                Body::Import { .. } | Body::Package(_) => (2, "import"),
+                Body::Manifest(_) => (4, "package"),
                 Body::Prelude { .. } => (12, "prelude"),
                 Body::Defaults { .. } => (13, "defaults"),
                 Body::Named(_) => (13, "named"),

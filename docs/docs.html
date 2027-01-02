@@ -715,7 +715,7 @@ td { color: var(--ty-ink-2); }
         <img src="logo-mark.svg" alt="Psefo" width="26" height="26">
         <span>psefo</span>
       </a>
-      <span class="ver-pill">v0.17.0</span>
+      <span class="ver-pill">v0.18.0</span>
     </div>
 
     <button type="button" class="search-trigger" id="searchBtn" aria-label="Search documentation">
@@ -849,7 +849,7 @@ td { color: var(--ty-ink-2); }
         <h2 id="overview-guarantees">Five Structural Guarantees</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.17.0</code></th></tr></thead>
+            <thead><tr><th>Guarantee</th><th>Mechanism in <code>psefo 0.18.0</code></th></tr></thead>
             <tbody>
               <tr id="guarantee-dual"><td><strong>1. Lossless Dual Notation</strong><a class="row-anchor" href="#guarantee-dual">#</a></td><td>Indentation-sensitive <code>.psefo</code> text and canonical <code>psefo/1</code> JSON AST satisfy <code>parse(format(parse(D))) == parse(D)</code>.</td></tr>
               <tr id="guarantee-static"><td><strong>2. Pre-Data Static &amp; Compilation Gate</strong><a class="row-anchor" href="#guarantee-static">#</a></td><td>46 stable diagnostic codes (<code>E001</code>–<code>E701</code>, incl. strict <code>E402</code> SHA-256 pinning, <code>E404</code> dataset controls, <code>E601</code>–<code>E607</code> whole-book compilation invariants, and <code>E610</code>–<code>E613</code> video scene invariants) reject missing universes, undeclared ties, unit/period clashes, pre-rounded columns, unbacked prose literals, invalid chart/map shapes, and contradictory editorial verdicts before shipping a page or frame.</td></tr>
@@ -891,7 +891,7 @@ td { color: var(--ty-ink-2); }
         <p>That is the whole of Psefo: one crate and one program with the compiler, the readers of outside sources, the signed ledger (<code>psefo::ledger</code>), the neural layers (<code>psefo::neural</code>), and the MCP and LSP servers built directly into <code>psefo</code>.</p>
 
         <h2 id="install-binaries">Precompiled Release Binaries</h2>
-        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.17.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
+        <p>Every tagged release on <a href="https://github.com/psefias/psefo/releases/tag/v0.18.0" target="_blank" rel="noopener">GitHub Releases</a> ships one native program, <code>psefo</code>, plus <code>SHA256SUMS.txt</code> for five targets:</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Target Triple</th><th>Platform</th><th>Archive</th></tr></thead>
@@ -909,7 +909,7 @@ td { color: var(--ty-ink-2); }
         <div class="code-block">
           <div class="code-hd"><span>Cargo.toml</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">[dependencies]
-psefo = { version = "0.17.0", default-features = false }   # the language and the verifier alone</code></pre>
+psefo = { version = "0.18.0", default-features = false }   # the language and the verifier alone</code></pre>
         </div>
         <p>Three parts are optional, and on by default:</p>
         <div class="table-wrap">
@@ -1337,23 +1337,38 @@ rule reads_more_through
         </div>
         <p><code>{north_south}</code> prints "North reads more than South": nobody writes the conclusion by hand. Each statement after <code>from</code> has to have the form in its place after <code>when</code>, and <code>"?a"</code> is one value in the whole rule; another form is refused (<a href="#e309"><code>E309</code></a>). The second rule needs what the first one concludes, so steps make a chain, and one false claim brings down every conclusion above it. The rule itself is not proved: <code>psefo trust</code> names it with its <code>because</code>.</p>
 
-        <h2 id="packages">Import a Law by Its Name</h2>
-        <p>What many books share comes with the language. <code>br.leis</code> has 790 Brazilian acts and parts of them, with the number, the official source and the address of each.</p>
+        <h2 id="packages">Import What Many Books Share</h2>
+        <p>A package is a text in Psefo with names and their official source: laws, cities, offices. It says its name and its version.</p>
+        <div class="code-block">
+          <div class="code-hd"><span>packages/library/acts.psefo</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="psefo">package library.acts
+  version "1.2.0"
+  about pt "Atos" en "Acts"
+
+kind act
+  name pt "ato" en "act"
+
+thing act_1 is act "1.001"
+  source "Gazette"
+  link "https://example.org/1"</code></pre>
+        </div>
+        <p>A book imports one thing of it, with its parts and what it names, or all of it with <code>import library.acts</code>:</p>
         <div class="code-block">
           <div class="code-hd"><span>book.psefo</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="psefo">import br.leis.lei_11445
+          <pre><code data-lang="psefo">import library.acts.act_1
 
-psefo sanitation
+psefo first
 
   pt
-    A {lei_11445} vale.</code></pre>
+    O {act_1} vale.</code></pre>
         </div>
-        <p>The import brings the law, its articles and the acts they name; <code>import br.leis</code> brings all. A law that is said and not imported is refused, with the line to write. An import that no text says is warned. Nothing is fetched: one version of Psefo has one version of each package, and the tree of the book has its print.</p>
         <div class="code-block">
           <div class="code-hd"><span>shell</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="cli">psefo packages          # what comes with the language
-psefo packages 11.445   # the import of a law</code></pre>
+          <pre><code data-lang="cli">psefo add library.acts      # brings a package, and what it needs, to packages/
+psefo add                   # brings again what psefo.lock has
+psefo packages 1.001        # the import of what has this number</code></pre>
         </div>
+        <p><code>psefo.lock</code> keeps the version and the print of each package. To compile opens no connection, and a package that was changed by hand is refused. A name that is said and not imported is refused with the line to write, and an import that no text says is warned. The public packages are in <a href="https://github.com/psefias/psefo-packages">psefo-packages</a>; <code>--from</code> takes them from another folder or address.</p>
 
         <h2 id="proofs-commands">Ask the Whole Book, or All of Them</h2>
         <div class="code-block">

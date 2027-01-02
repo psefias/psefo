@@ -460,3 +460,39 @@ fn a_slot_shows_its_claim_and_what_it_prints() {
     send(&mut stdin, &json!({"jsonrpc":"2.0","method":"exit"}));
     child.wait().unwrap();
 }
+
+/// Two files of a book import the same package, and one says a thing that the other declares.
+#[test]
+fn the_editor_knows_the_packages_and_the_things_of_the_other_files() {
+    let dir = std::env::temp_dir().join(format!("psefo-lsp-packages-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("packages/demo")).unwrap();
+    let dir = std::fs::canonicalize(dir).unwrap();
+    let package = "package demo.acts\n  version \"1.0.0\"\n\nkind act\n  name en \"act\"\n\nthing act_1 is act \"1.001\"\n  source \"Gazette\"\n";
+    std::fs::write(dir.join("packages/demo/acts.psefo"), package).unwrap();
+    let a = "import demo.acts.act_1\n\nthing act_2 is act \"2.002\"\n  source \"Gazette\"\n";
+    let b = "import demo.acts.act_1\n\npsefo p\n\n  en\n    The {act_1} and the {act_2}.\n";
+
+    let mut child =
+        Command::new(env!("CARGO_BIN_EXE_psefo")).arg("lsp").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let (mut stdin, mut stdout) = (child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()));
+    send(&mut stdin, &json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }));
+    recv(&mut stdout);
+    let mut problems = |file: &str, text: &str| {
+        let uri = format!("file://{}", dir.join(file).display());
+        let doc = json!({ "uri": uri, "languageId": "psefo", "version": 1, "text": text });
+        send(&mut stdin, &json!({ "jsonrpc": "2.0", "method": "textDocument/didOpen", "params": { "textDocument": doc } }));
+        loop {
+            let m = recv(&mut stdout);
+            if m["params"]["uri"] == uri.as_str() {
+                return m["params"]["diagnostics"].as_array().unwrap().clone();
+            }
+        }
+    };
+    let (of_a, of_b) = (problems("a.psefo", a), problems("b.psefo", b));
+    let unknown = problems("c.psefo", "psefo q\n\n  en\n    The {act_9}.\n");
+    child.kill().unwrap();
+    child.wait().unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(of_a.is_empty() && of_b.is_empty(), "{of_a:?} {of_b:?}");
+    assert!(unknown.iter().any(|d| d.to_string().contains("act_9")), "{unknown:?}");
+}
