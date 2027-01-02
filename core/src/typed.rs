@@ -15,7 +15,7 @@ fn brought<'a>(v: &'a Vocabulary, kinds: &'a [String]) -> impl Iterator<Item = &
 /// have a table of all of them.
 pub fn things<'a>(v: &'a Vocabulary, kinds: &'a [String]) -> impl Iterator<Item = (&'a str, &'a Thing)> {
     let others = brought(v, kinds).flat_map(|p| p.own()).filter(|(id, _)| !v.things.contains_key(*id));
-    v.things.iter().chain(others).filter(|(_, t)| kinds.contains(&t.kind)).map(|(id, t)| (id.as_str(), t))
+    v.things.iter().chain(others).filter(|(_, t)| kinds.contains(&t.kind)).map(|(id, t)| (id.as_str(), &**t))
 }
 /// What a key may be, for a thing: its name, what it is, or another way to write it.
 pub(crate) fn spellings<'a>(id: &'a str, t: &'a Thing) -> impl Iterator<Item = &'a str> {
@@ -23,10 +23,10 @@ pub(crate) fn spellings<'a>(id: &'a str, t: &'a Thing) -> impl Iterator<Item = &
 }
 /// Every thing that this key may be.
 pub fn named<'a>(v: &'a Vocabulary, kinds: &'a [String], key: &str) -> Vec<(&'a str, &'a Thing)> {
-    let of = |(_, t): &(&String, &Thing)| kinds.contains(&t.kind);
+    let of = |(_, t): &(&String, &std::sync::Arc<Thing>)| kinds.contains(&t.kind);
     let here = v.things.iter().filter(of).filter(|(id, t)| spellings(id, t).any(|s| s == key));
     let others = brought(v, kinds).flat_map(|p| p.spelt(key)).filter(of).filter(|(id, _)| !v.things.contains_key(*id));
-    here.chain(others).map(|(id, t)| (id.as_str(), t)).collect()
+    here.chain(others).map(|(id, t)| (id.as_str(), &**t)).collect()
 }
 /// The thing of these kinds that has this name.
 pub fn thing<'a>(v: &'a Vocabulary, kinds: &'a [String], id: &str) -> Option<(&'a str, &'a Thing)> {
@@ -36,7 +36,7 @@ pub fn thing<'a>(v: &'a Vocabulary, kinds: &'a [String], id: &str) -> Option<(&'
             .filter(|p| p.own.contains(id))
             .find_map(|p| p.words.things.get_key_value(id).filter(|(_, t)| kinds.contains(&t.kind))),
     };
-    found.map(|(id, t)| (id.as_str(), t))
+    found.map(|(id, t)| (id.as_str(), &**t))
 }
 /// The keys of a universe that are this thing, as the rows write them.
 pub fn keys(rows: &dyn Rows, u: &Universe, id: &str, t: &Thing) -> Vec<Value> {

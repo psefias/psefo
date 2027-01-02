@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Packages for an agent**: `psefo_packages_find`, `psefo_packages_info` and `psefo_packages_add` in `psefo mcp`.
 
 ### Changed
+- **A package is read once for a whole book**: each text copied the packages that the others import, and so 20 texts over a package of 20 thousand things took 11 seconds; they take half a second. A series of 139 thousand values takes no more.
 - **Two things of different kinds may have one name**: a city and a country, or a language and a country, which two packages declare without knowing of each other, were refused with `E204`. The end of a relation written by its name is the one of the kind it goes to.
 - **`psefo add` puts the versions together**: where the newest did not agree with what is here, it stopped; now it takes the newest that agrees, or moves another package that has to move, and says which two do not agree when nothing serves. `psefo.lock` has `needed` in what nobody asked for; a lock of before is read as it is, and 0.21.0 does not read one with `needed`.
 - **`psefo packages WORDS`** looks for all the words in any order, in the whole names and the other spellings too, capitals and accents aside. `find`, `info`, `tree`, `outdated` and `check` are commands now when they come first.

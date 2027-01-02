@@ -97,6 +97,11 @@ impl Vocabulary {
     }
 }
 
+/// The rows of a series, each thing with its name.
+pub fn rows(v: &Vocabulary, s: &Series) -> Vec<Row> {
+    let kind = std::slice::from_ref(&s.of);
+    s.rows(|id| crate::typed::thing(v, kind, id).map_or(Value::Null, |(_, t)| json!(t.is))).collect()
+}
 /// The three names of a point: "harbor.population.2022".
 pub fn parts(id: &str) -> Option<(&str, &str, &str)> {
     let (rest, date) = id.rsplit_once('.')?;

@@ -76,6 +76,13 @@ impl<'a> Parser<'a> {
         if self.unread {
             return Ok(serde_json::json!({ "name": id, "in": universe }));
         }
+        // a series has its things by their names: no row has to be read
+        let of_series = u.data.strip_prefix("series ").filter(|_| u.only.is_none() && u.joins.is_empty() && u.key == "id");
+        if of_series.and_then(|s| self.vocabulary.series.get(s)).is_some_and(|s| s.points.contains_key(&id)) {
+            let key = Value::String(id.clone());
+            self.entities.entry(universe.to_owned()).or_default().insert(id, key.clone());
+            return Ok(key);
+        }
         let (own, none) = (self.own_rows(u), crate::book::NoRows);
         let over = own.as_ref().map(|c| c.over(&none));
         let Some(rows) = self.rows.or(over.as_ref().map(|o| o as &dyn Rows)) else {
