@@ -863,6 +863,7 @@ impl Writer<'_> {
             Body::Defaults { source, by } => given("source", source).into_iter().chain(given("written_by", by)).collect(),
             Body::Named(n) => vec![quotes(n)],
             Body::Import { .. } | Body::Package(_) => vec![],
+            Body::Index(all) => all.iter().map(|(v, sha)| format!("version {} sha256 {}", quote(v), quote(sha))).collect(),
             Body::Manifest(m) => {
                 let mut out = vec![format!("version {}", quote(&m.version))];
                 if !m.about.is_empty() {
@@ -1647,6 +1648,7 @@ impl Writer<'_> {
             Body::Named(_) => "named",
             Body::Import { .. } | Body::Package(_) => "import",
             Body::Manifest(_) => "package",
+            Body::Index(_) => "index",
             Body::Section(_) => "section",
             Body::Part(_) => "part",
             Body::Psefo(_) => "psefo",

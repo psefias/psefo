@@ -2,7 +2,7 @@
 //! `packages/a/b.psefo` is the package a.b, in the folder of the text that imports it or in one above, and `psefo.lock` is
 //! beside `packages/`.
 //!
-//! A place is a folder or an https address with `a/b/index.json`, the SHA-256 of each version, and `a/b/1.0.0.psefo`, a text
+//! A place is a folder or an https address with `a/b/index.psefo`, the SHA-256 of each version, and `a/b/1.0.0.psefo`, a text
 //! that never changes. Nothing that comes is executed: it is read as Psefo.
 use psefo::pack;
 use psefo::resolve::{self, Asked, Kept, Lock, Published};
@@ -113,8 +113,7 @@ fn fetched(_: &str) -> Result<String, String> {
 }
 impl Published for Places {
     fn versions(&self, from: &str, name: &str) -> Result<BTreeMap<String, String>, String> {
-        let index = Self::read(from, &format!("{}/index.json", name.replace('.', "/")))?;
-        serde_json::from_str(&index).map_err(|e| format!("the index of {name}: {e}"))
+        pack::versions(name, &Self::read(from, &format!("{}/index.psefo", name.replace('.', "/")))?)
     }
     fn text(&self, from: &str, name: &str, version: &str) -> Result<String, String> {
         Self::read(from, &format!("{}/{version}.psefo", name.replace('.', "/")))
