@@ -461,3 +461,36 @@ fn two_packages_that_say_one_name_in_two_ways_are_refused() {
     let why = tree(&a, &b, &apart).unwrap_err();
     assert!(why.contains("E204"), "{why}");
 }
+
+#[test]
+fn a_number_alone_is_not_a_part_of_an_act_that_the_text_does_not_say() {
+    const PARTS: &str = "package demo.parts
+  version \"1.0.0\"
+
+kind law
+  name pt \"lei\"
+
+kind item
+  name pt \"inciso\"
+
+thing law_1 is law \"1.001\"
+  source \"Gazette\"
+
+thing law_1_i is item \"I\" of law_1
+  source \"Gazette\"
+
+thing law_2 is law \"2.002\"
+  source \"Gazette\"
+";
+    let read = |text: &str| {
+        let book = format!("import demo.parts\n\n{}", says(text));
+        let book = psefo::book::book(files(&[("a.psefo", &book), ("parts.psefo", PARTS)]), None, false)?;
+        psefo::book::tree(&book).map(|_| ())
+    };
+    // "inciso I" may be of any law: the package has one, and the text may be about another
+    assert_eq!(read("A {law_2} tem um inciso I."), Ok(()));
+    for said in ["{law_1}", "{law_1_i in_full}"] {
+        let why = read(&format!("Vale a {said}, e o inciso I também.")).unwrap_err();
+        assert!(why.contains("E307") && why.contains("{law_1_i}"), "{why}");
+    }
+}
