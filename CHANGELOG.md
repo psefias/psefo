@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.18.0] - 2027-01-02
+
 ### Added
 - **`package`**: a text says that it is a package, with its `version`, what it has and the packages it `needs`. It has kinds, relations and things, with no rows. It is at `packages/a/b.psefo`, in the folder of the book or in one above it, and the book imports it by name.
 - **`psefo add`**: brings a package and what it needs, and keeps the version and the SHA-256 of each in `psefo.lock`. Another version than the lock, a text that is not the one of its print and a package that was changed by hand are refused. `--from` takes them from a folder or from another https address. To compile opens no connection.
