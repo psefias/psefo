@@ -5,6 +5,7 @@ pub use psefo_core::pack::*;
 use crate::book::Book;
 use crate::model::{Body, Document, Vocabulary};
 use indexmap::{IndexMap, IndexSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// `known`: the packages it may import.
@@ -147,6 +148,20 @@ type Files = Vec<(String, String)>;
 /// The name a text has as a package.
 pub fn named(text: &str) -> Option<&str> {
     text.lines().find_map(|l| l.strip_prefix("package ")).map(|l| l.split('#').next().unwrap_or_default().trim())
+}
+/// The versions of a package, with the print of each, of the text that is its index and nothing else.
+pub fn versions(name: &str, index: &str) -> Result<BTreeMap<String, String>, String> {
+    let read = crate::parse(index, &Vocabulary::default(), None);
+    if let Some(p) = read.problems.first() {
+        return Err(format!("the index of {name}, line {}: {} {}", p.line, p.code, p.message));
+    }
+    match &read.document.blocks[..] {
+        [b] if b.id == name => match &b.body {
+            Body::Index(all) => Ok(all.clone().into_iter().collect()),
+            _ => Err(format!("the index of {name} is not an index")),
+        },
+        _ => Err(format!("the index of {name} has index {name}, and no other block")),
+    }
 }
 /// The names a text imports, and not the files.
 pub fn imported(text: &str) -> impl Iterator<Item = &str> {

@@ -176,10 +176,9 @@ impl Place {
         let dir = self.0.join("registry").join(name.replace('.', "/"));
         fs::create_dir_all(&dir).unwrap();
         let version = text.split('"').nth(1).unwrap();
-        let index = fs::read_to_string(dir.join("index.json")).unwrap_or("{}".into());
-        let mut all: serde_json::Value = serde_json::from_str(&index).unwrap();
-        all[version] = psefo::prints::sha256(text.as_bytes()).into();
-        fs::write(dir.join("index.json"), all.to_string()).unwrap();
+        let index = fs::read_to_string(dir.join("index.psefo")).unwrap_or(format!("index {name}\n"));
+        let line = format!("  version \"{version}\" sha256 \"{}\"\n", psefo::prints::sha256(text.as_bytes()));
+        fs::write(dir.join("index.psefo"), index + &line).unwrap();
         fs::write(dir.join(format!("{version}.psefo")), text).unwrap()
     }
     fn run(&self, args: &[&str]) -> Result<String, String> {
@@ -235,6 +234,26 @@ fn add_brings_a_package_with_what_it_needs_and_the_book_compiles() {
     p.run(&["add"]).unwrap();
     assert!(p.run(&["tree", "a.psefo"]).is_ok());
     assert!(p.run(&["add"]).unwrap().contains("nothing to bring"));
+}
+
+#[test]
+fn the_index_of_a_package_is_psefo() {
+    let (one, two) = ("a".repeat(64), "b".repeat(64));
+    let index = format!("index demo.acts\n  version \"1.0.0\" sha256 \"{one}\"\n  version \"1.10.0\" sha256 \"{two}\"\n");
+    let all = psefo::pack::versions("demo.acts", &index).unwrap();
+    assert_eq!((all.len(), &all["1.10.0"]), (2, &two));
+    let read = parse(&index, &Vocabulary::default(), None);
+    assert_eq!(format(&read.document, &Vocabulary::default(), None), index);
+
+    let why = |text: &str| psefo::pack::versions("demo.acts", text).unwrap_err();
+    assert!(why(&index.replace("1.10.0", "1.0.0")).contains("line 3: E204"));
+    assert!(why(&index.replace(&two, "b")).contains("E003"));
+    assert!(why(&index.replace("1.0.0", "1.0")).contains("E003"));
+    assert!(why(&index.replace("demo.acts", "demo.other")).contains("has index demo.acts"));
+    assert!(why(&(index.clone() + "\nkind x\n  name en \"x\"\n")).contains("no other block"));
+    assert!(why("index demo.acts\n").contains("E00"));
+    assert!(why("").contains("no other block"));
+    assert!(why("package demo.acts\n  version \"1.0.0\"\n").contains("is not an index"));
 }
 
 #[test]

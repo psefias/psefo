@@ -926,6 +926,8 @@ pub enum Body {
     Package(std::sync::Arc<crate::pack::Import>),
     /// This text is a package.
     Manifest(Manifest),
+    /// This text is the index of a package: the SHA-256 of each version that was published.
+    Index(IndexMap<String, String>),
     Section(Section),
     Part(Part),
     Psefo(Passage),
