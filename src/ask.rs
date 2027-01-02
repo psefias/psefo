@@ -8,8 +8,10 @@ use crate::{
     value::{Exact, Interval, Rat},
 };
 use indexmap::IndexMap;
+use psefo_core::order::Ordered;
 use serde::Serialize;
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 /// The decimals of a value that does not end, when the question does not say how many.
 const PLACES: u32 = 4;
@@ -210,8 +212,50 @@ fn one_number(x: &Interval, stored: Option<&(Rat, u32)>, asked: Option<u32>) -> 
     }
 }
 
-/// The entities of a set in order: key, name and the value that orders them.
-type Ranking = Vec<(String, String, Interval)>;
+/// The entities of a set in order.
+enum Ranking {
+    /// Everyone has an exact value.
+    Made(Arc<Option<Ordered>>, Order),
+    /// Key, name and the value that orders them.
+    Read(Vec<(String, String, Interval)>, Order),
+}
+impl Ranking {
+    fn made(&self) -> Option<(&Ordered, Order)> {
+        if let Self::Made(o, order) = self { Some((o.as_ref().as_ref()?, *order)) } else { None }
+    }
+    fn read(&self) -> &[(String, String, Interval)] {
+        if let Self::Read(all, _) = self { all } else { &[] }
+    }
+    fn len(&self) -> usize {
+        self.made().map_or_else(|| self.read().len(), |(o, _)| o.count())
+    }
+    /// Key and name.
+    fn get(&self, i: usize) -> Option<(&str, &str)> {
+        match self.made() {
+            Some((o, order)) => o.nth(order, i).map(|m| (m.key.as_str(), m.name.as_str())),
+            None => self.read().get(i).map(|x| (x.0.as_str(), x.1.as_str())),
+        }
+    }
+    fn line_of(&self, key: &str) -> Option<usize> {
+        match self.made() {
+            Some((o, order)) => o.line_of(order, key),
+            None => self.read().iter().position(|x| x.0 == key),
+        }
+    }
+    /// The place of one of them, and who is tied with it, key and name.
+    fn place(&self, i: usize) -> Option<(u64, Vec<(&str, &str)>)> {
+        if let Some((o, order)) = self.made() {
+            let (place, tied) = o.place(order, i)?;
+            return Some((place, tied.into_iter().map(|m| (m.key.as_str(), m.name.as_str())).collect()));
+        }
+        let Self::Read(list, order) = self else { return None };
+        let me = list.get(i)?;
+        let before = |x: &Interval| if *order == Order::Highest { x.greater(&me.2) } else { me.2.greater(x) };
+        let place = 1 + list.iter().filter(|x| before(&x.2) == Some(true)).count() as u64;
+        let tied = list.iter().filter(|x| x.0 != me.0 && x.2.equal(&me.2) == Some(true));
+        Some((place, tied.map(|x| (x.0.as_str(), x.1.as_str())).collect()))
+    }
+}
 
 /// What the core measures, for a question to be answered with claims that it proves.
 struct Asks<'e, 'a>(&'e Evaluator<'a>);
@@ -265,8 +309,8 @@ impl Asks<'_, '_> {
                     return Answer::none(no_answer(Verdict::False, format!("there are {} in the set", list.len())));
                 }
                 let mut places = 0;
-                for (i, (key, name, _)) in list.iter().enumerate() {
-                    let (place, claim) = self.in_place(&list, i, set, by, *order, *decimals);
+                for i in 0..list.len() {
+                    let (Some((key, name)), Some((place, tied))) = (list.get(i), list.place(i)) else { break };
                     if place > *to {
                         break;
                     }
@@ -274,6 +318,7 @@ impl Asks<'_, '_> {
                         continue;
                     }
                     places += 1;
+                    let claim = self.in_place(key, place, &tied, set, by, *order, *decimals);
                     let e = Entry { kind: Kind::Fact, claim: Some(claim), ..Entry::default() };
                     let proved = self.evaluate(&e);
                     if proved.verdict != Verdict::True {
@@ -281,10 +326,10 @@ impl Asks<'_, '_> {
                     }
                     claims.push(self.said(&format!("{id}.place_{}", places), &e));
                     match by {
-                        By::Value(s) => claims.extend(line(s, set, Some(place), key, name.clone(), *decimals)),
+                        By::Value(s) => claims.extend(line(s, set, Some(place), key, name.to_owned(), *decimals)),
                         // how much it changed is asked with "change in … from … to … is ?"
                         By::Change { .. } => {
-                            changed.push(Line { place: Some(place), who: name.clone(), value: None, unit: None, why: None })
+                            changed.push(Line { place: Some(place), who: name.to_owned(), value: None, unit: None, why: None })
                         }
                     }
                 }
@@ -311,6 +356,10 @@ impl Asks<'_, '_> {
     }
     /// Everyone in order, or why the order is open.
     fn ranking(&self, set: &Set, by: &By, order: Order, decimals: Option<u32>) -> Result<Ranking, String> {
+        let made = self.in_order(set, by, decimals);
+        if made.is_some() {
+            return Ok(Ranking::Made(made, order));
+        }
         let (people, mut open) = self.entities_of(set)?;
         let mut list = vec![];
         for (key, name) in people {
@@ -323,17 +372,23 @@ impl Asks<'_, '_> {
             return Err(format!("no value for {}: the order is open", some_of(open)));
         }
         list.sort_by(|a, b| if order == Order::Highest { b.2.lo.cmp(&a.2.lo) } else { a.2.lo.cmp(&b.2.lo) });
-        Ok(list)
+        Ok(Ranking::Read(list, order))
     }
-    /// The place of one of the ranking, and the claim that says it, with who is tied.
-    fn in_place(&self, list: &Ranking, i: usize, set: &Set, by: &By, order: Order, decimals: Option<u32>) -> (u64, Claim) {
-        let me = &list[i];
-        let before = |x: &Interval| if order == Order::Highest { x.greater(&me.2) } else { me.2.greater(x) };
-        let position = 1 + list.iter().filter(|x| before(&x.2) == Some(true)).count() as u64;
-        let ties = list.iter().filter(|x| x.0 != me.0 && x.2.equal(&me.2) == Some(true));
-        let ties = ties.map(|x| self.key_value(&set.over, &x.0)).collect();
-        let who = self.key_value(&set.over, &me.0);
-        (position, Claim::Rank { set: set.clone(), by: by.clone(), order, who, position, ties, decimals })
+    /// The claim that one has a place, with who is tied.
+    #[allow(clippy::too_many_arguments)]
+    fn in_place(
+        &self,
+        key: &str,
+        position: u64,
+        tied: &[(&str, &str)],
+        set: &Set,
+        by: &By,
+        order: Order,
+        decimals: Option<u32>,
+    ) -> Claim {
+        let ties = tied.iter().map(|x| self.key_value(&set.over, x.0)).collect();
+        let who = self.key_value(&set.over, key);
+        Claim::Rank { set: set.clone(), by: by.clone(), order, who, position, ties, decimals }
     }
     fn ask(&self, id: &str, question: &Entry) -> Answer {
         let v = self.vocabulary();
@@ -433,9 +488,9 @@ impl Asks<'_, '_> {
         let i = if who.is_null() {
             usize::try_from(*position).unwrap_or(usize::MAX).saturating_sub(1)
         } else {
-            list.iter().position(|x| x.0 == wanted).unwrap_or(usize::MAX)
+            list.line_of(&wanted).unwrap_or(usize::MAX)
         };
-        let Some(me) = list.get(i) else {
+        let (Some(me), Some((place, ties))) = (list.get(i), list.place(i)) else {
             let why = if who.is_null() {
                 format!("there are {} in the set", list.len())
             } else {
@@ -443,10 +498,9 @@ impl Asks<'_, '_> {
             };
             return Err(no_answer(Verdict::False, why));
         };
-        let (place, filled) = self.in_place(&list, i, set, by, *order, *decimals);
-        let ties: Vec<_> = list.iter().filter(|x| x.0 != me.0 && x.2.equal(&me.2) == Some(true)).collect();
+        let filled = self.in_place(me.0, place, &ties, set, by, *order, *decimals);
         if who.is_null() && place != *position {
-            let who: Vec<&str> = [me].into_iter().chain(ties.iter().copied()).map(|x| x.1.as_str()).collect();
+            let who: Vec<&str> = [me].into_iter().chain(ties.iter().copied()).map(|x| x.1).collect();
             return Err(no_answer(Verdict::False, format!("nobody has this place: a tie at {place}, {}", who.join(", "))));
         }
         let answer = if !who.is_null() {
@@ -454,7 +508,7 @@ impl Asks<'_, '_> {
         } else if ties.is_empty() {
             json!(me.1)
         } else {
-            json!([me].into_iter().chain(ties.iter().copied()).map(|x| x.1.as_str()).collect::<Vec<_>>())
+            json!([me].into_iter().chain(ties.iter().copied()).map(|x| x.1).collect::<Vec<_>>())
         };
         Ok((Entry { claim: Some(filled), ..question.clone() }, answer, None))
     }

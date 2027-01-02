@@ -594,6 +594,9 @@ impl Interval {
     pub fn point(x: Rat) -> Self {
         Self { lo: Exact::Fin(x.clone()), hi: Exact::Fin(x) }
     }
+    pub fn point_of(x: Exact) -> Self {
+        Self { lo: x.clone(), hi: x }
+    }
     pub fn is_point(&self) -> bool {
         self.lo == self.hi && !self.lo.is_infinite()
     }

@@ -2,7 +2,8 @@
 //! missing row, an extract that is not whole, a column rounded before the cut). Values are compared as they are and
 //! rounded only to be compared with what is printed.
 use crate::model::*;
-use crate::rows::{Places, Ready, Row, Rows, cell_is, exact, matches, number, text};
+use crate::order::Ordered;
+use crate::rows::{Places, Ready, Row, Rows, cell_is, exact, matches, number, spelt, text};
 use crate::value::{AffineRat, Exact, Interval, Rat, Tri, all, any};
 use indexmap::IndexMap;
 use serde::Serialize;
@@ -43,7 +44,12 @@ pub struct Evaluation {
     pub reasons: Vec<String>,
 }
 impl Evaluation {
-    fn new(verdict: impl Into<Verdict>, result: impl Into<String>, evidence: Vec<String>, reasons: Vec<String>) -> Self {
+    pub(crate) fn new(
+        verdict: impl Into<Verdict>,
+        result: impl Into<String>,
+        evidence: Vec<String>,
+        reasons: Vec<String>,
+    ) -> Self {
         Self { verdict: verdict.into(), result: result.into(), evidence, reasons }
     }
     fn blocked(why: impl Into<String>) -> Self {
@@ -139,10 +145,14 @@ impl GroupedTable<'_> {
         self.by_key.get(key).map(|idxs| idxs.iter().map(|&i| &self.table[i]).collect()).unwrap_or_default()
     }
 }
-const LIST: usize = 12;
-fn list<S: AsRef<str>>(names: &[S]) -> String {
+pub(crate) const LIST: usize = 12;
+pub(crate) fn list<S: AsRef<str>>(names: &[S]) -> String {
+    list_of(names, names.len())
+}
+/// The first of a list of `all`.
+pub(crate) fn list_of<S: AsRef<str>>(names: &[S], all: usize) -> String {
     let shown = names.iter().take(LIST).map(AsRef::as_ref).collect::<Vec<&str>>().join(", ");
-    if names.len() > LIST { format!("{shown} and {} more", names.len() - LIST) } else { shown }
+    if all > LIST { format!("{shown} and {} more", all - LIST) } else { shown }
 }
 fn show(x: &Exact, decimals: Option<u32>) -> String {
     match x {
@@ -154,7 +164,7 @@ fn show(x: &Exact, decimals: Option<u32>) -> String {
         Exact::PosInf => "inf".into(),
     }
 }
-fn span(i: &Interval, d: Option<u32>) -> String {
+pub(crate) fn span(i: &Interval, d: Option<u32>) -> String {
     if i.is_point() {
         show(&i.lo, d)
     } else if i.lo == Exact::NegInf && i.hi == Exact::PosInf {
@@ -317,6 +327,33 @@ fn value_of(m: &Measure, rows: &[&Row]) -> Found {
     }
 }
 
+/// The value at a percentile of n values, which `value` gives in order.
+pub(crate) fn quantile(n: usize, p: &Rat, value: impl Fn(usize) -> Exact) -> Exact {
+    let at = Rat::from_u64((n - 1) as u64).mul(p).div(&Rat::from_u64(100)).unwrap_or_else(Rat::zero);
+    let mut lo_idx = 0usize;
+    let mut hi_idx = n - 1;
+    while lo_idx < hi_idx {
+        let mid = (lo_idx + hi_idx).div_ceil(2);
+        if Rat::from_u64(mid as u64) <= at {
+            lo_idx = mid;
+        } else {
+            hi_idx = mid - 1;
+        }
+    }
+    let part = at.sub(&Rat::from_u64(lo_idx as u64));
+    let below = value(lo_idx);
+    if part.is_zero() {
+        below
+    } else {
+        let above = value((lo_idx + 1).min(n - 1));
+        match (&below, &above) {
+            (Exact::Fin(a), Exact::Fin(b)) => Exact::Fin(a.add(&b.sub(a).mul(&part))),
+            (Exact::NegInf, _) | (_, Exact::NegInf) => Exact::NegInf,
+            _ => Exact::PosInf,
+        }
+    }
+}
+
 /// An entity: its key and its name.
 pub type Named = (String, String);
 /// A range, the value and decimals it was stored with, and its unit.
@@ -342,8 +379,6 @@ pub struct Evaluator<'a> {
     syms: RefCell<HashMap<(String, usize), u64>>,
     /// The number that the last claim was compared with: what a question asks for.
     seen: RefCell<Option<Seen>>,
-    /// The keys of a universe as its data write them, by their text.
-    keys: RefCell<HashMap<String, HashMap<String, Json>>>,
 }
 impl<'a> Evaluator<'a> {
     pub fn new(v: &'a Vocabulary, entries: &'a IndexMap<String, Entry>, rows: &'a dyn Rows) -> Self {
@@ -355,7 +390,6 @@ impl<'a> Evaluator<'a> {
             values: RefCell::default(),
             syms: RefCell::default(),
             seen: RefCell::default(),
-            keys: RefCell::default(),
         }
     }
     fn cell_sym(&self, col: &str, row: &Row) -> u64 {
@@ -438,15 +472,13 @@ impl<'a> Evaluator<'a> {
     }
     /// A key as the data write it: a number stays a number.
     pub fn key_value(&self, over: &str, key: &str) -> Json {
-        if !self.keys.borrow().contains_key(over) {
-            let u = self.universe(over);
-            let mut own = HashMap::new();
-            for v in self.table(&u.data, &u.joins).iter().flat_map(|t| t.iter()).filter_map(|r| r.get(&u.key)) {
-                own.entry(text(v)).or_insert_with(|| v.clone());
-            }
-            self.keys.borrow_mut().insert(over.to_owned(), own);
+        let u = self.universe(over);
+        let Ok(all) = self.grouped(&u.data, &u.joins, &u.key) else { return key.into() };
+        if let Some(own) = all.at(key).first().and_then(|r| r.get(&u.key)) {
+            return own.clone();
         }
-        self.keys.borrow()[over].get(key).cloned().unwrap_or_else(|| key.into())
+        // an empty cell is in no group
+        if key == "null" && all.table.iter().any(|r| r.get(&u.key).is_some_and(Json::is_null)) { Json::Null } else { key.into() }
     }
 
     /// A claim the rules refuse is false: it is not evaluated.
@@ -862,16 +894,34 @@ impl<'a> Evaluator<'a> {
             Ok(t) => t,
             Err(why) => return Found::Nothing(why),
         };
-        let rows = table.iter().filter(|r| matches(r, q.scalar.only.as_ref()) && matches(r, m.only.as_ref()));
+        let mine = |r: &&Row| matches(r, q.scalar.only.as_ref()) && matches(r, m.only.as_ref());
         if let Some(at) = &q.at {
-            let own: Vec<&Row> = rows.filter(|r| matches(r, Some(at))).collect();
+            let here = |r: &&Row| mine(r) && matches(r, Some(at));
+            // the rows that may be of the place, when a column of it tells which
+            let some = at.iter().find_map(|(column, want)| Some((column, spelt(want)?)));
+            let own: Vec<&Row> = match some {
+                Some((column, texts)) => {
+                    let places = self.ready().places(&table, &m.data, &m.joins, column);
+                    let mut all: Vec<usize> = texts.iter().filter_map(|t| places.get(t)).flatten().copied().collect();
+                    all.sort_unstable();
+                    all.into_iter().map(|i| &table[i]).filter(here).collect()
+                }
+                None => table.iter().filter(here).collect(),
+            };
             // a place is one row of the data, unless the measure adds up the rows of that place by construction
             if own.len() > 1 && m.leader.is_none() && !m.rows && m.sum.is_none() {
                 return Found::Nothing(format!("{} rows match {}: name one place, or add a universe", own.len(), json(at)));
             }
             return self.value_of(m, &own);
         }
+        let rows = table.iter().filter(mine);
         let over = q.over.as_deref().unwrap_or_default();
+        if let (Some(s), None) = (&q.summary, &q.top) {
+            let set = Set { over: over.to_owned(), scope: q.scope.clone(), except: q.except.clone(), subset: q.subset.clone() };
+            if let Some(x) = self.summary_in_order(s, &q.scalar, &set) {
+                return Found::Number(x, None, None);
+            }
+        }
         let mut x = self.members(over, q.scope.as_ref());
         if let Some(p) = x.problem {
             return Found::Nothing(p);
@@ -974,34 +1024,12 @@ impl<'a> Evaluator<'a> {
             }
         }
         let n = values.len() + missing.len();
-        let quantile = |p: Rat| {
+        let at_part = |p: Rat| {
             let side = |pick: fn(&Interval) -> &Exact, unknown: Exact| -> Exact {
                 let mut v: Vec<Exact> =
                     values.iter().map(|(i, _, _)| pick(i).clone()).chain(missing.iter().map(|_| unknown.clone())).collect();
                 v.sort();
-                let at = Rat::from_u64((n - 1) as u64).mul(&p).div(&Rat::from_u64(100)).unwrap_or_else(Rat::zero);
-                let mut lo_idx = 0usize;
-                let mut hi_idx = n - 1;
-                while lo_idx < hi_idx {
-                    let mid = (lo_idx + hi_idx).div_ceil(2);
-                    if Rat::from_u64(mid as u64) <= at {
-                        lo_idx = mid;
-                    } else {
-                        hi_idx = mid - 1;
-                    }
-                }
-                let part = at.sub(&Rat::from_u64(lo_idx as u64));
-                let below = v[lo_idx].clone();
-                if part.is_zero() {
-                    below
-                } else {
-                    let above = v[(lo_idx + 1).min(n - 1)].clone();
-                    match (&below, &above) {
-                        (Exact::Fin(a), Exact::Fin(b)) => Exact::Fin(a.add(&b.sub(a).mul(&part))),
-                        (Exact::NegInf, _) | (_, Exact::NegInf) => Exact::NegInf,
-                        _ => Exact::PosInf,
-                    }
-                }
+                quantile(n, &p, |i| v[i].clone())
             };
             Found::Number(Interval { lo: side(|i| &i.lo, Exact::NegInf), hi: side(|i| &i.hi, Exact::PosInf) }, None, None)
         };
@@ -1009,9 +1037,9 @@ impl<'a> Evaluator<'a> {
             return Found::Nothing("nobody to summarize".into());
         }
         let weights: Vec<Rat> = match s {
-            Summary::Median => return quantile(Rat::from_u64(50)),
+            Summary::Median => return at_part(Rat::from_u64(50)),
             Summary::Percentile(p) => {
-                return quantile(Rat::from_f64(p.0).unwrap_or_else(Rat::zero));
+                return at_part(Rat::from_f64(p.0).unwrap_or_else(Rat::zero));
             }
             Summary::Highest => {
                 if values.is_empty() {
@@ -1796,8 +1824,49 @@ impl<'a> Evaluator<'a> {
         let adj_note = adjudicator.map(|b| format!(", adjudicated by {b}")).unwrap_or_default();
         Evaluation::new(Verdict::True, format!("{decision} ({num}/{den} agreed, {pct_str}%{adj_note})"), evidence, vec![])
     }
+    /// The set in order, when everyone in it has an exact value.
+    pub fn in_order(&self, set: &Set, by: &By, decimals: Option<u32>) -> Arc<Option<Ordered>> {
+        if !set.except.is_empty() || !set.subset.is_empty() {
+            return Arc::new(None);
+        }
+        let scope = set.scope.as_ref().map(json).unwrap_or_default();
+        let by_text = serde_json::to_string(&(by, decimals)).unwrap_or_default();
+        self.ready().order((set.over.clone(), scope, by_text), || {
+            let x = self.members(&set.over, set.scope.as_ref());
+            if x.problem.is_some() || !x.lacking.is_empty() {
+                return None;
+            }
+            Ordered::new(x.list, |m| self.ranked_by(by, &set.over, &m.key, decimals))
+        })
+    }
+    pub(crate) fn summary_in_order(&self, s: &Summary, scalar: &Scalar, set: &Set) -> Option<Interval> {
+        let in_order = || self.in_order(set, &By::Value(scalar.clone()), None);
+        match s {
+            Summary::Median => in_order().as_ref().as_ref()?.percentile(&Rat::from_u64(50)),
+            Summary::Percentile(p) => in_order().as_ref().as_ref()?.percentile(&Rat::from_f64(p.0)?),
+            Summary::Highest => in_order().as_ref().as_ref()?.end(Order::Highest),
+            Summary::Lowest => in_order().as_ref().as_ref()?.end(Order::Lowest),
+            Summary::Mean | Summary::WeightedMean(_) => None,
+        }
+    }
     #[allow(clippy::too_many_arguments)]
-    fn rank(
+    pub(crate) fn rank(
+        &self,
+        set: &Set,
+        by: &By,
+        order: Order,
+        who: &Json,
+        position: u64,
+        ties: &[Json],
+        decimals: Option<u32>,
+    ) -> Evaluation {
+        let found = self.in_order(set, by, decimals);
+        let found = found.as_ref().as_ref().and_then(|o| o.rank(order, &text(who), position, &ties.iter().map(text).collect()));
+        found.unwrap_or_else(|| self.rank_through(set, by, order, who, position, ties, decimals))
+    }
+    /// The same, through each one of them.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn rank_through(
         &self,
         set: &Set,
         by: &By,
