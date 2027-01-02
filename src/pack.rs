@@ -47,7 +47,15 @@ pub fn read(file: &str, text: &str, known: &Packages) -> Result<Package, String>
         }
     }
     let sha256 = crate::prints::sha256(text.as_bytes());
-    Ok(Package { name, version: m.version, needs: m.needs, sha256, words: read.document.vocabulary(), own })
+    Ok(Package {
+        name,
+        version: m.version,
+        needs: m.needs,
+        sha256,
+        words: read.document.vocabulary(),
+        own,
+        spelt: Default::default(),
+    })
 }
 
 /// What an import brings, or why it names nothing.

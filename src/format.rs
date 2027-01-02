@@ -227,7 +227,7 @@ impl Writer<'_> {
         }
         // read without the rows, it is the name that the text has
         if let Some(name) = key.get("name").and_then(Value::as_str) {
-            return typed::things(&self.v, &u.kinds).find(|(id, _)| *id == name).map(|(id, _)| id);
+            return typed::thing(&self.v, &u.kinds, name).map(|(id, _)| id);
         }
         let rows = self.rows?;
         let [(id, t)] = typed::named(&self.v, &u.kinds, &text(key))[..] else { return None };
@@ -1727,7 +1727,8 @@ fn comments(list: &[String]) -> impl Iterator<Item = String> {
 pub fn format(doc: &Document, outer: &Vocabulary, rows: Option<&dyn Rows>) -> String {
     let mut v = outer.clone();
     v.extend(&doc.vocabulary());
-    let catalogue = crate::catalogue::Catalogue::of(&v);
+    let brought = rows.is_some_and(Rows::has_things);
+    let catalogue = if brought { Default::default() } else { crate::catalogue::Catalogue::of(&v) };
     let over = rows.map(|r| catalogue.over(r));
     let w = Writer { v, rows: over.as_ref().map(|o| o as &dyn Rows) };
     let mut out: Vec<String> = doc.blocks.iter().map(|b| w.block(b)).collect();

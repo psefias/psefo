@@ -2,15 +2,15 @@
 //! missing row, an extract that is not whole, a column rounded before the cut). Values are compared as they are and
 //! rounded only to be compared with what is printed.
 use crate::model::*;
-use crate::rows::{Row, Rows, apply_joins, cell_is, exact, matches, number, text};
+use crate::rows::{Places, Ready, Row, Rows, cell_is, exact, matches, number, text};
 use crate::value::{AffineRat, Exact, Interval, Rat, Tri, all, any};
 use indexmap::IndexMap;
 use serde::Serialize;
 use serde_json::Value as Json;
 use std::{
     cell::RefCell,
-    collections::{BTreeSet, HashMap, HashSet},
-    rc::Rc,
+    collections::{BTreeSet, HashMap, HashSet, VecDeque},
+    sync::Arc,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
@@ -60,6 +60,7 @@ pub struct Stored {
     pub decimals: u32,
 }
 /// What the rows give for a measure: a number (optionally carrying correlated affine form), names, a day, or why not.
+#[derive(Clone)]
 pub enum Found {
     Number(Interval, Option<Box<AffineRat>>, Option<Stored>),
     Names(Vec<String>),
@@ -97,11 +98,13 @@ impl Found {
 /// Why a value is not read: the words end with this.
 pub const NOT_A_NUMBER: &str = "is not a number";
 /// An entity of a set.
+#[derive(Clone)]
 pub struct Member {
     pub key: String,
     pub name: String,
 }
 /// The entities of a set, and the ones that the data lack.
+#[derive(Clone)]
 pub struct Members {
     pub list: Vec<Member>,
     pub lacking: Vec<(String, String)>,
@@ -115,30 +118,27 @@ impl Members {
 #[derive(Clone)]
 pub enum TableRows<'a> {
     Borrowed(&'a [Row]),
-    Owned(Rc<Vec<Row>>),
+    Joined(Arc<Result<Vec<Row>, String>>),
 }
 impl std::ops::Deref for TableRows<'_> {
     type Target = [Row];
     fn deref(&self) -> &[Row] {
         match self {
             Self::Borrowed(r) => r,
-            Self::Owned(v) => v.as_slice(),
+            Self::Joined(v) => v.as_ref().as_ref().map_or(&[], Vec::as_slice),
         }
     }
 }
 /// The rows of a table by the value of a column.
 pub struct GroupedTable<'a> {
     pub table: TableRows<'a>,
-    by_key: HashMap<String, Vec<usize>>,
+    by_key: Arc<Places>,
 }
 impl GroupedTable<'_> {
     pub fn at(&self, key: &str) -> Vec<&Row> {
         self.by_key.get(key).map(|idxs| idxs.iter().map(|&i| &self.table[i]).collect()).unwrap_or_default()
     }
 }
-type Groups<'a> = HashMap<(String, Vec<Join>, String), Result<Rc<GroupedTable<'a>>, String>>;
-type JoinedCache<'a> = HashMap<(String, Vec<Join>), Result<TableRows<'a>, String>>;
-
 const LIST: usize = 12;
 fn list<S: AsRef<str>>(names: &[S]) -> String {
     let shown = names.iter().take(LIST).map(AsRef::as_ref).collect::<Vec<&str>>().join(", ");
@@ -322,13 +322,23 @@ pub type Named = (String, String);
 /// A range, the value and decimals it was stored with, and its unit.
 type Seen = (Interval, Option<(Rat, u32)>, String);
 
+/// The values of a measure already read, by entity: an order is proved for each place with the values of everyone.
+struct Column {
+    of: Scalar,
+    universe: String,
+    read: HashMap<String, Found>,
+}
+/// How many are kept: a claim has few, and a book has thousands.
+const COLUMNS: usize = 4;
+
 /// Evaluates the claims of one text. It keeps the rows grouped by entity, so many claims share the work.
 pub struct Evaluator<'a> {
     v: &'a Vocabulary,
     entries: &'a IndexMap<String, Entry>,
     rows: &'a dyn Rows,
-    tables: RefCell<JoinedCache<'a>>,
-    groups: RefCell<Groups<'a>>,
+    /// What is made once, when the rows do not bring it.
+    own: Ready,
+    values: RefCell<VecDeque<Column>>,
     syms: RefCell<HashMap<(String, usize), u64>>,
     /// The number that the last claim was compared with: what a question asks for.
     seen: RefCell<Option<Seen>>,
@@ -341,8 +351,8 @@ impl<'a> Evaluator<'a> {
             v,
             entries,
             rows,
-            tables: RefCell::default(),
-            groups: RefCell::default(),
+            own: Ready::default(),
+            values: RefCell::default(),
             syms: RefCell::default(),
             seen: RefCell::default(),
             keys: RefCell::default(),
@@ -508,40 +518,29 @@ impl<'a> Evaluator<'a> {
     pub fn universe(&self, name: &str) -> &'a Universe {
         &self.v.universes[name]
     }
+    fn ready(&self) -> &Ready {
+        self.rows.ready().unwrap_or(&self.own)
+    }
     /// The frozen (and optionally joined) rows of a dataset.
     fn table(&self, data: &str, joins: &[Join]) -> Result<TableRows<'a>, String> {
-        let key = (data.to_owned(), joins.to_vec());
-        if let Some(cached) = self.tables.borrow().get(&key) {
-            return cached.clone();
+        if joins.is_empty() {
+            return Ok(TableRows::Borrowed(self.rows.rows(data)));
         }
-        let res = if joins.is_empty() {
-            Ok(TableRows::Borrowed(self.rows.rows(data)))
-        } else {
-            apply_joins(self.rows, data, joins).map(|cow| TableRows::Owned(Rc::new(cow.into_owned())))
-        };
-        self.tables.borrow_mut().insert(key, res.clone());
-        res
+        let table = self.ready().table(self.rows, data, joins);
+        if let Err(why) = table.as_ref() { Err(why.clone()) } else { Ok(TableRows::Joined(table)) }
     }
     /// The rows of a dataset indexed by column.
-    pub fn grouped(&self, data: &str, joins: &[Join], column: &str) -> Result<Rc<GroupedTable<'a>>, String> {
-        let id = (data.to_owned(), joins.to_vec(), column.to_owned());
-        if let Some(g) = self.groups.borrow().get(&id) {
-            return g.clone();
-        }
-        let res = self.table(data, joins).map(|table| {
-            let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
-            for (idx, r) in table.iter().enumerate() {
-                if let Some(k) = r.get(column).filter(|k| !k.is_null()) {
-                    by_key.entry(text(k)).or_default().push(idx)
-                }
-            }
-            Rc::new(GroupedTable { table, by_key })
-        });
-        self.groups.borrow_mut().insert(id, res.clone());
-        res
+    pub fn grouped(&self, data: &str, joins: &[Join], column: &str) -> Result<GroupedTable<'a>, String> {
+        let table = self.table(data, joins)?;
+        let by_key = self.ready().places(&table, data, joins, column);
+        Ok(GroupedTable { table, by_key })
     }
     /// The entities of a universe inside a scope, and what is wrong with their number.
     pub fn members(&self, name: &str, scope: Option<&Filter>) -> Members {
+        let all = self.ready().set(name, scope.map(json).unwrap_or_default(), || self.members_read(name, scope));
+        Arc::unwrap_or_clone(all)
+    }
+    fn members_read(&self, name: &str, scope: Option<&Filter>) -> Members {
         let u = self.universe(name);
         let table = match self.table(&u.data, &u.joins) {
             Ok(t) => t,
@@ -592,7 +591,22 @@ impl<'a> Evaluator<'a> {
     }
     /// A measure at one entity.
     pub fn at(&self, s: &Scalar, universe: &str, key: &str) -> Found {
-        self.at_depth(s, universe, key, 0)
+        let same = |c: &Column| c.of == *s && c.universe == universe;
+        if let Some(found) = self.values.borrow().iter().find(|c| same(c)).and_then(|c| c.read.get(key)) {
+            return found.clone();
+        }
+        let found = self.at_depth(s, universe, key, 0);
+        let mut all = self.values.borrow_mut();
+        if !all.iter().any(same) {
+            if all.len() == COLUMNS {
+                all.pop_front();
+            }
+            all.push_back(Column { of: s.clone(), universe: universe.to_owned(), read: HashMap::new() })
+        }
+        if let Some(c) = all.iter_mut().find(|c| same(c)) {
+            c.read.insert(key.to_owned(), found.clone());
+        }
+        found
     }
     fn at_depth(&self, s: &Scalar, universe: &str, key: &str, depth: usize) -> Found {
         const MAX_DERIVED_DEPTH: usize = 32;

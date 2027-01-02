@@ -1,7 +1,8 @@
 //! What a package has, and which version of it serves. A text is read as a package by who reads texts.
 use crate::model::{Thing, Vocabulary};
 use indexmap::{IndexMap, IndexSet};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 
 /// A package that was read.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +16,26 @@ pub struct Package {
     pub words: Vocabulary,
     /// The things it declares; the others in `words` are of the packages it imports.
     pub own: IndexSet<String>,
+    pub spelt: Spelt,
+}
+/// The things of a package by each way to write them, made when somebody first asks. It follows from the package, and so two
+/// packages do not differ by it.
+#[derive(Default)]
+pub struct Spelt(OnceLock<HashMap<String, Vec<usize>>>);
+impl Clone for Spelt {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+impl PartialEq for Spelt {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+impl std::fmt::Debug for Spelt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Spelt")
+    }
 }
 /// The packages that came with a text, by name.
 pub type Packages = IndexMap<String, Arc<Package>>;
@@ -78,6 +99,24 @@ impl Package {
             things,
             ..Default::default()
         }
+    }
+    /// The things it declares that are written so, in their order.
+    pub fn spelt(&self, key: &str) -> impl Iterator<Item = (&String, &Thing)> {
+        let all = self.spelt.0.get_or_init(|| {
+            let mut all: HashMap<String, Vec<usize>> = HashMap::new();
+            for (i, id) in self.own.iter().enumerate() {
+                let Some(t) = self.words.things.get(id) else { continue };
+                for s in crate::typed::spellings(id, t) {
+                    let here = all.entry(s.to_owned()).or_default();
+                    if here.last() != Some(&i) {
+                        here.push(i)
+                    }
+                }
+            }
+            all
+        });
+        let ids = all.get(key).into_iter().flatten().filter_map(|i| self.own.get_index(*i));
+        ids.filter_map(|id| self.words.things.get_key_value(id))
     }
     pub fn own(&self) -> impl Iterator<Item = (&String, &Thing)> {
         self.own.iter().filter_map(|id| self.words.things.get_key_value(id))

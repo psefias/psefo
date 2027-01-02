@@ -6,8 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **A book that stays open**: `psefo::book::Open` verifies the data once and answers many questions, from many threads. What is made of the rows for one question (joins, groups, lists of entities) is there for the next; an answer is the same as the one of `ask`.
+
 ### Changed
 - **The index of a package is Psefo too**: `psefo add` reads `a/b/index.psefo`, with `index a.b` and a line `version "1.0.0" sha256 "…"` for each version, and not `index.json` any more. A place that publishes packages needs the new file before its readers take this version, and keeps the old one for who has 0.21.0 or before.
+- **Questions are faster** when they are asked one by one too: a join does not compute a print that nobody reads, a thing of a package is found by its name and not by going through all, and the values of a measure are read once for each list.
 
 ## [0.21.0] - 2027-01-02
 

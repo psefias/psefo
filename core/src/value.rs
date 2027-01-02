@@ -476,6 +476,9 @@ impl Rat {
 impl Ord for Rat {
     fn cmp(&self, other: &Self) -> Ordering {
         match (self.is_neg(), other.is_neg()) {
+            // whole numbers, and the ones with the same decimals
+            (false, false) if self.den == other.den => self.num.cmp(&other.num),
+            (true, true) if self.den == other.den => other.num.cmp(&self.num),
             (true, false) => Ordering::Less,
             (false, true) => Ordering::Greater,
             (false, false) => self.num.mul(&other.den).cmp(&other.num.mul(&self.den)),
