@@ -469,6 +469,7 @@ fn a_number_alone_is_not_a_part_of_an_act_that_the_text_does_not_say() {
 
 kind law
   name pt \"lei\"
+  of pt \"da lei\"
 
 kind item
   name pt \"inciso\"
