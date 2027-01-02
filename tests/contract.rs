@@ -71,7 +71,8 @@ fn check_output_follows_the_check_schema() {
 fn every_code_is_in_the_list() {
     let mut used = BTreeSet::new();
     let dir = |d: &str| std::fs::read_dir(format!("{}/{d}", env!("CARGO_MANIFEST_DIR"))).unwrap().flatten();
-    let all = ["core/src", "src", "src/source", "src/ledger", "src/neural"].into_iter().flat_map(dir);
+    let all =
+        ["core/src", "src", "src/parse", "src/language", "src/source", "src/ledger", "src/neural"].into_iter().flat_map(dir);
     for f in all.filter(|f| f.path().is_file() && f.file_name() != "codes.rs") {
         let text = std::fs::read_to_string(f.path()).unwrap();
         used.extend(

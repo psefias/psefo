@@ -11,7 +11,7 @@ impl<'a> Parser<'a> {
             let name = self.name("a file between quotes, or the name of a package")?;
             match crate::pack::import(&name, &self.vocabulary.packages) {
                 Ok(x) => Ok((name, Body::Package(x))),
-                Err(why) => return Self::fail_at("E203", why, &at),
+                Err(why) => Self::fail_at("E203", why, &at),
             }
         }
     }
