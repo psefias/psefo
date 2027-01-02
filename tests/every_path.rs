@@ -277,7 +277,7 @@ fn years_and_amounts_are_what_a_plain_count_gives() {
             .collect();
         let print: Vec<i64> = (0..n).map(|_| d.roll(12) as i64).collect();
         let text = format!(
-            "period y\n  covers 2020 to 2023\n\nuniverse cities\n  from \"city\"\n  key code\n  label name\n  size {n}\n\nuniverse years\n  from \"years\"\n  key year\n  size 4\n\nmeasure made\n  from \"made\"\n  sum made\n  unit \"tons\"\n  during each year\n\nmeasure print\n  from \"city\"\n  value print\n  unit \"points\"\n  during y\n  rounded 0\n\n"
+            "period y\n  covers 2020 to 2023\n\nuniverse cities\n  from \"city\"\n  key code\n  label name\n  size {n}\n\nuniverse years\n  from \"years\"\n  key year\n  size 4\n\nmeasure made\n  from \"made\"\n  sum made\n  unit \"tons\"\n  during each year\n\nmeasure two_years\n  is made over 2 year + made over 1 year\n  unit \"tons\"\n\nmeasure print\n  from \"city\"\n  value print\n  unit \"points\"\n  during y\n  rounded 0\n\n"
         );
         let mut out = vec![];
         for _ in 0..14 {
@@ -292,7 +292,7 @@ fn years_and_amounts_are_what_a_plain_count_gives() {
             let called = |i: usize| format!("C{i}");
             let k = d.roll(12) as i64;
             let two = value[i][a].zip(value[j][a]);
-            out.push(match d.roll(15) {
+            out.push(match d.roll(17) {
                 0 => Asked(format!("{} is ?", at(i, a)), value[i][a].map(|x| json!(x.to_string())), false),
                 1 => Asked(
                     format!("change in percent from {} to {} is ?% decimals 2", at(i, a), at(i, b)),
@@ -353,6 +353,24 @@ fn years_and_amounts_are_what_a_plain_count_gives() {
                 10 => {
                     let yes = in_year.as_ref().map(|v| json!(v.iter().sum::<i64>().to_string()));
                     Asked(format!("total made for year {} of all cities is ?", 2020 + a), yes, false)
+                }
+                15 => {
+                    // this year, the one before, and this year again
+                    let x = value[i][b].zip(value[i][b - 1]).map(|(x, y)| json!((2 * x + y).to_string()));
+                    Asked(format!("two_years of code {i}, year {} is ?", 2020 + b), x, false)
+                }
+                16 => {
+                    let yes = (0..n).map(|i| Some(value[i][b]? > value[i][b - 1]?)).collect::<Option<Vec<bool>>>();
+                    let yes = yes.map(|y| json!((0..n).filter(|i| y[*i]).map(called).collect::<Vec<_>>()));
+                    Asked(
+                        format!(
+                            "only ? of {n} cities have change from made for year {} to made for year {} > 0",
+                            2020 + b - 1,
+                            2020 + b
+                        ),
+                        yes,
+                        false,
+                    )
                 }
                 // what was rounded: never what is not so
                 11 => Asked(

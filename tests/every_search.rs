@@ -37,6 +37,7 @@ struct City {
     people: Option<i64>,
     before: Option<i64>,
     income: Option<i64>,
+    extra: i64,
     mayor: Option<&'static str>,
     /// Party and votes of each row.
     votes: Vec<(Option<&'static str>, i64)>,
@@ -75,6 +76,7 @@ fn cities(d: &mut Dice) -> Vec<City> {
                 let v = d.roll(spread) as i64 - 3;
                 some(d, v)
             },
+            extra: d.roll(9) as i64,
             mayor: if holes && d.roll(9) == 0 { None } else { Some(d.one(PARTIES)) },
             votes: (0..1 + d.roll(4))
                 .map(|_| (if holes && d.roll(20) == 0 { None } else { Some(*d.one(PARTIES)) }, d.roll(20) as i64))
@@ -86,7 +88,7 @@ fn data(all: &[City]) -> Data {
     let row = |v: Value| -> Row { serde_json::from_value(v).unwrap() };
     let one = |c: &City| {
         row(
-            json!({ "code": c.code, "name": c.name, "state": c.state, "people": c.people, "before": c.before, "income": c.income, "mayor": c.mayor }),
+            json!({ "code": c.code, "name": c.name, "state": c.state, "people": c.people, "before": c.before, "income": c.income, "extra": c.extra, "mayor": c.mayor }),
         )
     };
     let votes = all.iter().flat_map(|c| c.votes.iter().map(|(p, v)| row(json!({ "code": c.code, "party": p, "votes": v }))));
@@ -115,6 +117,9 @@ fn vocabulary(all: &[City]) -> String {
         + &measure("one_vote", "votes", "value votes", "votes", "now")
         + &measure("rows_of", "votes", "count_rows", "rows", "now")
         + &measure("parties", "votes", "count_distinct party", "parties", "now")
+        + &measure("extra", "city", "value extra", "dollars", "now")
+        + "measure both\n  is income + extra\n  unit \"dollars\"\n\nmeasure less\n  is income - extra\n  unit \"dollars\"\n\n"
+        + "measure rate\n  is income share_of extra\n  unit \"%\"\n  base \"the extra\"\n\n"
         + "term small\n  means people < 8\n\n"
 }
 
@@ -137,6 +142,9 @@ enum M {
     Votes,
     RowsOf,
     Parties,
+    /// income + people, people - before, people of income: made of others.
+    Both,
+    Less,
 }
 impl M {
     fn name(self) -> &'static str {
@@ -147,6 +155,8 @@ impl M {
             M::Votes => "votes",
             M::RowsOf => "rows_of",
             M::Parties => "parties",
+            M::Both => "both",
+            M::Less => "less",
         }
     }
     fn unit(self) -> &'static str {
@@ -156,6 +166,8 @@ impl M {
             M::Votes => "votes",
             M::RowsOf => "rows",
             M::Parties => "parties",
+            M::Both => "dollars",
+            M::Less => "dollars",
         }
     }
     fn of(self, c: &City) -> Option<i64> {
@@ -166,6 +178,8 @@ impl M {
             M::Votes => Some(c.votes.iter().map(|v| v.1).sum()),
             M::RowsOf => Some(c.votes.len() as i64),
             M::Parties => distinct([c].into_iter()),
+            M::Both => Some(c.income? + c.extra),
+            M::Less => Some(c.income? - c.extra),
         }
     }
 }
@@ -179,7 +193,7 @@ fn distinct<'a>(all: impl Iterator<Item = &'a City>) -> Option<i64> {
     }
     Some(seen.len() as i64)
 }
-const MEASURES: &[M] = &[M::People, M::Before, M::Income, M::Votes, M::RowsOf, M::Parties];
+const MEASURES: &[M] = &[M::People, M::Before, M::Income, M::Votes, M::RowsOf, M::Parties, M::Both, M::Less];
 
 #[derive(Clone, Debug)]
 enum Cond {
@@ -188,6 +202,10 @@ enum Cond {
     Mayor(Vec<&'static str>),
     Row(i64),
     RowOf(&'static str, i64),
+    /// The votes of the rows of some parties, and of the rows that have from so many votes to so many.
+    RowsOf(Vec<&'static str>, i64),
+    RowsWith(i64, i64, i64),
+    Rate(i64),
     Small,
     Same(bool),
     Grew(i64),
@@ -207,6 +225,14 @@ fn compare(a: i64, op: &str, b: i64) -> bool {
 impl Cond {
     fn draw(d: &mut Dice, deep: u32) -> Cond {
         match d.roll(if deep == 0 { 8 } else { 12 }) {
+            0 if d.roll(2) == 0 => match d.roll(3) {
+                0 => Cond::RowsOf(vec!["X", "Y"], d.roll(30) as i64),
+                1 => {
+                    let a = d.roll(15) as i64;
+                    Cond::RowsWith(a, a + d.roll(6) as i64, d.roll(20) as i64)
+                }
+                _ => Cond::Rate(d.roll(200) as i64),
+            },
             0..=2 => Cond::Limit(*d.one(MEASURES), d.one(&["<", "<=", ">", ">=", "="]), d.roll(20) as i64 - 2),
             3 => {
                 let a = d.roll(12) as i64;
@@ -262,6 +288,11 @@ impl Cond {
             }
             Cond::Row(n) => format!("some row (one_vote > {n})"),
             Cond::RowOf(p, n) => format!("votes for party \"{p}\" > {n}"),
+            Cond::RowsOf(all, n) => {
+                format!("votes for party one_of {} > {n}", all.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(", "))
+            }
+            Cond::RowsWith(a, b, n) => format!("votes for votes {a} to {b} > {n}"),
+            Cond::Rate(n) => format!("rate > {n}%"),
             Cond::Small => "meets small".into(),
             Cond::Same(same) => format!("mayor is {} mayor", if *same { "equal_to" } else { "different_from" }),
             Cond::Grew(n) => format!("change from before to people > {n}"),
@@ -287,6 +318,16 @@ impl Cond {
                 let own: Vec<i64> = c.votes.iter().filter(|v| v.0 == Some(*p)).map(|v| v.1).collect();
                 (!own.is_empty()).then(|| own.iter().sum::<i64>() > *n)
             }
+            Cond::RowsOf(all, n) => {
+                let own: Vec<i64> = c.votes.iter().filter(|v| v.0.is_some_and(|p| all.contains(&p))).map(|v| v.1).collect();
+                (!own.is_empty()).then(|| own.iter().sum::<i64>() > *n)
+            }
+            Cond::RowsWith(a, b, n) => {
+                let own: Vec<i64> = c.votes.iter().filter(|v| v.1 >= *a && v.1 <= *b).map(|v| v.1).collect();
+                (!own.is_empty()).then(|| own.iter().sum::<i64>() > *n)
+            }
+            // a share is of something, and is not below zero
+            Cond::Rate(n) => c.income.filter(|i| *i >= 0 && c.extra > 0).map(|i| i * 100 > n * c.extra),
             Cond::Small => c.people.map(|x| x < 8),
             Cond::Same(same) => c.mayor.map(|_| *same),
             Cond::Grew(n) => Some(c.people? - c.before? > *n),
@@ -300,12 +341,21 @@ impl Cond {
 struct Set {
     state: Option<&'static str>,
     piece: Option<(&'static str, &'static str)>,
+    /// From one key to another.
+    keys: Option<(i64, i64)>,
     except: Vec<i64>,
     only: Option<Cond>,
 }
 impl Set {
     fn draw(d: &mut Dice, all: &[City]) -> Set {
+        // the size of a range of keys is known when it is asked alone
+        if d.roll(8) == 0 {
+            let a = 1 + d.roll(all.len() as u64) as i64;
+            let keys = Some((a, a + 1 + d.roll(4) as i64));
+            return Set { keys, only: (d.roll(3) == 0).then(|| Cond::draw(d, 1)), ..Set::default() };
+        }
         Set {
+            keys: None,
             state: (d.roll(3) == 0).then(|| d.one(all).state),
             piece: (d.roll(3) == 0).then(|| *d.one(PIECES)),
             except: if d.roll(5) == 0 { vec![d.one(all).code] } else { vec![] },
@@ -315,6 +365,7 @@ impl Set {
     fn text(&self) -> String {
         let mut inside = vec![];
         inside.extend(self.state.map(|s| format!("state \"{s}\"")));
+        inside.extend(self.keys.map(|(a, b)| format!("code {a} to {b}")));
         inside.extend(self.piece.map(|p| format!("name contains \"{}\"", p.0)));
         let inside = if inside.is_empty() { String::new() } else { format!(" in {}", inside.join(", ")) };
         let except = self.except.iter().map(|k| format!(" except key {k}")).collect::<String>();
@@ -323,6 +374,13 @@ impl Set {
     /// Who is in it; none when the data do not tell.
     fn of<'a>(&self, all: &'a [City]) -> Option<Vec<&'a City>> {
         let mut here: Vec<&City> = all.iter().filter(|c| self.state.is_none_or(|s| c.state == s)).collect();
+        if let Some((a, b)) = self.keys {
+            here.retain(|c| c.code >= a && c.code <= b);
+            // somebody of the range is not in the data
+            if here.len() as i64 != b - a + 1 {
+                return None;
+            }
+        }
         if let Some((_, piece)) = self.piece {
             if here.iter().any(|c| c.name.is_none()) {
                 return None;
