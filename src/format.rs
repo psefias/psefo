@@ -11,6 +11,10 @@ const KEYWORDS: &str = " defaults import section contains psefo figure shows ove
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
+/// The name of some data: of a dataset, or a table of things.
+fn table(data: &str) -> String {
+    if crate::catalogue::read(data).is_some() { data.to_owned() } else { quote(data) }
+}
 fn quote(s: &str) -> String {
     Value::from(s).to_string()
 }
@@ -847,10 +851,10 @@ impl Writer<'_> {
     fn body(&self, body: &Body) -> Vec<String> {
         let labels = |n: &Names| n.iter().map(|(l, s)| format!("name {} {}", word(l), quote(s))).collect::<Vec<_>>();
         let rows = |data: &str, joins: &[Join], only: &Option<Filter>| {
-            std::iter::once(format!("from {}", quote(data)))
+            std::iter::once(format!("from {}", table(data)))
                 .chain(joins.iter().map(|j| {
                     let p = if j.prefix.is_empty() { String::new() } else { format!(" prefix {}", quote(&j.prefix)) };
-                    format!("join {} on {} = {}{p}", quote(&j.table), column(&j.on_left), column(&j.on_right))
+                    format!("join {} on {} = {}{p}", table(&j.table), column(&j.on_left), column(&j.on_right))
                 }))
                 .chain(only.as_ref().map(|f| format!("only {}", filter(f))))
                 .collect::<Vec<_>>()
@@ -1037,7 +1041,7 @@ impl Writer<'_> {
                         s.iter().map(|(v, n)| format!("{} {n}", quote(v))).collect::<Vec<_>>().join(", ")
                     )
                 }));
-                out.extend(u.key_in.iter().map(|(d, c)| format!("key_in {} {}", quote(d), column(c))));
+                out.extend(u.key_in.iter().map(|(d, c)| format!("key_in {} {}", table(d), column(c))));
                 out.extend(u.lacks.iter().map(|l| {
                     format!("lacks {} {}{} because {}", cell(&l.key), quote(&l.name), scope(l.scope.as_ref()), quote(&l.because))
                 }));
@@ -1716,7 +1720,9 @@ fn comments(list: &[String]) -> impl Iterator<Item = String> {
 pub fn format(doc: &Document, outer: &Vocabulary, rows: Option<&dyn Rows>) -> String {
     let mut v = outer.clone();
     v.extend(&doc.vocabulary());
-    let w = Writer { v, rows };
+    let catalogue = crate::catalogue::Catalogue::of(&v);
+    let over = rows.map(|r| catalogue.over(r));
+    let w = Writer { v, rows: over.as_ref().map(|o| o as &dyn Rows) };
     let mut out: Vec<String> = doc.blocks.iter().map(|b| w.block(b)).collect();
     if !doc.trailing.is_empty() {
         out.push(comments(&doc.trailing).collect::<Vec<_>>().join("\n"))

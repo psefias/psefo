@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`psefo help COMMAND`**: how a command is written, and one to try. `psefo help` has each command in one line, by what it is for; `psefo help rows` has the options of a source, and `psefo help all` everything.
 - **`psefo show FILE...`**: a text with its colors and the number of each line.
 - **In a terminal**, a problem has its line and a mark under its place, and verdicts have a color. A program that reads the output gets the same text as before; `NO_COLOR` and `CLICOLOR_FORCE` are respected. A text cannot control the terminal it is shown in.
+- **Questions about the things of packages**: `from things KIND` in a `universe` or a `measure` has a row a thing, with its days, its relations and what is at their other end; `from relation NAME` has a row for each two it joins. `on 2024-05-10` keeps what was on that day. A table of data takes them with `join things city on code = also`, so the largest cities of a region are asked of rows that have no region. Everything that reads rows reads these, and a question of things only needs no `--data`.
 
 ### Changed
 - **A command that is not there** is refused with the nearest one, and not with the whole help; `psefo` alone gives the help, with exit code 0.
