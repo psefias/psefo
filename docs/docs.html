@@ -923,6 +923,13 @@ psefo = { version = "0.21.0", default-features = false }   # the language and th
           </table>
         </div>
 
+        <p>A program that answers many questions keeps the book open: <code>book::Open</code> verifies the data once, and the joins, the groups and the lists made for one question are there for the next. Many threads may ask at the same time, and each answer is the one of <code>psefo ask</code>.</p>
+        <div class="code-block">
+          <div class="code-hd"><span>rust</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>let open = psefo::book::Open::new(book, rows)?;
+let answers = open.ask("ask q\n  population of harbor in cities is ?\n")?;</code></pre>
+        </div>
+
         <h2 id="install-source">Build from Source</h2>
         <div class="code-block">
           <div class="code-hd"><span>shell · git clone</span><button type="button" class="copy-btn">Copy</button></div>
