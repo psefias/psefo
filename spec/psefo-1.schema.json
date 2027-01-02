@@ -1472,6 +1472,13 @@
             "null"
           ]
         },
+        "distinct": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How many values a column has, each counted once."
+        },
         "rows": {
           "type": "boolean"
         },
