@@ -7,6 +7,7 @@ pub mod eval;
 /// Joins of one table to another.
 pub mod join;
 pub mod model;
+pub mod order;
 /// Names that many texts share.
 pub mod pack;
 pub mod prints;

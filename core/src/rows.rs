@@ -1,5 +1,6 @@
 //! The frozen rows a claim is checked against. The caller brings them.
 use crate::model::{Filter, Join, Universe};
+use crate::order::Ordered;
 use crate::value::Rat;
 use serde_json::Value;
 use std::borrow::Cow;
@@ -31,16 +32,19 @@ type Table = (String, Vec<Join>);
 /// The places of the rows by the text of a column. An empty cell is in none.
 pub(crate) type Places = HashMap<String, Vec<usize>>;
 /// What is made once of rows that do not change: the tables joined, the places of each value of a column, and the entities of a
-/// universe. It is of one vocabulary and of one set of rows. A value is never here: what it was rounded from is known only to the
-/// evaluator that read it.
+/// universe. It is of one vocabulary and of one set of rows. A value that was rounded is never here: what it was rounded from is
+/// known only to the evaluator that read it.
 #[derive(Default)]
 pub struct Ready {
     tables: Made<Table, Result<Vec<Row>, String>>,
     places: Made<(Table, String), Places>,
     sets: Made<(String, String), crate::eval::Members>,
+    /// By universe, scope and measure.
+    orders: Made<(String, String, String), Option<Ordered>>,
 }
 /// Filters that people write have no end, and the memory has.
 const MOST_SETS: usize = 256;
+const MOST_ORDERS: usize = 64;
 fn made<K: Eq + Hash, T>(all: &Made<K, T>, most: usize, key: K, make: impl FnOnce() -> T) -> Arc<T> {
     if let Some(found) = all.read().unwrap_or_else(PoisonError::into_inner).get(&key) {
         return found.clone();
@@ -67,6 +71,9 @@ impl Ready {
             }
             all
         })
+    }
+    pub(crate) fn order(&self, of: (String, String, String), make: impl FnOnce() -> Option<Ordered>) -> Arc<Option<Ordered>> {
+        made(&self.orders, MOST_ORDERS, of, make)
     }
     pub(crate) fn set(
         &self,
@@ -150,6 +157,16 @@ pub fn cell_is(v: Option<&Value>, want: &Value) -> bool {
                     _ => text(v) == text(w),
                 }
         }
+    }
+}
+/// The texts that a cell may have to be this value, for who looks for it in an index: 5 is also "5.0". None when an index does not
+/// tell, as in a range. `cell_is` is still who says that it is.
+pub(crate) fn spelt(want: &Value) -> Option<Vec<String>> {
+    const WHOLE: u64 = 1 << 53;
+    match want {
+        Value::String(s) => Some(vec![s.clone()]),
+        Value::Number(n) => n.as_i64().filter(|n| n.unsigned_abs() < WHOLE).map(|n| vec![n.to_string(), format!("{n}.0")]),
+        _ => None,
     }
 }
 pub fn matches(row: &Row, f: Option<&Filter>) -> bool {
@@ -241,4 +258,47 @@ pub fn keys_of(rows: &dyn Rows, u: &Universe, name: &str, within: Option<&Filter
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Whatever `cell_is` takes as the value is found in an index by one of the texts.
+    #[test]
+    fn an_index_misses_no_cell() {
+        let some = [
+            json!(5),
+            json!(5.0),
+            json!("5"),
+            json!("5.0"),
+            json!(0),
+            json!(0.0),
+            json!(-0.0),
+            json!(-5),
+            json!(-5.0),
+            json!("-5"),
+            json!("05"),
+            json!("x"),
+            json!(""),
+            json!(true),
+            json!("true"),
+            json!(1100015),
+            json!(1100015.0),
+            json!("1100015"),
+            json!(9007199254740991u64),
+            json!(9007199254740991.0),
+            json!(4503599627370496u64),
+            json!(4503599627370496.0),
+            json!(5.5),
+        ];
+        for want in &some {
+            let Some(texts) = spelt(want) else { continue };
+            for cell in some.iter().filter(|c| cell_is(Some(c), want)) {
+                assert!(texts.contains(&text(cell)), "{cell} is {want}");
+            }
+        }
+        assert!(spelt(&json!(9007199254740993u64)).is_none() && spelt(&json!({ "from": 1, "to": 2 })).is_none());
+    }
 }
