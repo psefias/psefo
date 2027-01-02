@@ -1,0 +1,135 @@
+//! What a book takes from another text, and what a package has: kinds, relations, things and rules.
+use super::*;
+
+impl<'a> Parser<'a> {
+    pub(super) fn import_block(&mut self) -> Read<(String, Body)> {
+        if self.token().kind == T::String {
+            let path = self.string("a file path")?;
+            Ok((path.clone(), Body::Import { path }))
+        } else {
+            let at = self.token().clone();
+            let name = self.name("a file between quotes, or the name of a package")?;
+            match crate::pack::import(&name, &self.vocabulary.packages) {
+                Ok(x) => Ok((name, Body::Package(x))),
+                Err(why) => Self::fail_at("E203", why, &at),
+            }
+        }
+    }
+    pub(super) fn package_block(&mut self) -> Read<(String, Body)> {
+        let at = self.token().clone();
+        let id = self.name("the name of the package")?;
+        if !crate::pack::is_name(&id) {
+            let why = "a package is named with small letters, digits and \"_\", with dots between";
+            return Self::fail_at("E003", why, &at);
+        }
+        self.need("version")?;
+        let version = self.version()?;
+        let about = if self.word("about") { self.in_languages("what the package has")? } else { Names::new() };
+        let mut needs = IndexMap::new();
+        while self.word("needs") {
+            let name = self.name("a package")?;
+            needs.insert(name, self.version()?);
+        }
+        Ok((id, Body::Manifest(Manifest { version, about, needs })))
+    }
+    pub(super) fn kind_block(&mut self) -> Read<(String, Body)> {
+        let id = self.name("a name")?;
+        self.need("name")?;
+        let name = self.in_languages("the name of the kind")?;
+        let short = match self.word("short") {
+            true if self.token().kind == T::String => Some(Short::One(self.string("the short name")?)),
+            true => Some(Short::Each(self.in_languages("the short name")?)),
+            false => None,
+        };
+        let number = if self.word("number") { self.in_languages("what comes before the number")? } else { Names::new() };
+        let of = if self.word("of") { self.in_languages("what goes before it")? } else { Names::new() };
+        Ok((id, Body::Kind(ThingKind { name, short, number, of, also: self.also()? })))
+    }
+    pub(super) fn relation_block(&mut self) -> Read<(String, Body)> {
+        let at = self.token().clone();
+        let id = self.name("a name")?;
+        if ["full", "of", "also", "source", "link", "accessed", "book", "from", "until", "deprecated", "note"]
+            .contains(&id.as_str())
+        {
+            return Self::fail_at("E003", format!("a relation is not named {id}: a thing has a line with that word"), &at);
+        }
+        self.need("from")?;
+        let from = self.list(|p| p.name("a kind"))?;
+        self.need("to")?;
+        let to = self.list(|p| p.name("a kind"))?;
+        self.need("says")?;
+        let says = self.in_languages("what the relation says")?;
+        let inverse = if self.word("inverse") {
+            let name = self.name("the name of the relation from its other side")?;
+            Some(Inverse { name, says: self.in_languages("what the relation says from its other side")? })
+        } else {
+            None
+        };
+        Ok((id, Body::Relation(Tie { from, to, says, inverse })))
+    }
+    pub(super) fn rule_block(&mut self) -> Read<(String, Body)> {
+        let id = self.name("a name")?;
+        let mut when = vec![];
+        while self.word("when") {
+            when.push(if self.word("by") {
+                let by = self.name("a rule")?;
+                let with = self.filter()?;
+                Needed::Concluded { by, with: with.into_iter().collect() }
+            } else {
+                Needed::Claim(Box::new(self.statement()?))
+            });
+        }
+        if when.is_empty() {
+            return self.fail("E103", "a rule says what it needs: when CLAIM, with \"?a\" for any value");
+        }
+        self.need("says")?;
+        let says = self.in_languages("what follows")?;
+        let because = self.string_after("because", "why it follows")?.filter(|b| !b.trim().is_empty());
+        let Some(because) = because else {
+            return self.fail("E103", "a rule says why it is taken as true: because \"…\"");
+        };
+        Ok((id, Body::Rule(Rule { when, says, because })))
+    }
+    pub(super) fn thing_block(&mut self) -> Read<(String, Body)> {
+        let id = self.name("a name")?;
+        self.need("is")?;
+        let kind = self.name("a kind")?;
+        let is = self.string("its number or its name")?;
+        // `of lei_1` is the whole it is in, and `of pt "da"` is what goes before its name
+        let whole = self.is_word(0, "of") && self.ahead(2).kind != T::String;
+        let of = if whole && self.word("of") { Some(self.name("the thing it is a part of")?) } else { None };
+        let full = if self.word("full") { self.in_languages("its whole name")? } else { Names::new() };
+        let before = if self.word("of") { self.in_languages("what goes before it")? } else { Names::new() };
+        let also = self.also()?;
+        let origin = self.origin()?;
+        if origin.source.is_none() {
+            return self.fail("E103", "a thing says where it is read: source \"…\"");
+        }
+        let book = if self.word("book") { Some(self.name("the name of a book")?) } else { None };
+        let from = if self.word("from") { Some(self.day()?) } else { None };
+        let at = self.token().clone();
+        let until = if self.word("until") { Some(self.day()?) } else { None };
+        if let (Some(first), Some(last)) = (&from, &until)
+            && last < first
+        {
+            return Self::fail_at("E003", format!("{id} ends on {last}, before it begins on {first}"), &at);
+        }
+        let deprecated = if self.word("deprecated") {
+            let instead = if self.word("use") { Some(self.name("the thing to say in its place")?) } else { None };
+            self.need("because")?;
+            Some(Deprecated { instead, because: self.string("why no text says it any more")? })
+        } else {
+            None
+        };
+        let notes = self.notes()?;
+        let mut relations = IndexMap::new();
+        while matches!(self.token().kind, T::Name | T::Quoted) {
+            let at = self.next();
+            let ends = self.list(|p| if p.token().kind == T::String { p.string("a thing") } else { p.name("a thing") })?;
+            if relations.insert(at.text.clone(), ends).is_some() {
+                return Self::fail_at("E204", format!("{} is given twice: one line has all its things", at.text), &at);
+            }
+        }
+        Ok((id, Body::Thing(Thing { kind, is, of, full, before, also, origin, book, from, until, deprecated, notes, relations })))
+    }
+}
