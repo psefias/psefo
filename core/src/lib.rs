@@ -17,6 +17,7 @@ pub mod rows;
 /// What a claim is refused by, before anything is computed.
 pub mod rules;
 /// A key that is a thing.
+pub mod series;
 pub mod typed;
 pub mod value;
 

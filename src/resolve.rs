@@ -360,6 +360,21 @@ pub fn breaks(old: &Package, new: &Package) -> Vec<String> {
     out.extend(old.words.kinds.keys().filter(|k| new.kind(k).is_none()).map(|k| gone("kind", k)));
     let ties = &new.words.relations;
     out.extend(old.words.relations.keys().filter(|r| !ties.contains_key(*r)).map(|r| gone("relation", r)));
+    for (id, was) in &old.words.series {
+        let Some(is) = new.words.series.get(id) else {
+            out.push(gone("series", id));
+            continue;
+        };
+        if (&is.of, &is.unit, &is.each) != (&was.of, &was.unit, &was.each) {
+            out.push(format!(
+                "series {id} was of {} in {} each {}, and is of {} in {} each {}",
+                was.of, was.unit, was.each, is.of, is.unit, is.each
+            ))
+        }
+        let lost = was.points.iter().flat_map(|(t, all)| all.keys().map(move |d| (t, d)));
+        let lost = lost.filter(|(t, d)| !is.points.get(*t).is_some_and(|all| all.contains_key(*d)));
+        out.extend(lost.map(|(t, d)| format!("series {id} has no {d} of {t} any more")));
+    }
     for (n, was) in &old.needs {
         if let Some(is) = new.needs.get(n).filter(|is| pack::version(is).map(|v| v[0]) != pack::version(was).map(|v| v[0])) {
             out.push(format!("it needed {n} \"{was}\" and needs \"{is}\""))

@@ -1,5 +1,5 @@
 //! Packages: what many texts share, for a text to import by name. A package is a text in Psefo that says `package NAME`, with
-//! kinds, relations and things. It comes with the files of a book: the language knows none, and this part opens no file.
+//! kinds, relations, things and series. It comes with the files of a book: the language knows none, and this part opens no file.
 pub use psefo_core::pack::*;
 
 use crate::book::Book;
@@ -25,10 +25,10 @@ pub fn read(file: &str, text: &str, known: &Packages) -> Result<Package, String>
                 own.insert(b.id.clone());
             }
             Body::Package(x) => imports.push((b.line, x.package.name.clone(), x.package.version.clone())),
-            Body::Kind(_) | Body::Relation(_) | Body::Pronunciation(_) => {}
+            Body::Kind(_) | Body::Relation(_) | Body::Pronunciation(_) | Body::Series(_) => {}
             _ => {
                 return Err(format!(
-                    "{file}:{} E003: a package has kinds, relations, things and pronunciations, and no other block",
+                    "{file}:{} E003: a package has kinds, relations, things, series and pronunciations, and no other block",
                     b.line
                 ));
             }
@@ -71,8 +71,14 @@ pub(crate) fn import(name: &str, known: &Packages) -> Result<Arc<Import>, String
             if all.is_empty() { "none came with this text".to_owned() } else { format!("the ones here are {}", all.join(", ")) };
         return Err(format!("\"{name}\" is of no package: {here}. `psefo add NAME` brings one"));
     };
-    if let Some(n) = thing.as_ref().filter(|n| !package.own.contains(*n) && package.kind(n).is_none()) {
-        let near = crate::parse::nearest(n, package.own.iter().chain(package.words.kinds.keys()).map(String::as_str));
+    if let Some(n) = thing
+        .as_ref()
+        .filter(|n| !package.own.contains(*n) && package.kind(n).is_none() && !package.words.series.contains_key(*n))
+    {
+        let near = crate::parse::nearest(
+            n,
+            package.own.iter().chain(package.words.kinds.keys()).chain(package.words.series.keys()).map(String::as_str),
+        );
         return Err(format!("there is no \"{n}\" in {} {}{}", package.name, package.version, crate::parse::hint(near)));
     }
     let words = package.take(thing.as_deref());
@@ -86,6 +92,7 @@ pub(crate) fn clash(a: &Vocabulary, b: &Vocabulary) -> Option<String> {
     of("kind", &a.kinds, &b.kinds)
         .or_else(|| of("relation", &a.relations, &b.relations))
         .or_else(|| of("thing", &a.things, &b.things))
+        .or_else(|| of("series", &a.series, &b.series))
         .or_else(|| of("pronunciation", &a.pronunciations, &b.pronunciations))
 }
 /// For a name that a text says and nothing declares: the import that brings it.
@@ -100,6 +107,11 @@ pub(crate) fn offer(said: &str, v: &Vocabulary) -> Option<String> {
 pub(crate) fn offer_kind(kind: &str, v: &Vocabulary) -> Option<String> {
     let p = v.packages.values().find(|p| p.kind(kind).is_some())?;
     Some(format!(": it is in a package, write import {}.{kind}", p.name))
+}
+/// For a series that nothing declares: the import that brings it.
+pub(crate) fn offer_series(id: &str, v: &Vocabulary) -> Option<String> {
+    let p = v.packages.values().find(|p| p.words.series.contains_key(id))?;
+    Some(format!(": it is in a package, write import {}.{id}", p.name))
 }
 /// For a thing typed by hand that nothing declares: the import that brings it, and its slot.
 pub(crate) fn holds(kind: &str, v: &Vocabulary, is: impl Fn(&str) -> bool) -> Option<String> {
@@ -132,6 +144,8 @@ pub(crate) fn unused(b: &Book) -> Vec<String> {
                 all.iter().any(|k| x.package.kind(k).is_some() && x.thing.as_ref().is_none_or(|n| n == k))
             }
             crate::catalogue::Of::Paths(all) => all.iter().any(|r| x.package.words.relations.contains_key(r)),
+            // the texts say it, as they say a thing
+            crate::catalogue::Of::Series(_) => false,
             crate::catalogue::Of::Relation(r) => x.package.words.relations.contains_key(&r),
         };
         if tables().any(|(of, _)| of_table(of)) {
@@ -143,7 +157,10 @@ pub(crate) fn unused(b: &Book) -> Vec<String> {
         }
         let of = |s: &String| x.package.own.contains(s) && x.thing.as_ref().is_none_or(|n| x.package.inside(s, n));
         let spoken = &x.package.words.pronunciations;
-        said.iter().any(of) || b.files.iter().any(|(_, t)| crate::speech::said(spoken, t))
+        let series = |s: &&String| x.thing.as_ref().is_none_or(|n| n == *s);
+        said.iter().any(of)
+            || x.package.words.series.keys().filter(series).any(|s| said.contains(s))
+            || b.files.iter().any(|(_, t)| crate::speech::said(spoken, t))
     };
     all.into_iter().filter(|(_, x)| !used(x)).map(|(i, _)| format!("import {i} is of no use: no text says it")).collect()
 }

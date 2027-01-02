@@ -201,6 +201,80 @@ impl<'a> Parser<'a> {
             }),
         ))
     }
+    pub(super) fn series_block(&mut self) -> Read<(String, Body)> {
+        let id = self.name("a name")?;
+        self.need_or("of", "E103", "A series says what it is of: series population of city")?;
+        let of = self.name("a kind")?;
+        self.need("unit")?;
+        // said in each language, the first is the unit
+        let (unit, unit_names) = if self.is_language() {
+            let all = self.in_languages("the unit")?;
+            (all.values().next().cloned().unwrap_or_default(), all)
+        } else {
+            self.unit_said()?
+        };
+        let base = self.string_after("base", "the base")?;
+        if unit == "%" && base.is_none() {
+            return self.fail("E201", "a percentage needs its base: base \"of who works\"");
+        }
+        self.need("each")?;
+        let Some(each) = psefo_core::series::EACH.into_iter().find(|e| self.word(e)) else {
+            return self.fail("E002", format!("a series has a value each year, month or day, found {}", self.seen()));
+        };
+        let (origin, notes) = (self.origin()?, self.notes()?);
+        let name = self.labels()?;
+        let mut points: IndexMap<String, IndexMap<String, Point>> = IndexMap::new();
+        while matches!(self.token().kind, T::Name | T::Quoted) {
+            let (at, thing) = (self.token().clone(), self.name("a thing")?);
+            let mut all = IndexMap::new();
+            while matches!(self.token().kind, T::Number | T::Date) {
+                let (at, date) = (self.token().clone(), self.date_each(each)?);
+                let value = self.printed()?;
+                if value.percent {
+                    return self.fail("E201", "\"%\" in a point: the series says its unit");
+                }
+                let own = self.origin()?;
+                if own.source.is_none() && origin.source.is_none() {
+                    let why = format!("the value of {date} has no source, and the series has none for all: source \"…\"");
+                    return Self::fail_at("E103", why, &at);
+                }
+                let p =
+                    Point { value: value.value, exact: value.exact, decimals: value.decimals, origin: own, notes: self.notes()? };
+                if all.insert(date.clone(), p).is_some() {
+                    return Self::fail_at("E204", format!("{thing} has {date} twice"), &at);
+                }
+            }
+            if all.is_empty() {
+                return self.fail("E103", format!("{thing} has no value: a {each} and its value, found {}", self.seen()));
+            }
+            if points.insert(thing.clone(), all).is_some() {
+                return Self::fail_at("E204", format!("{thing} is given twice: one place has all its values"), &at);
+            }
+        }
+        if points.is_empty() {
+            return self.fail("E103", format!("a series has the values of a thing at least: its name, and a {each} and a value"));
+        }
+        let s = Series { of, unit, unit_names, base, each: each.into(), origin, notes, name, points };
+        Ok((id, Body::Series(std::sync::Arc::new(s))))
+    }
+    /// A date of a series: as long as its step, and one that exists.
+    fn date_each(&mut self, each: &str) -> Read<String> {
+        let at = self.next();
+        let (long, like) = match each {
+            "year" => (4, "2022"),
+            "month" => (7, "2022-03"),
+            _ => (10, "2022-03-01"),
+        };
+        let plain = at.text.len() == long && at.text.bytes().all(|b| b.is_ascii_digit() || b == b'-');
+        if !plain {
+            return Self::fail_at("E003", format!("a value each {each} has a date as {like}, found {}", at.text), &at);
+        }
+        let day = format!("{}{}", at.text, &"-01-01"[..10 - long]);
+        match crate::day::problem(&day) {
+            Some(why) if long > 4 => Self::fail_at("E003", why, &at),
+            _ => Ok(at.text),
+        }
+    }
     /// After "image": where it is, and what nobody may use it without.
     fn image(&mut self) -> Read<Image> {
         let at = self.token().clone();

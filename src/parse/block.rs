@@ -140,6 +140,10 @@ impl<'a> Parser<'a> {
                 let (id, body) = self.thing_block()?;
                 block(id, body)
             }
+            "series" => {
+                let (id, body) = self.series_block()?;
+                block(id, body)
+            }
             "queried" => {
                 let (id, body) = self.queried_block()?;
                 block(id, body)
@@ -217,6 +221,7 @@ impl<'a> Parser<'a> {
                         "relation",
                         "pronunciation",
                         "thing",
+                        "series",
                         "rule",
                         "prelude",
                         "database",
@@ -233,7 +238,7 @@ impl<'a> Parser<'a> {
                 return Self::fail_at(
                     "E002",
                     format!(
-                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, kind, relation, thing, rule, prelude, database, source, dataset, record, queried, editorial, book, {}, not {}{}",
+                        "a block starts with claim, ask, cited, unchecked, gap, defaults, named, import, part, section, psefo, video, scene, period, universe, measure, term, kind, relation, thing, series, rule, prelude, database, source, dataset, record, queried, editorial, book, {}, not {}{}",
                         desk.collect::<Vec<_>>().join(", "),
                         Self::describe(&head),
                         hint(near)

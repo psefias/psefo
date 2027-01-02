@@ -364,7 +364,12 @@ pub(crate) fn problem<'e>(
     vocabulary: &Vocabulary,
     entry: impl Fn(&str) -> Option<&'e Entry>,
 ) -> Option<Refusal> {
-    if let Some(r) = crate::thing::problem(vocabulary, text, language, |id| entry(id).is_some()) {
+    let said = slots(text).filter(|(id, _)| entry(id).is_none());
+    if let Some((id, why)) = said.filter_map(|(id, _)| Some((id, psefo_core::series::refused(vocabulary, id)?))).next() {
+        return Some(Refusal { code: "E203", why: format!("{{{id}}}: {why}") });
+    }
+    let point = |id: &str| psefo_core::series::entry(vocabulary, id);
+    if let Some(r) = crate::thing::problem(vocabulary, text, language, |id| entry(id).is_some() || point(id).is_some()) {
         return Some(r);
     }
     if let Some(r) = crate::bound::problem(text, language, vocabulary, &entry) {
@@ -372,7 +377,8 @@ pub(crate) fn problem<'e>(
     }
     slots(text).filter(|(_, m)| !m.is_empty()).find_map(|(id, m)| {
         let named = |r: Refusal| Refusal { why: format!("{{{id} {m}}}: {}", r.why), ..r };
-        match entry(id) {
+        let own = entry(id).is_none().then(|| point(id)).flatten();
+        match entry(id).or(own.as_ref()) {
             // an unknown id is told by who reads the ids
             None => asked(m).err().map(named),
             Some(Entry { claim: Some(Claim::Value { of, .. }), .. })

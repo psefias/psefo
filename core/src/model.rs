@@ -358,6 +358,44 @@ pub struct Thing {
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub relations: IndexMap<String, Vec<String>>,
 }
+/// An indicator of the things of a kind, a value at each date, with where each value is read.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Series {
+    /// The kind of the things it is of.
+    pub of: String,
+    pub unit: String,
+    #[serde(default, rename = "unitNames", skip_serializing_if = "IndexMap::is_empty")]
+    pub unit_names: Names,
+    /// What a percentage is counted in: "of who works".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    /// What its dates are: "year", "month" or "day".
+    pub each: String,
+    /// Where a point that has no source of its own is read.
+    #[serde(flatten)]
+    pub origin: Origin,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub name: Names,
+    /// By thing, and by date.
+    pub points: IndexMap<String, IndexMap<String, Point>>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename = "SeriesPoint")]
+pub struct Point {
+    pub value: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decimals: Option<u32>,
+    #[serde(flatten)]
+    pub origin: Origin,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
 /// A picture kept by who publishes it: who made it, what it may be used for, and the print of the file, so that another picture at
 /// the same address is not taken for it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1249,6 +1287,9 @@ pub struct Vocabulary {
     pub rules: IndexMap<String, Rule>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub pronunciations: IndexMap<String, Pronunciation>,
+    /// Each has a measure and a universe with its name.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub series: IndexMap<String, std::sync::Arc<Series>>,
     /// The packages that came with the texts, for an import to name.
     #[serde(skip)]
     pub packages: crate::pack::Packages,
@@ -1280,6 +1321,9 @@ impl Vocabulary {
         self.things.extend(other.things.clone());
         self.rules.extend(other.rules.clone());
         self.pronunciations.extend(other.pronunciations.clone());
+        for (id, s) in &other.series {
+            self.add_series(id, s.clone())
+        }
         self.packages.extend(other.packages.clone());
         self.named.extend(other.named.iter().filter(|n| !self.named.contains(n)).cloned().collect::<Vec<_>>());
     }

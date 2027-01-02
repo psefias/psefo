@@ -190,7 +190,10 @@ impl<'a> Parser<'a> {
             let tok = &text_lines[lang];
             let (spans, loose) = Self::scan_prose(body, named);
             for id in &spans {
-                if !passage.entries.contains_key(id) && !crate::thing::mentions(vocabulary, id) {
+                if !passage.entries.contains_key(id)
+                    && !crate::thing::mentions(vocabulary, id)
+                    && psefo_core::series::entry(vocabulary, id).is_none()
+                {
                     return Self::fail_at(
                         "E303",
                         format!(
@@ -333,7 +336,10 @@ impl<'a> Parser<'a> {
                 }
                 let (spans, loose) = Self::scan_prose(words, named);
                 for id in spans {
-                    if !passage.entries.contains_key(&id) && !crate::thing::mentions(vocabulary, &id) {
+                    if !passage.entries.contains_key(&id)
+                        && !crate::thing::mentions(vocabulary, &id)
+                        && psefo_core::series::entry(vocabulary, &id).is_none()
+                    {
                         return Self::fail_at(
                             "E303",
                             format!(
