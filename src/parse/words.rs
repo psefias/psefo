@@ -40,9 +40,10 @@ impl<'a> Parser<'a> {
     }
     /// The name of a dataset, or `things KIND` and `relation NAME` of the packages, and the day they are of.
     fn data(&mut self, what: &str) -> Read<String> {
-        let Some(of) = ["things", "relation"].into_iter().find(|w| self.word(w)) else { return self.string(what) };
+        let Some(of) = ["things", "relation", "paths"].into_iter().find(|w| self.word(w)) else { return self.string(what) };
         let name = match of {
             "things" => self.list(|p| p.name("a kind"))?.join(", "),
+            "paths" => self.list(|p| p.name("a relation"))?.join(", "),
             _ => self.name("a relation")?,
         };
         // after the table of a join, "on" says its columns

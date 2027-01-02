@@ -187,6 +187,9 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
     let mut vocabulary = all.vocabulary();
     vocabulary.packages = bare.packages;
     let catalogue = crate::catalogue::Catalogue::of(&vocabulary);
+    if let Some(why) = catalogue.refused() {
+        return Err(why.to_owned());
+    }
     let b = Book { files, brought, read, all, vocabulary, catalogue };
     let datasets = b.all.datasets();
     for (id, p) in b.all.psefos() {

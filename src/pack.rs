@@ -122,6 +122,7 @@ pub(crate) fn unused(b: &Book) -> Vec<String> {
             crate::catalogue::Of::Things(all) => {
                 all.iter().any(|k| x.package.kind(k).is_some() && x.thing.as_ref().is_none_or(|n| n == k))
             }
+            crate::catalogue::Of::Paths(all) => all.iter().any(|r| x.package.words.relations.contains_key(r)),
             crate::catalogue::Of::Relation(r) => x.package.words.relations.contains_key(&r),
         };
         if tables().any(|(of, _)| of_table(of)) {

@@ -948,7 +948,12 @@ impl Writer<'_> {
                     .chain(from)
                     .chain(until)
                     .chain(deprecated);
-                lines.chain(notes(&t.notes)).chain(ties).collect()
+                let images = t.images.iter().map(|i| {
+                    let shows = if i.shows.is_empty() { String::new() } else { format!(" shows{}", said(&i.shows)) };
+                    let (credit, license) = (quote(&i.credit), quote(&i.license));
+                    format!("image {} credit {credit} license {license} sha256 {}{shows}", quote(&i.address), quote(&i.sha256))
+                });
+                lines.chain(notes(&t.notes)).chain(images).chain(ties).collect()
             }
             Body::Video(v) => {
                 let mut out = vec![format!("written_in {}", word(&v.written_in)), format!("format {}", quote(&v.format))];

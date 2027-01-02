@@ -243,3 +243,34 @@ fn the_canonical_text_keeps_the_table() {
     assert!(out.contains("from things membership on 2020-05-10\n"), "{out}");
     assert!(out.contains("join things person, guest on code = also prefix \"thing.\""), "{out}");
 }
+#[test]
+fn a_relation_is_followed_as_far_as_it_goes() {
+    let club = CLUB.replace(
+        "  beat green\n\nthing green",
+        "  beat green\n\nthing old is team \"Old\"\n  source \"Club\"\n  beat red\n\nthing green",
+    );
+    let read = |table: &str, club: &str| -> Result<Vec<(String, String, u64)>, String> {
+        let text = format!(
+            "import demo.club.team\n\nperiod y\n  covers 2024\n\nuniverse teams\n  from things team\n  key id of team\n  size 4\n  key_in {table} from\n\nmeasure steps\n  from {table}\n  value steps\n  unit \"steps\"\n  during y\n"
+        );
+        let b = book::book(vec![("a.psefo".into(), text), ("club.psefo".into(), club.into())], Some(&NoRows), false)?;
+        let over = b.catalogue.over(&NoRows);
+        let cell = |r: &Row, c: &str| r[c].as_str().unwrap().to_owned();
+        let mut all: Vec<_> =
+            over.rows(table).iter().map(|r| (cell(r, "from"), cell(r, "to"), r["steps"].as_u64().unwrap())).collect();
+        all.sort();
+        Ok(all)
+    };
+    let way = |a: &str, b: &str, n| (a.to_owned(), b.to_owned(), n);
+    let all = [way("blue", "green", 1), way("old", "blue", 2), way("old", "green", 2), way("old", "red", 1)];
+    let red = [way("red", "blue", 1), way("red", "green", 1)];
+    assert_eq!(read("paths beat", &club).unwrap(), [&all[..], &red].concat());
+    // green had ended
+    let then = [way("old", "blue", 2), way("old", "red", 1), way("red", "blue", 1)];
+    assert_eq!(read("paths beat on 2024-01-01", &club).unwrap(), then);
+    // green beat old: everyone reaches everyone, and oneself
+    let round = club.replace("  until 2019-12-31\n", "  until 2019-12-31\n  beat old\n");
+    assert_eq!(read("paths beat", &round).unwrap().len(), 16);
+    assert!(read("paths beat, in_team", &club).unwrap().len() >= 6);
+    assert!(read("paths bet", &club).unwrap_err().contains("E203: there is no relation \"bet\": did you mean \"beat\""));
+}

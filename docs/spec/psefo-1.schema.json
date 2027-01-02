@@ -3531,6 +3531,13 @@
           },
           "description": "What who reads the catalogue has to know. No text prints it."
         },
+        "images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Image"
+          },
+          "description": "Its photo, its flag, its arms."
+        },
         "relations": {
           "type": "object",
           "additionalProperties": {
@@ -3565,6 +3572,37 @@
         "because"
       ],
       "description": "A name that texts stop using. It is of the name, and not of what it names: a party that ended has `until`."
+    },
+    "Image": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "credit": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "shows": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What it shows, for who does not see it."
+        }
+      },
+      "required": [
+        "address",
+        "credit",
+        "license",
+        "sha256"
+      ],
+      "description": "A picture kept by who publishes it: who made it, what it may be used for, and the print of the file, so that another picture at\nthe same address is not taken for it."
     },
     "Front": {
       "type": "object",

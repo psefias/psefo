@@ -695,7 +695,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     }
     // what is asked only of the things of packages needs no folder
     let line = |w: &str| texts.iter().flat_map(|(_, t)| t.lines()).any(|l| l.trim_start().starts_with(w));
-    let of_things = (line("from things ") || line("from relation ")) && !line("from \"");
+    let of_things = (line("from things ") || line("from relation ") || line("from paths ")) && !line("from \"");
     if folder.is_none() && source_folders.is_empty() && of_things {
         folder = Some(Folder::empty("the packages"))
     }

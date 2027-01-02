@@ -189,6 +189,7 @@ const COMPLETION_KEYWORDS: &[&str] = &[
     "link",
     "accessed",
     "deprecated",
+    "image",
     "until",
     "full",
     "proved_in",

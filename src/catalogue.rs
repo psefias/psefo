@@ -1,18 +1,24 @@
 //! The things of a book and of its packages as a table, so that a question may be about them: `from things membership` has a row a
-//! thing, and `from relation amended` a row for each two that it joins. With `on DAY`, only what was on that day.
+//! thing, and `from relation amended` a row for each two that it joins, and `from paths amended` one for each two that it joins in any number of
+//! steps. With `on DAY`, only what was on that day.
 use crate::{
     book::Frozen,
     model::{Thing, Vocabulary},
     rows::{Row, Rows},
 };
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
+
+/// The most rows that the ways between things may have.
+const MOST: usize = 2_000_000;
 
 /// What a table is of. In the model it is the name of the data: "things city, capital on 2024-05-10".
 #[derive(Clone, Debug, PartialEq)]
 pub enum Of {
     Things(Vec<String>),
     Relation(String),
+    /// What these relations join in any number of steps.
+    Paths(Vec<String>),
 }
 /// What the name of some data says, when it is a table of things, and the day it is of.
 pub fn read(data: &str) -> Option<(Of, Option<&str>)> {
@@ -24,6 +30,7 @@ pub fn read(data: &str) -> Option<(Of, Option<&str>)> {
     }
     match (what, &names[..]) {
         ("things", _) => Some((Of::Things(names), day)),
+        ("paths", _) => Some((Of::Paths(names), day)),
         ("relation", [one]) => Some((Of::Relation(one.clone()), day)),
         _ => None,
     }
@@ -36,18 +43,26 @@ pub(crate) fn named(v: &Vocabulary) -> impl Iterator<Item = &String> {
 
 /// The tables of things that a vocabulary reads.
 #[derive(Default)]
-pub struct Catalogue(HashMap<String, Vec<Row>>);
+pub struct Catalogue(HashMap<String, Vec<Row>>, Option<String>);
 impl Catalogue {
     pub fn of(v: &Vocabulary) -> Self {
-        let mut all = HashMap::new();
+        let (mut all, mut refused) = (HashMap::new(), None);
         for data in named(v) {
             if let Some((of, day)) = read(data)
                 && !all.contains_key(data)
             {
-                all.insert(data.clone(), rows(v, of, day));
+                let found = rows(v, of, day);
+                if found.len() > MOST {
+                    refused = Some(format!("E401: {data} has more than {MOST} rows"))
+                }
+                all.insert(data.clone(), found);
             }
         }
-        Self(all)
+        Self(all, refused)
+    }
+    /// Why a table is not read: it is of everything with everything.
+    pub fn refused(&self) -> Option<&str> {
+        self.1.as_deref()
     }
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -120,6 +135,35 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
             };
             all.iter().filter(|(_, t)| was(t)).map(row).collect()
         }
+        Of::Paths(names) => {
+            let ties: Vec<_> = names.iter().filter_map(|n| v.relations.get(n)).collect();
+            let kinds: Vec<String> = ties.iter().flat_map(|r| r.from.iter().cloned()).collect();
+            let all: Vec<(&str, &Thing)> = psefo_core::typed::things(v, &kinds).filter(|(_, t)| was(t)).collect();
+            let next: HashMap<&str, Vec<&str>> = all
+                .iter()
+                .map(|(id, t)| {
+                    let ends = names.iter().filter_map(|n| t.relations.get(n)).flatten().filter_map(|w| end(w));
+                    (*id, ends.filter(|(_, t)| was(t)).map(|(id, _)| id).collect())
+                })
+                .collect();
+            let mut out = vec![];
+            for (id, t) in all {
+                // the nearest first, so that the steps are the least
+                let (mut seen, mut queue) = (HashSet::new(), VecDeque::from([(id, 0u64)]));
+                while let Some((at, steps)) = queue.pop_front() {
+                    for &to in next.get(at).into_iter().flatten().filter(|to| seen.insert(**to)) {
+                        let cells = [("from", json!(id)), ("from.is", json!(t.is)), ("to", json!(to)), ("to.is", is(to))];
+                        let row = cells.into_iter().chain([("steps", json!(steps + 1))]);
+                        out.push(row.map(|(c, x)| (c.to_owned(), x)).collect());
+                        if out.len() > MOST {
+                            return out;
+                        }
+                        queue.push_back((to, steps + 1))
+                    }
+                }
+            }
+            out
+        }
         Of::Relation(r) => {
             let kinds = v.relations.get(&r).map_or(&[][..], |r| &r.from);
             let mut out = vec![];
@@ -136,6 +180,11 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
 /// What a table is of and nothing declares: its name, and why it is refused.
 pub(crate) fn unknown(v: &Vocabulary, data: &str) -> Option<(String, String)> {
     let near = |n: &str, known: Vec<&String>| crate::parse::hint(crate::parse::nearest(n, known.into_iter().map(String::as_str)));
+    let relation = |r: String| {
+        let why = (!v.relations.contains_key(&r)).then(|| near(&r, v.relations.keys().collect()))?;
+        let why = format!("there is no relation \"{r}\"{why}");
+        Some((r, why))
+    };
     match read(data)?.0 {
         Of::Things(kinds) => {
             let k = kinds.into_iter().find(|k| !v.kinds.contains_key(k))?;
@@ -143,10 +192,7 @@ pub(crate) fn unknown(v: &Vocabulary, data: &str) -> Option<(String, String)> {
             let why = format!("there is no kind \"{k}\"{help}");
             Some((k, why))
         }
-        Of::Relation(r) if !v.relations.contains_key(&r) => {
-            let why = format!("there is no relation \"{r}\"{}", near(&r, v.relations.keys().collect()));
-            Some((r, why))
-        }
-        Of::Relation(_) => None,
+        Of::Relation(r) => relation(r),
+        Of::Paths(all) => all.into_iter().find_map(relation),
     }
 }
