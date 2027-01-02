@@ -125,11 +125,11 @@ fn vocabulary(all: &[City]) -> String {
 
 type Tri = Option<bool>;
 fn and(all: impl Iterator<Item = Tri>) -> Tri {
-    all.fold(Some(true), |a, b| match (a, b) {
-        (Some(false), _) | (_, Some(false)) => Some(false),
-        (None, _) | (_, None) => None,
-        _ => Some(true),
-    })
+    let all: Vec<Option<bool>> = all.collect();
+    match all.contains(&Some(false)) {
+        true => Some(false),
+        false => (!all.contains(&None)).then_some(true),
+    }
 }
 fn not(a: Tri) -> Tri {
     a.map(|x| !x)
