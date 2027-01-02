@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **A catalogue with many things is read fast**: the index of the things was made again for each text, and each word such as "lei" was compared with every thing. A real book that imports 790 laws took 278 s of CPU, and now takes a few seconds, with the same answer.
+
 ## [0.16.0] - 2027-01-01
 
 ### Added
