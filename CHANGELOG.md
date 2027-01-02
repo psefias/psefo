@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.19.0] - 2027-01-02
+
 ### Added
 - **A thing says when it was**: `from DAY` and `until DAY`, the first day and the last. A last day before the first is refused (`E003`).
 - **`deprecated use NAME because "…"`**: a name of a catalogue that texts stop using. A text that says it has a warning of the new kind `deprecated`, and compiles.
