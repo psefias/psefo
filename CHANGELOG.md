@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.22.0] - 2027-01-02
+
 ### Added
 - **`series`, an indicator over time**: the things of a kind have a value each year, month or day, and each value may have its own source, link and note. A text says one with `{harbor.population.2022}`, which is a number cited from that source; claims and questions read it with no data and no `measure`; what is computed cites the sources of its points, and `check` warns when they are two. A package may have them, and `import a.b.population` brings one with its things.
 - **To search by a piece of a text**: `in name contains "sao"`, in any filter, capitals and accents aside. What is found is complete only when the set that is searched is whole in the data; a row with no text to search, or a search that finds nobody, proves nothing.
