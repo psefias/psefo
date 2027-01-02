@@ -274,3 +274,63 @@ fn a_relation_is_followed_as_far_as_it_goes() {
     assert!(read("paths beat, in_team", &club).unwrap().len() >= 6);
     assert!(read("paths bet", &club).unwrap_err().contains("E203: there is no relation \"bet\": did you mean \"beat\""));
 }
+
+const OFFICE: &str = r#"
+kind president
+  name en "president"
+
+thing jane is president "Jane"
+  source "List"
+  from 2017-01-20 until 2021-01-20
+  from 2025-01-20
+
+thing john is president "John"
+  source "List"
+  from 2021-01-20
+  until 2025-01-20
+"#;
+
+#[test]
+fn who_was_twice_is_not_there_between() {
+    let book = |text: &str| book::book(vec![("office.psefo".into(), text.into())], None, false).unwrap();
+    let b = book(OFFICE);
+    let text = psefo::format(&b.all, &b.vocabulary, None);
+    assert!(text.contains("  from 2017-01-20 until 2021-01-20\n  from 2025-01-20\n"), "{text}");
+    assert!(text.contains("  from 2021-01-20\n  until 2025-01-20\n"), "{text}");
+    let who = |day: &str| -> Vec<String> {
+        let table = format!("things president{day}");
+        let text = format!(
+            "{OFFICE}\nperiod y\n  covers 2024\n\nmeasure names\n  from {table}\n  value is\n  unit \"text\"\n  during y\n"
+        );
+        let b = book(&text);
+        let said = |v: &Value| v.as_str().unwrap_or("null").to_owned();
+        b.catalogue
+            .over(&NoRows)
+            .rows(&table)
+            .iter()
+            .map(|r| format!("{} {} {}", said(&r["id"]), said(&r["from"]), said(&r["until"])))
+            .collect()
+    };
+    assert_eq!(who(" on 2023-06-01"), ["john 2021-01-20 2025-01-20"]);
+    assert_eq!(who(" on 2018-06-01"), ["jane 2017-01-20 2021-01-20"]);
+    assert_eq!(who(" on 2026-06-01"), ["jane 2025-01-20 null"]);
+    assert_eq!(who(" on 2016-06-01"), [""; 0]);
+    assert_eq!(who(""), ["jane 2017-01-20 null", "john 2021-01-20 2025-01-20"]);
+}
+
+#[test]
+fn the_times_of_a_thing_are_in_order_and_apart() {
+    let wrong = |a: &str, b: &str| {
+        let text = OFFICE.replace(a, b);
+        assert_ne!(text, OFFICE);
+        book(&text, &NoRows).err().unwrap()
+    };
+    let (first, again) = ("from 2017-01-20 until 2021-01-20", "  from 2025-01-20\n\n");
+    for (why, text) in [
+        ("did not end before", wrong(first, "from 2017-01-20")),
+        ("was there until 2021-01-20", wrong(again, "  from 2021-01-20\n\n")),
+        ("before it begins", wrong(again, "  from 2025-01-20 until 2024-01-01\n\n")),
+    ] {
+        assert!(text.contains("E003") && text.contains(why), "{text}");
+    }
+}

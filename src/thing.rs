@@ -72,8 +72,9 @@ fn names(t: &Thing, v: &Vocabulary) -> Vec<String> {
 }
 /// Two that may have one name: a city and a country, or a party that ended before the other began.
 fn apart(a: &Thing, b: &Thing) -> bool {
-    let before = |a: &Thing, b: &Thing| matches!((&a.until, &b.from), (Some(last), Some(first)) if last <= first);
-    a.kind != b.kind || before(a, b) || before(b, a)
+    type Life<'a> = (Option<&'a str>, Option<&'a str>);
+    let before = |a: Life, b: Life| matches!((a.1, b.0), (Some(last), Some(first)) if last <= first);
+    a.kind != b.kind || a.lives().all(|x| b.lives().all(|y| before(x, y) || before(y, x)))
 }
 /// Its things have numbers, as laws have: "Lei 5" is one of them, and "estado 2 vezes maior" is not.
 fn numbered(kind: &str, v: &Vocabulary) -> bool {

@@ -66,10 +66,17 @@ pub fn out_of_time(t: &Thing, covers: &str) -> Option<String> {
         let n = a.len().min(b.len());
         a[..n] < b[..n]
     };
-    if let Some(from) = t.from.as_ref().filter(|f| before(last, f)) {
-        return Some(format!("it began on {from}"));
+    let mut ended = None;
+    for (from, until) in t.lives() {
+        if let Some(from) = from.filter(|f| before(last, f)) {
+            return Some(match ended {
+                Some(u) => format!("it ended on {u}, and began again on {from}"),
+                None => format!("it began on {from}"),
+            });
+        }
+        ended = Some(until.filter(|u| before(u, first))?);
     }
-    t.until.as_ref().filter(|u| before(u, first)).map(|u| format!("it ended on {u}"))
+    ended.map(|u| format!("it ended on {u}"))
 }
 
 /// The keys of the rows that are no thing, or are not the one that the label of their row names.

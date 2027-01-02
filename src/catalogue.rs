@@ -130,8 +130,12 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
         let (id, t) = index.end(relation, w).and_then(|id| v.things.get_key_value(id)).or_else(brought)?;
         Some((id.as_str(), t))
     };
-    let was =
-        |t: &Thing| day.is_none_or(|d| t.from.as_deref().is_none_or(|f| f <= d) && t.until.as_deref().is_none_or(|u| d <= u));
+    let was = |t: &Thing| day.is_none_or(|d| t.life_on(d).is_some());
+    // the time that has the day, or from the first day of all to the last
+    let life = |t: &Thing| match day.and_then(|d| t.life_on(d)) {
+        Some((from, until)) => (json!(from), json!(until)),
+        None => (json!(t.from), json!(t.lives().last().and_then(|(_, until)| until))),
+    };
     let name = |w: &str, r: &str| end(w, r).map_or_else(|| json!(w), |(id, _)| json!(id));
     let is = |w: &str, r: &str| end(w, r).map_or(Value::Null, |(_, t)| json!(t.is));
     match of {
@@ -153,8 +157,9 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
                         many => json!(many),
                     },
                 );
-                out.insert("from".into(), json!(t.from));
-                out.insert("until".into(), json!(t.until));
+                let (from, until) = life(t);
+                out.insert("from".into(), from);
+                out.insert("until".into(), until);
                 let ends = relations.iter().map(|r| (r.as_str(), t.relations.get(*r).and_then(|e| e.first())));
                 for (column, end) in [("of", t.of.as_ref())].into_iter().chain(ends) {
                     out.insert(column.into(), end.map_or(Value::Null, |w| name(w, column)));

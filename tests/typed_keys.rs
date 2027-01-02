@@ -144,6 +144,19 @@ fn a_thing_is_not_said_at_a_time_it_was_not_there() {
 }
 
 #[test]
+fn a_value_of_the_years_between_two_times_is_refused() {
+    let places = PLACES.replace("  from 2019-06-01\n", "  from 2010-01-01 until 2017-03-01\n  from 2019-06-01\n");
+    let why = |year: u16| {
+        let claim = format!("{BOOK}\nclaim x\n  each_people for year {year} of hill in cities is 5\n");
+        let files = [("a.psefo", claim), ("places.psefo", places.clone())].map(|(f, t)| (f.to_owned(), t));
+        book::book(files.to_vec(), Some(&data(good())), false).err().unwrap_or_default()
+    };
+    assert!(why(2018).contains("it ended on 2017-03-01, and began again on 2019-06-01"), "{}", why(2018));
+    assert!(why(2009).contains("it began on 2010-01-01"), "{}", why(2009));
+    assert!(!why(2017).contains("E202") && !why(2020).contains("E202"));
+}
+
+#[test]
 fn a_kind_that_nobody_declares_is_refused() {
     let d = data(good());
     let why = |t: &str| read(t, &d).err().unwrap();

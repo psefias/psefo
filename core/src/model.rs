@@ -347,6 +347,9 @@ pub struct Thing {
     pub from: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,
+    /// The other times it was, after the first: an office held twice, with somebody else between.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub again: Vec<Life>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deprecated: Option<Deprecated>,
     /// What who reads the catalogue has to know. No text prints it.
@@ -357,6 +360,25 @@ pub struct Thing {
     pub images: Vec<Image>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub relations: IndexMap<String, Vec<String>>,
+}
+/// One more time that a thing was.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Life {
+    pub from: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+}
+impl Thing {
+    /// Each time it was, in order: its first day and its last, where they are known.
+    pub fn lives(&self) -> impl Iterator<Item = (Option<&str>, Option<&str>)> {
+        let again = self.again.iter().map(|l| (Some(l.from.as_str()), l.until.as_deref()));
+        std::iter::once((self.from.as_deref(), self.until.as_deref())).chain(again)
+    }
+    /// The time it was that has this day.
+    pub fn life_on(&self, day: &str) -> Option<(Option<&str>, Option<&str>)> {
+        self.lives().find(|(from, until)| from.is_none_or(|f| f <= day) && until.is_none_or(|u| day <= u))
+    }
 }
 /// An indicator of the things of a kind, a value at each date, with where each value is read.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

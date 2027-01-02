@@ -156,6 +156,27 @@ impl<'a> Parser<'a> {
         {
             return Self::fail_at("E003", format!("{id} ends on {last}, before it begins on {first}"), &at);
         }
+        let mut again: Vec<Life> = vec![];
+        while self.is_word(0, "from") && self.ahead(1).kind == T::Date {
+            let at = self.token().clone();
+            self.need("from")?;
+            let first = self.day()?;
+            match again.last().map_or(&until, |l| &l.until) {
+                None => {
+                    return Self::fail_at("E003", format!("{id} begins again on {first}, and did not end before: until DAY"), &at);
+                }
+                Some(last) if first <= *last => {
+                    return Self::fail_at("E003", format!("{id} begins again on {first}, and was there until {last}"), &at);
+                }
+                _ => {}
+            }
+            let at = self.token().clone();
+            let until = if self.word("until") { Some(self.day()?) } else { None };
+            if let Some(last) = until.as_ref().filter(|last| **last < first) {
+                return Self::fail_at("E003", format!("{id} ends on {last}, before it begins on {first}"), &at);
+            }
+            again.push(Life { from: first, until });
+        }
         let deprecated = if self.word("deprecated") {
             let instead = if self.word("use") { Some(self.name("the thing to say in its place")?) } else { None };
             self.need("because")?;
@@ -194,6 +215,7 @@ impl<'a> Parser<'a> {
                 book,
                 from,
                 until,
+                again,
                 deprecated,
                 notes,
                 images,
