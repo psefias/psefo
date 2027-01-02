@@ -66,6 +66,15 @@ pub(crate) fn import(name: &str, known: &Packages) -> Result<Arc<Import>, String
     let words = package.take(thing.as_deref());
     Ok(Arc::new(Import { package, thing, words }))
 }
+/// The first name that two vocabularies have and do not say the same of: "relation follows".
+pub(crate) fn clash(a: &Vocabulary, b: &Vocabulary) -> Option<String> {
+    fn of<V: PartialEq>(what: &str, a: &IndexMap<String, V>, b: &IndexMap<String, V>) -> Option<String> {
+        b.iter().find(|(k, v)| a.get(*k).is_some_and(|x| x != *v)).map(|(k, _)| format!("{what} {k}"))
+    }
+    of("kind", &a.kinds, &b.kinds)
+        .or_else(|| of("relation", &a.relations, &b.relations))
+        .or_else(|| of("thing", &a.things, &b.things))
+}
 /// For a name that a text says and nothing declares: the import that brings it.
 pub(crate) fn offer(said: &str, v: &Vocabulary) -> Option<String> {
     let id = said.split(['.', ' ']).next()?;
