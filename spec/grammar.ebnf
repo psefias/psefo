@@ -196,12 +196,15 @@ rule        = "rule" NAME "when" needed { "when" needed } "says" said "because" 
                  whole rule, and "{a}" in its words prints it. After "by", a conclusion by that rule, with its values. The words have no number: a claim proves one *)
 needed      = statement | "by" NAME NAME STRING { "," NAME STRING } ;
 thing       = "thing" NAME "is" NAME STRING [ "of" NAME ] [ "full" said ] [ "of" said ] [ "also" texts ] origin [ "book" NAME ] [ "from" DAY ] [ "until" DAY ]
-              { "from" DAY [ "until" DAY ] } [ "deprecated" [ "use" NAME ] "because" STRING ] { "note" STRING } { image } { NAME other { "," other } } ;
+              { "from" DAY [ "until" DAY ] } [ "deprecated" [ "use" NAME ] "because" STRING ] { "note" STRING } { image } { NAME other { "," other } tie } ;
               (* NAME after "is": its kind; after "of": the thing it is a part of, as the law of an article; "full": its whole name;
                  "of" with languages: what goes before its name, as "of" of its kind; after "book": the book of
                  the shelf it is, by its name, which `psefo check --shelf` looks for; "from" and "until": the first day and the last that it was,
                  and then each other time that it was, in order;
-                 "deprecated": the name is not to be used, and the thing after "use" is; "note": for who reads the catalogue; then a line for each relation it has, once, from its first side *)
+                 "deprecated": the name is not to be used, and the thing after "use" is; "note": for who reads the catalogue; then a line for each relation it has, from its first side *)
+tie         = [ "as" STRING ] [ "from" DAY ] [ "until" DAY ] origin { "note" STRING } ;
+              (* what a line of a relation says of the things before it: as what, the first day and the last, and where that is read.
+                 A relation has one line that says nothing, and any number of these *)
 image       = "image" STRING "credit" STRING "license" STRING "sha256" PRINT [ "shows" said ] ;
               (* an address of the web, who made it, what it may be used for, and the print of the file; "shows": for who does not see it *)
 series      = "series" NAME "of" NAME "unit" ( STRING [ said ] | said ) [ "base" STRING ] "each" ( "year" | "month" | "day" )

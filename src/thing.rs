@@ -1,6 +1,6 @@
 //! Things with a name of their own (a law, a party), how one relates to another, and the words that say so. A thing has one
 //! name in the texts, `{mp_x}`, whatever the spelling: the compiler prints it, and refuses a relation nobody declares.
-use crate::model::{Body, Document, Names, Short, Thing, ThingKind, Tie, Vocabulary};
+use crate::model::{Body, Document, End, Names, Short, Thing, ThingKind, Tie, Vocabulary};
 use crate::slot::Refusal;
 use indexmap::IndexMap;
 use std::collections::HashMap;
@@ -214,7 +214,7 @@ fn print(x: &Index, id: &str, modifiers: &str, language: &str) -> Result<String,
         return refuse("E303", format!("{{{id} {modifiers}}}: a relation has one way to be said"));
     }
     let declares = |from: &str, relation: &str, to: &str| {
-        v.things[from].relations.get(relation).into_iter().flatten().any(|w| x.end(relation, w) == Some(to))
+        v.things[from].relations.get(relation).into_iter().flatten().any(|e| x.end(relation, &e.to) == Some(to))
     };
     let (forward, words, from, to) = match v.relations.get(r) {
         Some(known) => (r, &known.says, a, b),
@@ -570,8 +570,14 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints
                 why: format!("relation {name} is from {}, and {id} is {}", r.from.join(", "), t.kind),
             })
         }
-        let mut seen: Vec<&str> = vec![];
-        for w in ends {
+        let mut seen: Vec<(&str, &End)> = vec![];
+        // the same two again: at another time, or as something else
+        let again = |a: &End, b: &End| {
+            let before = |a: &End, b: &End| matches!((a.days().1, b.days().0), (Some(last), Some(first)) if last < first);
+            a.role() == b.role() && !before(a, b) && !before(b, a)
+        };
+        for e in ends {
+            let w = &e.to;
             let all = x.ends(Some(r), w);
             let Some(&to) = all.first() else {
                 out.push(unknown("thing", w, v.things.keys(), hints));
@@ -585,12 +591,12 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, shared: bool, hints: &mut Hints
             let kind = &v.things[to].kind;
             if to == id {
                 out.push(Refusal { code: "E003", why: format!("{id} says {name} of itself") })
-            } else if seen.contains(&to) {
+            } else if seen.iter().any(|(other, x)| *other == to && again(x, e)) {
                 out.push(Refusal { code: "E204", why: format!("{id} says {name} {to} twice") })
             } else if !r.to.contains(kind) {
                 out.push(Refusal { code: "E209", why: format!("relation {name} is to {}, and {to} is {kind}", r.to.join(", ")) })
             }
-            seen.push(to)
+            seen.push((to, e))
         }
     }
     out
@@ -601,11 +607,11 @@ pub(crate) fn resolved(x: &Index) -> IndexMap<String, Arc<Thing>> {
     for t in all.values_mut() {
         // one that says the ids already, as most of a package, stays shared
         let other = |relation: &String, w: &String| x.end(relation, w).is_some_and(|id| id != w);
-        if t.relations.iter().any(|(r, ends)| ends.iter().any(|w| other(r, w))) {
+        if t.relations.iter().any(|(r, ends)| ends.iter().any(|e| other(r, &e.to))) {
             for (relation, ends) in &mut Arc::make_mut(t).relations {
-                for w in ends {
-                    if let Some(id) = x.end(relation, w) {
-                        *w = id.to_owned()
+                for e in ends {
+                    if let Some(id) = x.end(relation, &e.to) {
+                        e.to = id.to_owned()
                     }
                 }
             }

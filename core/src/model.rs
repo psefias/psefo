@@ -359,7 +359,72 @@ pub struct Thing {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<Image>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
-    pub relations: IndexMap<String, Vec<String>>,
+    pub relations: IndexMap<String, Vec<End>>,
+}
+/// The other side of a relation, and what its line says of it. In a tree, one of which nothing is said is its name alone.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "schema", schemars(with = "Written"))]
+#[serde(from = "Written", into = "Written")]
+pub struct End {
+    pub to: String,
+    /// In a box, because a package has thousands of ends and few of them say more.
+    pub tie: Option<Box<Bond>>,
+}
+/// What a line of a relation says: as what, when, and where it is read.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Bond {
+    #[serde(rename = "as", default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    #[serde(default, flatten)]
+    pub origin: Origin,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+#[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+enum Written {
+    Name(String),
+    Line {
+        to: String,
+        #[serde(flatten)]
+        tie: Bond,
+    },
+}
+impl From<Written> for End {
+    fn from(w: Written) -> Self {
+        match w {
+            Written::Name(to) => End { to, tie: None },
+            Written::Line { to, tie } => End { to, tie: Some(Box::new(tie)) },
+        }
+    }
+}
+impl From<End> for Written {
+    fn from(e: End) -> Self {
+        match e.tie {
+            None => Written::Name(e.to),
+            Some(tie) => Written::Line { to: e.to, tie: *tie },
+        }
+    }
+}
+impl End {
+    /// Its first day and its last, where its line says them.
+    pub fn days(&self) -> (Option<&str>, Option<&str>) {
+        self.tie.as_ref().map_or((None, None), |t| (t.from.as_deref(), t.until.as_deref()))
+    }
+    pub fn was_on(&self, day: &str) -> bool {
+        let (from, until) = self.days();
+        from.is_none_or(|f| f <= day) && until.is_none_or(|u| day <= u)
+    }
+    pub fn role(&self) -> Option<&str> {
+        self.tie.as_ref().and_then(|t| t.role.as_deref())
+    }
 }
 /// One more time that a thing was.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

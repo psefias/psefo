@@ -121,7 +121,7 @@ impl Package {
         let mut taken: IndexSet<&str> = IndexSet::new();
         while let Some(id) = next.pop() {
             if let Some(t) = all.get(id).filter(|_| taken.insert(id)) {
-                next.extend(t.of.iter().chain(t.relations.values().flatten()).map(String::as_str))
+                next.extend(t.of.iter().chain(t.relations.values().flatten().map(|e| &e.to)).map(String::as_str))
             }
         }
         let things = all.iter().filter(|(id, _)| taken.contains(id.as_str())).map(|(id, t)| (id.clone(), t.clone())).collect();

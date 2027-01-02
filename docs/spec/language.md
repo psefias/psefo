@@ -79,6 +79,18 @@ thing mp_y is mp "900/2019"
 
 - "MP 900/2019", "Medida Provisória nº 900/2019" and "medida provisória 900/2019" are one thing, in any language, and so is what its `also` says. Two things with one spelling are refused (`E204`).
 - A relation is written once, from its first side; the other side is the same relation, and a language may use either. One that nobody declares, or that is said the wrong way round, is refused (`E303`); one between things of other kinds too (`E209`).
+- **What a line of a relation says** comes after its things, in this order: `as "observer"`, `from 1973-01-01`, `until 2020-01-31`, and under it `source`, `link`, `accessed` and `note`. A membership, a currency and a capital change, and each has its own act:
+
+  ```text
+  thing harbor is country "Harbor"
+    source "Gazette"
+    member_of union from 1973-01-01 until 1992-12-31
+      source "Treaty of 1972"
+    member_of union from 2007-10-01
+    capital inland as "legislative"
+  ```
+
+  A relation has one line that says nothing, with all its things, and any number of lines that say something. The same two may be joined again at another time or as something else, and not twice at one time (`E204`). A line has one `source`: a second act goes in a `note`, or in a line of its own.
 - Where a kind has things, one typed by hand is refused, with the slot to write (`E307`). A book without things has nothing to change. A name that is no thing, as a street called "Lei 5", is declared with `named`. A number is one of a kind only where the kind has `number` or things that start with one: "um estado 2 vezes maior" is not a state. And a name keeps its capital: "um partido novo" is not the party "Novo". A number alone, as "art. 5", may be of any law: a part that came with a package is asked for only where its law is in the text.
 - **A part of a thing** says what it is a part of: `thing art_11b is artigo "11-B" of lei_11445`. `{art_11b}` prints "art. 11-B" and `{art_11b in_full}` "artigo 11-B da Lei 11.445", with the word the kind of the law gives: `of pt "da" en "of"`. Two laws may have an article 5; one law has one.
 - **A name that is not its kind and its number**: `thing ibge is orgao "IBGE"`, and under it `full pt "Instituto Brasileiro de Geografia e Estatística" en "…"`. `{ibge}` prints "IBGE" and `{ibge in_full}` the whole name. In a language that `full` does not have, `in_full` is refused (`E301`).
@@ -161,11 +173,11 @@ ask where_was_ana
 | `also` | its other spellings; a code of the rows is joined by any of them |
 | `from`, `until` | its first day and its last; with `on DAY`, those of the time that has the day |
 | `of`, `of.is` | what it is a part of: the name, and what that is |
-| `RELATION`, `RELATION.is` | the other end, where no thing of the kind has more than one |
+| `RELATION`, `RELATION.is` | the other end, where no thing of the kind has more than one; with `on DAY`, more than one on that day |
 
 - **`on DAY`** keeps what was on that day, the first and the last included. A thing that does not say when it began is there, and so is one that does not say when it ended.
-- **`from relation NAME`** is a row for each two things that it joins, with `from`, `from.is`, `to` and `to.is`. It is for a relation that one thing has with many, as a law that amends three.
-- **`from paths NAME`** follows a relation as far as it goes: a row for each two things with a way between them, and in `steps` the least number of relations in it. `from paths merged_into, absorbed_by` follows any of them at each step. A way that comes back to where it was ends there. With `on DAY`, every thing on the way was there that day. Two million rows are the most (`E401`).
+- **`from relation NAME`** is a row for each two things that it joins, with `from`, `from.is`, `to` and `to.is`. When a line of the relation says more, there are `as`, `since`, `until` and `source` too, empty where a line does not say. It is for a relation that one thing has with many, as a law that amends three.
+- **`from paths NAME`** follows a relation as far as it goes: a row for each two things with a way between them, and in `steps` the least number of relations in it. `from paths merged_into, absorbed_by` follows any of them at each step. A way that comes back to where it was ends there. With `on DAY`, every thing on the way was there that day, and so was each relation. Two million rows are the most (`E401`).
 - **A table of data takes what the things say**: `join things city, capital on code = also prefix "city."` gives each row the thing that its code names, and `join things state on city.of = id prefix "state."` goes one step more. The largest cities of a region are asked so, of rows that have no region. Many kinds have "," between.
 - The print of a record is of these rows too: it changes when the package does.
 - A question of this kind only needs no `--data`. The answer is what the catalogue says, and not that nobody else was there: that is for its source.

@@ -131,6 +131,10 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
         Some((id.as_str(), t))
     };
     let was = |t: &Thing| day.is_none_or(|d| t.life_on(d).is_some());
+    // what a relation joins on the day, or ever
+    fn on<'a>(t: &'a Thing, r: &str, day: Option<&'a str>) -> impl Iterator<Item = &'a crate::model::End> {
+        t.relations.get(r).into_iter().flatten().filter(move |e| day.is_none_or(|d| e.was_on(d)))
+    }
     // the time that has the day, or from the first day of all to the last
     let life = |t: &Thing| match day.and_then(|d| t.life_on(d)) {
         Some((from, until)) => (json!(from), json!(until)),
@@ -142,7 +146,7 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
         Of::Things(kinds) => {
             let all: Vec<(&str, &Thing)> = psefo_core::typed::things(v, &kinds).collect();
             // one cell has one thing: a relation that a thing has with many is asked with `from relation`
-            let one = |r: &str| all.iter().all(|(_, t)| t.relations.get(r).is_none_or(|ends| ends.len() < 2));
+            let one = |r: &str| all.iter().all(|(_, t)| on(t, r, day).nth(1).is_none());
             let from = v.relations.iter().filter(|(_, r)| r.from.iter().any(|k| kinds.contains(k)));
             let relations: Vec<&String> = from.map(|(name, _)| name).filter(|r| one(r)).collect();
             let row = |(id, t): &(&str, &Thing)| {
@@ -160,7 +164,7 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
                 let (from, until) = life(t);
                 out.insert("from".into(), from);
                 out.insert("until".into(), until);
-                let ends = relations.iter().map(|r| (r.as_str(), t.relations.get(*r).and_then(|e| e.first())));
+                let ends = relations.iter().map(|r| (r.as_str(), on(t, r, day).next().map(|e| &e.to)));
                 for (column, end) in [("of", t.of.as_ref())].into_iter().chain(ends) {
                     out.insert(column.into(), end.map_or(Value::Null, |w| name(w, column)));
                     out.insert(format!("{column}.is"), end.map_or(Value::Null, |w| is(w, column)));
@@ -176,7 +180,7 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
             let next: HashMap<&str, Vec<&str>> = all
                 .iter()
                 .map(|(id, t)| {
-                    let ends = names.iter().flat_map(|n| t.relations.get(n).into_iter().flatten().filter_map(|w| end(w, n)));
+                    let ends = names.iter().flat_map(|n| on(t, n, day).filter_map(|e| end(&e.to, n)));
                     (*id, ends.filter(|(_, t)| was(t)).map(|(id, _)| id).collect())
                 })
                 .collect();
@@ -201,11 +205,19 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
         Of::Series(s) => v.series.get(&s).map_or_else(Vec::new, |s| psefo_core::series::rows(v, s)),
         Of::Relation(r) => {
             let kinds = v.relations.get(&r).map_or(&[][..], |r| &r.from);
+            let all = || psefo_core::typed::things(v, kinds);
+            // a relation of which no line says more has the columns it always had, and so the same print
+            let more = all().any(|(_, t)| t.relations.get(&r).into_iter().flatten().any(|e| e.tie.is_some()));
             let mut out = vec![];
-            for (id, t) in psefo_core::typed::things(v, kinds).filter(|(_, t)| was(t)) {
-                for w in t.relations.get(&r).into_iter().flatten().filter(|w| end(w, &r).is_none_or(|(_, t)| was(t))) {
+            for (id, t) in all().filter(|(_, t)| was(t)) {
+                for e in on(t, &r, day).filter(|e| end(&e.to, &r).is_none_or(|(_, t)| was(t))) {
+                    let w = &e.to;
                     let cells = [("from", json!(id)), ("from.is", json!(t.is)), ("to", name(w, &r)), ("to.is", is(w, &r))];
-                    out.push(cells.into_iter().map(|(c, x)| (c.to_owned(), x)).collect())
+                    let ((since, until), source) = (e.days(), e.tie.as_ref().and_then(|t| t.origin.source.as_ref()));
+                    let said =
+                        [("as", json!(e.role())), ("since", json!(since)), ("until", json!(until)), ("source", json!(source))];
+                    let cells = cells.into_iter().chain(said.into_iter().filter(|_| more));
+                    out.push(cells.map(|(c, x)| (c.to_owned(), x)).collect())
                 }
             }
             out

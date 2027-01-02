@@ -140,7 +140,7 @@ pub(crate) fn unused(b: &Book) -> Vec<String> {
     // a thing of the book may name one of a package by any of its spellings
     let things = crate::thing::resolved(&crate::thing::Index::of(&b.vocabulary));
     let own = b.all.blocks.iter().filter(|x| matches!(x.body, Body::Thing(_))).filter_map(|x| things.get(&x.id));
-    said.extend(own.flat_map(|t| t.relations.values().flatten().chain(&t.of).cloned()));
+    said.extend(own.flat_map(|t| t.relations.values().flatten().map(|e| &e.to).chain(&t.of).cloned()));
     let keys: Vec<&String> = b.vocabulary.universes.values().flat_map(|u| &u.kinds).collect();
     let tables = || crate::catalogue::named(&b.vocabulary).filter_map(|d| crate::catalogue::read(d));
     let used = |x: &Import| {
