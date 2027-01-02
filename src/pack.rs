@@ -1,116 +1,49 @@
 //! Packages: what many texts share, for a text to import by name. A package is a text in Psefo that says `package NAME`, with
 //! kinds, relations and things. It comes with the files of a book: the language knows none, and this part opens no file.
+pub use psefo_core::pack::*;
+
 use crate::book::Book;
-use crate::model::{Body, Document, Thing, Vocabulary};
+use crate::model::{Body, Document, Vocabulary};
 use indexmap::{IndexMap, IndexSet};
 use std::sync::Arc;
 
-/// A package that was read.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Package {
-    pub name: String,
-    pub version: String,
-    /// The packages it imports, with the least version of each.
-    pub needs: IndexMap<String, String>,
-    /// The SHA-256 of its text.
-    pub sha256: String,
-    words: Vocabulary,
-    /// The things it declares; the others in `words` are of the packages it imports.
-    own: IndexSet<String>,
-}
-/// The packages that came with a text, by name.
-pub type Packages = IndexMap<String, Arc<Package>>;
-/// What one import takes from a package.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Import {
-    pub package: Arc<Package>,
-    /// The thing it names; none when it takes all.
-    pub thing: Option<String>,
-    pub words: Vocabulary,
-}
-
-/// The three numbers of a version.
-pub fn version(text: &str) -> Option<[u64; 3]> {
-    let plain = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) && (n == "0" || !n.starts_with('0'));
-    let numbers: Vec<u64> = text.split('.').map(|n| n.parse().ok().filter(|_| plain(n))).collect::<Option<_>>()?;
-    numbers.try_into().ok()
-}
-/// A version serves who needs another: it is not older, and its first number is the same.
-pub fn serves(is: &str, needed: &str) -> bool {
-    matches!((version(is), version(needed)), (Some(a), Some(b)) if a[0] == b[0] && a >= b)
-}
-/// A name of a package may be the path of a file: small letters, digits and "_", with dots between.
-pub fn is_name(name: &str) -> bool {
-    let rest = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_';
-    name.split('.').all(|p| p.starts_with(|c: char| c.is_ascii_lowercase()) && p.bytes().all(rest))
-}
-
-impl Package {
-    /// `known`: the packages it may import.
-    pub fn read(file: &str, text: &str, known: &Packages) -> Result<Self, String> {
-        let read = crate::parse_without_rows(text, &Vocabulary { packages: known.clone(), ..Default::default() });
-        if !read.problems.is_empty() {
-            let line = |p: &crate::lexer::Problem| format!("{file}:{}:{} {}: {}\n", p.line, p.column, p.code, p.message);
-            let all: String = read.problems.iter().map(line).collect();
-            return Err(all + &format!("{} problem(s) in the text", read.problems.len()));
-        }
-        let (mut says, mut own, mut imports) = (None, IndexSet::new(), vec![]);
-        for b in &read.document.blocks {
-            match &b.body {
-                Body::Manifest(_) if says.is_some() => return Err(format!("{file}:{} E204: a text is one package", b.line)),
-                Body::Manifest(m) => says = Some((b.id.clone(), m.clone())),
-                Body::Thing(_) => {
-                    own.insert(b.id.clone());
-                }
-                Body::Package(x) => imports.push((b.line, x.package.name.clone(), x.package.version.clone())),
-                Body::Kind(_) | Body::Relation(_) => {}
-                _ => {
-                    return Err(format!("{file}:{} E003: a package has kinds, relations and things, and no other block", b.line));
-                }
+/// `known`: the packages it may import.
+pub fn read(file: &str, text: &str, known: &Packages) -> Result<Package, String> {
+    let read = crate::parse_without_rows(text, &Vocabulary { packages: known.clone(), ..Default::default() });
+    if !read.problems.is_empty() {
+        let line = |p: &crate::lexer::Problem| format!("{file}:{}:{} {}: {}\n", p.line, p.column, p.code, p.message);
+        let all: String = read.problems.iter().map(line).collect();
+        return Err(all + &format!("{} problem(s) in the text", read.problems.len()));
+    }
+    let (mut says, mut own, mut imports) = (None, IndexSet::new(), vec![]);
+    for b in &read.document.blocks {
+        match &b.body {
+            Body::Manifest(_) if says.is_some() => return Err(format!("{file}:{} E204: a text is one package", b.line)),
+            Body::Manifest(m) => says = Some((b.id.clone(), m.clone())),
+            Body::Thing(_) => {
+                own.insert(b.id.clone());
+            }
+            Body::Package(x) => imports.push((b.line, x.package.name.clone(), x.package.version.clone())),
+            Body::Kind(_) | Body::Relation(_) => {}
+            _ => {
+                return Err(format!("{file}:{} E003: a package has kinds, relations and things, and no other block", b.line));
             }
         }
-        let (name, m) = says.ok_or_else(|| format!("{file} E003: it does not say package NAME"))?;
-        for (line, other, is) in &imports {
-            match m.needs.get(other) {
-                None => {
-                    return Err(format!("{file}:{line} E203: it imports {other} and does not say so: needs {other} \"{is}\""));
-                }
-                Some(needed) if !serves(is, needed) => {
-                    return Err(format!("{file}:{line} E203: it needs {other} \"{needed}\", and the one here is \"{is}\""));
-                }
-                _ => {}
+    }
+    let (name, m) = says.ok_or_else(|| format!("{file} E003: it does not say package NAME"))?;
+    for (line, other, is) in &imports {
+        match m.needs.get(other) {
+            None => {
+                return Err(format!("{file}:{line} E203: it imports {other} and does not say so: needs {other} \"{is}\""));
             }
-        }
-        let sha256 = crate::prints::sha256(text.as_bytes());
-        Ok(Self { name, version: m.version, needs: m.needs, sha256, words: read.document.vocabulary(), own })
-    }
-    /// The thing, what it is a part of, and so on.
-    fn wholes<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a str> {
-        let things = &self.words.things;
-        std::iter::successors(Some(id), |i| things.get(*i)?.of.as_deref()).take(things.len() + 1)
-    }
-    /// A thing is the one that is named, or is a part of it.
-    fn inside(&self, id: &str, name: &str) -> bool {
-        self.wholes(id).any(|i| i == name)
-    }
-    /// The kinds and relations, and the things it declares, or the one named with its parts; and what these name in turn. So
-    /// no relation is left with one side.
-    fn take(&self, name: Option<&str>) -> Vocabulary {
-        let all = &self.words.things;
-        let mut next: Vec<&str> =
-            self.own.iter().map(String::as_str).filter(|id| name.is_none_or(|n| self.inside(id, n))).collect();
-        let mut taken: IndexSet<&str> = IndexSet::new();
-        while let Some(id) = next.pop() {
-            if let Some(t) = all.get(id).filter(|_| taken.insert(id)) {
-                next.extend(t.of.iter().chain(t.relations.values().flatten()).map(String::as_str))
+            Some(needed) if !serves(is, needed) => {
+                return Err(format!("{file}:{line} E203: it needs {other} \"{needed}\", and the one here is \"{is}\""));
             }
+            _ => {}
         }
-        let things = all.iter().filter(|(id, _)| taken.contains(id.as_str())).map(|(id, t)| (id.clone(), t.clone())).collect();
-        Vocabulary { kinds: self.words.kinds.clone(), relations: self.words.relations.clone(), things, ..Default::default() }
     }
-    fn own(&self) -> impl Iterator<Item = (&String, &Thing)> {
-        self.own.iter().filter_map(|id| self.words.things.get_key_value(id))
-    }
+    let sha256 = crate::prints::sha256(text.as_bytes());
+    Ok(Package { name, version: m.version, needs: m.needs, sha256, words: read.document.vocabulary(), own })
 }
 
 /// What an import brings, or why it names nothing.
@@ -213,7 +146,7 @@ pub fn apart(files: Files) -> Result<(Packages, Files, Files), String> {
     }
     let known = read_all(brought.clone())?;
     if alone {
-        Package::read(&texts[0].0, &texts[0].1, &known)?;
+        read(&texts[0].0, &texts[0].1, &known)?;
     }
     Ok((known, texts, brought))
 }
@@ -227,7 +160,7 @@ pub fn read_all(mut left: Files) -> Result<Packages, String> {
             return Err(format!("E003: packages that import each other: {}", names.join(", ")));
         };
         let (file, text) = left.remove(next);
-        let p = Package::read(&file, &text, &out)?;
+        let p = read(&file, &text, &out)?;
         if out.contains_key(&p.name) {
             return Err(format!("{file} E204: the package {} came twice", p.name));
         }

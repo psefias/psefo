@@ -5,14 +5,14 @@
 //! Native-only features `source` (BigQuery/PostgreSQL/HTTP allowlist readers) and `parquet` (Zstd Parquet storage with
 //! column pruning) are enabled by default; `default-features = false` leaves the pure offline compiler, ledger, and neural
 //! layers portable to `wasm32`.
+pub use psefo_core::{day, eval, recheck, rounding, rows, value};
+
 pub mod ask;
 pub mod book;
 mod bound;
 pub mod codes;
-pub mod day;
 /// What the people who make a book keep of it, and no reader sees.
 pub mod desk;
-pub mod eval;
 pub mod format;
 /// An append-only record of what was checked, signed, with receipts that a reader verifies alone.
 pub mod ledger;
@@ -28,14 +28,13 @@ pub mod pack;
 pub mod parquet;
 pub mod parse;
 pub mod prints;
+/// What the tables, dossiers and figures of a book show.
+pub mod read;
 pub mod reason;
-pub mod recheck;
 /// New rows brought into a book: what changed, what is computed from them, and the statements that moved.
 pub mod refresh;
 /// Which version of each package a book has.
 pub mod resolve;
-pub mod rounding;
-pub mod rows;
 pub mod rules;
 #[cfg(feature = "schema")]
 pub mod schema;
@@ -50,7 +49,6 @@ mod thing;
 pub mod translate;
 /// What a book proves and what it takes on trust.
 pub mod trust;
-pub mod value;
 /// What is not wrong and somebody has to look at, by kind, and the short answer of a check.
 pub mod warning;
 

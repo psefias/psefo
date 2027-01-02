@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`psefo add`**: brings a package and what it needs, and keeps the version and the SHA-256 of each in `psefo.lock`. Another version than the lock, a text that is not the one of its print and a package that was changed by hand are refused. `--from` takes them from a folder or from another https address. To compile opens no connection.
 
 ### Changed
+- **What decides is a crate of its own, `psefo-core`**: claims, measures, exact arithmetic, verdicts and prints. It knows no book, table, figure or video, and opens nothing. The language is the same. In the library, `Cell`, `TableRow`, `DossierItem`, `Point` and what reads them are in `psefo::read`, and no longer in `eval`.
 - **No package is inside the program.** `br.leis`, which 0.17.0 had, is brought with `psefo add br.leis`; the imports are the same.
 
 ### Fixed

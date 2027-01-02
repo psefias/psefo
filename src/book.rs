@@ -1,15 +1,15 @@
 //! A book: many texts read together, checked, recorded and shown as one tree. No file and no network here either.
 use crate::{
     Evaluation, Evaluator, Parsed, Problem, Row, Rows, Verdict, Vocabulary,
-    eval::{Cell, DossierItem, Point, TableRow},
     model::{
         Block, Body, Claim, Condition, Control, Document, Dossier, Drawn, EditorialVerdict, Entry, Figure, Filter, Front, Kind,
         Limits, Names, Operand, Panel, Passage, Promise, PublicSource, Published, Record, Scene, Sign, Table, VerdictState,
         WrittenCell,
     },
     parse, parse_without_rows, prints,
+    read::{Cell, DossierItem, Point, Shows, TableRow},
     rows::{exact, matches},
-    rules::Use,
+    rules::{Reads, Use},
     value::Rat,
     warning::Warning,
 };
@@ -1170,7 +1170,9 @@ pub fn tables(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<Ta
             .tables
             .iter()
             .enumerate()
-            .map(|(i, t)| evaluator.read_table(t).map_err(|why| format!("E403: table {} of psefo {id}: {why}", i + 1)))
+            .map(|(i, t)| {
+                Shows::new(&evaluator).read_table(t).map_err(|why| format!("E403: table {} of psefo {id}: {why}", i + 1))
+            })
             .collect::<Result<_, _>>()?;
         out.insert(id.to_owned(), read);
     }
@@ -1186,7 +1188,7 @@ pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<P
     for (id, p) in b.all.psefos().into_iter().filter(|(_, p)| !p.figures.is_empty()) {
         let read = p.figures.iter().enumerate().map(|(i, f)| {
             let what = format!("figure {} of psefo {id}", i + 1);
-            let pts = evaluator.read_figure(f).map_err(|why| format!("E403: {what}: {why}"))?;
+            let pts = Shows::new(&evaluator).read_figure(f).map_err(|why| format!("E403: {what}: {why}"))?;
             validate_figure_points(f, &pts, &what)?;
             Ok(pts)
         });
@@ -1195,7 +1197,7 @@ pub fn figures(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<P
     for (id, s) in b.all.scenes().into_iter().filter(|(_, s)| !s.figures.is_empty()) {
         let read = s.figures.iter().enumerate().map(|(i, f)| {
             let what = format!("figure {} of scene {id}", i + 1);
-            let pts = evaluator.read_figure(f).map_err(|why| format!("E403: {what}: {why}"))?;
+            let pts = Shows::new(&evaluator).read_figure(f).map_err(|why| format!("E403: {what}: {why}"))?;
             validate_figure_points(f, &pts, &what)?;
             Ok(pts)
         });
@@ -1213,7 +1215,7 @@ pub fn dossiers(b: &Book, rows: &dyn Frozen) -> Result<IndexMap<String, Vec<Vec<
     for (id, p) in b.all.psefos().into_iter().filter(|(_, p)| !p.dossiers.is_empty()) {
         let read = p.dossiers.iter().enumerate().map(|(i, d)| {
             let what = format!("dossier {} of psefo {id}", i + 1);
-            let items = evaluator.read_dossier(d).map_err(|why| format!("E403: {what}: {why}"))?;
+            let items = Shows::new(&evaluator).read_dossier(d).map_err(|why| format!("E403: {what}: {why}"))?;
             for item in &items {
                 for (fi, (f, pts)) in d.figures.iter().zip(&item.figures).enumerate() {
                     validate_figure_points(f, pts, &format!("figure {} of {what} ({})", fi + 1, item.key))?;
@@ -1275,7 +1277,7 @@ fn open_figures(b: &Book, rows: &dyn Frozen) -> Result<Vec<String>, String> {
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {
             let what = format!("figure {} of psefo {id}", i + 1);
-            let points = match evaluator.read_figure(f) {
+            let points = match Shows::new(&evaluator).read_figure(f) {
                 Ok(points) => points,
                 Err(why) => {
                     out.push(format!("{what} cannot be drawn: {why}"));
@@ -1293,7 +1295,7 @@ fn open_figures(b: &Book, rows: &dyn Frozen) -> Result<Vec<String>, String> {
     for (id, s) in b.all.scenes() {
         for (i, f) in s.figures.iter().enumerate() {
             let what = format!("figure {} of scene {id}", i + 1);
-            let points = match evaluator.read_figure(f) {
+            let points = match Shows::new(&evaluator).read_figure(f) {
                 Ok(points) => points,
                 Err(why) => {
                     out.push(format!("{what} cannot be drawn: {why}"));

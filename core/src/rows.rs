@@ -103,8 +103,8 @@ pub fn apply_joins<'a>(rows: &'a dyn Rows, base: &str, joins: &[Join]) -> Result
     for j in joins {
         let right = rows.rows(&j.table);
         let spec =
-            crate::multi::JoinSpec { left_key: j.on_left.clone(), right_key: j.on_right.clone(), right_prefix: j.prefix.clone() };
-        current = crate::multi::join_tables(&current, right, &spec)?.rows;
+            crate::join::JoinSpec { left_key: j.on_left.clone(), right_key: j.on_right.clone(), right_prefix: j.prefix.clone() };
+        current = crate::join::join_tables(&current, right, &spec)?.rows;
     }
     Ok(Cow::Owned(current))
 }

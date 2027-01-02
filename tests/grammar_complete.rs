@@ -392,7 +392,7 @@ fn panel_note_and_multi_series_line_figure_roundtrip_and_evaluate() {
     };
     let entries = p.document.entries();
     let ev = Evaluator::new(&v, &entries, &r);
-    let pts = ev.read_figure(&passage.figures[0]).unwrap();
+    let pts = psefo::read::Shows::new(&ev).read_figure(&passage.figures[0]).unwrap();
     assert_eq!(pts.len(), 8);
     assert!(pts.iter().any(|pt| pt.measure.as_deref() == Some("births_p")));
     assert!(pts.iter().any(|pt| pt.measure.as_deref() == Some("deaths_p")));
