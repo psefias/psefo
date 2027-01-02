@@ -199,3 +199,11 @@ fn a_series_is_data_for_a_wider_set() {
     assert_eq!(book::ask(&b, &NoRows).unwrap()["q"].answer, Some(json!("90.5")));
     assert!(refused("universe places\n  from series peple\n  key id\n  size 2\n").contains("there is no series \"peple\""));
 }
+#[test]
+fn nobody_gives_data_to_a_series() {
+    let claim =
+        "claim c\n  population for year 2022 of harbor is 1250\n\nclaim d\n  population for year 2022 of \"Hill\" is 90.5\n";
+    let b = book::book(vec![("a.psefo".into(), whole(claim))], None, false).unwrap();
+    let (answers, _) = book::check(&b, &NoRows).unwrap();
+    assert!(answers.values().all(|a| json!(a.verdict) == "true"), "{answers:?}");
+}

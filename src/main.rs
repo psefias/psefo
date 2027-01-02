@@ -720,9 +720,10 @@ fn run(args: &[String]) -> Result<bool, String> {
         let folder = folder.as_ref().ok_or("refresh needs --data")?;
         return refreshed(texts, folder, fresh, database.as_deref(), &skip, with.as_deref(), flag("--write"), flag("--json"));
     }
-    // what is asked only of the things of packages needs no folder
+    // what is asked only of things and of series needs no folder
     let line = |w: &str| texts.iter().flat_map(|(_, t)| t.lines()).any(|l| l.trim_start().starts_with(w));
-    let of_things = (line("from things ") || line("from relation ") || line("from paths ")) && !line("from \"");
+    let here = ["from things ", "from relation ", "from paths ", "series "].into_iter().any(line);
+    let of_things = here && !line("from \"");
     if folder.is_none() && source_folders.is_empty() && of_things {
         folder = Some(Folder::empty("the packages"))
     }

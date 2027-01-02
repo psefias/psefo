@@ -63,6 +63,11 @@ impl Catalogue {
         }
         Self(all, refused)
     }
+    /// One table.
+    pub(crate) fn only(v: &Vocabulary, data: &str) -> Self {
+        let found = read(data).map(|(of, day)| (data.to_owned(), rows(v, of, day)));
+        Self(found.into_iter().collect(), None)
+    }
     /// Why a table is not read: it is of everything with everything.
     pub fn refused(&self) -> Option<&str> {
         self.1.as_deref()

@@ -26,7 +26,9 @@ impl<'a> Parser<'a> {
         if self.unread {
             return Ok(serde_json::json!({ "name": name, "in": universe }));
         }
-        let Some(rows) = self.rows else {
+        let (own, none) = (self.own_rows(u), crate::book::NoRows);
+        let over = own.as_ref().map(|c| c.over(&none));
+        let Some(rows) = self.rows.or(over.as_ref().map(|o| o as &dyn Rows)) else {
             return Self::fail_at(
                 "E211",
                 format!("the rows of \"{universe}\" are needed to read the name \"{name}\": write its key"),
@@ -57,6 +59,11 @@ impl<'a> Parser<'a> {
             }
         }
     }
+    /// The rows that the text itself has, for who gave no data: a series, or a table of things.
+    fn own_rows(&self, u: &Universe) -> Option<crate::catalogue::Catalogue> {
+        (self.rows.is_none() && u.joins.is_empty() && crate::catalogue::read(&u.data).is_some())
+            .then(|| crate::catalogue::Catalogue::only(self.vocabulary, &u.data))
+    }
     /// An entity by the name of the thing it is: `harbor` in cities.
     fn a_thing(&mut self, universe: &str, u: &Universe) -> Read<Value> {
         let (at, id) = (self.token().clone(), self.name("a thing")?);
@@ -69,7 +76,9 @@ impl<'a> Parser<'a> {
         if self.unread {
             return Ok(serde_json::json!({ "name": id, "in": universe }));
         }
-        let Some(rows) = self.rows else {
+        let (own, none) = (self.own_rows(u), crate::book::NoRows);
+        let over = own.as_ref().map(|c| c.over(&none));
+        let Some(rows) = self.rows.or(over.as_ref().map(|o| o as &dyn Rows)) else {
             return Self::fail_at(
                 "E211",
                 format!("the rows of \"{universe}\" are needed to read the name {id}: write its key"),

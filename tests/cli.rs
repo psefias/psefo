@@ -420,3 +420,16 @@ fn a_check_in_few_lines_and_a_translation_from_end_to_end() {
     assert!(now.contains("fr Alfa has {a.one} people") && now.contains("written_by \"Ana\" at 2026-12-31"), "{now}");
     assert_eq!(b.run("missing words.psefo a.psefo --into fr", "").0, 0, "nothing is missing");
 }
+
+#[test]
+fn a_book_of_series_is_checked_with_no_data() {
+    let dir = std::env::temp_dir().join(format!("psefo-series-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("a.psefo");
+    let text = "kind city\n  name en \"city\"\n\nthing harbor is city \"Harbor\"\n  source \"List\"\n\nseries population of city\n  unit \"people\"\n  each year\n  source \"Census\"\n\n  harbor\n    2022 1250\n\nclaim c\n  population for year 2022 of harbor is 1250\n";
+    for (text, ok) in [(text.to_owned(), true), (text.replace("is 1250", "is 1251"), false)] {
+        fs::write(&file, text).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_psefo")).arg("check").arg(&file).output().unwrap();
+        assert_eq!(out.status.success(), ok, "{}", String::from_utf8_lossy(&out.stderr));
+    }
+}
