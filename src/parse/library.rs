@@ -48,7 +48,7 @@ impl<'a> Parser<'a> {
     pub(super) fn relation_block(&mut self) -> Read<(String, Body)> {
         let at = self.token().clone();
         let id = self.name("a name")?;
-        if ["full", "of", "also", "source", "link", "accessed", "book", "from", "until", "deprecated", "note"]
+        if ["full", "of", "also", "source", "link", "accessed", "book", "from", "until", "deprecated", "note", "image"]
             .contains(&id.as_str())
         {
             return Self::fail_at("E003", format!("a relation is not named {id}: a thing has a line with that word"), &at);
@@ -136,6 +136,15 @@ impl<'a> Parser<'a> {
             None
         };
         let notes = self.notes()?;
+        let mut images: Vec<Image> = vec![];
+        while self.word("image") {
+            let at = self.token().clone();
+            let image = self.image()?;
+            if images.iter().any(|i| i.address == image.address || i.sha256 == image.sha256) {
+                return Self::fail_at("E204", format!("{id} has this image twice"), &at);
+            }
+            images.push(image)
+        }
         let mut relations = IndexMap::new();
         while matches!(self.token().kind, T::Name | T::Quoted) {
             let at = self.next();
@@ -144,6 +153,52 @@ impl<'a> Parser<'a> {
                 return Self::fail_at("E204", format!("{} is given twice: one line has all its things", at.text), &at);
             }
         }
-        Ok((id, Body::Thing(Thing { kind, is, of, full, before, also, origin, book, from, until, deprecated, notes, relations })))
+        Ok((
+            id,
+            Body::Thing(Thing {
+                kind,
+                is,
+                of,
+                full,
+                before,
+                also,
+                origin,
+                book,
+                from,
+                until,
+                deprecated,
+                notes,
+                images,
+                relations,
+            }),
+        ))
+    }
+    /// After "image": where it is, and what nobody may use it without.
+    fn image(&mut self) -> Read<Image> {
+        let at = self.token().clone();
+        let address = self.string("the address of the image")?;
+        if !address.strip_prefix("https://").is_some_and(|rest| rest.contains('/') && !rest.contains(char::is_whitespace)) {
+            return Self::fail_at("E003", "an image is at an address of the web: \"https://…/photo.jpg\"", &at);
+        }
+        let mut given = |word: &str, what: &str| {
+            if !self.word(word) {
+                return self.fail("E103", format!("an image has its {word}: {what}"));
+            }
+            let at = self.token().clone();
+            let said = self.string(word)?;
+            if said.trim().is_empty() {
+                Self::fail_at("E103", format!("the {word} of an image is not empty"), &at)
+            } else {
+                Ok(said)
+            }
+        };
+        let credit = given("credit", "who made it, credit \"…\"")?;
+        let license = given("license", "what it may be used for, license \"CC-BY-4.0\"")?;
+        if !self.word("sha256") {
+            return self.fail("E103", "an image has the print of its file: sha256 \"…\"");
+        }
+        let sha256 = self.print("the print of the file")?;
+        let shows = if self.word("shows") { self.in_languages("what it shows")? } else { Names::new() };
+        Ok(Image { address, credit, license, sha256, shows })
     }
 }

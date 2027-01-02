@@ -339,8 +339,24 @@ pub struct Thing {
     /// What who reads the catalogue has to know. No text prints it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// Its photo, its flag, its arms.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<Image>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub relations: IndexMap<String, Vec<String>>,
+}
+/// A picture kept by who publishes it: who made it, what it may be used for, and the print of the file, so that another picture at
+/// the same address is not taken for it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Image {
+    pub address: String,
+    pub credit: String,
+    pub license: String,
+    pub sha256: String,
+    /// What it shows, for who does not see it.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub shows: Names,
 }
 /// A name that texts stop using. It is of the name, and not of what it names: a party that ended has `until`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
