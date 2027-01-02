@@ -12,7 +12,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Many measures in one answer**: `population and income of each cities is ?`, and `… by population with income and area` in a list of places. Each line has `measures`, each with its value and unit, or why it has none.
 - **A book that stays open**: `psefo::book::Open` verifies the data once and answers many questions, from many threads. What is made of the rows for one question (joins, groups, lists of entities) is there for the next; an answer is the same as the one of `ask`.
 
+- **The whole life of a package**: `psefo new` starts one, `psefo publish FILE --to DIR` puts a version in a folder with its index, and `psefo withdraw` says that nobody is to take a version any more (`withdrawn because "…"` in the index). A version that takes away what the one before has, and keeps its first number, is refused with what it breaks.
+- **`psefo remove` and `psefo update`**: a package goes with what came only for it, and the others move to the newest version that breaks nothing. Both change all or nothing.
+- **`psefo packages find`, `info`, `tree`, `outdated` and `check`**: what is published, what one has, who needs whom, what is newer, and whether what is here is what `psefo.lock` says. `--json` gives the first, the second and the fourth to a program.
+- **Packages for an agent**: `psefo_packages_find`, `psefo_packages_info` and `psefo_packages_add` in `psefo mcp`.
+
 ### Changed
+- **Two things of different kinds may have one name**: a city and a country, or a language and a country, which two packages declare without knowing of each other, were refused with `E204`. The end of a relation written by its name is the one of the kind it goes to.
+- **`psefo add` puts the versions together**: where the newest did not agree with what is here, it stopped; now it takes the newest that agrees, or moves another package that has to move, and says which two do not agree when nothing serves. `psefo.lock` has `needed` in what nobody asked for; a lock of before is read as it is, and 0.21.0 does not read one with `needed`.
+- **`psefo packages WORDS`** looks for all the words in any order, in the whole names and the other spellings too, capitals and accents aside. `find`, `info`, `tree`, `outdated` and `check` are commands now when they come first.
+- **To add with many packages here is faster**: only what is new is read, and the others by their print.
 - **The index of a package is Psefo too**: `psefo add` reads `a/b/index.psefo`, with `index a.b` and a line `version "1.0.0" sha256 "…"` for each version, and not `index.json` any more. A place that publishes packages needs the new file before its readers take this version, and keeps the old one for who has 0.21.0 or before.
 - **Questions are faster** when they are asked one by one too: a join does not compute a print that nobody reads, a thing of a package is found by its name and not by going through all, and the values of a measure are read once for each list. A set where everyone has an exact value is put in order once, and a place, a tie, a list of places, a median and a percentile are found in that order; with a value that is missing or a range, each one is gone through, as before.
 

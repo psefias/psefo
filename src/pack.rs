@@ -3,7 +3,7 @@
 pub use psefo_core::pack::*;
 
 use crate::book::Book;
-use crate::model::{Body, Document, Vocabulary};
+use crate::model::{Body, Document, Names, Release, Thing, Vocabulary};
 use indexmap::{IndexMap, IndexSet};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -157,8 +157,8 @@ type Files = Vec<(String, String)>;
 pub fn named(text: &str) -> Option<&str> {
     text.lines().find_map(|l| l.strip_prefix("package ")).map(|l| l.split('#').next().unwrap_or_default().trim())
 }
-/// The versions of a package, with the print of each, of the text that is its index and nothing else.
-pub fn versions(name: &str, index: &str) -> Result<BTreeMap<String, String>, String> {
+/// The versions of a package, of the text that is its index and nothing else.
+pub fn versions(name: &str, index: &str) -> Result<BTreeMap<String, Release>, String> {
     let read = crate::parse(index, &Vocabulary::default(), None);
     if let Some(p) = read.problems.first() {
         return Err(format!("the index of {name}, line {}: {} {}", p.line, p.code, p.message));
@@ -170,6 +170,32 @@ pub fn versions(name: &str, index: &str) -> Result<BTreeMap<String, String>, Str
         },
         _ => Err(format!("the index of {name} has index {name}, and no other block")),
     }
+}
+/// The text of an index, from the oldest version to the newest.
+pub fn index(name: &str, all: &BTreeMap<String, Release>) -> String {
+    let mut all: Vec<(&String, &Release)> = all.iter().collect();
+    all.sort_by_key(|(v, _)| version(v));
+    let all = all.into_iter().map(|(v, r)| (v.clone(), r.clone())).collect();
+    let block = crate::model::Block {
+        id: name.to_owned(),
+        body: Body::Index(all),
+        comments: vec![],
+        line: 1,
+        written: None,
+        entities: Default::default(),
+        inside: Default::default(),
+    };
+    crate::format(&Document { blocks: vec![block], ..Default::default() }, &Vocabulary::default(), None)
+}
+/// The version that a package says it is.
+pub fn says_version(text: &str) -> Option<&str> {
+    text.lines().find_map(|l| l.strip_prefix("  version ")).and_then(|l| l.split('"').nth(1))
+}
+/// What a package says it has, in each language.
+pub fn about(text: &str) -> Names {
+    let read = crate::parse_without_rows(text, &Vocabulary::default()).document;
+    let says = read.blocks.into_iter().find_map(|b| if let Body::Manifest(m) = b.body { Some(m.about) } else { None });
+    says.unwrap_or_default()
 }
 /// The names a text imports, and not the files.
 pub fn imported(text: &str) -> impl Iterator<Item = &str> {
@@ -217,10 +243,16 @@ pub fn read_all(mut left: Files) -> Result<Packages, String> {
     }
     Ok(out)
 }
-/// The packages, or the things of them that have these words in their name, their number or their source.
+/// A thing has all these words, in any of its names, its number or its source. Capitals and accents do not matter.
+pub fn has(words: &str, id: &str, t: &Thing) -> bool {
+    let source = t.origin.source.as_deref().unwrap_or_default();
+    let all = [id, &t.is, source].into_iter().chain(t.full.values().chain(&t.also).map(String::as_str));
+    let all = crate::rows::folded(&all.collect::<Vec<_>>().join(" "));
+    crate::rows::folded(words).split_whitespace().all(|w| all.contains(w))
+}
+/// The packages, or the things of them that have these words.
 pub fn list(words: &str, known: &Packages) -> String {
     let mut out = String::new();
-    let words = words.to_lowercase();
     for p in known.values() {
         if words.is_empty() {
             out += &format!("{} {}  {} things  sha256 {}\n", p.name, p.version, p.own.len(), p.sha256);
@@ -228,7 +260,7 @@ pub fn list(words: &str, known: &Packages) -> String {
         }
         for (id, t) in p.own().filter(|(_, t)| t.of.is_none()) {
             let source = t.origin.source.as_deref().unwrap_or_default();
-            if format!("{}.{id} {} {source}", p.name, t.is).to_lowercase().contains(&words) {
+            if has(words, &format!("{}.{id}", p.name), t) {
                 out += &format!("import {}.{id}  # {source}\n", p.name)
             }
         }

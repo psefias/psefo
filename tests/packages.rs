@@ -135,7 +135,8 @@ fn a_version_serves_when_it_is_not_older_and_nothing_was_broken() {
 /// What decides the versions runs with no disk and no network.
 #[test]
 fn the_versions_are_decided_over_two_ports() {
-    use psefo::resolve::{Asked, Kept, Lock, Published, plan};
+    use psefo::model::Release;
+    use psefo::resolve::{Change, Kept, Lock, Published, plan};
     use std::collections::BTreeMap;
     struct Nothing;
     impl Kept for Nothing {
@@ -145,9 +146,10 @@ fn the_versions_are_decided_over_two_ports() {
     }
     struct Shelf(Vec<(&'static str, &'static str, String)>);
     impl Published for Shelf {
-        fn versions(&self, _: &str, name: &str) -> Result<BTreeMap<String, String>, String> {
+        fn versions(&self, _: &str, name: &str) -> Result<BTreeMap<String, Release>, String> {
             let of = self.0.iter().filter(|(n, ..)| *n == name);
-            Ok(of.map(|(_, v, t)| ((*v).to_owned(), psefo::prints::sha256(t.as_bytes()))).collect())
+            let print = |t: &String| Release { sha256: psefo::prints::sha256(t.as_bytes()), withdrawn: None };
+            Ok(of.map(|(_, v, t)| ((*v).to_owned(), print(t))).collect())
         }
         fn text(&self, _: &str, name: &str, version: &str) -> Result<String, String> {
             self.0.iter().find(|(n, v, _)| *n == name && *v == version).map(|(.., t)| t.clone()).ok_or("none".into())
@@ -156,10 +158,10 @@ fn the_versions_are_decided_over_two_ports() {
     let old = ACTS.replace("1.2.0", "1.0.0");
     let shelf =
         Shelf(vec![("demo.acts", "1.0.0", old), ("demo.acts", "1.2.0", ACTS.into()), ("demo.cities", "1.0.0", CITIES.into())]);
-    let asked = |name, version| Some(Asked { name, version });
+    let asked = |name, version| Change::Add { name, version };
     let got = plan(Lock::default(), asked("demo.cities", None), "here", &Nothing, &shelf).unwrap();
     assert_eq!(got.lock.packages["demo.acts"].version, "1.2.0");
-    assert_eq!(plan(got.lock.clone(), None, "here", &Nothing, &shelf).unwrap().lock, got.lock);
+    assert_eq!(plan(got.lock.clone(), Change::Nothing, "here", &Nothing, &shelf).unwrap().lock, got.lock);
     let why = plan(got.lock, asked("demo.acts", Some("1.0.0")), "here", &Nothing, &shelf).unwrap_err();
     assert!(why.contains("demo.cities needs demo.acts \"1.1.0\""), "{why}");
 }
@@ -241,7 +243,7 @@ fn the_index_of_a_package_is_psefo() {
     let (one, two) = ("a".repeat(64), "b".repeat(64));
     let index = format!("index demo.acts\n  version \"1.0.0\" sha256 \"{one}\"\n  version \"1.10.0\" sha256 \"{two}\"\n");
     let all = psefo::pack::versions("demo.acts", &index).unwrap();
-    assert_eq!((all.len(), &all["1.10.0"]), (2, &two));
+    assert_eq!((all.len(), &all["1.10.0"].sha256), (2, &two));
     let read = parse(&index, &Vocabulary::default(), None);
     assert_eq!(format(&read.document, &Vocabulary::default(), None), index);
 

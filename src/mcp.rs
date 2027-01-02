@@ -254,6 +254,7 @@ fn tool_definitions() -> Value {
         "items": { "type": "string", "enum": psefo::desk::LANGUAGES },
         "description": "The languages; every one but the book's own when left out."
     });
+    let place = json!({ "type": "string", "description": "A folder or an https address; the public packages when left out." });
     json!([
         {
             "name": "psefo_check",
@@ -268,6 +269,26 @@ fn tool_definitions() -> Value {
             "name": "psefo_ask",
             "description": "Answer questions over frozen data. A question is a block `ask NAME` with a claim that has one \"?\" in the place of what is not known: `population of \"Alfa\" in cities is ?`, `? is 1st highest of 6 cities by population`, `\"Alfa\" is ? highest of …`, `? of 6 cities have …`, `only ? of 6 cities have …`, `? are 1st to 5th highest of 6 cities by population`, `population of each cities is ?`; without a \"?\" it is a yes-or-no question. Every answer comes with the claim that states it, already proved; without a proof there is no answer, and the reasons say why.",
             "inputSchema": { "type": "object", "properties": file_and_data }
+        },
+        {
+            "name": "psefo_packages_find",
+            "description": "The published packages that have all these words: what many texts share, such as the laws of a country, its cities or the units of measure. Each has its name, for psefo_packages_add, and what it has. Reads the place where packages are published.",
+            "inputSchema": { "type": "object", "required": ["words"], "properties": { "words": { "type": "string" }, "from": place } }
+        },
+        {
+            "name": "psefo_packages_info",
+            "description": "One published package: what it has, what it needs, and each version with its SHA-256.",
+            "inputSchema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "from": place } }
+        },
+        {
+            "name": "psefo_packages_add",
+            "description": "Brings a package, and the ones it needs, to packages/ in the folder of a book, and writes psefo.lock. Then a text says `import NAME`, or `import NAME.THING`. Nothing that comes is executed.",
+            "inputSchema": { "type": "object", "required": ["dir", "name"], "properties": {
+                "dir": { "type": "string", "description": "The folder of the book." },
+                "name": { "type": "string" },
+                "version": { "type": "string", "description": "The newest when left out." },
+                "from": place
+            } }
         },
         {
             "name": "psefo_check_multi_source",
@@ -643,6 +664,26 @@ fn run_tool(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
                 (None, None) => return Err("psefo_ask requires either \"datasets\" or \"data_dir\"".into()),
             };
             Ok(json!({ "ok": !answers.is_empty() && answers.values().all(|a| a.whole()), "answers": answers }))
+        }
+        "psefo_packages_find" | "psefo_packages_info" | "psefo_packages_add" => {
+            let given = |k: &str| match args.get(k) {
+                None | Some(Value::Null) => Ok(None),
+                Some(v) => v.as_str().map(Some).ok_or_else(|| format!("\"{k}\" is a text")),
+            };
+            let need = |k: &str| given(k)?.ok_or_else(|| format!("{name} needs \"{k}\""));
+            let from = given("from")?;
+            match name {
+                "psefo_packages_find" => Ok(json!({ "packages": crate::add::find(need("words")?, from)? })),
+                "psefo_packages_info" => crate::add::info(need("name")?, from),
+                _ => {
+                    let asked: Vec<String> =
+                        [Some(need("name")?), given("version")?].into_iter().flatten().map(str::to_owned).collect();
+                    let dir = need("dir")?;
+                    let here = std::fs::canonicalize(dir).map_err(|e| format!("{dir}: {e}"))?;
+                    let said = crate::add::add(&here, &asked, from)?;
+                    Ok(json!({ "ok": true, "said": said.lines().collect::<Vec<_>>() }))
+                }
+            }
         }
         "psefo_check_multi_source" => {
             use psefo::multi::{Verdict4, evaluate_multi_source};

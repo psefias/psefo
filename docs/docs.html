@@ -1376,7 +1376,12 @@ psefo first
           <div class="code-hd"><span>shell</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code data-lang="cli">psefo add library.acts      # brings a package, and what it needs, to packages/
 psefo add                   # brings again what psefo.lock has
-psefo packages 1.001        # the import of what has this number</code></pre>
+psefo packages 1.001        # the import of what has this number
+psefo packages find laws    # the published packages that have these words
+psefo update                # the newest version of each that breaks nothing
+psefo remove library.acts   # takes it away, and what came only for it
+psefo new library.ships     # starts a package of yours
+psefo publish packages/library/ships.psefo --to registry</code></pre>
         </div>
         <p><code>psefo.lock</code> keeps the version and the print of each package. To compile opens no connection, and a package that was changed by hand is refused. A name that is said and not imported is refused with the line to write, and an import that no text says is warned. The public packages are in <a href="https://github.com/psefias/psefo-packages">psefo-packages</a>; <code>--from</code> takes them from another folder or address.</p>
 
@@ -1610,11 +1615,18 @@ psefo trust book.psefo</code></pre>
               <tr id="cli-compare"><td><code>psefo compare</code><a class="row-anchor" href="#cli-compare">#</a></td><td>The declared <code>rows_sha256</code> of each dataset beside the one its source gives now. Needs <a href="#source-access"><code>--host</code> or <code>--allow</code></a>.</td></tr>
               <tr id="cli-fetch"><td><code>psefo fetch</code><a class="row-anchor" href="#cli-fetch">#</a></td><td>The rows of each source, one JSON object a line, for <code>psefo check --rows -</code>.</td></tr>
               <tr id="cli-draft"><td><code>psefo draft</code><a class="row-anchor" href="#cli-draft">#</a></td><td>A <code>.psefo</code> drafted from a CSV or JSON address, with a <code>?</code> where a person writes. See <a href="#source-draft">Sources</a>.</td></tr>
+              <tr id="cli-packages"><td><code>psefo packages</code><a class="row-anchor" href="#cli-packages">#</a></td><td>The packages that are here; <code>find</code>, <code>info</code>, <code>tree</code>, <code>outdated</code> and <code>check</code> for what is published and who needs whom.</td></tr>
+              <tr id="cli-add"><td><code>psefo add</code><a class="row-anchor" href="#cli-add">#</a></td><td>Bring a package and what it needs to <code>packages/</code>, with the print of each in <code>psefo.lock</code>.</td></tr>
+              <tr id="cli-remove"><td><code>psefo remove</code><a class="row-anchor" href="#cli-remove">#</a></td><td>Take a package away, with what came only for it.</td></tr>
+              <tr id="cli-update"><td><code>psefo update</code><a class="row-anchor" href="#cli-update">#</a></td><td>The newest version of each package that breaks nothing.</td></tr>
+              <tr id="cli-new"><td><code>psefo new</code><a class="row-anchor" href="#cli-new">#</a></td><td>Start the text of a package.</td></tr>
+              <tr id="cli-publish"><td><code>psefo publish</code><a class="row-anchor" href="#cli-publish">#</a></td><td>Put a version of a package in a folder that others read; one that breaks who has the version before is refused.</td></tr>
+              <tr id="cli-withdraw"><td><code>psefo withdraw</code><a class="row-anchor" href="#cli-withdraw">#</a></td><td>Say that nobody is to take a version any more.</td></tr>
               <tr id="cli-ledger"><td><code>psefo ledger</code><a class="row-anchor" href="#cli-ledger">#</a></td><td>The signed record of what was checked: <code>keygen</code>, <code>init</code>, <code>commit</code>, <code>prove</code>, <code>verify</code>, <code>inspect</code>, <code>export</code>. See <a href="#ledger">Claim Ledger</a>.</td></tr>
               <tr id="cli-neural"><td><code>psefo neural</code><a class="row-anchor" href="#cli-neural">#</a></td><td><code>detect</code>, <code>reward</code>, <code>align</code>, <code>train-detector</code>, <code>train-align</code>, <code>export</code>, <code>eval</code>. See <a href="#neural">Neuro-Symbolic RLVR</a>.</td></tr>
               <tr id="cli-narration"><td><code>psefo narration</code><a class="row-anchor" href="#cli-narration">#</a></td><td>What to record of a <code>video</code> in one language: the caption of each scene with each name as its <code>pronunciation</code> says it. An acronym with none is refused (<code>E203</code>).</td></tr>
               <tr id="cli-schema"><td><code>psefo schema</code><a class="row-anchor" href="#cli-schema">#</a></td><td>Print Draft 2020-12 AST JSON Schema (or <code>--check</code> for evaluation output schema).</td></tr>
-              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (14 tools, 5 resources, 3 prompts; with <code>--host</code> or <code>--allow</code>, also <code>psefo_query</code>).</td></tr>
+              <tr id="cli-mcp"><td><code>psefo mcp</code><a class="row-anchor" href="#cli-mcp">#</a></td><td>Start stdio JSON-RPC 2.0 Model Context Protocol server (17 tools, 5 resources, 3 prompts; with <code>--host</code> or <code>--allow</code>, also <code>psefo_query</code>).</td></tr>
               <tr id="cli-lsp"><td><code>psefo lsp</code><a class="row-anchor" href="#cli-lsp">#</a></td><td>Start stdio multi-file UTF-16 Language Server Protocol server.</td></tr>
             </tbody>
           </table>
@@ -1662,6 +1674,9 @@ psefo trust book.psefo</code></pre>
               <tr id="mcp-psefo_merge"><td><code>psefo_merge</code><a class="row-anchor" href="#mcp-psefo_merge">#</a></td><td>Put translations in their places, whole and with the slots and the numbers of their source.</td></tr>
               <tr id="mcp-psefo_tree"><td><code>psefo_tree</code><a class="row-anchor" href="#mcp-psefo_tree">#</a></td><td>Parse and emit canonical <code>psefo/1</code> JSON AST.</td></tr>
               <tr id="mcp-psefo_fmt"><td><code>psefo_fmt</code><a class="row-anchor" href="#mcp-psefo_fmt">#</a></td><td>Format <code>.psefo</code> source into lossless canonical form.</td></tr>
+              <tr id="mcp-psefo_packages_find"><td><code>psefo_packages_find</code><a class="row-anchor" href="#mcp-psefo_packages_find">#</a></td><td>The published packages that have all these words.</td></tr>
+              <tr id="mcp-psefo_packages_info"><td><code>psefo_packages_info</code><a class="row-anchor" href="#mcp-psefo_packages_info">#</a></td><td>What a published package has and needs, and its versions.</td></tr>
+              <tr id="mcp-psefo_packages_add"><td><code>psefo_packages_add</code><a class="row-anchor" href="#mcp-psefo_packages_add">#</a></td><td>Bring a package, and the ones it needs, to <code>packages/</code>, and write <code>psefo.lock</code>.</td></tr>
               <tr id="mcp-psefo_sql"><td><code>psefo_sql</code><a class="row-anchor" href="#mcp-psefo_sql">#</a></td><td>Render parameterized frozen dataset SQL query.</td></tr>
               <tr id="mcp-psefo_standard"><td><code>psefo_standard</code><a class="row-anchor" href="#mcp-psefo_standard">#</a></td><td>Return the standard, the language reference, the grammar or a JSON Schema.</td></tr>
               <tr id="mcp-psefo_codes"><td><code>psefo_codes</code><a class="row-anchor" href="#mcp-psefo_codes">#</a></td><td>List all 47 stable diagnostic codes and descriptions.</td></tr>

@@ -83,6 +83,7 @@ thing mp_y is mp "900/2019"
 - **A part of a thing** says what it is a part of: `thing art_11b is artigo "11-B" of lei_11445`. `{art_11b}` prints "art. 11-B" and `{art_11b in_full}` "artigo 11-B da Lei 11.445", with the word the kind of the law gives: `of pt "da" en "of"`. Two laws may have an article 5; one law has one.
 - **A name that is not its kind and its number**: `thing ibge is orgao "IBGE"`, and under it `full pt "Instituto Brasileiro de Geografia e Estatística" en "…"`. `{ibge}` prints "IBGE" and `{ibge in_full}` the whole name. In a language that `full` does not have, `in_full` is refused (`E301`).
 - **What goes before one name** may be another than what its kind has: `of pt "da"` in Bahia and `of pt "do"` in Paraná. It comes after `full`, and before `also`.
+- **Two of different kinds may have one name**: a city and the country around it, a language and a country. Each has its slot, what is typed by hand is looked for with the word of its kind, and the end of a relation is the one of the kind it goes to. Two of one kind may not (`E204`), unless they are of other times.
 - **Two of other times may have one name**: the party "PSD" that has `until 2003-02-11` and the one that has `from 2011-09-27`. Each has its slot. With no dates, or with dates that cross, they are refused (`E204`); a relation that says such a name by its spelling is refused too (`E203`).
 - **When it was, and what a reader of the catalogue has to know** go under its source, in this order: `from 1980-06-30`, `until 2017-12-19`, `deprecated use NAME because "…"`, `note "…"`.
   - `from` and `until` are of the thing, in the world: the first day and the last. One with no `until` still is. A book may say one that ended, with no warning.
@@ -583,9 +584,25 @@ index library.acts
   version "1.2.0" sha256 "89abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567"
 ```
 
+`withdrawn because "…"` after a print says that nobody is to take that version any more.
+
 The index is a text of its own, with no other block. A version that is there twice is refused (`E204`), and so is a print that is not a SHA-256 (`E003`).
 
-The tree of a book has the SHA-256 of each package it imports, in `packages`. `psefo packages` lists the ones that are here, and `psefo packages WORDS` looks in their names, numbers and sources. A library, which opens no file, takes the texts of the packages together with the texts of the book.
+| Command | What it does |
+|---|---|
+| `psefo packages find laws brazil` | the published packages that have all these words, in any order, capitals and accents aside. A place has the list in a package of its own, `psefo.packages`, with a thing for each |
+| `psefo packages info library.acts` | what one has, what it needs, and its versions |
+| `psefo add`, `psefo remove`, `psefo update` | change what is here: all of it, or nothing when it cannot be done |
+| `psefo packages tree`, `outdated`, `check` | who needs whom; what is published and is newer; whether what is here is what the lock says, with no connection |
+| `psefo new library.acts` | starts the text of a package |
+| `psefo publish FILE --to DIR` | puts a version in a folder that others read, and writes the index. It sends nothing |
+| `psefo withdraw NAME VERSION --to DIR --because WHY` | nobody takes that version any more, and who has it keeps it |
+
+A book has one version of each package. To add one leaves the others as they are, and moves another only when nothing serves without it; when the newest does not agree with what is here, the newest one that agrees is taken, and when none does the program says which two do not agree. `psefo update` goes to the newest version with the same first number, and `psefo add NAME VERSION` to any. What came only because another needs it has `needed` in `psefo.lock`, and goes when none does.
+
+`psefo publish` reads the package with the ones it needs, and refuses a version that is there with another text. It also refuses a version that takes away a thing, a kind or a relation, gives a thing another kind, or needs a package by another first number, when its own first number is still the same: who has the one before would not compile.
+
+The tree of a book has the SHA-256 of each package it imports, in `packages`. `psefo packages` lists the ones that are here, and `psefo packages WORDS` gives the import of each thing that has all these words in its names, its number or its source. A library, which opens no file, takes the texts of the packages together with the texts of the book.
 
 ---
 

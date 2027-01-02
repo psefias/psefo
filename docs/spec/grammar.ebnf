@@ -38,8 +38,9 @@ import      = "import" ( STRING | NAME ) ;   (* a file, or a package: "a.b" is a
                                                 or its kind c with no thing *)
 package     = "package" NAME "version" STRING [ "about" said ] { "needs" NAME STRING } ;   (* the text is a package: it has
                                                 kinds, relations, things and pronunciations. A version is three numbers *)
-index       = "index" NAME "version" STRING "sha256" PRINT { "version" STRING "sha256" PRINT } ;   (* where a package is
-                                                published: the print of each version. It is a text of its own *)
+index       = "index" NAME release { release } ;   (* where a package is published. It is a text of its own *)
+release     = "version" STRING "sha256" PRINT [ "withdrawn" "because" STRING ] ;   (* nobody takes it any more, and who has it
+                                                keeps it *)
 
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements, figures, tables, panels,
    editorial blocks, dossiers, and texts are indented by two spaces and may appear in any order. *)

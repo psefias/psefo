@@ -106,15 +106,15 @@ impl<R: Frozen + ?Sized> Frozen for Over<'_, R> {
 fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
     // the relations of a book may say a thing by any of its spellings, and a package is read with its own
     let index = crate::thing::Index::of(v);
-    let end = |w: &str| {
+    let end = |w: &str, relation: &str| {
         let brought = || v.packages.values().find_map(|p| p.words.things.get_key_value(w));
-        let (id, t) = index.find(w).and_then(|id| v.things.get_key_value(id)).or_else(brought)?;
+        let (id, t) = index.end(relation, w).and_then(|id| v.things.get_key_value(id)).or_else(brought)?;
         Some((id.as_str(), t))
     };
     let was =
         |t: &Thing| day.is_none_or(|d| t.from.as_deref().is_none_or(|f| f <= d) && t.until.as_deref().is_none_or(|u| d <= u));
-    let name = |w: &str| end(w).map_or_else(|| json!(w), |(id, _)| json!(id));
-    let is = |w: &str| end(w).map_or(Value::Null, |(_, t)| json!(t.is));
+    let name = |w: &str, r: &str| end(w, r).map_or_else(|| json!(w), |(id, _)| json!(id));
+    let is = |w: &str, r: &str| end(w, r).map_or(Value::Null, |(_, t)| json!(t.is));
     match of {
         Of::Things(kinds) => {
             let all: Vec<(&str, &Thing)> = psefo_core::typed::things(v, &kinds).collect();
@@ -138,8 +138,8 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
                 out.insert("until".into(), json!(t.until));
                 let ends = relations.iter().map(|r| (r.as_str(), t.relations.get(*r).and_then(|e| e.first())));
                 for (column, end) in [("of", t.of.as_ref())].into_iter().chain(ends) {
-                    out.insert(column.into(), end.map_or(Value::Null, |w| name(w)));
-                    out.insert(format!("{column}.is"), end.map_or(Value::Null, |w| is(w)));
+                    out.insert(column.into(), end.map_or(Value::Null, |w| name(w, column)));
+                    out.insert(format!("{column}.is"), end.map_or(Value::Null, |w| is(w, column)));
                 }
                 out
             };
@@ -152,7 +152,7 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
             let next: HashMap<&str, Vec<&str>> = all
                 .iter()
                 .map(|(id, t)| {
-                    let ends = names.iter().filter_map(|n| t.relations.get(n)).flatten().filter_map(|w| end(w));
+                    let ends = names.iter().flat_map(|n| t.relations.get(n).into_iter().flatten().filter_map(|w| end(w, n)));
                     (*id, ends.filter(|(_, t)| was(t)).map(|(id, _)| id).collect())
                 })
                 .collect();
@@ -162,7 +162,7 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
                 let (mut seen, mut queue) = (HashSet::new(), VecDeque::from([(id, 0u64)]));
                 while let Some((at, steps)) = queue.pop_front() {
                     for &to in next.get(at).into_iter().flatten().filter(|to| seen.insert(**to)) {
-                        let cells = [("from", json!(id)), ("from.is", json!(t.is)), ("to", json!(to)), ("to.is", is(to))];
+                        let cells = [("from", json!(id)), ("from.is", json!(t.is)), ("to", json!(to)), ("to.is", is(to, ""))];
                         let row = cells.into_iter().chain([("steps", json!(steps + 1))]);
                         out.push(row.map(|(c, x)| (c.to_owned(), x)).collect());
                         if out.len() > MOST {
@@ -178,8 +178,8 @@ fn rows(v: &Vocabulary, of: Of, day: Option<&str>) -> Vec<Row> {
             let kinds = v.relations.get(&r).map_or(&[][..], |r| &r.from);
             let mut out = vec![];
             for (id, t) in psefo_core::typed::things(v, kinds).filter(|(_, t)| was(t)) {
-                for w in t.relations.get(&r).into_iter().flatten().filter(|w| end(w).is_none_or(|(_, t)| was(t))) {
-                    let cells = [("from", json!(id)), ("from.is", json!(t.is)), ("to", name(w)), ("to.is", is(w))];
+                for w in t.relations.get(&r).into_iter().flatten().filter(|w| end(w, &r).is_none_or(|(_, t)| was(t))) {
+                    let cells = [("from", json!(id)), ("from.is", json!(t.is)), ("to", name(w, &r)), ("to.is", is(w, &r))];
                     out.push(cells.into_iter().map(|(c, x)| (c.to_owned(), x)).collect())
                 }
             }

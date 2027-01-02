@@ -864,7 +864,11 @@ impl Writer<'_> {
             Body::Defaults { source, by } => given("source", source).into_iter().chain(given("written_by", by)).collect(),
             Body::Named(n) => vec![quotes(n)],
             Body::Import { .. } | Body::Package(_) => vec![],
-            Body::Index(all) => all.iter().map(|(v, sha)| format!("version {} sha256 {}", quote(v), quote(sha))).collect(),
+            Body::Index(all) => {
+                let why =
+                    |r: &Release| r.withdrawn.as_ref().map(|w| format!(" withdrawn because {}", quote(w))).unwrap_or_default();
+                all.iter().map(|(v, r)| format!("version {} sha256 {}{}", quote(v), quote(&r.sha256), why(r))).collect()
+            }
             Body::Manifest(m) => {
                 let mut out = vec![format!("version {}", quote(&m.version))];
                 if !m.about.is_empty() {
