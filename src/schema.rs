@@ -38,6 +38,9 @@ pub struct Tree {
     /// The things the texts name; the texts of the tree already have their words.
     #[serde(skip_serializing_if = "Option::is_none")]
     things: Option<IndexMap<String, Thing>>,
+    /// The packages the texts import, with the SHA-256 of each: which version of them the words came from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    packages: Option<IndexMap<String, String>>,
     /// What the book says of itself before its first page.
     #[serde(skip_serializing_if = "Option::is_none")]
     front: Option<Front>,

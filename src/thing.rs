@@ -345,7 +345,9 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
         }
         if number.starts_with(|c: char| c.is_ascii_digit()) {
             let why = format!(
-                "\"{typed}\" is typed by hand, and no thing of kind {kind} is \"{number}\": declare it, thing NAME is {kind} \"{number}\", and write {{NAME}}"
+                "\"{typed}\" is typed by hand, and no thing of kind {kind} is \"{number}\": {}",
+                crate::pack::holds(kind, |is| alike(is, &marks(v)) == alike(number, &marks(v)))
+                    .unwrap_or_else(|| format!("declare it, thing NAME is {kind} \"{number}\", and write {{NAME}}"))
             );
             return refuse::<()>("E307", why).err();
         }

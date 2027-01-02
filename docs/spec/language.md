@@ -1,6 +1,6 @@
 # The Psefo Language (`psefo/1`)
 
-**Version:** `0.16.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
+**Version:** `0.17.0` · **Concrete Syntax:** `spec/grammar.ebnf` · **Normative RFC:** `spec/STANDARD.md`
 
 A **claim** is what a quantitative sentence states, written as structured data. It is checked deterministically over a frozen version of tabular data and evaluates to `true`, `false`, or `unproven`.
 
@@ -43,7 +43,7 @@ A **time series** is a measure declared `during each year` (where `year` is a da
 
 ### Things and How They Relate
 
-A law has many spellings and is one law. `kind` says how a sort of things is written, `relation` how one may relate to another, and `thing` names one of them, with its source. They may be in a file that every book imports.
+A law has many spellings and is one law. `kind` says how a sort of things is written, `relation` how one may relate to another, and `thing` names one of them, with its source. They may be in a file that every book imports, or in a [package](#packages) that comes with the language.
 
 ```psefo
 kind mp
@@ -405,6 +405,31 @@ A statement that only a conclusion uses needs no place in the text (`E304` does 
 What another book proves is cited from it: under the source, `proved_in LIBRARY claim north` names the book by its name and the claim by its own. `psefo check … --shelf DIR` and `psefo build DIR --shelf DIR` read that book and refuse this one when it is not in the shelf, when it has no such claim (`E203`), or when the claim is not recorded as true for what it says now, or proves another value (`E210`). A number with decimals may be the other one rounded. The program trusts the answer recorded in the other book and does not read its rows: run `psefo build` there for that.
 
 A file that several books share, such as their laws or their measures, is imported by its path from the file that names it: `import "../house/laws.psefo"`. `psefo tree --batch` follows an import too, first among the files that came with it, and then beside the file.
+
+### Packages
+
+What many books share comes with the language, in packages. An import with no quotes names one:
+
+```psefo
+import br.leis.lei_11445
+
+psefo sanitation
+
+  pt
+    A {lei_11445} vale.
+```
+
+`import br.leis.lei_11445` brings that law, the articles that are inside it, and the acts that these name. `import br.leis` brings the whole package. The kinds and the relations of the package come with either. One import serves every file of the book, and the same one twice is one.
+
+| Case | What the program says |
+|---|---|
+| a package or a name that is not there | `E203`, with the nearest name |
+| `{lei_11445}` with no import | `E303`, with the import to write |
+| "Lei nº 14.026" typed by hand, when laws are imported | `E307`, with the import and the slot |
+| a thing, a kind or a relation that the book also declares | `E204` |
+| an import that no text says | a warning, of the kind `import` |
+
+A package is inside the program: nothing is fetched, and one version of Psefo has one version of each package. The tree of a book has the SHA-256 of each package it imports, in `packages`. `psefo packages` lists them, and `psefo packages WORDS` looks in their names, numbers and sources. A package has what a thing is and where it is published; it has no rows, and not the text of a law.
 
 ---
 

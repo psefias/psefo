@@ -3260,7 +3260,10 @@ impl<'a> Parser<'a> {
                 if !passage.entries.contains_key(id) && !crate::thing::mentions(vocabulary, id) {
                     return Self::fail_at(
                         "E303",
-                        format!("unknown span \"{{{id}}}\" in {lang}{}", hint(nearest(id, known.iter().copied()))),
+                        format!(
+                            "unknown span \"{{{id}}}\" in {lang}{}",
+                            crate::pack::offer(id).unwrap_or_else(|| hint(nearest(id, known.iter().copied())))
+                        ),
                         tok,
                     );
                 }
@@ -3398,7 +3401,14 @@ impl<'a> Parser<'a> {
                 let (spans, loose) = Self::scan_prose(words, named);
                 for id in spans {
                     if !passage.entries.contains_key(&id) && !crate::thing::mentions(vocabulary, &id) {
-                        return Self::fail_at("E303", format!("unknown span \"{{{id}}}\" in {what}, in {lang}"), tok);
+                        return Self::fail_at(
+                            "E303",
+                            format!(
+                                "unknown span \"{{{id}}}\" in {what}, in {lang}{}",
+                                crate::pack::offer(&id).unwrap_or_default()
+                            ),
+                            tok,
+                        );
                     }
                     all_used.insert(id);
                 }
@@ -4474,8 +4484,17 @@ impl<'a> Parser<'a> {
                 block(String::new(), Body::Named(names))
             }
             "import" => {
-                let path = self.string("a file path")?;
-                block(path.clone(), Body::Import { path })
+                if self.token().kind == T::String {
+                    let path = self.string("a file path")?;
+                    block(path.clone(), Body::Import { path })
+                } else {
+                    let at = self.token().clone();
+                    let name = self.name("a file between quotes, or a package such as br.leis")?;
+                    if let Some(why) = crate::pack::unknown(&name) {
+                        return Self::fail_at("E203", why, &at);
+                    }
+                    block(name, Body::Package)
+                }
             }
             "section" => {
                 let id = self.name("a section")?;
@@ -4998,7 +5017,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
             let kind = g[0].text.as_str();
             let is_derived = kind == "measure" && g.get(2).is_some_and(|t| t.kind == T::Name && t.text == "is");
             let mine = match step {
-                0 => ["period", "universe", "named", "dataset", "kind", "relation", "thing"].contains(&kind),
+                0 => ["import", "period", "universe", "named", "dataset", "kind", "relation", "thing"].contains(&kind),
                 1 => kind == "measure" && !is_derived,
                 3 => kind == "term" || kind == "rule",
                 _ => !VOCABULARY.contains(&kind),
@@ -5040,10 +5059,16 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     seen.extend(outer.rules.keys().map(|k| format!("rule {k}")));
     seen.extend(outer.relations.keys().map(|k| format!("relation {k}")));
     seen.extend(outer.things.keys().map(|k| format!("thing {k}")));
+    for b in blocks.iter().flatten().filter(|b| matches!(b.body, Body::Package)) {
+        let v = crate::pack::vocabulary(&b.id);
+        seen.extend(v.kinds.keys().map(|k| format!("kind {k}")));
+        seen.extend(v.relations.keys().map(|k| format!("relation {k}")));
+        seen.extend(v.things.keys().map(|k| format!("thing {k}")));
+    }
     for (b, g) in blocks.iter().zip(&groups) {
         let Some(b) = b else { continue };
         let kind = match b.body {
-            Body::Defaults { .. } | Body::Import { .. } | Body::Named(_) => continue,
+            Body::Defaults { .. } | Body::Import { .. } | Body::Package | Body::Named(_) => continue,
             Body::Entry(_) => "claim",
             Body::Ask(_) => "ask",
             _ => g[0].text.as_str(),

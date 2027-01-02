@@ -259,13 +259,19 @@ fn whole(all: &Document) -> Result<(), String> {
     let unknown = |id: &String| !entries.contains_key(id) && !crate::thing::mentions(&vocabulary, id);
     for (sid, s) in &sections {
         if let Some(id) = s.question.values().flat_map(|w| parse::statements(w)).find(unknown) {
-            return Err(format!("E203: the question of section {sid} says {{{id}}}, and there is no statement \"{id}\""));
+            return Err(format!(
+                "E203: the question of section {sid} says {{{id}}}, and there is no statement \"{id}\"{}",
+                crate::pack::offer(&id).unwrap_or_default()
+            ));
         }
     }
     if let Some(front) = all.front().filter(|f| !f.is_empty()) {
         for (what, words) in front.said() {
             if let Some(id) = words.values().flat_map(|w| parse::statements(w)).find(unknown) {
-                return Err(format!("E203: the {what} of the book says {{{id}}}, and there is no statement \"{id}\""));
+                return Err(format!(
+                    "E203: the {what} of the book says {{{id}}}, and there is no statement \"{id}\"{}",
+                    crate::pack::offer(&id).unwrap_or_default()
+                ));
             }
         }
         if let Some(l) = psefos.values().flat_map(|p| languages(p)).find(|l| !front.title.contains_key(*l)) {
@@ -360,7 +366,10 @@ fn whole(all: &Document) -> Result<(), String> {
                 }))
         {
             if let Some(id) = parse::statements(text).into_iter().find(unknown) {
-                return Err(format!("E303: scene {sid} says {{{id}}}, and there is no statement \"{id}\""));
+                return Err(format!(
+                    "E303: scene {sid} says {{{id}}}, and there is no statement \"{id}\"{}",
+                    crate::pack::offer(&id).unwrap_or_default()
+                ));
             }
         }
     }
@@ -911,6 +920,10 @@ pub fn tree(b: &Book) -> Result<Value, String> {
     }
     if !v.things.is_empty() {
         tree["things"] = json!(crate::thing::resolved(&things))
+    }
+    let packages = crate::pack::prints(&b.all);
+    if !packages.is_empty() {
+        tree["packages"] = json!(packages)
     }
     if !b.all.contents().is_empty() {
         tree["contents"] = json!(b.all.contents())
@@ -1589,6 +1602,7 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
     warnings.extend(own_queries(b).map(of("query")));
     warnings.extend(ties(b, rows).into_iter().map(of("tie")));
     warnings.extend(crate::desk::warned(b));
+    warnings.extend(crate::pack::unused(b).into_iter().map(of("import")));
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {
             let why = raw(b, f, &languages(p), rows);

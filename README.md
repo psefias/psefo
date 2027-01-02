@@ -66,6 +66,7 @@ A whole book, and all of them:
 psefo build books/mine --strict   # every error at once, and nothing stated with nothing behind it
 psefo world books                 # every book as one context
 psefo trust book.psefo            # what it takes on trust
+psefo packages 11.445             # the import of a law: import br.leis.lei_11445
 ```
 
 What somebody said is a `quote` over an archived text, and an idea is `concluded` from other statements: each falls with what it stands on. A `rule` is a step written once, and the program checks each conclusion that takes it. See [Proofs, Speech & Conclusions](https://psefo.psefia.com/docs.html#proofs), with what the program does not prove.

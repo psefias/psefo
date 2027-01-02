@@ -2124,6 +2124,8 @@ pub enum Body {
     Import {
         path: String,
     },
+    /// `import br.leis.lei_11445`: of a package that comes with the language. The block has its name.
+    Package,
     Section(Section),
     Part(Part),
     Psefo(Passage),
@@ -2193,6 +2195,7 @@ impl Document {
                 Body::Term(x) => {
                     v.terms.insert(b.id.clone(), x.clone());
                 }
+                Body::Package => v.extend(&crate::pack::vocabulary(&b.id)),
                 Body::Kind(x) => {
                     v.kinds.insert(b.id.clone(), x.clone());
                 }
