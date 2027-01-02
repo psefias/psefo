@@ -163,7 +163,11 @@ impl<'a> Parser<'a> {
             let first = self.day()?;
             match again.last().map_or(&until, |l| &l.until) {
                 None => {
-                    return Self::fail_at("E003", format!("{id} begins again on {first}, and did not end before: until DAY"), &at);
+                    return Self::fail_at(
+                        "E003",
+                        format!("{id} begins again on {first}, and did not end before: until DAY"),
+                        &at,
+                    );
                 }
                 Some(last) if first <= *last => {
                     return Self::fail_at("E003", format!("{id} begins again on {first}, and was there until {last}"), &at);
