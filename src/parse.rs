@@ -32,29 +32,39 @@ struct Stated {
 /// The nearest known name (Damerau-Levenshtein), when it is near enough to be a slip.
 pub(crate) fn nearest<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let a: Vec<char> = name.chars().collect();
-    let (mut best, mut least) = (None, (a.len() / 3).max(1) + 1);
+    let (m, mut best, mut least) = (a.len(), None, (a.len() / 3).max(1) + 1);
+    let (mut b, mut dp) = (Vec::new(), Vec::new());
     for k in known {
-        let b: Vec<char> = k.chars().collect();
-        let (m, n) = (a.len(), b.len());
-        let mut dp = vec![vec![0usize; n + 1]; m + 1];
-        for (i, row) in dp.iter_mut().enumerate() {
-            row[0] = i;
+        // UTF-8 char count n satisfies k.len().div_ceil(4) <= n <= k.len(), so |m - n| >= least skips without decoding
+        if k.len() + least <= m || m + least <= k.len().div_ceil(4) {
+            continue;
         }
-        for (j, cell) in dp[0].iter_mut().enumerate() {
-            *cell = j;
+        b.clear();
+        b.extend(k.chars());
+        let n = b.len();
+        if m.abs_diff(n) >= least {
+            continue;
+        }
+        let w = n + 1;
+        dp.resize((m + 1) * w, 0);
+        for i in 0..=m {
+            dp[i * w] = i;
+        }
+        for j in 1..=n {
+            dp[j] = j;
         }
         for i in 1..=m {
             for j in 1..=n {
                 let cost = usize::from(a[i - 1] != b[j - 1]);
-                let mut v = (dp[i - 1][j] + 1).min(dp[i][j - 1] + 1).min(dp[i - 1][j - 1] + cost);
+                let mut v = (dp[(i - 1) * w + j] + 1).min(dp[i * w + j - 1] + 1).min(dp[(i - 1) * w + j - 1] + cost);
                 if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
-                    v = v.min(dp[i - 2][j - 2] + 1);
+                    v = v.min(dp[(i - 2) * w + j - 2] + 1);
                 }
-                dp[i][j] = v;
+                dp[i * w + j] = v;
             }
         }
-        if dp[m][n] < least {
-            least = dp[m][n];
+        if dp[m * w + n] < least {
+            least = dp[m * w + n];
             best = Some(k);
         }
     }
@@ -2698,6 +2708,14 @@ impl<'a> Parser<'a> {
         self.token().kind == T::Name && crate::day::LANGUAGES.contains(&self.token().text.as_str())
     }
     /// `pt "…" en "…"`: the words of one thing, in each language.
+    fn version(&mut self) -> Read<String> {
+        let at = self.token().clone();
+        let v = self.string("a version, as \"1.0.0\"")?;
+        if crate::pack::version(&v).is_none() {
+            return Self::fail_at("E003", format!("\"{v}\" is not a version: it is three numbers, as \"1.0.0\""), &at);
+        }
+        Ok(v)
+    }
     fn in_languages(&mut self, what: &str) -> Read<Names> {
         let mut out = Names::new();
         while self.is_language() {
@@ -3262,7 +3280,7 @@ impl<'a> Parser<'a> {
                         "E303",
                         format!(
                             "unknown span \"{{{id}}}\" in {lang}{}",
-                            crate::pack::offer(id).unwrap_or_else(|| hint(nearest(id, known.iter().copied())))
+                            crate::pack::offer(id, vocabulary).unwrap_or_else(|| hint(nearest(id, known.iter().copied())))
                         ),
                         tok,
                     );
@@ -3405,7 +3423,7 @@ impl<'a> Parser<'a> {
                             "E303",
                             format!(
                                 "unknown span \"{{{id}}}\" in {what}, in {lang}{}",
-                                crate::pack::offer(&id).unwrap_or_default()
+                                crate::pack::offer(&id, vocabulary).unwrap_or_default()
                             ),
                             tok,
                         );
@@ -4489,12 +4507,29 @@ impl<'a> Parser<'a> {
                     block(path.clone(), Body::Import { path })
                 } else {
                     let at = self.token().clone();
-                    let name = self.name("a file between quotes, or a package such as br.leis")?;
-                    if let Some(why) = crate::pack::unknown(&name) {
-                        return Self::fail_at("E203", why, &at);
+                    let name = self.name("a file between quotes, or the name of a package")?;
+                    match crate::pack::import(&name, &self.vocabulary.packages) {
+                        Ok(x) => block(name, Body::Package(x)),
+                        Err(why) => return Self::fail_at("E203", why, &at),
                     }
-                    block(name, Body::Package)
                 }
+            }
+            "package" => {
+                let at = self.token().clone();
+                let id = self.name("the name of the package")?;
+                if !crate::pack::is_name(&id) {
+                    let why = "a package is named with small letters, digits and \"_\", with dots between";
+                    return Self::fail_at("E003", why, &at);
+                }
+                self.need("version")?;
+                let version = self.version()?;
+                let about = if self.word("about") { self.in_languages("what the package has")? } else { Names::new() };
+                let mut needs = IndexMap::new();
+                while self.word("needs") {
+                    let name = self.name("a package")?;
+                    needs.insert(name, self.version()?);
+                }
+                block(id, Body::Manifest(Manifest { version, about, needs }))
             }
             "section" => {
                 let id = self.name("a section")?;
@@ -5059,8 +5094,9 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     seen.extend(outer.rules.keys().map(|k| format!("rule {k}")));
     seen.extend(outer.relations.keys().map(|k| format!("relation {k}")));
     seen.extend(outer.things.keys().map(|k| format!("thing {k}")));
-    for b in blocks.iter().flatten().filter(|b| matches!(b.body, Body::Package)) {
-        let v = crate::pack::vocabulary(&b.id);
+    for b in blocks.iter().flatten() {
+        let Body::Package(x) = &b.body else { continue };
+        let v = &x.words;
         seen.extend(v.kinds.keys().map(|k| format!("kind {k}")));
         seen.extend(v.relations.keys().map(|k| format!("relation {k}")));
         seen.extend(v.things.keys().map(|k| format!("thing {k}")));
@@ -5068,7 +5104,7 @@ fn read(source: &str, outer: &Vocabulary, rows: Option<&dyn Rows>, unread: bool)
     for (b, g) in blocks.iter().zip(&groups) {
         let Some(b) = b else { continue };
         let kind = match b.body {
-            Body::Defaults { .. } | Body::Import { .. } | Body::Package | Body::Named(_) => continue,
+            Body::Defaults { .. } | Body::Import { .. } | Body::Package(_) | Body::Named(_) => continue,
             Body::Entry(_) => "claim",
             Body::Ask(_) => "ask",
             _ => g[0].text.as_str(),

@@ -45,23 +45,33 @@ impl Frozen for NoRows {
 /// The texts of a book, read together.
 pub struct Book {
     pub files: Vec<(String, String)>,
+    /// The packages that came with them: nobody writes in these.
+    pub brought: Vec<(String, String)>,
     pub read: Vec<Parsed>,
     pub all: Document,
     pub vocabulary: Vocabulary,
 }
+impl Book {
+    /// All that came, to be read again: the files of the book first, and in the same order.
+    pub fn texts(&self) -> Vec<(String, String)> {
+        self.files.iter().chain(&self.brought).cloned().collect()
+    }
+}
 /// The files of a book: the definitions of every file, then each file with the definitions of the others.
 pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool) -> Result<Book, String> {
+    let (packages, files, brought) = crate::pack::apart(files)?;
+    let bare = Vocabulary { packages, ..Default::default() };
     let one = |t: &str, outer: &Vocabulary, r: Option<&dyn Rows>| {
         if unread { parse_without_rows(t, outer) } else { parse(t, outer, r) }
     };
-    let mut read: Vec<Parsed> = files.iter().map(|(_, t)| one(t, &Vocabulary::default(), rows)).collect();
+    let mut read: Vec<Parsed> = files.iter().map(|(_, t)| one(t, &bare, rows)).collect();
     for _ in 0..if files.len() > 1 { 2 } else { 0 } {
         let own: Vec<Vocabulary> = read.iter().map(|p| p.document.vocabulary()).collect();
         read = files
             .iter()
             .enumerate()
             .map(|(i, (_, t))| {
-                let mut outer = Vocabulary::default();
+                let mut outer = bare.clone();
                 for (k, v) in own.iter().enumerate() {
                     if k != i {
                         outer.extend(v)
@@ -160,7 +170,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
             }
         }
     }
-    whole(&all)?;
+    whole(&all, &bare.packages)?;
     crate::reason::sound(&all, &all.vocabulary())?;
     let preludes = all.preludes();
     for ((f, _), p) in files.iter().zip(&read) {
@@ -172,8 +182,9 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
             }
         }
     }
-    let vocabulary = all.vocabulary();
-    let b = Book { files, read, all, vocabulary };
+    let mut vocabulary = all.vocabulary();
+    vocabulary.packages = bare.packages;
+    let b = Book { files, brought, read, all, vocabulary };
     let datasets = b.all.datasets();
     for (id, p) in b.all.psefos() {
         for (what, read) in shown(&b, id, p) {
@@ -224,7 +235,7 @@ pub fn book(files: Vec<(String, String)>, rows: Option<&dyn Rows>, unread: bool)
 
 /// A book that says what it contains contains all that is written, once, and speaks every language from the title of a part
 /// down to its texts.
-fn whole(all: &Document) -> Result<(), String> {
+fn whole(all: &Document, packages: &crate::pack::Packages) -> Result<(), String> {
     let (contents, parts, sections, psefos) = (all.contents(), all.parts(), all.sections(), all.psefos());
     for (id, part) in &parts {
         if let Some(name) = part.contains.iter().find(|s| !sections.contains_key(s.as_str())) {
@@ -255,13 +266,14 @@ fn whole(all: &Document) -> Result<(), String> {
             "E303: {{{r}}} is said in the words of a section, a part or the book: only a psefo sends its reader to a table"
         ));
     }
-    let (entries, vocabulary) = (all.entries(), all.vocabulary());
+    let (entries, mut vocabulary) = (all.entries(), all.vocabulary());
+    vocabulary.packages = packages.clone();
     let unknown = |id: &String| !entries.contains_key(id) && !crate::thing::mentions(&vocabulary, id);
     for (sid, s) in &sections {
         if let Some(id) = s.question.values().flat_map(|w| parse::statements(w)).find(unknown) {
             return Err(format!(
                 "E203: the question of section {sid} says {{{id}}}, and there is no statement \"{id}\"{}",
-                crate::pack::offer(&id).unwrap_or_default()
+                crate::pack::offer(&id, &vocabulary).unwrap_or_default()
             ));
         }
     }
@@ -270,7 +282,7 @@ fn whole(all: &Document) -> Result<(), String> {
             if let Some(id) = words.values().flat_map(|w| parse::statements(w)).find(unknown) {
                 return Err(format!(
                     "E203: the {what} of the book says {{{id}}}, and there is no statement \"{id}\"{}",
-                    crate::pack::offer(&id).unwrap_or_default()
+                    crate::pack::offer(&id, &vocabulary).unwrap_or_default()
                 ));
             }
         }
@@ -368,7 +380,7 @@ fn whole(all: &Document) -> Result<(), String> {
             if let Some(id) = parse::statements(text).into_iter().find(unknown) {
                 return Err(format!(
                     "E303: scene {sid} says {{{id}}}, and there is no statement \"{id}\"{}",
-                    crate::pack::offer(&id).unwrap_or_default()
+                    crate::pack::offer(&id, &vocabulary).unwrap_or_default()
                 ));
             }
         }
@@ -1991,7 +2003,7 @@ pub struct Checked {
 pub fn put(b: &Book, changes: &IndexMap<String, Option<Change>>) -> Result<Vec<(String, String)>, String> {
     let none = Vocabulary::default();
     let datasets = b.all.datasets();
-    let mut out = b.files.clone();
+    let mut out = b.texts();
     // where each block is written: file, first line, one past the last
     let place = |id: &str, record: bool| {
         b.files.iter().zip(&b.read).enumerate().find_map(|(i, ((_, t), p))| {

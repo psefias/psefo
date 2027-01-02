@@ -30,12 +30,13 @@
      canonical form groups integers with 5+ digits. *)
 
 text        = { block } ;
-block       = import | part | period | universe | measure | derived | term | defaults | named | kind | relation | thing | rule | claim | ask | cited
+block       = import | package | part | period | universe | measure | derived | term | defaults | named | kind | relation | thing | rule | claim | ask | cited
             | unchecked | concluded | section | psefo | video | scene | database | source | dataset | record | book | queried
             | editorial | gap | prelude | glossary | translation | review | correction | question | pitch | plan
             | listing | jacket | collection | agenda | house | script | file | asset ;
-import      = "import" ( STRING | NAME ) ;   (* a file, or a package that comes with the language: "br.leis" is all of it, and
-                                                "br.leis.lei_11445" one thing with what is inside it *)
+import      = "import" ( STRING | NAME ) ;   (* a file, or a package: "a.b" is all of it, and "a.b.c" its thing c with the parts of it *)
+package     = "package" NAME "version" STRING [ "about" said ] { "needs" NAME STRING } ;   (* the text is a package: it has
+                                                kinds, relations and things. A version is three numbers *)
 
 (* A book: sections list psefos in order; a psefo is a passage, one file each. Its statements, figures, tables, panels,
    editorial blocks, dossiers, and texts are indented by two spaces and may appear in any order. *)

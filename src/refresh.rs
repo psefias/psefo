@@ -383,7 +383,7 @@ fn rewritten(
             Some((id.as_str(), if all.get(id.as_str())?.rows_sha256.is_some() { prints::rows(rows) } else { sha.clone() }))
         })
         .collect();
-    let mut files = b.files.clone();
+    let mut files = b.texts();
     for ((_, text), p) in files.iter_mut().zip(&b.read) {
         let mut doc = p.document.clone();
         for x in &mut doc.blocks {

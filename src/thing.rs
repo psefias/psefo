@@ -346,7 +346,7 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
         if number.starts_with(|c: char| c.is_ascii_digit()) {
             let why = format!(
                 "\"{typed}\" is typed by hand, and no thing of kind {kind} is \"{number}\": {}",
-                crate::pack::holds(kind, |is| alike(is, &marks(v)) == alike(number, &marks(v)))
+                crate::pack::holds(kind, v, |is| alike(is, &marks(v)) == alike(number, &marks(v)))
                     .unwrap_or_else(|| format!("declare it, thing NAME is {kind} \"{number}\", and write {{NAME}}"))
             );
             return refuse::<()>("E307", why).err();
@@ -362,11 +362,12 @@ pub(crate) fn undeclared(blocks: &[Option<crate::model::Block>], v: &Vocabulary)
         return out;
     }
     let x = Index::of(v);
+    let mut hints = HashMap::new();
     for (i, b) in blocks.iter().enumerate().filter_map(|(i, b)| Some((i, b.as_ref()?))) {
         let wrong = match &b.body {
             Body::Kind(k) => kind(&b.id, k, v),
-            Body::Relation(r) => relation(&b.id, r, v),
-            Body::Thing(t) => thing(&b.id, t, &x),
+            Body::Relation(r) => relation(&b.id, r, v, &mut hints),
+            Body::Thing(t) => thing(&b.id, t, &x, &mut hints),
             Body::Entry(_) => v.things.contains_key(&b.id).then_some(&b.id).into_iter().cloned().map(taken).collect(),
             _ => b.inside.keys().filter(|id| v.things.contains_key(*id)).cloned().map(taken).collect(),
         };
@@ -387,13 +388,35 @@ fn kind(id: &str, k: &ThingKind, v: &Vocabulary) -> Vec<Refusal> {
         })
         .collect()
 }
-fn unknown<'a>(what: &str, name: &str, known: impl IntoIterator<Item = &'a String>) -> Refusal {
-    let near = crate::parse::nearest(name, known.into_iter().map(String::as_str));
+/// Bounded cache of "did you mean" hints so thousands of missing names stay linear in the catalogue size.
+type Hints<'a> = HashMap<(&'static str, String), Option<&'a str>>;
+const MAX_HINTS: usize = 64;
+
+fn unknown<'a>(
+    what: &'static str,
+    name: &str,
+    known: impl IntoIterator<Item = &'a String>,
+    hints: &mut Hints<'a>,
+) -> Refusal {
+    let near = match hints.get(&(what, name.to_owned())) {
+        Some(&cached) => cached,
+        None if hints.len() >= MAX_HINTS => None,
+        None => {
+            let found = crate::parse::nearest(name, known.into_iter().map(String::as_str));
+            hints.insert((what, name.to_owned()), found);
+            found
+        }
+    };
     Refusal { code: "E203", why: format!("there is no {what} \"{name}\"{}", crate::parse::hint(near)) }
 }
-fn relation(id: &str, r: &Tie, v: &Vocabulary) -> Vec<Refusal> {
-    let mut out: Vec<Refusal> =
-        r.from.iter().chain(&r.to).filter(|k| !v.kinds.contains_key(*k)).map(|k| unknown("kind", k, v.kinds.keys())).collect();
+fn relation<'a>(id: &str, r: &Tie, v: &'a Vocabulary, hints: &mut Hints<'a>) -> Vec<Refusal> {
+    let mut out: Vec<Refusal> = r
+        .from
+        .iter()
+        .chain(&r.to)
+        .filter(|k| !v.kinds.contains_key(*k))
+        .map(|k| unknown("kind", k, v.kinds.keys(), hints))
+        .collect();
     for (o, other) in &v.relations {
         let back = other.inverse.as_ref().map(|i| i.name.as_str());
         if back == Some(id) || (o != id && back.is_some() && back == r.inverse.as_ref().map(|i| i.name.as_str())) {
@@ -402,11 +425,11 @@ fn relation(id: &str, r: &Tie, v: &Vocabulary) -> Vec<Refusal> {
     }
     out
 }
-fn thing(id: &str, t: &Thing, x: &Index) -> Vec<Refusal> {
+fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, hints: &mut Hints<'a>) -> Vec<Refusal> {
     let v = x.v;
     let mut out = vec![];
     if !v.kinds.contains_key(&t.kind) {
-        return vec![unknown("kind", &t.kind, v.kinds.keys())];
+        return vec![unknown("kind", &t.kind, v.kinds.keys(), hints)];
     }
     let own = spellings(&v.kinds[&t.kind]).into_iter().map(|k| within(format!("{k} {}", t.is), t)).chain(t.also.iter().cloned());
     let twice = own.filter_map(|s| x.by().get(&same(&s, v))?.iter().find(|o| **o != id).map(|o| (s, *o))).next();
@@ -416,7 +439,7 @@ fn thing(id: &str, t: &Thing, x: &Index) -> Vec<Refusal> {
     let (mut inside, mut left) = (t.of.as_ref(), v.things.len());
     while let Some(o) = inside {
         let Some(whole) = v.things.get(o) else {
-            out.push(unknown("thing", o, v.things.keys()));
+            out.push(unknown("thing", o, v.things.keys(), hints));
             break;
         };
         if o == id || left == 0 {
@@ -433,7 +456,7 @@ fn thing(id: &str, t: &Thing, x: &Index) -> Vec<Refusal> {
                     code: "E003",
                     why: format!("a relation is written once, from its first side: {forward} {id}, in the other thing"),
                 },
-                None => unknown("relation", name, v.relations.keys()),
+                None => unknown("relation", name, v.relations.keys(), hints),
             });
             continue;
         };
@@ -446,7 +469,7 @@ fn thing(id: &str, t: &Thing, x: &Index) -> Vec<Refusal> {
         let mut seen: Vec<&str> = vec![];
         for w in ends {
             let Some(to) = x.find(w) else {
-                out.push(unknown("thing", w, v.things.keys()));
+                out.push(unknown("thing", w, v.things.keys(), hints));
                 continue;
             };
             let kind = &v.things[to].kind;
