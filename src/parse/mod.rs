@@ -335,6 +335,14 @@ impl<'a> Parser<'a> {
                 cells.push(self.cell()?)
             }
             Value::Array(cells)
+        } else if allow_range && self.is_word(0, "contains") {
+            self.next();
+            let at = self.token().clone();
+            let piece = self.string("a piece of the text")?;
+            if crate::rows::folded(&piece).trim().is_empty() {
+                return Self::fail_at("E003", "a search needs a piece of the text: contains \"harb\"", &at);
+            }
+            serde_json::json!({ "contains": piece })
         } else {
             let first = self.cell()?;
             if allow_range && self.is_word(0, "to") && self.is_cell(1) {

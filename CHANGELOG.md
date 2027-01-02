@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **To search by a piece of a text**: `in name contains "sao"`, in any filter, capitals and accents aside. What is found is complete only when the set that is searched is whole in the data; a row with no text to search, or a search that finds nobody, proves nothing.
+- **To count each value once**: `count_distinct party` in a `measure`. Over many places it counts their rows together, and is not a sum.
+- **Many measures in one answer**: `population and income of each cities is ?`, and `… by population with income and area` in a list of places. Each line has `measures`, each with its value and unit, or why it has none.
 - **A book that stays open**: `psefo::book::Open` verifies the data once and answers many questions, from many threads. What is made of the rows for one question (joins, groups, lists of entities) is there for the next; an answer is the same as the one of `ask`.
 
 ### Changed

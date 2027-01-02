@@ -7,7 +7,7 @@ use crate::typed;
 use indexmap::IndexMap;
 use serde_json::Value;
 
-const KEYWORDS: &str = " defaults import section contains psefo figure shows over period universe measure each term less_than claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and or not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change rise fall previous the lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql storage record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top bottom except where ";
+const KEYWORDS: &str = " defaults import section contains psefo figure shows over period universe measure each term less_than claim cited unchecked gap issue ran_at columns fills prelude covers data_as_of name from key label only size sizes key_in lacks because value ratio sum count_rows count_distinct leader_of by unit base during rounded absent partial top_by means wording computed_in source written_by of in for have and or not is to all some no most number percent points times more_than share_of higher_than lower_than equal_to change rise fall previous the lowest highest without_ties tied_with tied among one_of row meets decimals exact printed prints value_of as true false link accessed note database frozen_on table snapshot dataset rows sha256 sql storage record at engine result print signed pair unproven queried editorial book written_in after entity simple mean median percentile weighted_by total top bottom except where ";
 fn keyword(s: &str) -> bool {
     !s.contains(' ') && KEYWORDS.contains(&format!(" {s} "))
 }
@@ -70,6 +70,7 @@ pub(crate) fn filter(f: &Filter) -> String {
                     Value::Object(o) if o.contains_key("from") && o.contains_key("to") => {
                         format!("{} to {}", cell(&o["from"]), cell(&o["to"]))
                     }
+                    Value::Object(o) if o.contains_key("contains") => format!("contains {}", cell(&o["contains"])),
                     v => cell(v),
                 }
             )
@@ -1085,6 +1086,8 @@ impl Writer<'_> {
                     format!("ratio {} / {}", columns(a), columns(b))
                 } else if let Some(c) = &m.sum {
                     format!("sum {}", column(c))
+                } else if let Some(c) = &m.distinct {
+                    format!("count_distinct {}", column(c))
                 } else if let Some(l) = &m.leader {
                     format!("leader_of {} by {}", column(&l.of), column(&l.by))
                 } else {
@@ -1239,7 +1242,7 @@ impl Writer<'_> {
             Body::Entry(e) if e.kind == Kind::Gap => {
                 given("issue", &e.issue).into_iter().chain(given("written_by", &e.by)).chain(notes(&e.notes)).collect()
             }
-            Body::Ask(Question::Places { set, by, order, from, to, decimals }) => {
+            Body::Ask(Question::Places { set, by, order, from, to, decimals, with }) => {
                 let who = Claim::Rank {
                     set: set.clone(),
                     by: by.clone(),
@@ -1252,11 +1255,14 @@ impl Writer<'_> {
                 let mut out = self.statement(&Entry::default(), &who).0;
                 let order = if *order == Order::Lowest { "lowest" } else { "highest" };
                 out[0] = format!("? are {} to {} {order}", ordinal(*from), ordinal(*to));
+                if !with.is_empty() {
+                    out.push(format!("with {}", with.iter().map(scalar).collect::<Vec<_>>().join(" and ")))
+                }
                 out
             }
-            Body::Ask(Question::Each { scalar: s, set, decimals: d }) => vec![
-                format!("{} of each {}", scalar(s), self.plain_set(set)),
-                format!("is ?{}{}", percent(self.unit(&s.measure)), decimals(*d)),
+            Body::Ask(Question::Each { scalars, set, decimals: d }) => vec![
+                format!("{} of each {}", scalars.iter().map(scalar).collect::<Vec<_>>().join(" and "), self.plain_set(set)),
+                format!("is ?{}{}", if let [s] = &scalars[..] { percent(self.unit(&s.measure)) } else { "" }, decimals(*d)),
             ],
             Body::Entry(e) | Body::Ask(Question::One(e)) => {
                 let Some(claim) = &e.claim else {

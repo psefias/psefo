@@ -240,6 +240,24 @@
       "why": "two already satisfy it: the missing one cannot save the claim"
     },
     {
+      "id": "count.search",
+      "kind": "verdict",
+      "claim": "claim t\n  2 of cities in name contains \"TÁ\"\n  have population > 300",
+      "verdict": "true",
+      "oracle": "select count(*) from city where name like '%ta%' and population > 300",
+      "result": 2,
+      "why": "Beta, Delta and Zeta have it in their names, capitals and accents aside, and two of them have more than 300"
+    },
+    {
+      "id": "count.search_nobody",
+      "kind": "verdict",
+      "claim": "claim t\n  all cities in name contains \"zzz\"\n  have population > 300",
+      "verdict": "unproven",
+      "oracle": "select count(*) from city where name like '%zzz%'",
+      "result": 0,
+      "why": "a search that finds nobody proves nothing, not even \"all of them\""
+    },
+    {
       "id": "boundary.half",
       "kind": "verdict",
       "claim": "claim t\n  \"Epsilon\" is 1st lowest\n  of 2 cities_with_votes in state \"Y\"\n  by share\n  without_ties",

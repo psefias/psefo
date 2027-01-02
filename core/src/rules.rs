@@ -319,7 +319,7 @@ impl<'a> Check<'a> {
         numbers.is_empty()
     }
     fn scoped(&mut self, over: &str, scope: Option<&Filter>) {
-        if self.v.universes[over].expected(scope).is_none() {
+        if !self.v.universes[over].declared(scope) {
             self.bad(
                 "E208",
                 format!(
@@ -600,7 +600,7 @@ pub fn diagnose(v: &Vocabulary, entries: &IndexMap<String, Entry>, entry: &Entry
     if let (Some(b), None) = (claim.limits(), &entry.value) {
         let m = |q: &Quantity| &v.measures[&q.scalar.measure];
         let top = match claim {
-            Claim::Value { of, .. } => (m(of).ratio.is_some() || m(of).rows).then_some(None),
+            Claim::Value { of, .. } => (m(of).ratio.is_some() || m(of).rows || m(of).distinct.is_some()).then_some(None),
             Claim::Count { set, unit, .. } => Some(if *unit == Some(CountAs::Percent) {
                 Some(100.0)
             } else {

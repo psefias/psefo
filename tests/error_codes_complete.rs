@@ -608,6 +608,7 @@ fn indirect_derived_measure_cycle_caught_by_rules_and_eval_guarded() {
         column: None,
         ratio: None,
         sum: None,
+        distinct: None,
         rows: false,
         leader: None,
         derived: Some(Derived {

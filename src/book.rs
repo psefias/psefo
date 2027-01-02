@@ -1451,7 +1451,7 @@ fn ties(b: &Book, rows: &dyn Frozen) -> Vec<String> {
         let amount = |column: &str| {
             b.vocabulary.measures.values().filter(|m| m.data == id).any(|m| {
                 let ratio = m.ratio.iter().flat_map(|(x, y)| x.list().iter().chain(y.list()));
-                m.column.iter().chain(&m.sum).chain(ratio).any(|c| c == column)
+                m.column.iter().chain(&m.sum).chain(&m.distinct).chain(ratio).any(|c| c == column)
             })
         };
         let decides = |k: &&String| rows.iter().all(|r| r.get(*k).is_none_or(|v| v.is_string() || v.is_null())) || !amount(k);
@@ -2246,6 +2246,9 @@ pub fn parquet_columns(b: &Book, dataset: &str) -> Option<Vec<String>> {
                 cols.insert(c.clone());
             }
         }
+        if let Some(s) = &m.distinct {
+            cols.insert(s.clone());
+        }
         if let Some(s) = &m.sum {
             cols.insert(s.clone());
         }
@@ -2329,12 +2332,13 @@ pub fn parquet_columns(b: &Book, dataset: &str) -> Option<Vec<String>> {
             Body::Term(t) => walk_json(&json!(t), &mut cols),
             Body::Entry(e) => walk_json(&json!(e), &mut cols),
             Body::Ask(crate::model::Question::One(e)) => walk_json(&json!(e), &mut cols),
-            Body::Ask(crate::model::Question::Places { set, by, .. }) => {
+            Body::Ask(crate::model::Question::Places { set, by, with, .. }) => {
+                walk_json(&json!(with), &mut cols);
                 walk_json(&json!(set), &mut cols);
                 walk_json(&json!(by), &mut cols);
             }
-            Body::Ask(crate::model::Question::Each { scalar, set, .. }) => {
-                walk_json(&json!(scalar), &mut cols);
+            Body::Ask(crate::model::Question::Each { scalars, set, .. }) => {
+                walk_json(&json!(scalars), &mut cols);
                 walk_json(&json!(set), &mut cols);
             }
             Body::Psefo(p) => walk_json(&json!(p), &mut cols),

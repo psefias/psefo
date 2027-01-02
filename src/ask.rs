@@ -47,6 +47,25 @@ pub struct Line {
     pub unit: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// When many measures are asked, the value by each; then the line has no value of its own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub measures: Vec<Measurement>,
+}
+/// The value by one of the measures asked, or why there is none.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Measurement {
+    pub measure: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+impl Line {
+    fn open(&self) -> bool {
+        self.why.is_some() || self.measures.iter().any(|m| m.why.is_some())
+    }
 }
 impl Answer {
     /// Answered, with no line left without a value.
@@ -62,14 +81,18 @@ impl Answer {
                 .iter()
                 .map(|l| {
                     let place = l.get("place").map(|p| format!("{p}. ")).unwrap_or_default();
-                    let value = match (l.get("value"), l.get("why")) {
-                        (Some(Value::Array(v)), _) => format!(": {}", v.iter().map(text).collect::<Vec<_>>().join(", ")),
-                        (Some(v), _) => format!(": {}", text(v)),
-                        (None, Some(why)) => format!(": not decided ({})", text(why)),
-                        _ => String::new(),
+                    let value = |l: &Value| {
+                        let value = match (l.get("value"), l.get("why")) {
+                            (Some(Value::Array(v)), _) => format!(": {}", v.iter().map(text).collect::<Vec<_>>().join(", ")),
+                            (Some(v), _) => format!(": {}", text(v)),
+                            (None, Some(why)) => format!(": not decided ({})", text(why)),
+                            _ => String::new(),
+                        };
+                        value + &l.get("unit").map(|u| format!(" {}", text(u))).unwrap_or_default()
                     };
-                    let unit = l.get("unit").map(|u| format!(" {}", text(u))).unwrap_or_default();
-                    format!("\n  {place}{}{value}{unit}", text(&l["who"]))
+                    let many = l.get("measures").and_then(Value::as_array).into_iter().flatten();
+                    let many: String = many.map(|m| format!("\n    {}{}", text(&m["measure"]), value(m))).collect();
+                    format!("\n  {place}{}{}{many}", text(&l["who"]), value(l))
                 })
                 .collect(),
             Value::Array(all) => all.iter().map(text).collect::<Vec<_>>().join(", "),
@@ -148,7 +171,7 @@ pub(crate) fn to_check(v: &Vocabulary, q: &Question) -> Vec<Entry> {
     let fact = |claim| Entry { kind: Kind::Fact, ..entry(claim) };
     match q {
         Question::One(e) => vec![supposed(v, e)],
-        Question::Places { set, by, order, from, decimals, .. } => vec![fact(Claim::Rank {
+        Question::Places { set, by, order, from, decimals, with, .. } => [fact(Claim::Rank {
             set: set.clone(),
             by: by.clone(),
             order: *order,
@@ -156,11 +179,15 @@ pub(crate) fn to_check(v: &Vocabulary, q: &Question) -> Vec<Entry> {
             position: *from,
             ties: vec![],
             decimals: *decimals,
-        })],
-        Question::Each { scalar, set, decimals } => {
+        })]
+        .into_iter()
+        .chain(with.iter().map(|s| supposed(v, &entry(value_of(v, s, &set.over, json!("?"))))))
+        .collect(),
+        Question::Each { scalars, set, decimals } => {
             let how_many = entry(Claim::Count { set: set.clone(), conditions: vec![], unit: None, is: None });
-            let one = Entry { decimals: *decimals, ..entry(value_of(v, scalar, &set.over, json!("?"))) };
-            vec![Entry { value: Some(json!(1)), decimals: Some(0), ..how_many }, supposed(v, &one)]
+            let one = |s| supposed(v, &Entry { decimals: *decimals, ..entry(value_of(v, s, &set.over, json!("?"))) });
+            let how_many = Entry { value: Some(json!(1)), decimals: Some(0), ..how_many };
+            [how_many].into_iter().chain(scalars.iter().map(one)).collect()
         }
     }
 }
@@ -277,30 +304,36 @@ impl Asks<'_, '_> {
             let result = "refused".into();
             return Answer::none(Evaluation { verdict: Verdict::False, result, evidence: vec![], reasons: refused });
         }
-        let (mut lines, mut changed, mut claims) = (vec![], vec![], vec![]);
-        // the value of one, as a question of its own
-        let mut line = |scalar: &Scalar, set: &Set, place, key: &str, who: String, decimals| {
+        let (mut lines, mut claims, mut asked) = (vec![], vec![], 0);
+        // the value of one by a measure, as a question of its own
+        let mut value = |scalar: &Scalar, set: &Set, key: &str, decimals, claims: &mut Vec<String>| {
+            asked += 1;
             let claim = value_of(v, scalar, &set.over, self.key_value(&set.over, key));
-            let a =
-                self.ask(&format!("{id}.value_{}", lines.len() + 1), &Entry { claim: Some(claim), decimals, ..Entry::default() });
+            let a = self.ask(&format!("{id}.value_{asked}"), &Entry { claim: Some(claim), decimals, ..Entry::default() });
             let why = a.answer.is_none().then(|| a.reasons.first().unwrap_or(&a.result).clone());
-            lines.push(Line { place, who, value: a.answer, unit: a.unit, why });
-            a.claim
+            claims.extend(a.claim);
+            Measurement { measure: scalar.measure.clone(), value: a.answer, unit: a.unit, why }
         };
+        let line = |place, who| Line { place, who, value: None, unit: None, why: None, measures: vec![] };
         match question {
             Question::One(_) => unreachable!("answered above"),
-            Question::Each { scalar, set, decimals } => {
+            Question::Each { scalars, set, decimals } => {
                 let (people, lacking) = match self.entities_of(set) {
                     Ok(x) => x,
                     Err(why) => return Answer::none(no_answer(Verdict::Unproven, why)),
                 };
                 for (key, name) in people {
-                    claims.extend(line(scalar, set, None, &key, name, *decimals));
+                    let all: Vec<_> = scalars.iter().map(|s| value(s, set, &key, *decimals, &mut claims)).collect();
+                    let of = line(None, name);
+                    lines.push(match <[Measurement; 1]>::try_from(all) {
+                        Ok([one]) => Line { value: one.value, unit: one.unit, why: one.why, ..of },
+                        Err(measures) => Line { measures, ..of },
+                    });
                 }
                 let why = Some("it is not in the data".to_owned());
-                lines.extend(lacking.into_iter().map(|who| Line { place: None, who, value: None, unit: None, why: why.clone() }));
+                lines.extend(lacking.into_iter().map(|who| Line { why: why.clone(), ..line(None, who) }));
             }
-            Question::Places { set, by, order, from, to, decimals } => {
+            Question::Places { set, by, order, from, to, decimals, with } => {
                 let list = match self.ranking(set, by, *order, *decimals) {
                     Ok(x) => x,
                     Err(why) => return Answer::none(no_answer(Verdict::Unproven, why)),
@@ -325,17 +358,17 @@ impl Asks<'_, '_> {
                         return Answer::none(proved);
                     }
                     claims.push(self.said(&format!("{id}.place_{}", places), &e));
-                    match by {
-                        By::Value(s) => claims.extend(line(s, set, Some(place), key, name.to_owned(), *decimals)),
-                        // how much it changed is asked with "change in … from … to … is ?"
-                        By::Change { .. } => {
-                            changed.push(Line { place: Some(place), who: name.to_owned(), value: None, unit: None, why: None })
-                        }
-                    }
+                    // how much it changed is asked with "change in … from … to … is ?"
+                    let first = if let By::Value(s) = by { Some(value(s, set, key, *decimals, &mut claims)) } else { None };
+                    let others: Vec<_> = with.iter().map(|s| value(s, set, key, None, &mut claims)).collect();
+                    let of = line(Some(place), name.to_owned());
+                    lines.push(match first {
+                        Some(one) if others.is_empty() => Line { value: one.value, unit: one.unit, why: one.why, ..of },
+                        first => Line { measures: first.into_iter().chain(others).collect(), ..of },
+                    });
                 }
             }
         }
-        lines.append(&mut changed);
         if lines.is_empty() {
             let why = match question {
                 Question::Places { .. } => "nobody has these places: a tie before them",
@@ -343,7 +376,7 @@ impl Asks<'_, '_> {
             };
             return Answer::none(no_answer(Verdict::False, why.into()));
         }
-        let open = lines.iter().filter(|l| l.why.is_some()).count();
+        let open = lines.iter().filter(|l| l.open()).count();
         Answer {
             answer: Some(json!(lines)),
             unit: None,

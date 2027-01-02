@@ -98,10 +98,20 @@ impl Universe {
         }
         self.sizes.get(column)?.get(&crate::rows::text(v)).copied()
     }
+    /// Whether the vocabulary says how many there are. Of a search ("name contains …") it says it of the set that is searched: when
+    /// nobody is missing there, nobody is missing in what is found.
+    pub fn declared(&self, scope: Option<&Filter>) -> bool {
+        self.expected(searched(scope).as_ref().or(scope)).is_some()
+    }
     /// The column that holds the key in another dataset.
     pub fn key_in(&self, data: &str) -> &str {
         self.key_in.get(data).unwrap_or(&self.key)
     }
+}
+/// The scope in which a search looks: the rest of the filter. None when nothing is searched.
+pub fn searched(scope: Option<&Filter>) -> Option<Filter> {
+    let scope = scope.filter(|f| f.values().any(crate::rows::is_search))?;
+    Some(scope.iter().filter(|(_, v)| !crate::rows::is_search(v)).map(|(c, v)| (c.clone(), v.clone())).collect())
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -193,6 +203,9 @@ pub struct Measure {
     pub ratio: Option<(Columns, Columns)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sum: Option<String>,
+    /// How many values a column has, each counted once.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub distinct: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rows: bool,
     #[serde(skip_serializing_if = "Option::is_none")]

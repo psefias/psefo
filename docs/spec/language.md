@@ -31,6 +31,7 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 | `period` | The time span a datum refers to, plus optional revision date metadata |
 | `universe` | A closed set of entities, optional bounded `N:1`/`1:1` `join`s, declared `size` (verified against row count), key, and label columns |
 | `measure` | A base column value (`from`, optional `join`s, `value`, `unit`, `during`) or derived measure (`is a (share_of \| / \| + \| -) b`, rolling `over N col`) |
+| `measure … count_distinct COLUMN` | How many values the column has, each counted once. Over many places it counts all of their rows together, and is not a sum. An empty cell leaves it `unproven`; of a `partial` extract it gives the least there are |
 | `measure … unit "text"` | A name or a code instead of an amount. The unit is exactly `"text"`: only then may a claim say `is "…"`, `among "…"`, `is equal_to` or `is different_from` another text |
 | `term` | A named reusable boolean condition citing measures (never another term) |
 | `database` / `dataset` | Frozen snapshot metadata, extraction SQL (`psefo sql`), row count, table SHA-256, the `control total` somebody else published, and the `public` source the reader is told |
@@ -39,6 +40,8 @@ Every measure referenced by a claim must declare its formula, unit, base, period
 | `pronunciation` | How a name is spoken in a video ([below](#how-a-name-is-spoken)) |
 | `book` / `part` / `section` | The order of a book, its parts, and the title and the question that open each chapter |
 | `psefo` / `figure` / `table` / `panel` | Multilingual editorial passages binding `{claim_id}` slots to verified claims across languages |
+
+A filter may search a piece of a text: `in state "A", name contains "sao"` finds "São João" and "SAO PEDRO", capitals and accents aside. Nobody declares the size of a search: Psefo asks that the set where it looks be whole (the universe, or the rest of the filter, with its declared size), and that each one there has the text to be searched. A search that finds nobody proves nothing, not even "all of them".
 
 A **time series** is a measure declared `during each year` (where `year` is a data column). Every use must specify a point (`enrolled for year 2021`) or a movement (`rise in` / `fall in` / `change in ... from year 2024 to year 2025`, or `from the previous year` including `%` bounds), unless the universe itself ranges over those time points. Missing series points evaluate to `unproven`, even when `absent is 0`.
 
@@ -322,6 +325,8 @@ ask first
 | In what place | `"Delta" is ? highest of 6 cities by population` | the position |
 | Which ones | `only ? of 6 cities have population > 5000` | the list, which may be empty |
 | The first ones, with their values | `? are 1st to 5th highest of 6 cities by population` | a line for each: place, who, value |
+| Many measures at a time | `population and income of each cities is ?`, `? are 1st to 5th highest of 6 cities by population with income and area` | a line for each, with the value of each measure or why there is none |
+| Who has a piece of a name | `only ? of cities in name contains "harb" have population > 0` | the list |
 | The value of each one | `population of each cities in state "X" is ?` | a line for each: who, value |
 | Is it so | `all 6 cities have population > 100`: any statement, without `?` | true or false |
 

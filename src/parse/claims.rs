@@ -521,6 +521,9 @@ impl<'a> Parser<'a> {
         let set = Set { over, scope, except, subset };
         if let Some(total) = total {
             match self.vocabulary.universes[&set.over].expected(set.scope.as_ref()) {
+                None if crate::model::searched(set.scope.as_ref()).is_some() => {
+                    return Self::fail_at("E212", "nobody declares how many a search finds: leave out the total", at);
+                }
                 None => {
                     return Self::fail_at(
                         "E212",
@@ -657,7 +660,8 @@ impl<'a> Parser<'a> {
             if self.is_word(0, "without_ties") || self.is_word(0, "tied_with") {
                 return self.fail("E002", "a question about a place does not say the tie: the answer does");
             }
-            return Ok(Question::Places { set, by, order, from, to, decimals });
+            let with = if self.word("with") { self.conditions(|p| p.scalar())? } else { vec![] };
+            return Ok(Question::Places { set, by, order, from, to, decimals, with });
         }
         let each = self.list[self.at..]
             .windows(2)
@@ -665,7 +669,7 @@ impl<'a> Parser<'a> {
         if !each {
             return self.statement().map(Question::One);
         }
-        let scalar = self.scalar()?;
+        let scalars = self.conditions(|p| p.scalar())?;
         self.need("of")?;
         self.need("each")?;
         let at = self.token().clone();
@@ -675,8 +679,12 @@ impl<'a> Parser<'a> {
         let Some(p) = s.printed.as_ref().filter(|p| p.asked) else {
             return Self::fail_at("E103", "the value of each one is asked: \"is ?\"", &s.at);
         };
-        Self::unit_is(&s, self.unit(&scalar.measure), &scalar.measure)?;
-        Ok(Question::Each { scalar, set, decimals: p.decimals })
+        if let [scalar] = &scalars[..] {
+            Self::unit_is(&s, self.unit(&scalar.measure), &scalar.measure)?
+        } else if p.percent {
+            return Self::fail_at("E003", "of many measures, each has its unit: \"is ?\"", &s.at);
+        }
+        Ok(Question::Each { scalars, set, decimals: p.decimals })
     }
     pub(super) fn place(&mut self) -> Read<u64> {
         if self.token().kind != T::Ordinal {

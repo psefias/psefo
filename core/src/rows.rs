@@ -137,10 +137,28 @@ pub fn exact(v: &Value) -> Option<Rat> {
         _ => None,
     }
 }
+/// A text as it is searched: small letters, with no accents. "São" is "sao".
+pub fn folded(s: &str) -> String {
+    use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    s.nfd().filter(|c| !is_combining_mark(*c)).collect::<String>().to_lowercase()
+}
+/// A filter may ask for a piece of a text: `name contains "harb"`.
+pub fn is_search(want: &Value) -> bool {
+    want.get("contains").is_some()
+}
 pub fn cell_is(v: Option<&Value>, want: &Value) -> bool {
     let Some(v) = v.filter(|v| !v.is_null()) else { return false };
     match want {
         Value::Array(ws) => ws.iter().any(|w| cell_is(Some(v), w)),
+        Value::Object(o) if o.contains_key("contains") => {
+            let piece = folded(&text(&o["contains"]));
+            let has = |v: &Value| !v.is_null() && folded(&text(v)).contains(&piece);
+            // a cell of a table of things may have many spellings
+            if let Value::Array(all) = v { all.iter().any(has) } else { has(v) }
+        }
         Value::Object(o) if o.contains_key("from") && o.contains_key("to") => {
             let (lo, hi) = (&o["from"], &o["to"]);
             if let (Some(x), Some(a), Some(b)) = (exact(v), exact(lo), exact(hi)) {

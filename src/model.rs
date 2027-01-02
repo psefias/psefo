@@ -907,10 +907,10 @@ pub struct Part {
 pub enum Question {
     /// A claim with a place left open: see `ask::open`.
     One(Entry),
-    /// Who is in each place, from one to another, with the value that puts them there.
-    Places { set: Set, by: By, order: Order, from: u64, to: u64, decimals: Option<u32> },
-    /// The value of each entity of a set.
-    Each { scalar: Scalar, set: Set, decimals: Option<u32> },
+    /// Who is in each place, from one to another, with the value that puts them there and the other measures asked.
+    Places { set: Set, by: By, order: Order, from: u64, to: u64, decimals: Option<u32>, with: Vec<Scalar> },
+    /// The value of each entity of a set, by one measure or by many.
+    Each { scalars: Vec<Scalar>, set: Set, decimals: Option<u32> },
 }
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::large_enum_variant)]
