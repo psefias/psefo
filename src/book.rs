@@ -1617,6 +1617,7 @@ pub fn checked(b: &Book, rows: &dyn Frozen) -> Result<(IndexMap<String, Evaluati
     warnings.extend(ties(b, rows).into_iter().map(of("tie")));
     warnings.extend(crate::desk::warned(b));
     warnings.extend(crate::pack::unused(b).into_iter().map(of("import")));
+    warnings.extend(crate::thing::deprecated(b).into_iter().map(of("deprecated")));
     for (id, p) in b.all.psefos() {
         for (i, f) in p.figures.iter().enumerate() {
             let why = raw(b, f, &languages(p), rows);

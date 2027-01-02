@@ -63,6 +63,23 @@ fn within(name: String, t: &Thing) -> String {
     t.of.as_ref().map_or(name.clone(), |o| format!("{name} of {o}"))
 }
 
+/// Every way to say a thing: each name of its kind and what it is, its whole names, and the others.
+fn names(t: &Thing, v: &Vocabulary) -> Vec<String> {
+    let kind = v.kinds.get(&t.kind).map(spellings).unwrap_or_default();
+    let kind = kind.into_iter().map(|k| within(format!("{k} {}", t.is), t));
+    kind.chain(t.full.values().cloned()).chain(t.also.iter().cloned()).collect()
+}
+/// One ended before the other began, so they may have one name: a party of 1987 and one of 2011.
+fn apart(a: &Thing, b: &Thing) -> bool {
+    let before = |a: &Thing, b: &Thing| matches!((&a.until, &b.from), (Some(last), Some(first)) if last <= first);
+    before(a, b) || before(b, a)
+}
+/// Its things have numbers, as laws have: "Lei 5" is one of them, and "estado 2 vezes maior" is not.
+fn numbered(kind: &str, v: &Vocabulary) -> bool {
+    let digit = |t: &Thing| t.is.starts_with(|c: char| c.is_ascii_digit());
+    v.kinds.get(kind).is_some_and(|k| !k.number.is_empty()) || v.things.values().any(|t| t.kind == kind && digit(t))
+}
+
 /// The things by each of their spellings, and the chapters by their sections.
 pub(crate) struct Index<'a> {
     v: &'a Vocabulary,
@@ -86,8 +103,7 @@ impl<'a> Index<'a> {
         let mut by: HashMap<String, Vec<&str>> = HashMap::new();
         let marks = marks(v);
         for (id, t) in &v.things {
-            let kind = v.kinds.get(&t.kind).map(spellings).unwrap_or_default();
-            for s in kind.into_iter().map(|k| within(format!("{k} {}", t.is), t)).chain(t.also.iter().cloned()) {
+            for s in names(t, v) {
                 let ids = by.entry(alike(&s, &marks)).or_default();
                 if !ids.contains(&id.as_str()) {
                     ids.push(id)
@@ -99,7 +115,11 @@ impl<'a> Index<'a> {
     /// The thing a text names, by its id or by any of its spellings.
     pub fn find(&self, written: &str) -> Option<&'a str> {
         let own = self.v.things.get_key_value(written).map(|(id, _)| id.as_str());
-        own.or_else(|| self.by().get(&same(written, self.v)).map(|ids| ids[0]))
+        own.or_else(|| self.spelt(written).first().copied())
+    }
+    /// All that have this spelling: more than one, when they are of other times.
+    fn spelt(&self, written: &str) -> &[&'a str] {
+        self.by().get(&same(written, self.v)).map_or(&[], Vec::as_slice)
     }
 }
 
@@ -143,6 +163,9 @@ fn print(x: &Index, id: &str, modifiers: &str, language: &str) -> Result<String,
             m => return refuse("E303", format!("{{{id} {m}}}: a thing is said alone or in_full, not \"{m}\"")),
         };
         let Some(k) = v.kinds.get(&t.kind) else { return refuse("E203", format!("there is no kind \"{}\"", t.kind)) };
+        if full && !t.full.is_empty() {
+            return said(&t.full, language).ok_or_else(|| silent(format!("the whole name of {id}"))).map(str::to_owned);
+        }
         if full {
             let name = said(&k.name, language).ok_or_else(|| silent(format!("the name of kind {}", t.kind)))?;
             let number = said(&k.number, language).map(|n| format!("{n} ")).unwrap_or_default();
@@ -150,7 +173,7 @@ fn print(x: &Index, id: &str, modifiers: &str, language: &str) -> Result<String,
             // "artigo 11-B da Lei 11.445": one that is inside itself is refused where it is declared
             let (mut inside, mut left) = (t.of.as_deref(), v.things.len());
             while let Some((id, t)) = inside.and_then(|o| v.things.get_key_value(o)).filter(|_| left > 0) {
-                let of = v.kinds.get(&t.kind).and_then(|k| said(&k.of, language));
+                let of = said(&t.before, language).or_else(|| said(&v.kinds.get(&t.kind)?.of, language));
                 let of = of.ok_or_else(|| silent(format!("what goes before kind {} (of)", t.kind)))?;
                 out += &format!(" {of} {}", print(x, id, "", language)?);
                 (inside, left) = (t.of.as_deref(), left - 1);
@@ -317,8 +340,11 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
         }
         let breaks = |c: &char| !(c.is_alphanumeric() || matches!(c, '.' | ',' | '/' | '-' | '_'));
         let rest = &low[at..];
+        // "um partido novo" is not the party "Novo": a name keeps its capital
+        let capital = |c: Option<char>| c.is_some_and(char::is_uppercase);
+        let name_in = |t: &Thing| !capital(t.is.chars().next()) || capital(text.get(at).copied());
         let long = own.iter().find(|(_, t)| {
-            if !t.is.contains(' ') {
+            if !t.is.contains(' ') || !name_in(t) {
                 return false;
             }
             let is: Vec<char> = t.is.chars().map(small).collect();
@@ -334,7 +360,7 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
                 let first = |s: &str| s.trim_start().chars().next().map(small);
                 let (marks, start) = (marks(v), first(number));
                 let typed = alike(number, &marks);
-                let those = own.iter().filter(|(_, t)| first(&t.is) == start && alike(&t.is, &marks) == typed);
+                let those = own.iter().filter(|(_, t)| first(&t.is) == start && name_in(t) && alike(&t.is, &marks) == typed);
                 those.map(|(id, _)| format!("{{{id}}}")).collect()
             }
         };
@@ -343,7 +369,7 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
             let why = format!("\"{typed}\" is typed by hand, and it is a thing that is declared: write {}", known.join(" or "));
             return refuse::<()>("E307", why).err();
         }
-        if number.starts_with(|c: char| c.is_ascii_digit()) {
+        if number.starts_with(|c: char| c.is_ascii_digit()) && numbered(kind, v) {
             let why = format!(
                 "\"{typed}\" is typed by hand, and no thing of kind {kind} is \"{number}\": {}",
                 crate::pack::holds(kind, v, |is| alike(is, &marks(v)) == alike(number, &marks(v)))
@@ -353,6 +379,30 @@ fn by_hand(v: &Vocabulary, text: &str) -> Option<Refusal> {
         }
     }
     None
+}
+
+/// The things that the texts of a book say and that are deprecated, with what to say in their place.
+pub(crate) fn deprecated(b: &crate::book::Book) -> Vec<String> {
+    let old = b.vocabulary.things.iter().filter_map(|(id, t)| Some((id, t.deprecated.as_ref()?)));
+    let old: IndexMap<&str, _> = old.map(|(id, d)| (id.as_str(), d)).collect();
+    if old.is_empty() {
+        return vec![];
+    }
+    let part = |c: char| !(c.is_alphanumeric() || matches!(c, '_' | '-'));
+    let mut out = vec![];
+    for (file, text) in &b.files {
+        let mut said: Vec<&str> = vec![];
+        for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.starts_with("thing ") && !l.trim_start().starts_with('#')) {
+            for (id, d) in line.split(part).filter_map(|w| old.get_key_value(w)) {
+                if !said.contains(id) {
+                    said.push(id);
+                    let instead = d.instead.as_ref().map(|i| format!(", say {i}")).unwrap_or_default();
+                    out.push(format!("{file}:{}: {id} is deprecated{instead}: {}", n + 1, d.because))
+                }
+            }
+        }
+    }
+    out
 }
 
 /// What is wrong in the kinds, the relations and the things of a document, by block. `v`: theirs, and those of other texts.
@@ -426,8 +476,8 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, hints: &mut Hints<'a>) -> Vec<R
     if !v.kinds.contains_key(&t.kind) {
         return vec![unknown("kind", &t.kind, v.kinds.keys(), hints)];
     }
-    let own = spellings(&v.kinds[&t.kind]).into_iter().map(|k| within(format!("{k} {}", t.is), t)).chain(t.also.iter().cloned());
-    let twice = own.filter_map(|s| x.by().get(&same(&s, v))?.iter().find(|o| **o != id).map(|o| (s, *o))).next();
+    let other = |o: &&&str| **o != id && !apart(t, &v.things[**o]);
+    let twice = names(t, v).into_iter().find_map(|s| x.spelt(&s).iter().find(other).map(|o| (s, *o)));
     if let Some((s, o)) = twice {
         out.push(Refusal { code: "E204", why: format!("\"{s}\" is thing {id} and thing {o}: one thing has one name here") })
     }
@@ -442,6 +492,15 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, hints: &mut Hints<'a>) -> Vec<R
             break;
         }
         (inside, left) = (whole.of.as_ref(), left - 1);
+    }
+    if let Some(other) = t.deprecated.as_ref().and_then(|d| d.instead.as_ref()) {
+        match v.things.get(other) {
+            None => out.push(unknown("thing", other, v.things.keys(), hints)),
+            Some(o) if other == id || o.deprecated.is_some() => {
+                out.push(Refusal { code: "E003", why: format!("{id} is deprecated, and so is {other}, which is to be used") })
+            }
+            _ => {}
+        }
     }
     for (name, ends) in &t.relations {
         let Some(r) = v.relations.get(name) else {
@@ -467,6 +526,12 @@ fn thing<'a>(id: &str, t: &Thing, x: &Index<'a>, hints: &mut Hints<'a>) -> Vec<R
                 out.push(unknown("thing", w, v.things.keys(), hints));
                 continue;
             };
+            let all = x.spelt(w);
+            if all.len() > 1 && !v.things.contains_key(w) {
+                let why = format!("\"{w}\" is {}, of other times: write which, by its name", all.join(" and "));
+                out.push(Refusal { code: "E203", why });
+                continue;
+            }
             let kind = &v.things[to].kind;
             if to == id {
                 out.push(Refusal { code: "E003", why: format!("{id} says {name} of itself") })
@@ -503,7 +568,7 @@ pub(crate) fn invalid(body: &Body) -> Option<String> {
             k.name.values().chain(k.number.values()).chain(k.of.values()).chain(&k.also).chain(short).collect()
         }
         Body::Relation(r) => r.says.values().chain(r.inverse.iter().flat_map(|i| i.says.values())).collect(),
-        Body::Thing(t) => std::iter::once(&t.is).chain(&t.also).collect(),
+        Body::Thing(t) => std::iter::once(&t.is).chain(t.full.values()).chain(t.before.values()).chain(&t.also).collect(),
         _ => vec![],
     };
     words.into_iter().find(|s| bad(s)).map(|s| format!("\"{s}\" is not words to print in a text"))
