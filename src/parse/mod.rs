@@ -8,6 +8,8 @@ mod desk;
 mod figure;
 mod library;
 mod passage;
+mod scene;
+mod scene_check;
 mod sourced;
 mod table;
 mod video;
